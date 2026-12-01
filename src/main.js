@@ -20,6 +20,8 @@ import { updateJoystick } from './ui/joystick.js';
 import { makeBubble } from './ui/bubble.js';
 import { createButtons } from './ui/buttons.js';
 import { startAudio, toggleAudio } from './audio.js';
+import { createNpcs } from './world/npcs.js';
+import { createJournal } from './ui/journal.js';
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -67,7 +69,9 @@ function nearestMarker() { let best = null, bd = C.world.markerRange; for (const
 input.on('key', c => { if (c === 'KeyE' && near && modes.mode === 'walk') modes.enterClimb(near.id); });
 
 // ui
-createButtons({ onJournal: () => say('Journal: coming soon'), onOutfit: () => say('Outfit: coming soon'), onMusic: () => { const o = toggleAudio(); const s = load(); s.music = o; save(s); return o; } });
+const npcs = createNpcs(camera, hero); scene.add(npcs.group); input.on('key', c => npcs.key(c));
+const journal = createJournal(); input.on('key', c => { if (c === 'KeyJ') journal.toggle(); });
+createButtons({ onJournal: () => journal.toggle(), onOutfit: () => say('Outfit: coming soon'), onMusic: () => { const o = toggleAudio(); const s = load(); s.music = o; save(s); return o; } });
 initInput(canvas);
 addEventListener('pointerdown', () => { if (load().music !== false) startAudio(); }, { once: true });
 addEventListener('keydown', () => { if (load().music !== false) startAudio(); }, { once: true });
@@ -80,15 +84,17 @@ const stats = { calls: 0, tris: 0, fps: 0 }; const dbg = document.getElementById
 if (C.debug) {
   dbg.style.display = 'block';
   window.__game = { trails, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, boulders, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
-    teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null };
+    npcs, journal, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null };
 }
 
+const NOMOVE = { x: 0, y: 0, mag: 0, run: false };
 let fa = 0, fn = 0;
 let T0 = 0;
 function logic(dt, t) {
-  if (modes.mode === 'walk') hero.update(dt, input.move(), cam.st.yaw);
+  if (modes.mode === 'walk') hero.update(dt, modes.uiOpen ? NOMOVE : input.move(), cam.st.yaw);
   cam.update(dt, hero, t);
-  rig.begin(); rig.draw(hero.pose); rig.end();
+  npcs.update(dt, t);
+  rig.begin(); rig.draw(hero.pose); npcs.draw(rig); rig.end();
   sky.position.set(camera.position.x, 0, camera.position.z); sea.update(camera.position, t);
   // sun/shadow follows the hero
   const c = new THREE.Vector3(Math.round(hero.s.x), hero.s.y, Math.round(hero.s.z)); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 55); sun.target.updateMatrixWorld();

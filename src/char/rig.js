@@ -47,8 +47,15 @@ export function createRig(maxChars = 8) {
       seg(p.neck, p.head, 0.06, o.skin, side);
       tmp.subVectors(p.head, p.neck).normalize();
       put(p.head, tmp, side, 0.158, 0.168, 0.158, o.skin);                                   // round friendly head
-      mid.copy(p.head).addScaledVector(tmp, 0.1); put(mid, tmp, side, 0.27, 0.032, 0.27, o.hat); // bucket-hat brim
-      mid.copy(p.head).addScaledVector(tmp, 0.15); put(mid, tmp, side, 0.172, 0.1, 0.172, o.hat); // crown
+      if (o.noHat) { // headband + ponytail (NPC variant)
+        mid.copy(p.head).addScaledVector(tmp, 0.07); put(mid, tmp, side, 0.166, 0.03, 0.166, o.hat);
+        mid.copy(p.head).addScaledVector(fwd, -0.17).addScaledVector(tmp, -0.06); put(mid, UP, side, 0.07, 0.17, 0.07, o.hair);
+      } else {
+        const hb = o.brim ?? 1;
+        mid.copy(p.head).addScaledVector(tmp, 0.1); put(mid, tmp, side, 0.27 * hb, 0.032, 0.27 * hb, o.hat); // bucket-hat brim
+        mid.copy(p.head).addScaledVector(tmp, 0.15); put(mid, tmp, side, 0.172, 0.1, 0.172, o.hat); // crown
+      }
+      if (o.beard) { mid.copy(p.head).addScaledVector(fwd, 0.1).addScaledVector(tmp, -0.12); put(mid, UP, side, 0.09, 0.07, 0.07, o.beard); }
       mid.copy(p.head).addScaledVector(tmp, 0.0).addScaledVector(fwd, -0.09); put(mid, tmp, side, 0.15, 0.14, 0.11, o.hair);
       for (const sd of [-1, 1]) { mid.copy(p.head).addScaledVector(fwd, 0.145).addScaledVector(side, sd * 0.06).addScaledVector(tmp, 0.0); put(mid, UP, side, 0.018, 0.026, 0.014, o.hair); }
       mid.copy(p.head).addScaledVector(fwd, 0.15).addScaledVector(tmp, -0.05); put(mid, UP, side, 0.02, 0.016, 0.016, o.skin === '#b9805a' ? '#a06d49' : o.skin);

@@ -1,0 +1,116 @@
+// Nok (camp) and Uncle Daeng (hammock by the sea): idle poses through the shared rig, "..." bubble within range,
+// tap / E advances typed-on dialogue that reacts to ticks. Daeng's errand completes when he is spoken to after any tick.
+import * as THREE from 'three';
+import { C } from '../config.js';
+import { newPose, ik2 } from '../char/rig.js';
+import { walkPose } from '../char/walk.js';
+import { groundHeight } from './terrain.js';
+import { addCollider } from './colliders.js';
+import { toon } from '../render/toon.js';
+import { makeBubble } from '../ui/bubble.js';
+import { modes } from '../core/modes.js';
+import { load, save, getTicks } from '../core/save.js';
+import { NPCS } from '../data/dialogue.js';
+
+export const NPC_RANGE = 2.2, HEAD_UP = 0.08; // bubble tail tip sits on the hat brim, this far above the head joint
+const UP = new THREE.Vector3(0, 1, 0), f = new THREE.Vector3(), r = new THREE.Vector3(), t = new THREE.Vector3(), pole = new THREE.Vector3();
+const OUT = {
+  nok: { skin: '#8d5a3b', top: '#f4ecd8', pants: '#3b4f86', hat: '#d9683c', bag: '#f2b441', hair: '#26312f', noHat: true },
+  daeng: { skin: '#a56f4a', top: '#e8d9a8', pants: '#2d6a78', hat: '#d8b86a', bag: '#8a6f55', hair: '#d8d8d0', brim: 1.7, beard: '#e4e4dc' },
+};
+const DAENG = { x: 9, z: 17.4 };
+
+export const ticksDone = () => Object.keys(getTicks()).filter(id => C.boulders.some(b => b.id === id)).length;
+export const tickState = () => { const n = ticksDone(); return n === 0 ? 'none' : n >= C.boulders.length ? 'all' : 'some'; };
+function nextProblem() { const tk = getTicks(), b = ['easy', 'mid', 'hard'].map(id => C.boulders.find(q => q.id === id)).find(q => q && !tk[q.id]); return b ? `${b.name} (${b.grade})` : 'anything you like'; }
+export const questDone = () => load().quest?.daeng === 'done';
+function completeQuest() { const s = load(); s.quest = { ...(s.quest && typeof s.quest === 'object' ? s.quest : {}), daeng: 'done' }; save(s); }
+
+function hammock() {
+  const g = new THREE.Group(), gh = (x, z) => groundHeight(x, z), cx = DAENG.x, cz = DAENG.z, hw = 1.55, yc = gh(cx, cz) + 0.5, yTop = gh(cx, cz) + 1.75;
+  const post = (x) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 2.0, 6), toon('#8a6f55')); m.position.set(x, gh(x, cz) + 0.95, cz); m.rotation.z = (x < cx ? 1 : -1) * 0.06; m.castShadow = true; g.add(m); addCollider(x, cz, 0.22, 2); };
+  post(cx - hw - 0.1); post(cx + hw + 0.1);
+  // cloth: striped strip with a sag
+  const cols = ['#d9683c', '#f4ecd8', '#f2b441', '#f4ecd8', '#d9683c'].map(h => new THREE.Color(h)), N = 14, pos = [], col = [], w = 0.66;
+  const P = (u, v) => [cx + u * hw, yc + (yTop - 0.15 - yc) * u * u + Math.abs(v) * 0.1 * (1 - u * u), cz + v];
+  for (let i = 0; i < N; i++) for (let s = 0; s < 5; s++) {
+    const u0 = -1 + 2 * i / N, u1 = -1 + 2 * (i + 1) / N, v0 = -w + 2 * w * s / 5, v1 = -w + 2 * w * (s + 1) / 5;
+    const a = P(u0, v0), b = P(u1, v0), c = P(u1, v1), d = P(u0, v1);
+    for (const q of [a, b, c, a, c, d]) { pos.push(...q); col.push(cols[s].r, cols[s].g, cols[s].b); }
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
+  const cloth = new THREE.Mesh(geo, toon('vc', { side: THREE.DoubleSide })); cloth.castShadow = true; cloth.receiveShadow = true; g.add(cloth);
+  addCollider(cx, cz, 0.55, 1);
+  return g;
+}
+
+export function createNpcs(camera, hero) {
+  const group = new THREE.Group(); group.add(hammock());
+  const mk = (id, x, z, yaw, seed, s) => {
+    const o = { id, x, z, yaw, s, outfit: OUT[id], pose: newPose(), range: NPC_RANGE, talking: false, line: 0, lines: [], cool: 0, dist: 99, y: groundHeight(x, z), t: Math.random() * 6 };
+    o.bubble = makeBubble(NPCS[id].idle, { seed, maxWidth: 270, onClick: () => advance(o) });
+    o.bubble.el.classList.add('npcb'); o.bubble.el.dataset.npc = id; addCollider(x, z, 0.35);
+    return o;
+  };
+  const list = [mk('nok', -3.4, 4.2, 0.9, 21, 0.92), mk('daeng', DAENG.x, DAENG.z, Math.PI, 33, 1.12)];
+  const byId = Object.fromEntries(list.map(n => [n.id, n]));
+
+  function lines(n) { return NPCS[n.id].lines[tickState()].map(l => l.replace('{next}', nextProblem())); }
+  function close(n) { n.talking = false; n.line = 0; n.cool = 1.2; n.bubble.show(false); }
+  function advance(n) {
+    if (modes.mode !== 'walk' || modes.uiOpen || n.dist > n.range) return;
+    if (!n.talking) { n.lines = lines(n); n.line = 0; n.talking = true; if (n.id === 'daeng' && ticksDone() > 0) completeQuest(); n.bubble.say(n.lines[0]); return; }
+    if (n.bubble.typing) { n.bubble.skip(); return; }
+    n.line++; if (n.line >= n.lines.length) close(n); else n.bubble.say(n.lines[n.line]);
+  }
+  const nearest = () => list.filter(n => n.dist <= n.range).sort((a, b) => a.dist - b.dist)[0];
+  function key(code) { if (code === 'KeyE') { const n = nearest(); if (n) advance(n); } }
+
+  function poseNok(n, tm) {
+    walkPose({ x: n.x, y: n.y, z: n.z, yaw: n.yaw, phase: 0, speed: 0, t: tm }, n.pose);
+    // right hand dips into the chalk bag now and then
+    const p = n.pose; f.set(Math.sin(n.yaw), 0, Math.cos(n.yaw)); r.set(-f.z, 0, f.x);
+    const k = Math.max(0, Math.sin(tm * 0.9)) ** 3; if (k > 0.02) {
+      t.copy(p.rSh).addScaledVector(UP, -0.5 + 0.38 * k).addScaledVector(f, 0.1 + 0.2 * k).addScaledVector(r, -0.08 * k); p.rHand.copy(t);
+      pole.copy(f).multiplyScalar(-0.4).addScaledVector(r, -0.6); ik2(p.rSh, t, 0.28, 0.26, pole, p.rEl);
+    }
+  }
+  function poseDaeng(n, tm) {
+    const p = n.pose; f.set(Math.sin(n.yaw), 0, Math.cos(n.yaw)); r.set(-f.z, 0, f.x);
+    const sway = Math.sin(tm * 0.8) * 0.02, br = Math.sin(tm * 1.6) * 0.008, hy = groundHeight(n.x, n.z) + 0.5 + 0.17;
+    p.hips.set(n.x, hy + sway * 0.5, n.z);
+    p.tail.copy(p.hips).addScaledVector(f, -0.22).addScaledVector(UP, 0.05);
+    p.chest.copy(p.hips).addScaledVector(UP, 0.4 + br).addScaledVector(f, -0.1);
+    p.neck.copy(p.chest).addScaledVector(UP, 0.17).addScaledVector(f, -0.03);
+    p.head.copy(p.neck).addScaledVector(UP, 0.16).addScaledVector(f, 0.05).addScaledVector(r, Math.sin(tm * 0.4) * 0.03);
+    for (const k of ['l', 'r']) {
+      const sd = k === 'l' ? 1 : -1, hip = t.copy(p.hips).addScaledVector(r, sd * 0.1), kick = k === 'r' ? Math.max(0, Math.sin(tm * 1.1)) * 0.18 : 0;
+      p[k + 'Knee'].copy(hip).addScaledVector(f, 0.4).addScaledVector(UP, 0.06 + kick * 0.3).addScaledVector(r, sd * 0.05);
+      p[k + 'Foot'].copy(hip).addScaledVector(f, 0.58 + kick * 0.3).addScaledVector(UP, -0.34 + kick).addScaledVector(r, sd * 0.07);
+      const sh = p[k + 'Sh'].copy(p.chest).addScaledVector(r, sd * 0.2).addScaledVector(UP, -0.07);
+      const tgt = k === 'l' ? new THREE.Vector3().copy(p.chest).addScaledVector(f, 0.22).addScaledVector(UP, -0.16).addScaledVector(r, 0.06)
+        : new THREE.Vector3().copy(p.head).addScaledVector(f, -0.16).addScaledVector(r, -0.13).addScaledVector(UP, -0.02);
+      p[k + 'Hand'].copy(tgt); pole.copy(f).multiplyScalar(-0.3).addScaledVector(r, sd * 0.7).addScaledVector(UP, -0.2); ik2(sh, tgt, 0.28, 0.26, pole, p[k + 'El']);
+    }
+  }
+
+  const head = new THREE.Vector3();
+  function update(dt, tm) {
+    const walking = modes.mode === 'walk' && !modes.uiOpen;
+    for (const n of list) {
+      n.dist = Math.hypot(hero.s.x - n.x, hero.s.z - n.z);
+      if (n.id === 'nok') { // turns to look at you when you are near
+        const want = n.dist < 6 ? Math.atan2(hero.s.x - n.x, hero.s.z - n.z) : 0.9; let d = want - n.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); n.yaw += d * Math.min(1, dt * 4);
+      }
+      (n.id === 'nok' ? poseNok : poseDaeng)(n, tm);
+      n.cool = Math.max(0, n.cool - dt);
+      const near = walking && n.dist <= n.range;
+      if (!near) { if (n.talking) close(n); n.cool = 0; n.bubble.show(false); continue; }
+      if (!n.talking) { if (n.cool > 0) { n.bubble.show(false); continue; } n.bubble.set(NPCS[n.id].idle); }
+      n.bubble.show(true); n.bubble.tick(dt);
+      head.copy(n.pose.head).addScaledVector(UP, HEAD_UP); n.bubble.place(head, camera);
+    }
+  }
+  function draw(rig) { for (const n of list) rig.draw(n.pose, n.outfit, n.s); }
+  return { group, list, byId, update, draw, key, advance, nearest };
+}
