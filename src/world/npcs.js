@@ -18,7 +18,7 @@ const OUT = {
   nok: { skin: '#8d5a3b', top: '#f4ecd8', pants: '#3b4f86', hat: '#d9683c', bag: '#f2b441', hair: '#26312f', noHat: true },
   daeng: { skin: '#a56f4a', top: '#e8d9a8', pants: '#2d6a78', hat: '#d8b86a', bag: '#8a6f55', hair: '#d8d8d0', brim: 1.7, beard: '#e4e4dc' },
 };
-const DAENG = { x: 9, z: 17.4 };
+const DAENG = { x: 3.2, z: 18 }; // open sand, no tree or palm within 3.6 m
 
 export const ticksDone = () => Object.keys(getTicks()).filter(id => C.boulders.some(b => b.id === id)).length;
 export const tickState = () => { const n = ticksDone(); return n === 0 ? 'none' : n >= C.boulders.length ? 'all' : 'some'; };
