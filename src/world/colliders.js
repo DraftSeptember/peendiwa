@@ -1,0 +1,20 @@
+import { C } from '../config.js';
+export const colliders = []; // {x,z,r,h}
+export function addCollider(x, z, r, h = 99) { colliders.push({ x, z, r, h }); }
+const [CX, CZ] = C.world.center;
+// push (x,z,radius) out of circles and inside the valley; returns [x,z]
+export function resolve(x, z, rad) {
+  for (let it = 0; it < 2; it++) for (const c of colliders) {
+    const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz), m = c.r + rad;
+    if (d < m) { const k = d > 1e-6 ? (m - d) / d : 0; if (d > 1e-6) { x += dx * k; z += dz * k; } else x += m; }
+  }
+  const dx = x - CX, dz = z - CZ, d = Math.hypot(dx, dz), B = C.world.bound - rad;
+  if (d > B) { x = CX + dx / d * B; z = CZ + dz / d * B; }
+  if (z > C.world.maxZ) z = C.world.maxZ;
+  return [x, z];
+}
+// is camera-ish point inside a collider (3D)?
+export function blockedAt(x, y, z, pad = 0.2) {
+  for (const c of colliders) if (c.h > 1 && y < c.h + (c.h > 50 ? 1 : 1.5) && Math.hypot(x - c.x, z - c.z) < c.r + pad) return true;
+  return false;
+}

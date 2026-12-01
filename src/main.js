@@ -1,0 +1,111 @@
+import * as THREE from 'three';
+import { C } from './config.js';
+import { createPost } from './render/post.js';
+import { toon } from './render/toon.js';
+import { lens, screenToRay, worldToScreen, distort, undistort } from './render/lens.js';
+import { createCam } from './render/cam.js';
+import { makeBoulders, boulderColliders } from './world/boulders.js';
+import { setPads, groundHeight, makeTerrain } from './world/terrain.js';
+import { colliders, addCollider } from './world/colliders.js';
+import { makeKarst } from './world/karst.js';
+import { makeProps } from './world/props.js';
+import { makeSky, makeSea } from './world/sky.js';
+import { createRig } from './char/rig.js';
+import { createHero } from './char/hero.js';
+import { startLoop } from './core/loop.js';
+import { input, initInput } from './core/input.js';
+import { modes } from './core/modes.js';
+import { load, save } from './core/save.js';
+import { updateJoystick } from './ui/joystick.js';
+import { makeBubble } from './ui/bubble.js';
+import { createButtons } from './ui/buttons.js';
+import { startAudio, toggleAudio } from './audio.js';
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.BasicShadowMap; renderer.info.autoReset = false;
+const post = createPost(renderer);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(C.pal.skyHor);
+scene.fog = new THREE.Fog(C.pal.skyHor, 70, 520);
+
+// ---- world
+setPads(C.boulders);
+const boulders = makeBoulders(groundHeight);
+const trails = boulders.map((b, i) => { const c = C.world.camp, m = [(c[0] + b.marker.x) / 2 + (i - 1) * 2.5, (c[1] + b.marker.z) / 2 + (i === 1 ? -3 : 2)]; return [c, m, [b.marker.x, b.marker.z], [b.marker.x + b.front.x * 0.8, b.marker.z + b.front.z * 0.8]]; });
+const terrain = makeTerrain(trails); scene.add(terrain);
+boulders.forEach(b => scene.add(b.mesh)); boulderColliders(boulders).forEach(c => addCollider(c.x, c.z, c.r, c.h));
+const [walls, islets] = makeKarst(groundHeight, addCollider); scene.add(walls, islets);
+makeProps(groundHeight, trails, boulders, addCollider).forEach(o => scene.add(o));
+const sky = makeSky(); scene.add(sky); const sea = makeSea(); scene.add(sea);
+
+// light
+scene.add(new THREE.AmbientLight('#e4f3ec', 1.5));
+const sun = new THREE.DirectionalLight('#fff0d0', 2.0), sunDir = new THREE.Vector3(-30, 26, 18).normalize();
+sun.castShadow = true; sun.shadow.mapSize.set(C.shadow.size, C.shadow.size); const sc = sun.shadow.camera, H = C.shadow.half;
+Object.assign(sc, { left: -H, right: H, top: H, bottom: -H, near: 1, far: 110 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
+scene.add(sun, sun.target);
+
+// hero + rig
+const rig = createRig(8); scene.add(rig.mesh);
+const hero = createHero();
+const cam = createCam(), camera = cam.camera;
+
+// markers: ring + arrow
+const ringMat = new THREE.MeshBasicMaterial({ color: C.pal.marigold, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false });
+const arrowMat = toon(C.pal.marigold);
+for (const b of boulders) {
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.78, 28).rotateX(-Math.PI / 2), ringMat); ring.position.set(b.marker.x, b.marker.y + 0.04, b.marker.z); ring.renderOrder = 2;
+  const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 4).rotateX(Math.PI), arrowMat); arrow.castShadow = true;
+  scene.add(ring, arrow); b.ring = ring; b.arrow = arrow;
+  b.pill = makeBubble(`<b style="font-size:18px">Climb</b><br><span style="font-size:12px">${b.name} · ${b.grade}</span>`, { fill: C.pal.marigold, onClick: () => modes.enterClimb(b.id), seed: 11 + boulders.indexOf(b) });
+}
+const toast = makeBubble('', { seed: 5 }); let toastT = 0;
+const say = h => { toast.set(h); toast.show(true); toastT = 2.4; };
+modes.onStub = id => say(`Climbing "${boulders.find(b => b.id === id).name}" arrives in the next card!`);
+let near = null;
+function nearestMarker() { let best = null, bd = C.world.markerRange; for (const b of boulders) { const d = Math.hypot(hero.s.x - b.marker.x, hero.s.z - b.marker.z); if (d < bd) { bd = d; best = b; } } return best; }
+input.on('key', c => { if (c === 'KeyE' && near && modes.mode === 'walk') modes.enterClimb(near.id); });
+
+// ui
+createButtons({ onJournal: () => say('Journal: coming soon'), onOutfit: () => say('Outfit: coming soon'), onMusic: () => { const o = toggleAudio(); const s = load(); s.music = o; save(s); return o; } });
+initInput(canvas);
+addEventListener('pointerdown', () => { if (load().music !== false) startAudio(); }, { once: true });
+addEventListener('keydown', () => { if (load().music !== false) startAudio(); }, { once: true });
+
+function size() { const w = innerWidth, h = innerHeight; post.resize(w, h, Math.min(devicePixelRatio || 1, 2)); cam.setAspect(w / h); }
+addEventListener('resize', size); size();
+
+// debug
+const stats = { calls: 0, tris: 0, fps: 0 }; const dbg = document.getElementById('dbg');
+if (C.debug) {
+  dbg.style.display = 'block';
+  window.__game = { trails, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, boulders, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
+    teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null };
+}
+
+let fa = 0, fn = 0;
+let T0 = 0;
+function logic(dt, t) {
+  if (modes.mode === 'walk') hero.update(dt, input.move(), cam.st.yaw);
+  cam.update(dt, hero, t);
+  rig.begin(); rig.draw(hero.pose); rig.end();
+  sky.position.set(camera.position.x, 0, camera.position.z); sea.update(camera.position, t);
+  // sun/shadow follows the hero
+  const c = new THREE.Vector3(Math.round(hero.s.x), hero.s.y, Math.round(hero.s.z)); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 55); sun.target.updateMatrixWorld();
+  // markers
+  near = modes.mode === 'walk' ? nearestMarker() : null;
+  for (const b of boulders) {
+    const p = Math.sin(t * 3 + b.pos[0]) * 0.12, isN = b === near;
+    b.arrow.position.set(b.marker.x, b.marker.y + 2.35 + p, b.marker.z); b.arrow.rotation.y = t * 1.5; b.ring.scale.setScalar(isN ? 1.15 + Math.sin(t * 6) * 0.05 : 1);
+    const show = isN; b.pill.show(show); if (show) b.pill.place(new THREE.Vector3(b.marker.x, b.marker.y + 2.75, b.marker.z), camera);
+  }
+  if (toastT > 0) { toastT -= dt; toast.place(new THREE.Vector3(hero.s.x, hero.s.y + 2.1, hero.s.z), camera); if (toastT <= 0) toast.show(false); }
+  updateJoystick();
+}
+function draw(dt) {
+  renderer.info.reset(); post.render(scene, camera);
+  stats.calls = renderer.info.render.calls; stats.tris = renderer.info.render.triangles;
+  fa += dt; fn++; if (fa > 0.5) { stats.fps = Math.round(fn / fa); fa = fn = 0; if (C.debug) dbg.textContent = `${stats.fps}fps ${stats.calls} calls ${(stats.tris / 1000).toFixed(1)}k tris`; }
+}
+startLoop((dt, t) => { T0 = t; logic(dt, t); draw(dt); });
+if (C.debug) window.__game.step = (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { T0 += dt; logic(dt, T0); } };

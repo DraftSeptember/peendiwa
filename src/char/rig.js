@@ -1,0 +1,70 @@
+// A pose is a map of 15 joint world positions. Walk animator, climb solver and ragdoll only output joints;
+// createRig() draws tapered ellipsoid segments between them (one InstancedMesh, shared by hero and NPCs).
+import * as THREE from 'three';
+import { toon } from '../render/toon.js';
+
+export const JOINTS = ['head', 'neck', 'chest', 'hips', 'tail', 'lSh', 'rSh', 'lEl', 'rEl', 'lHand', 'rHand', 'lKnee', 'rKnee', 'lFoot', 'rFoot'];
+export const newPose = () => Object.fromEntries(JOINTS.map(j => [j, new THREE.Vector3()]));
+export const OUTFITS = {
+  hero: { skin: '#b9805a', top: '#2fa3a0', pants: '#d9683c', hat: '#f2b441', bag: '#f4ecd8', hair: '#26312f' },
+};
+
+// two-bone IK: elbow/knee position for root a, target t, bone lengths, pole direction (bend towards)
+const _d = new THREE.Vector3(), _p = new THREE.Vector3();
+export function ik2(a, t, l1, l2, pole, out = new THREE.Vector3()) {
+  _d.subVectors(t, a); let L = _d.length(); const max = (l1 + l2) * 0.999; if (L > max) L = max; if (L < 1e-4) L = 1e-4;
+  _d.normalize(); const x = (l1 * l1 - l2 * l2 + L * L) / (2 * L), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+  _p.copy(pole).addScaledVector(_d, -pole.dot(_d)); if (_p.lengthSq() < 1e-6) _p.set(0, 0, 1); _p.normalize();
+  return out.copy(a).addScaledVector(_d, x).addScaledVector(_p, h);
+}
+
+export function createRig(maxChars = 8) {
+  const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 7), toon('#ffffff'), maxChars * 26);
+  mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(maxChars * 26 * 3), 3);
+  mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true; mesh.count = 0;
+  const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4(), col = new THREE.Color(), tmp = new THREE.Vector3();
+  let n = 0;
+  function put(c, axis, side, rx, ry, rz, hex) {
+    Y.copy(axis).normalize();
+    X.copy(side).addScaledVector(Y, -side.dot(Y)); if (X.lengthSq() < 1e-6) X.set(1, 0, 0).addScaledVector(Y, -Y.x); X.normalize();
+    Z.crossVectors(X, Y);
+    M.makeBasis(X.multiplyScalar(rx), Y.multiplyScalar(ry), Z.multiplyScalar(rz)).setPosition(c);
+    mesh.setMatrixAt(n, M); mesh.setColorAt(n, col.set(hex)); n++;
+  }
+  const _b = new THREE.Vector3(), mid = new THREE.Vector3(), ax = new THREE.Vector3();
+  function seg(a, b, r, hex, side, rz = r) { mid.addVectors(a, b).multiplyScalar(0.5); ax.subVectors(b, a); const l = ax.length(); put(mid, ax, side, r, l / 2 * 1.12 + r * 0.45, rz, hex); }
+  const UP = new THREE.Vector3(0, 1, 0), fwd = new THREE.Vector3(), side = new THREE.Vector3();
+  return {
+    mesh,
+    begin() { n = 0; },
+    end() { mesh.count = n; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; },
+    // draw one character from its pose. scale s adjusts thickness only (NPC variety)
+    draw(p, o = OUTFITS.hero, s = 1) {
+      side.subVectors(p.lSh, p.rSh).normalize();
+      fwd.set(side.z, 0, -side.x).normalize(); // body forward (side = left minus right)
+      seg(p.chest, p.hips, 0.17 * s, o.top, side, 0.11 * s);
+      put(p.hips, UP, side, 0.2 * s, 0.15 * s, 0.15 * s, o.pants);
+      seg(p.neck, p.head, 0.06, o.skin, side);
+      tmp.subVectors(p.head, p.neck).normalize();
+      put(p.head, tmp, side, 0.158, 0.168, 0.158, o.skin);                                   // round friendly head
+      mid.copy(p.head).addScaledVector(tmp, 0.1); put(mid, tmp, side, 0.27, 0.032, 0.27, o.hat); // bucket-hat brim
+      mid.copy(p.head).addScaledVector(tmp, 0.15); put(mid, tmp, side, 0.172, 0.1, 0.172, o.hat); // crown
+      mid.copy(p.head).addScaledVector(tmp, 0.0).addScaledVector(fwd, -0.09); put(mid, tmp, side, 0.15, 0.14, 0.11, o.hair);
+      for (const sd of [-1, 1]) { mid.copy(p.head).addScaledVector(fwd, 0.145).addScaledVector(side, sd * 0.06).addScaledVector(tmp, 0.0); put(mid, UP, side, 0.018, 0.026, 0.014, o.hair); }
+      mid.copy(p.head).addScaledVector(fwd, 0.15).addScaledVector(tmp, -0.05); put(mid, UP, side, 0.02, 0.016, 0.016, o.skin === '#b9805a' ? '#a06d49' : o.skin);
+      for (const k of ['l', 'r']) {
+        put(p[k + 'Sh'], UP, side, 0.07, 0.07, 0.07, o.top);
+        seg(p[k + 'Sh'], p[k + 'El'], 0.05, o.skin, side); seg(p[k + 'El'], p[k + 'Hand'], 0.04, o.skin, side);
+        put(p[k + 'Hand'], UP, side, 0.05, 0.055, 0.05, o.skin);
+        const hip = tmp.copy(p.hips).addScaledVector(side, k === 'l' ? 0.1 : -0.1);
+        const kn = p[k + 'Knee'], ft = p[k + 'Foot'], calf = _b.copy(kn).lerp(ft, 0.34);
+        seg(hip, kn, 0.125 * s, o.pants, side); seg(kn, calf, 0.115 * s, o.pants, side);   // loose fisherman trousers end mid-calf
+        seg(calf, ft, 0.05, o.skin, side);
+        mid.copy(ft).addScaledVector(fwd, 0.08).addScaledVector(UP, -0.03); put(mid, fwd, side, 0.065, 0.15, 0.05, o.skin);
+      }
+      mid.copy(p.hips).addScaledVector(UP, 0.12); put(mid, UP, side, 0.2 * s, 0.03, 0.155 * s, o.hat);               // rope belt
+      mid.copy(p.tail).addScaledVector(UP, -0.04); put(mid, UP, side, 0.095, 0.12, 0.08, o.bag);                       // chalk bag on the back
+      mid.copy(p.tail).addScaledVector(UP, 0.09); put(mid, UP, side, 0.055, 0.02, 0.055, o.hat);
+    },
+  };
+}

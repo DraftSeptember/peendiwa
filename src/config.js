@@ -1,0 +1,17 @@
+// All tunables. Units: metres, Y up.
+export const C = {
+  pal: { skyTop:'#57bdb5', skyHor:'#bfe6d8', sea:'#2f9c9a', seaFar:'#6cc3b4', sand:'#f0dfb8', lime:'#e9e2cf', limeShade:'#a9aca0', stain:'#8a6f55',
+    leaf:'#5f9b4c', leafDark:'#3f7a45', terracotta:'#d9683c', marigold:'#f2b441', ink:'#26312f', skin:'#b9805a', teal:'#2fa3a0', dirt:'#c9a56e' },
+  lens: { k: 1.0 },
+  cam: { fov: 117, minHFov: 70, dist: 3.6, up: 1.9, near: 0.3, far: 3000, followDelay: 1.5, orbitSpeed: 0.005, distPortrait: 3.1 },
+  ink: { width: 1.0, crease: 0.1, pos: 0.05, neg: 0.3, fadeA: 70, fadeB: 300 },
+  walk: { speed: 3.2, run: 5, runStick: 0.85, accel: 12, turn: 10, radius: 0.35 },
+  world: { size: 90, center: [0, -6], bound: 34, maxZ: 22, seaLevel: -0.12, camp: [0, 1], markerRange: 1.6 },
+  shadow: { size: 2048, half: 26 },
+  boulders: [
+    { id:'easy', name:'Morning Papaya', grade:'V0', pos:[-17,-9], yaw:0.95, w:4.2, h:3.4, d:3.2, angle:-8 },
+    { id:'mid',  name:'Tufa Noodle',    grade:'V2', pos:[15,-16], yaw:-0.75, w:4.4, h:4.0, d:3.4, angle:15 },
+    { id:'hard', name:'Long Tail',      grade:'V4', pos:[-3,-28], yaw:0.1,  w:5.0, h:4.5, d:3.6, angle:35 },
+  ],
+  debug: new URLSearchParams(location.search).has('debug'),
+};

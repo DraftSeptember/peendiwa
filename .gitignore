@@ -1,0 +1,6 @@
+node_modules/
+dist/
+ArtRef.mp4
+.claude/settings.local.json
+.env*
+.claude/worktrees/
