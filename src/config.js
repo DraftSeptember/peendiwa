@@ -9,16 +9,16 @@ export const C = {
   world: { size: 90, center: [0, -6], bound: 34, maxZ: 22, seaLevel: -0.12, camp: [0, 1], markerRange: 1.6 },
   shadow: { size: 2048, half: 26 },
   boulders: [
-    { id:'easy', name:'Morning Papaya', grade:'V0', pos:[-17,-9], yaw:0.95, w:4.2, h:3.4, d:3.2, angle:-8 },
-    { id:'mid',  name:'Tufa Noodle',    grade:'V2', pos:[15,-16], yaw:-0.75, w:4.4, h:4.0, d:3.4, angle:15 },
+    { id:'easy', name:'Morning Papaya', grade:'V0', pos:[-17,-9], yaw:0.95, w:4.2, h:3.8, d:3.2, angle:-8 },
+    { id:'mid',  name:'Tufa Noodle',    grade:'V2', pos:[15,-16], yaw:-0.75, w:4.4, h:4.35, d:3.4, angle:15 },
     { id:'hard', name:'Long Tail',      grade:'V4', pos:[-3,-28], yaw:0.1,  w:5.0, h:4.5, d:3.6, angle:35 },
   ],
   debug: new URLSearchParams(location.search).has('debug'),
   // climb (G2)
   climb: {
     reach: 0.78, solveReach: 0.74, lean: 0.35, snapR: 0.28, snapT: 0.12, offT: 0.35, handSpeed: 3.8,
-    stamina: 100, oneHand: 1.8, rest: 10, groundDrain: 0.2,
-    drain: { jug: 1.5, tufa: 3, pocket: 4, pinch: 4.5, sloper: 5, crimp: 6 },
+    stamina: 100, oneHand: 1.3, rest: 10, groundDrain: 0.2,
+    drain: { jug: 1, tufa: 2, pocket: 2.6, pinch: 2.9, sloper: 3.2, crimp: 3.9 },
     arm: 0.39, leg: 0.46, camDist: 2.4, camDistPortrait: 2.9, camSwing: 0.9, enterT: 0.8, padH: 0.14,
   },
 };

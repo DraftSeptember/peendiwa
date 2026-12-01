@@ -10,7 +10,7 @@ import { input } from '../core/input.js';
 import { modes } from '../core/modes.js';
 import { recordAttempt, recordTick } from '../core/save.js';
 import { screenToRay, worldToScreen } from '../render/lens.js';
-import { JOINTS, newPose } from '../char/rig.js';
+import { JOINTS, newPose, OUTFITS } from '../char/rig.js';
 import { toon } from '../render/toon.js';
 
 const K = C.climb, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
@@ -35,7 +35,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say }) {
     if (modes.mode !== 'walk' || S.phase !== 'idle') return;
     const w = walls[id]; if (!w) return;
     S.wall = w; S.id = id; S.phase = 'approach'; S.t = 0; S.headInit = false; S.stamina = K.stamina; S.offT = 0; S.topT = 0; S.moves = 0; S.rest = false; S.lean.u = S.lean.y = 0;
-    recordAttempt(id); modes.setMode('climb'); modes.lastProblem = id;
+    S.attempted = false; modes.setMode('climb'); modes.lastProblem = id;
     // start stance: hands on the two start holds
     const st = w.holds.filter((h, i) => i < 2);
     SIDES.forEach((k, i) => { const h = S.hands[k]; h.state = 'grip'; h.hold = st[i]; h.slot = 0; h.src = null; h.lastHold = st[i].i; w.gripPos(st[i], 0, h.grip); h.pos.copy(h.grip); h.aim.copy(h.grip); });
@@ -65,32 +65,40 @@ export function createClimb({ boulders, groundHeight, hero, cam, say }) {
     if (h.src !== null || (S.phase !== 'climb')) return false;
     h.src = src; h.state = 'drag'; h.hold = null; h.aim.copy(h.pos); h.moved = 0; return true;
   }
+  // what the player points at: the view ray through the finger (the hand's aim on screen) meets each hold's own depth plane; the distance from there to the grip point
+  // is measured in that plane (so a jug 0.15 proud and a pocket 0.07 deep are picked by where they APPEAR, also at wide angles)
+  const cp = new THREE.Plane(), ch = V(), c0 = new THREE.Vector2();
   function candidate(h) {
     const w = S.wall, sh = shoulder(h.k), other = S.hands[h.k === 'L' ? 'R' : 'L']; let best = null, bd = K.snapR;
+    worldToScreen(h.aim, camera, c0); const ray = screenToRay(c0.x, c0.y, camera);
     for (const hold of w.holds) for (let s = 0; s < hold.slots.length; s++) {
       if (isG(other) && other.hold === hold && other.slot === s) continue;
-      w.gripPos(hold, s, tmp); const d = tmp.distanceTo(h.pos); if (d < bd && tmp.distanceTo(sh) <= K.reach) { bd = d; best = { hold, slot: s, d }; }
+      w.gripPos(hold, s, tmp); cp.setFromNormalAndCoplanarPoint(hold.n, tmp); const d = ray.intersectPlane(cp, ch) ? ch.distanceTo(tmp) : 9;
+      if (d < bd && tmp.distanceTo(sh) <= K.reach) { bd = d; best = { hold, slot: s, d }; }
     }
     return best;
   }
   function release(h, force) {
     if (h.state !== 'drag' && !force) return;
     const c = h.state === 'drag' ? candidate(h) : null; h.src = null;
-    if (c) { h.state = 'snap'; h.hold = c.hold; h.slot = c.slot; h.from.copy(h.pos); h.snapT = 0; S.wall.gripPos(c.hold, c.slot, h.grip); if (c.hold.i !== h.lastHold) { S.moves++; h.lastHold = c.hold.i; } }
+    if (c) { h.state = 'snap'; h.hold = c.hold; h.slot = c.slot; h.from.copy(h.pos); h.snapT = 0; S.wall.gripPos(c.hold, c.slot, h.grip); if (c.hold.i !== h.lastHold) { S.moves++; h.lastHold = c.hold.i; if (!S.attempted) { S.attempted = true; recordAttempt(S.id); } } }
     else { h.state = 'dangle'; h.hold = null; }
     h.cand = null;
   }
   // pointer delta -> world delta on the wall plane at the hand, 1:1 on screen through the lens
+  // near the rounded top the skin normal tilts to the sky: the drag plane/slide would graze the view ray and the aim jumped 0.4 m. Keep the normal wall-like.
+  const HOVER = 0.13;   // the dragged hand hovers where the holds stand (0.07-0.15 proud): a view ray to a hold front then meets the hand plane at the hold, not 0.1-0.4 m beside it at wide angles
+  const flatN = n => { if (n.y > 0.3) { n.y = 0.3; n.normalize(); } return n; };
   const s0 = new THREE.Vector2(), s1 = new THREE.Vector2();
   function dragBy(h, dx, dy) {
-    const w = S.wall, q = w.uy(h.aim); w.surf(q.u, q.y, A);
+    const w = S.wall, q = w.uy(h.aim); w.surf(q.u, q.y, A); flatN(A.n);
     worldToScreen(h.aim, camera, s0); s1.set(s0.x + dx, s0.y + dy);
     plane.setFromNormalAndCoplanarPoint(A.n, h.aim);
     const r = screenToRay(s1.x, s1.y, camera); if (!r.intersectPlane(plane, hit)) return;
     const sh = shoulder(h.k); tmp.subVectors(hit, sh); const l = tmp.length(), mx = K.reach + K.lean + 0.05; if (l > mx) hit.copy(sh).addScaledVector(tmp, mx / l);
     for (let it = 0; it < 2; it++) {   // slide along the view ray onto the wall skin (keeps the on-screen position exact)
-      const q2 = w.uy(hit); w.surf(q2.u, q2.y, A); const off = tmp.subVectors(hit, A.p).dot(A.n), dn = r.direction.dot(A.n);
-      if (Math.abs(dn) > 0.25) hit.addScaledVector(r.direction, (0.05 - off) / dn); else hit.addScaledVector(A.n, 0.05 - off);
+      const q2 = w.uy(hit); w.surf(q2.u, q2.y, A); flatN(A.n); const off = tmp.subVectors(hit, A.p).dot(A.n), dn = r.direction.dot(A.n);
+      if (Math.abs(dn) > 0.25) hit.addScaledVector(r.direction, (HOVER - off) / dn); else hit.addScaledVector(A.n, HOVER - off);
     }
     h.aim.copy(hit); h.moved += Math.hypot(dx, dy);
   }
@@ -180,9 +188,17 @@ export function createClimb({ boulders, groundHeight, hero, cam, say }) {
     updateHands(dt); updateFeet(dt, pose.hips); clampHands();
     limbs(S.wall, pose, { L: S.hands.L.pos, R: S.hands.R.pos }, { L: S.feet.L.pos, R: S.feet.R.pos }, info);
   }
+  // face direction while climbing: up and into the wall, turned towards the hand being dragged (smoothed)
+  const OUT = { ...OUTFITS.hero, climb: true, look: V(0, 0, 1) }, lookD = V();
+  function updateLook(dt) {
+    lookD.copy(info.n).multiplyScalar(-0.55).addScaledVector(info.t, 0.45);
+    const dh = SIDES.map(k => S.hands[k]).find(h => h.state === 'drag');
+    if (dh) { tmp.subVectors(dh.aim, pose.head); if (tmp.lengthSq() > 1e-4) lookD.multiplyScalar(0.35).addScaledVector(tmp.normalize(), 0.9); }
+    lookD.normalize(); OUT.look.lerp(lookD, Math.min(1, dt * 8)).normalize();
+  }
   const grips = () => SIDES.filter(k => isG(S.hands[k]));
   function stamina(dt) {
-    const w = S.wall, gr = grips(), a = w.b.angle, af = a < 0 ? 0.6 : 1 + a / 30;
+    const w = S.wall, gr = grips(), a = w.b.angle, af = a < 0 ? 0.6 : 1 + a / 35;
     S.rest = gr.length === 2 && gr.every(k => S.hands[k].state === 'grip' && S.hands[k].hold.type === 'jug') && SIDES.every(k => S.hands[k].state !== 'drag');
     if (S.rest) S.stamina = Math.min(K.stamina, S.stamina + K.rest * dt);
     else if (gr.length) { let d = gr.reduce((s, k) => s + K.drain[S.hands[k].hold.type], 0) / gr.length * af * (gr.length === 1 ? K.oneHand : 1); if (onGround()) d *= K.groundDrain; S.stamina = Math.max(0, S.stamina - d * dt); }
@@ -223,7 +239,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say }) {
     }
     if (S.phase === 'climb') {
       for (const j of JOINTS) prevPose[j].copy(pose[j]);
-      buildPose(dt); stamina(dt);
+      buildPose(dt); updateLook(dt); stamina(dt);
       ccam.update(dt, SIDES.some(k => S.hands[k].state === 'drag') ? ccam.st.focus : stanceHipsPos().hips);   // camera holds still while a hand is dragged: 1:1 on screen
       // highlight the hold that would grip
       const dh = SIDES.map(k => S.hands[k]).find(h => h.cand); ring.visible = !!dh;
@@ -244,7 +260,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say }) {
     }
     if (S.phase === 'fallend') { S.rd.update(dt, pose); if (S.t >= 0.25) { endClimb(); S.last.fallBack = S.fallT + S.t; } return; }
     if (S.phase === 'top') {
-      buildPose(dt); ccam.update(dt, stanceHipsPos().hips);
+      buildPose(dt); updateLook(dt); ccam.update(dt, stanceHipsPos().hips);
       if (S.t >= 0.9) endClimb(); return;
     }
     if (S.phase === 'exit') { buildPose(dt); if (S.t >= 0.2) endClimb(); }
@@ -259,5 +275,5 @@ export function createClimb({ boulders, groundHeight, hero, cam, say }) {
     shoulder: k => shoulder(k),
   };
   modes.handlers.climb = enter;
-  return { group, walls, update, enter, debug, ui };
+  return { group, walls, update, enter, debug, ui, get outfit() { return S.phase === 'climb' || S.phase === 'top' || S.phase === 'exit' ? OUT : undefined; } };
 }

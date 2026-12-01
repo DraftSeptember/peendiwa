@@ -5,6 +5,7 @@ import { C } from '../config.js';
 import { modes } from '../core/modes.js';
 import { getTicks, getAttempts, load } from '../core/save.js';
 import { JOURNAL as J } from '../data/dialogue.js';
+import { HOLD_COL } from '../climb/problems.js';   // one hold colour table shared with the wall (wall.js)
 
 const opt = import.meta.glob('../climb/problems.js', { eager: true });
 function problemData(id) {
@@ -15,7 +16,6 @@ function problemData(id) {
     return hs.length >= 2 ? hs : null;
   } catch { return null; }
 }
-const HOLD_COL = { jug: '#2fa3a0', tufa: '#f2b441', pocket: '#d9683c', pinch: '#5f9b4c', sloper: '#a9aca0', crimp: '#26312f' };
 let seedN = 3; const rnd = () => ((seedN = (seedN * 16807) % 2147483647) / 2147483647 - 0.5);
 
 function topo(b) {

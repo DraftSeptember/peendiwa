@@ -9,18 +9,25 @@
   }
   const rnd = (a, b) => a + Math.random() * (b - a);
   // pick up hand k, drag its aim to world point P (via screen), settle, release. returns grip result
-  async function dragToWorld(k, P, o = {}) { const v = G().worldToScreen(P, G().camera); return D().dragTo(k, v.x, v.y, { pxPerFrame: 14, settle: 20, ...o }); }
+  async function dragToWorld(k, P, o = {}) { return D().dragTo(k, () => { const v = G().worldToScreen(P, G().camera); return [v.x, v.y]; }, 0, { pxPerFrame: 14, settle: 20, ...o }); }   // screen target re-read every step (camera may still ease)
   async function regrip(k, i) { const c = C(); const v = c.holdScreen(i, 0); await D().dragTo(k, v.x, v.y, { pxPerFrame: 14, settle: 20 }); }
 
-  async function grips(n = 20) {
-    await enter('easy'); const c = C(), w = c.walls.easy, TH_ = TH(), res = { inside: 0, outside: 0, nIn: 0, nOut: 0, outInfo: [] };
-    for (let t = 0; t < n; t++) {          // inside: release 0.04..0.2 m from a reachable hold (hold 2/3), hand L/R
-      const k = t % 2 ? 'R' : 'L', hi = k === 'L' ? 2 : 3, h = w.holds[hi], P = new TH_.Vector3(); w.gripPos(h, 0, P);
-      const a = rnd(0, Math.PI * 2), r = rnd(0.03, 0.2); P.addScaledVector(h.side, Math.cos(a) * r).addScaledVector(h.t, Math.sin(a) * r);
-      const ok = await dragToWorld(k, P); res.nIn++; if (ok && c.hands[k].hold.i === hi) res.inside++;
-      await regrip(k, k === 'L' ? 0 : 1);
+  // same metric as the game: the view ray through P meets the hold's depth plane; distance to the grip point in that plane
+  const lat = (gp, P, n) => { const g = G(), T = TH(), v = g.worldToScreen(P, g.camera), ray = g.screenToRay(v.x, v.y, g.camera), pl = new T.Plane().setFromNormalAndCoplanarPoint(n, gp), hit = new T.Vector3(); return ray.intersectPlane(pl, hit) ? hit.distanceTo(gp) : 9; };
+  const g0 = h => { const o = new (TH().Vector3)(); C().walls[C().id].gripPos(h, 0, o); return o; };
+  async function grips(n = 20, id = 'easy', ia = 2, ib = 3) {
+    await enter(id); const c = C(), w = c.walls[id], TH_ = TH(), res = { inside: 0, outside: 0, nIn: 0, nOut: 0, outInfo: [] };
+    for (let t = 0; t < n; t++) {          // inside: P within 0.03..0.2 m of a hold's grip point that is itself within reach (0.78) of the shoulder, and P within reach too
+      await enter(id); const stop = 2 + (t % 7); if (stop > 2) await D().run(id, { stop });   // a different stance each trial: climber is part-way up the route
+      const k = t % 2 ? 'R' : 'L', sh = c.shoulder(k), cands = [], oh = c.hands[k === 'L' ? 'R' : 'L'];
+      for (let hi = 0; hi < w.holds.length; hi++) { const g = new TH_.Vector3(); w.gripPos(w.holds[hi], 0, g); if (g.distanceTo(sh) <= 0.78 && !(oh.state === 'grip' && oh.hold === w.holds[hi] && oh.slot === 0)) cands.push(hi); }
+      let P = null, hi = -1, r = 0;
+      for (let tr = 0; tr < 60 && !P && cands.length; tr++) { hi = cands[Math.floor(Math.random() * cands.length)]; const h = w.holds[hi], q = new TH_.Vector3(); w.gripPos(h, 0, q); const a = rnd(0, Math.PI * 2); r = rnd(0.03, 0.2); q.addScaledVector(h.side, Math.cos(a) * r).addScaledVector(h.t, Math.sin(a) * r); if (q.distanceTo(sh) > 0.775) continue; const gg = new TH_.Vector3(); let nearest = true; for (const hd of w.holds) for (let sl = 0; sl < hd.slots.length; sl++) { if (hd === h && sl === 0) continue; if (oh.state === 'grip' && oh.hold === hd && oh.slot === sl) continue; w.gripPos(hd, sl, gg); if (lat(gg, q, hd.n) <= lat(g0(h), q, h.n) + 1e-3) nearest = false; } if (nearest) P = q; }
+      if (!P) { res.skipIn = (res.skipIn || 0) + 1; continue; }
+      const ok = await dragToWorld(k, P); res.nIn++; if (ok && c.hands[k].hold.i === hi) res.inside++; else (res.missIn ||= []).push({t, k, hi, type: w.holds[hi].type, r: +r.toFixed(3), shP: +P.distanceTo(c.shoulder(k)).toFixed(3), st: c.hands[k].state, hold: c.hands[k].hold?.i, handToP: +c.hands[k].pos.distanceTo(P).toFixed(3), phase: c.phase, other: c.hands[k === 'L' ? 'R' : 'L'].hold?.i});
     }
     for (let t = 0; t < n; t++) {          // outside: release >= 0.4 m from every hold (empty wall at shoulder height, within reach)
+      await enter(id); { const stop = 2 + (t % 7); if (stop > 2) await D().run(id, { stop }); }
       const k = t % 2 ? 'R' : 'L', sh = c.shoulder(k), q = w.uy(sh), o = { p: new TH_.Vector3(), n: new TH_.Vector3(), t: new TH_.Vector3() };
       let P = null; for (let tr = 0; tr < 80 && !P; tr++) { const u = q.u + rnd(-0.6, 0.6), y = q.y + rnd(-0.1, 0.6); w.surf(u, y, o); const cand = o.p.clone().addScaledVector(o.n, 0.05); if (w.holds.every(hd => { const g = new TH_.Vector3(); for (let s = 0; s < hd.slots.length; s++) { w.gripPos(hd, s, g); if (g.distanceTo(cand) < 0.4) return false; } return true; }) && cand.distanceTo(sh) < 0.7) P = cand; }
       if (!P) { res.skipOut = (res.skipOut || 0) + 1; continue; }
@@ -97,5 +104,7 @@
     }
     return res;
   }
-  window.__climbChecks = { grips, displacement, twoPointers, falls, enter };
+  // contact: hand centre vs the drawn hold surface under it (ray along the hold normal, against the hold meshes). expect 0.03 above for every slot of every hold
+  function contact() { const g = G(), T = TH(), rc = new T.Raycaster(), r = []; for (const id of ["easy", "mid", "hard"]) { const w = C().walls[id]; for (const h of w.holds) for (let s = 0; s < h.slots.length; s++) { const gp = new T.Vector3(); w.gripPos(h, s, gp); rc.set(gp.clone().addScaledVector(h.n, 0.4), h.n.clone().negate()); const hit = rc.intersectObject(w.holdMesh, false)[0]; r.push(hit ? +(gp.clone().sub(hit.point).dot(h.n)).toFixed(3) : null); } } const v = r.filter(x => x !== null); return { n: r.length, misses: r.length - v.length, min: Math.min(...v), max: Math.max(...v) }; }
+  window.__climbChecks = { contact, grips, displacement, twoPointers, falls, enter };
 })();
