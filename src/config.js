@@ -16,9 +16,9 @@ export const C = {
   debug: new URLSearchParams(location.search).has('debug'),
   // climb (G2)
   climb: {
-    reach: 0.78, solveReach: 0.74, lean: 0.35, snapR: 0.28, snapT: 0.12, offT: 0.35, handSpeed: 6.5,
+    reach: 0.78, solveReach: 0.74, lean: 0.35, snapR: 0.28, snapT: 0.12, offT: 0.35, handSpeed: 3.8,
     stamina: 100, oneHand: 1.8, rest: 10, groundDrain: 0.2,
     drain: { jug: 1.5, tufa: 3, pocket: 4, pinch: 4.5, sloper: 5, crimp: 6 },
-    arm: 0.39, leg: 0.46, camDist: 3.2, camDistPortrait: 3.7, camSwing: 0.9, enterT: 0.8, padH: 0.14,
+    arm: 0.39, leg: 0.46, camDist: 2.4, camDistPortrait: 2.9, camSwing: 0.9, enterT: 0.8, padH: 0.14,
   },
 };

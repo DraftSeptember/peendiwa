@@ -6,7 +6,7 @@ import { C } from '../config.js';
 
 const K = C.climb, A = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, B = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() };
 const D = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, E = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() };
-const pole = new THREE.Vector3(), v = new THREE.Vector3();
+const pole = new THREE.Vector3(), v = new THREE.Vector3(), UPV = new THREE.Vector3(0, 1, 0);
 export const JK = { L: 'r', R: 'l' }, SD = { L: -1, R: 1 };
 
 // torso, head, shoulders, hips and leg roots. Returns pose (joints) plus frame info in `info`.
@@ -25,13 +25,23 @@ export function bodyJoints(wall, hu, hy, p, info) {
 export function hipRoot(p, wall, key, out) { return out.copy(p.hips).addScaledVector(wall.right, key === 'R' ? 0.1 : -0.1); }
 
 // arms + legs from hand/foot positions (world). frame normal/tangent from info.
-export function limbs(wall, p, hands, feet, info) {
+const wf = new THREE.Vector3(), wp = new THREE.Vector3(), pv = new THREE.Vector3();
+// keep the elbow/knee on the side it was on last frame (continuous: no flips when the limb passes the pole direction); the desired pole pulls it 15% per frame
+function sticky(pole, prevJoint, root) {
+  pv.subVectors(prevJoint, root); if (pv.lengthSq() < 1e-6) return; pole.normalize(); pv.normalize(); pole.multiplyScalar(0.15).addScaledVector(pv, 0.85);
+}
+export function limbs(wall, p, hands, feet, info, e = 1) {
+  wf.copy(wall.front).negate();   // walk-pose forward (towards the wall), for the blend from the walk animation
   for (const k of ['L', 'R']) {
     const j = JK[k], sd = SD[k];
-    p[j + 'Hand'].copy(hands[k]); pole.copy(info.t).multiplyScalar(-0.8).addScaledVector(wall.right, sd * 0.7).addScaledVector(info.n, 0.45);
+    p[j + 'Hand'].copy(hands[k]); pole.copy(info.t).multiplyScalar(-0.35).addScaledVector(wall.right, sd * 0.9).addScaledVector(info.n, 0.35);
+    if (e < 1) { wp.copy(wf).multiplyScalar(-0.5).addScaledVector(wall.right, sd * 0.6); pole.lerpVectors(wp, pole, e); }
+    sticky(pole, p[j + 'El'], p[j + 'Sh']);
     ik2(p[j + 'Sh'], p[j + 'Hand'], K.arm, K.arm, pole, p[j + 'El']);
     p[j + 'Foot'].copy(feet[k]); hipRoot(p, wall, k, v);
     pole.copy(wall.right).multiplyScalar(sd * 1.0).addScaledVector(info.n, 0.25).addScaledVector(info.t, 0.1);
+    if (e < 1) { wp.copy(wf).addScaledVector(UPV, 0.15); pole.lerpVectors(wp, pole, e); }
+    sticky(pole, p[j + 'Knee'], v);
     ik2(v, p[j + 'Foot'], K.leg, K.leg, pole, p[j + 'Knee']);
   }
 }

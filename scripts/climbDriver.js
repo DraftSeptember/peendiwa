@@ -1,0 +1,62 @@
+// Reusable completion driver for G2 (browser, dev server with ?debug). Uses ONLY dispatched PointerEvents on the canvas + __game.step frames.
+// Load:  await import('/scripts/climbDriver.js')   then   await __climbDriver.run('easy')   ->  {done, moves, stamina, time, ...}
+// Options: { mouse: false, pxPerFrame: 14, settle: 8, restTo: 85, log: false, verbose }
+(() => {
+  const cv = () => document.getElementById('c'), G = () => window.__game, step = (n = 1) => G().step(n, 1 / 60);
+  let nextId = 100;
+  const send = (type, id, x, y, o) => cv().dispatchEvent(new PointerEvent(type, {
+    pointerId: o.mouse ? 1 : id, pointerType: o.mouse ? 'mouse' : 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true,
+    button: type === 'pointermove' ? -1 : (o.mouse ? o.btn : 0), buttons: type === 'pointerup' ? 0 : (o.mouse ? (o.btn === 2 ? 2 : 1) : 1),
+  }));
+  const aimScreen = k => { const g = G(), v = g.worldToScreen(g.climb.hands[k].aim, g.camera); return [v.x, v.y]; };
+
+  // drag hand k so that its aim reaches screen point (tx,ty); release. returns true if gripped afterwards
+  async function dragTo(k, tx, ty, o) {
+    const id = nextId++, sx = k === 'L' ? innerWidth * 0.25 : innerWidth * 0.75, sy = innerHeight * 0.5; let px = sx, py = sy;
+    o.btn = k === 'L' ? 0 : 2;
+    send('pointerdown', id, px, py, o); step(1);
+    for (let i = 0; i < 160; i++) {
+      const [ax, ay] = aimScreen(k), ex = tx - ax, ey = ty - ay, d = Math.hypot(ex, ey);
+      if (d < 2) break;
+      const m = Math.min(d, o.pxPerFrame), dx = ex / d * m, dy = ey / d * m; px += dx; py += dy; send('pointermove', id, px, py, o); step(1);
+    }
+    step(o.settle);   // let the hand catch the aim
+    send('pointerup', id, px, py, o); step(o.settle);
+    const h = G().climb.hands[k]; return h.state === 'grip' || h.state === 'snap';
+  }
+  async function run(id, opts = {}) {
+    const o = { mouse: false, pxPerFrame: 14, settle: 8, restTo: 85, log: false, ...opts }, g = G(), C = g.climb;
+    if (C.phase !== 'idle' && C.phase !== 'climb') throw new Error('climb phase ' + C.phase);
+    if (C.phase === 'idle') {
+      const b = g.boulders.find(q => q.id === id); g.teleport(b.marker.x, b.marker.z, Math.atan2(-b.front.x, -b.front.z)); g.step(30, 1 / 60);
+      g.modes.enterClimb(id); for (let i = 0; i < 240 && C.phase !== 'climb'; i++) step(1);
+    }
+    const t0 = performance.now(), holds = C.holds, N = holds.length, res = { id, N, moves: 0, retries: 0, log: [], minStamina: 100 }; let frames = 0;
+    const hy = k => C.hands[k].hold ? C.hands[k].hold.y : -1, slotOf = (i, k) => holds[i].slots.length > 1 ? (k === 'L' ? 0 : 1) : 0;
+    const go = async (k, i) => {
+      for (let tr = 0; tr < 4; tr++) {
+        if (C.phase !== 'climb') return false;
+        const v = C.holdScreen(i, slotOf(i, k)); const ok = await dragTo(k, v.x, v.y, o);
+        if (ok && C.hands[k].hold.i === i) { res.moves++; res.minStamina = Math.min(res.minStamina, C.stamina); if (o.log) res.log.push([k, i, +C.stamina.toFixed(1)]); return true; }
+        res.retries++; { const h = C.hands[k], gp = new (G().THREE.Vector3)(); (res.retryLog ||= []).push([k, i, h.state, h.hold?.i, +h.pos.distanceTo(h.grip.lengthSq() ? C.walls[id].gripPos(holds[i], slotOf(i, k), gp) : gp).toFixed(2), +C.stamina.toFixed(0)]); }
+      }
+      return false;
+    };
+    for (let i = 2; i < N && C.phase === 'climb'; i++) {
+      if (o.stop === i) { res.stopped = i; return res; }
+      // lower hand moves (tie: hand on the side the next hold is on)
+      let k = hy('L') < hy('R') - 0.01 ? 'L' : hy('R') < hy('L') - 0.01 ? 'R' : (holds[i].u < (holds[C.hands.L.hold.i].u + holds[C.hands.R.hold.i].u) / 2 ? 'L' : 'R');
+      if (!await go(k, i)) { res.fail = 'move ' + i; break; }
+      if (holds[i].rest) {   // rest: second hand joins, wait for stamina
+        const k2 = k === 'L' ? 'R' : 'L'; if (!await go(k2, i)) { res.fail = 'rest ' + i; break; }
+        for (let f = 0; f < 600 && C.stamina < o.restTo && C.phase === 'climb'; f++) step(2);
+      }
+      if (i === N - 1 && C.phase === 'climb') { const k2 = k === 'L' ? 'R' : 'L'; await go(k2, i); }
+    }
+    for (let f = 0; f < 200 && C.phase === 'climb'; f++) step(2);   // top hold: second hand / 1 s hold
+    for (let f = 0; f < 120 && C.phase !== 'idle'; f++) step(2);
+    res.done = (C.last.complete?.id === id); res.stamina = C.last.complete?.stamina ?? C.stamina; res.phase = C.phase; res.ms = Math.round(performance.now() - t0);
+    return res;
+  }
+  window.__climbDriver = { run, dragTo, send, step, aimScreen };
+})();

@@ -60,7 +60,7 @@ for (const b of boulders) {
   scene.add(ring, arrow); b.ring = ring; b.arrow = arrow;
   b.pill = makeBubble(`<b style="font-size:18px">Climb</b><br><span style="font-size:12px">${b.name} · ${b.grade}</span>`, { fill: C.pal.marigold, onClick: () => modes.enterClimb(b.id), seed: 11 + boulders.indexOf(b) });
 }
-const climb = createClimb({ boulders, groundHeight }); scene.add(climb.group);
+const climb = createClimb({ boulders, groundHeight, hero, cam }); scene.add(climb.group);
 const toast = makeBubble('', { seed: 5 }); let toastT = 0;
 const say = h => { toast.set(h); toast.show(true); toastT = 2.4; };
 modes.onStub = id => say(`Climbing "${boulders.find(b => b.id === id).name}" arrives in the next card!`);
@@ -81,15 +81,14 @@ addEventListener('resize', size); size();
 const stats = { calls: 0, tris: 0, fps: 0 }; const dbg = document.getElementById('dbg');
 if (C.debug) {
   dbg.style.display = 'block';
-  window.__game = { climb, trails, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, boulders, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
+  window.__game = { climb: climb.debug, trails, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, boulders, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
     teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null };
 }
 
 let fa = 0, fn = 0;
 let T0 = 0;
 function logic(dt, t) {
-  if (modes.mode === 'walk') hero.update(dt, input.move(), cam.st.yaw);
-  cam.update(dt, hero, t);
+  if (modes.mode === 'walk') { hero.update(dt, input.move(), cam.st.yaw); cam.update(dt, hero, t); } else climb.update(dt, t);
   rig.begin(); rig.draw(hero.pose); rig.end();
   sky.position.set(camera.position.x, 0, camera.position.z); sea.update(camera.position, t);
   // sun/shadow follows the hero
@@ -99,6 +98,7 @@ function logic(dt, t) {
   for (const b of boulders) {
     const p = Math.sin(t * 3 + b.pos[0]) * 0.12, isN = b === near;
     b.arrow.position.set(b.marker.x, b.marker.y + 2.35 + p, b.marker.z); b.arrow.rotation.y = t * 1.5; b.ring.scale.setScalar(isN ? 1.15 + Math.sin(t * 6) * 0.05 : 1);
+    b.arrow.visible = b.ring.visible = modes.mode === "walk";
     const show = isN; b.pill.show(show); if (show) b.pill.place(new THREE.Vector3(b.marker.x, b.marker.y + 2.75, b.marker.z), camera);
   }
   if (toastT > 0) { toastT -= dt; toast.place(new THREE.Vector3(hero.s.x, hero.s.y + 2.1, hero.s.z), camera); if (toastT <= 0) toast.show(false); }

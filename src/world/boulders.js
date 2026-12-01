@@ -32,7 +32,7 @@ function faceFeatures(b, seed) {
 }
 function field(b, F, seed, x, y) { // outward relief (m) at face coords
   let f = 0; const t = vnoise(x * 0.6 + seed, y * 0.55 + seed * 0.3) * 3.0, fl = Math.floor(t);
-  f += (fl + smoothstep(0.62, 1.0, t - fl)) * (b.id === 'easy' ? 0.045 : 0.03);   // facet terraces
+  f += (fl + smoothstep(0.62, 1.0, t - fl)) * (b.id === 'easy' ? 0.04 : 0.012);   // facet terraces
   for (const q of F) {
     let dx = x - q.x; if (q.wob) dx -= 0.07 * Math.sin((y - q.y) * 2.6 + q.x * 7);
     const dy = y - q.y; let g = gauss(dx, dy, q.sx, q.sy);
@@ -65,8 +65,8 @@ export function boulderGeo(b, seed) {
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), ny = nrm.getY(i);
     const streak = vnoise(x * 1.6 + seed, p.getZ(i) * 0.3) * 0.8 + vnoise(x * 4 + seed, 1.7) * 0.3;
-    tmp.copy(cl).lerp(cs, smoothstep(0.1, -0.6, ny) * 0.5);
-    tmp.lerp(cst, smoothstep(0.55, 0.95, streak) * 0.3 * (0.5 + 0.5 * smoothstep(b.h, 0, y)));
+    tmp.copy(cl).lerp(cs, smoothstep(-0.1, -0.75, ny) * 0.5);
+    tmp.lerp(cst, smoothstep(0.5, 0.9, streak) * 0.45 * (0.5 + 0.5 * smoothstep(b.h, 0, y)));
     tmp.lerp(cst, smoothstep(0.7, 0, y) * 0.28);
     tmp.lerp(cst, smoothstep(-0.05, -0.1, fld[i]) * 0.85);                     // pocket interiors read dark
     if (ny > 0.75 && y > b.h * 0.7) tmp.lerp(cg, 0.7);   // moss/foliage cap on top

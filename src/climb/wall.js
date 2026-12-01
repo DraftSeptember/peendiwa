@@ -64,7 +64,7 @@ export function makeWall(b, groundHeight) {
     const hold = { i: h.i, type: h.type, rest: h.rest, wide: h.wide, u: h.u, y: h.y, pos: o.p.clone(), n: o.n.clone(), t: o.t.clone(), side: new THREE.Vector3().crossVectors(o.t, o.n).negate(), slots: !h.wide ? [[0, 0]] : (h.type === 'tufa' || h.type === 'pinch') ? [[0, -0.13], [0, 0.13]] : [[-0.13, 0], [0.13, 0]], depth: DEPTH[h.type] };
     wall.holds.push(hold);
     _bx.copy(hold.side); _by.copy(hold.t); _m.makeBasis(_bx, _by, hold.n).setPosition(hold.pos);
-    for (const g of SHAPES[h.type](h)) { g.applyMatrix4(_m); geos.push(g); }
+    for (const g of SHAPES[h.type](h)) { g.scale(1.25, 1.25, 1.1); g.applyMatrix4(_m); geos.push(g); }
   }
   const hm = new THREE.Mesh(mergeGeometries(geos), toon('vc')); hm.castShadow = false; hm.receiveShadow = false; hm.name = 'holds-' + b.id;
   wall.group.add(hm); wall.holdMesh = hm;
@@ -73,7 +73,7 @@ export function makeWall(b, groundHeight) {
   // ---- crash pad
   wall.surf(0, 1.0, o); const cx = o.p.x + front.x * 0.9, cz = o.p.z + front.z * 0.9, PW = 2.4, PD = 1.7, gh = groundHeight(cx, cz);
   const pad = new THREE.Mesh(new THREE.BoxGeometry(PW, C.climb.padH, PD), [toon('#2fa3a0'), toon('#2fa3a0'), toon('#f2b441'), toon('#2fa3a0'), toon('#2fa3a0'), toon('#2fa3a0')]);
-  pad.position.set(cx, gh + C.climb.padH / 2 - 0.01, cz); pad.rotation.y = b.yaw; pad.castShadow = true; pad.receiveShadow = true; wall.group.add(pad);
+  pad.position.set(cx, gh + C.climb.padH / 2 - 0.01, cz); pad.rotation.y = b.yaw; pad.castShadow = true; pad.receiveShadow = false; wall.group.add(pad);
   wall.pad = { x: cx, z: cz, hw: PW / 2, hd: PD / 2, top: gh + C.climb.padH - 0.01, mesh: pad };
   // floor under (x,z): pad top inside the pad, else terrain
   wall.floor = (x, z) => { const dx = x - cx, dz = z - cz, lu = dx * right.x + dz * right.z, lf = dx * front.x + dz * front.z; return (Math.abs(lu) < PW / 2 && Math.abs(lf) < PD / 2) ? Math.max(groundHeight(x, z), wall.pad.top) : groundHeight(x, z); };

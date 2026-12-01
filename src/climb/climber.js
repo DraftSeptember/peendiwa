@@ -1,8 +1,262 @@
+// Climb logic: enter/exit, relative hand drag (pointer ids), grip/snap, body solve, stamina, fall, top-out.
 import * as THREE from 'three';
+import { C } from '../config.js';
 import { makeWall } from './wall.js';
+import { bodyJoints, limbs, footTarget, hipRoot, JK, SD } from './ik.js';
+import { createClimbCam } from './climbCam.js';
+import { createRagdoll } from './ragdoll.js';
+import { createClimbUI } from '../ui/stamina.js';
+import { input } from '../core/input.js';
+import { modes } from '../core/modes.js';
+import { recordAttempt, recordTick } from '../core/save.js';
+import { screenToRay, worldToScreen } from '../render/lens.js';
+import { JOINTS, newPose } from '../char/rig.js';
+import { toon } from '../render/toon.js';
 
-export function createClimb({ boulders, groundHeight }) {
-  const group = new THREE.Group(), walls = {};
+const K = C.climb, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
+const sstep = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+const SIDES = ['L', 'R'], isG = h => h.state === 'grip' || h.state === 'snap';
+const A = { p: V(), n: V(), t: V() }, tmp = V(), tmp2 = V(), plane = new THREE.Plane(), hit = V();
+
+export function createClimb({ boulders, groundHeight, hero, cam, say }) {
+  const group = new THREE.Group(), walls = {}, camera = cam.camera, ccam = createClimbCam(camera);
   for (const b of boulders) { const w = makeWall(b, groundHeight); walls[b.id] = w; group.add(w.group); }
-  return { group, walls, update() {} };
+  const ui = createClimbUI({ onBack: () => back() });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.13, 0.18, 24), new THREE.MeshBasicMaterial({ color: C.pal.marigold, depthTest: false, transparent: true })); ring.renderOrder = 9; ring.visible = false; group.add(ring);
+  const pose = hero.pose, prevPose = newPose(), walkSnap = newPose(), scratch = newPose(), info = {};
+  const S = { phase: 'idle', wall: null, id: null, t: 0, stamina: K.stamina, offT: 0, topT: 0, hu: 0, hy: 0, fu: 0, fy: 0, lean: { u: 0, y: 0 }, hands: {}, feet: {}, moves: 0, falls: 0, lastDt: 1 / 60, rd: null, fallT: 0, rest: false, completed: 0, last: {} };
+  const mkHand = k => ({ k, pos: V(), aim: V(), state: 'dangle', hold: null, slot: 0, from: V(), snapT: 0, src: null, grip: V(), lastHold: -1, cand: null });
+  const mkFoot = k => ({ k, pos: V(), from: V(), to: V(), t: 1, hold: null, cool: 0, cur: null });
+  S.hands.L = mkHand('L'); S.hands.R = mkHand('R'); S.feet.L = mkFoot('L'); S.feet.R = mkFoot('R');
+  const shoulder = k => pose[JK[k] + 'Sh'];
+
+  // ---------- enter / exit
+  function enter(id) {
+    if (modes.mode !== 'walk' || S.phase !== 'idle') return;
+    const w = walls[id]; if (!w) return;
+    S.wall = w; S.id = id; S.phase = 'approach'; S.t = 0; S.headInit = false; S.stamina = K.stamina; S.offT = 0; S.topT = 0; S.moves = 0; S.rest = false; S.lean.u = S.lean.y = 0;
+    recordAttempt(id); modes.setMode('climb'); modes.lastProblem = id;
+    // start stance: hands on the two start holds
+    const st = w.holds.filter((h, i) => i < 2);
+    SIDES.forEach((k, i) => { const h = S.hands[k]; h.state = 'grip'; h.hold = st[i]; h.slot = 0; h.src = null; h.lastHold = st[i].i; w.gripPos(st[i], 0, h.grip); h.pos.copy(h.grip); h.aim.copy(h.grip); });
+    S.fu = (st[0].u + st[1].u) / 2; S.fy = (st[0].y + st[1].y) / 2 - 0.85; S.hu = S.fu; S.hy = S.fy;
+    bodyJoints(w, S.hu, S.hy, scratch, info);
+    for (const k of SIDES) { const F = S.feet[k]; footTarget(w, k, S.hu, S.hy, scratch.hips, () => false, F); F.from.copy(F.pos); F.t = 1; F.cur = F.hold; F.cool = 0; }
+    solveStance(0, true); bodyJoints(w, S.hu, S.hy, scratch, info);
+    cam.st.yaw = Math.atan2(-w.front.x, -w.front.z);
+    ccam.begin(w, scratch.hips); ui.show(true); ui.hint('Left / right half of the screen = left / right hand. Drag a hand onto a hold and let go.', 6); ui.fade(false);
+  }
+  function endClimb() {
+    const w = S.wall, b = w, yaw = Math.atan2(-w.front.x, -w.front.z);
+    S.phase = 'idle'; for (const k of SIDES) { S.hands[k].src = null; S.hands[k].state = 'dangle'; S.hands[k].hold = null; }
+    hero.teleport(b.b.marker.x, b.b.marker.z, yaw); hero.s.speed = 0; cam.st.yaw = yaw; cam.st.pitch = 0;
+    modes.setMode('walk'); ui.show(false); ui.fade(false); ring.visible = false; S.rd = null;
+  }
+  function back() {
+    if (S.phase !== 'climb') return;
+    if (onGround()) { S.phase = 'exit'; S.t = 0; ui.fade(true, 200); } else for (const k of SIDES) release(S.hands[k], true);
+  }
+  input.on('key', c => { if (c === 'Escape') back(); });
+  const onGround = () => SIDES.every(k => S.feet[k].pos.y < S.wall.floor(S.feet[k].pos.x, S.feet[k].pos.z) + 0.14);
+
+  // ---------- hands
+  const stanceHipsPos = () => { bodyJoints(S.wall, S.fu, S.fy, scratch, info); return scratch; };
+  function begin(h, src) { // pick the hand up
+    if (h.src !== null || (S.phase !== 'climb')) return false;
+    h.src = src; h.state = 'drag'; h.hold = null; h.aim.copy(h.pos); h.moved = 0; return true;
+  }
+  function candidate(h) {
+    const w = S.wall, sh = shoulder(h.k), other = S.hands[h.k === 'L' ? 'R' : 'L']; let best = null, bd = K.snapR;
+    for (const hold of w.holds) for (let s = 0; s < hold.slots.length; s++) {
+      if (isG(other) && other.hold === hold && other.slot === s) continue;
+      w.gripPos(hold, s, tmp); const d = tmp.distanceTo(h.pos); if (d < bd && tmp.distanceTo(sh) <= K.reach) { bd = d; best = { hold, slot: s, d }; }
+    }
+    return best;
+  }
+  function release(h, force) {
+    if (h.state !== 'drag' && !force) return;
+    const c = h.state === 'drag' ? candidate(h) : null; h.src = null;
+    if (c) { h.state = 'snap'; h.hold = c.hold; h.slot = c.slot; h.from.copy(h.pos); h.snapT = 0; S.wall.gripPos(c.hold, c.slot, h.grip); if (c.hold.i !== h.lastHold) { S.moves++; h.lastHold = c.hold.i; } }
+    else { h.state = 'dangle'; h.hold = null; }
+    h.cand = null;
+  }
+  // pointer delta -> world delta on the wall plane at the hand, 1:1 on screen through the lens
+  const s0 = new THREE.Vector2(), s1 = new THREE.Vector2();
+  function dragBy(h, dx, dy) {
+    const w = S.wall, q = w.uy(h.aim); w.surf(q.u, q.y, A);
+    worldToScreen(h.aim, camera, s0); s1.set(s0.x + dx, s0.y + dy);
+    plane.setFromNormalAndCoplanarPoint(A.n, h.aim);
+    const r = screenToRay(s1.x, s1.y, camera); if (!r.intersectPlane(plane, hit)) return;
+    const sh = shoulder(h.k); tmp.subVectors(hit, sh); const l = tmp.length(), mx = K.reach + K.lean + 0.05; if (l > mx) hit.copy(sh).addScaledVector(tmp, mx / l);
+    for (let it = 0; it < 2; it++) {   // slide along the view ray onto the wall skin (keeps the on-screen position exact)
+      const q2 = w.uy(hit); w.surf(q2.u, q2.y, A); const off = tmp.subVectors(hit, A.p).dot(A.n), dn = r.direction.dot(A.n);
+      if (Math.abs(dn) > 0.25) hit.addScaledVector(r.direction, (0.05 - off) / dn); else hit.addScaledVector(A.n, 0.05 - off);
+    }
+    h.aim.copy(hit); h.moved += Math.hypot(dx, dy);
+  }
+  const bySrc = src => SIDES.map(k => S.hands[k]).filter(h => h.src === src);
+  function mouseSync(e) { // desktop: LMB = left hand, RMB = right hand
+    const want = { L: !!(e.buttons & 1), R: !!(e.buttons & 2) };
+    for (const k of SIDES) { const h = S.hands[k]; if (want[k] && h.src === null) begin(h, 'mouse'); else if (!want[k] && h.src === 'mouse') release(h); }
+  }
+  input.on('down', (p, e) => {
+    if (modes.mode !== 'climb' || S.phase !== 'climb') return;
+    if (p.type === 'mouse') { mouseSync(e); return; }
+    const w = innerWidth, k = p.x < w / 2 ? 'L' : 'R'; begin(S.hands[k], p.id);
+  });
+  input.on('move', (p, e) => {
+    if (modes.mode !== 'climb' || S.phase !== 'climb') return;
+    if (p.type === 'mouse') { mouseSync(e); for (const h of bySrc('mouse')) dragBy(h, p.dx, p.dy); return; }
+    for (const h of bySrc(p.id)) dragBy(h, p.dx, p.dy);
+  });
+  input.on('up', (p, e) => { if (p.type === 'mouse') { for (const h of bySrc('mouse')) release(h); return; } for (const h of bySrc(p.id)) release(h); });
+
+  // ---------- body solve
+  const handFace = h => S.wall.uy(h.state === 'grip' || h.state === 'snap' ? h.grip : h.pos);
+  function solveStance(dt, snap) {
+    const w = S.wall, gr = SIDES.filter(k => isG(S.hands[k])), kk = snap ? 1 : Math.min(1, dt * 8);
+    if (gr.length) {
+      let au = 0, ay = 0; for (const k of gr) { const q = handFace(S.hands[k]); au += q.u - (gr.length === 1 ? SD[k] * 0.2 : 0); ay += q.y; } au /= gr.length; ay /= gr.length;
+      const fl = (S.feet.L.pos.y + S.feet.R.pos.y) / 2 - w.base.y, fu = (w.uy(S.feet.L.pos).u + w.uy(S.feet.R.pos).u) / 2;
+      const hy = Math.min(fl + 0.86, Math.max(fl + 0.5, ay - 0.68)), hu = Math.min(fu + 0.35, Math.max(fu - 0.35, au));
+      S.fu += (hu - S.fu) * kk; S.fy += (hy - S.fy) * kk;
+      // lean towards a dragged hand while the other hand is anchored
+      let lu = 0, ly = 0;
+      bodyJoints(w, S.fu, S.fy, scratch, info);
+      for (const k of SIDES) { const h = S.hands[k]; if (h.state !== 'drag') continue; tmp.subVectors(h.pos, scratch[JK[k] + 'Sh']).multiplyScalar(0.5); if (tmp.length() > K.lean) tmp.setLength(K.lean); lu += tmp.dot(w.right); ly += tmp.y; }
+      const lm = Math.hypot(lu, ly); if (lm > K.lean) { lu *= K.lean / lm; ly *= K.lean / lm; }
+      S.lean.u += (lu - S.lean.u) * Math.min(1, dt * 10 || 1); S.lean.y += (ly - S.lean.y) * Math.min(1, dt * 10 || 1);
+    }
+    S.hu = S.fu + S.lean.u; S.hy = S.fy + S.lean.y;
+    for (let it = 0; it < 5; it++) {          // arms never over-stretch: pull the hips towards any gripped hold that is too far
+      bodyJoints(w, S.hu, S.hy, scratch, info); let moved = false;
+      for (const k of gr) { const sh = scratch[JK[k] + 'Sh'], g = S.hands[k].grip, d = sh.distanceTo(g); if (d > K.solveReach) { tmp.subVectors(g, sh).multiplyScalar(1 - K.solveReach / d); S.hu += tmp.dot(w.right); S.hy += tmp.y; moved = true; } }
+      if (!moved) break;
+    }
+  }
+  function updateHands(dt) {
+    const w = S.wall;
+    for (const k of SIDES) {
+      const h = S.hands[k], sh = shoulder(k);
+      if (h.state === 'grip') h.pos.copy(h.grip);
+      else if (h.state === 'snap') { h.snapT += dt; h.pos.lerpVectors(h.from, h.grip, sstep(h.snapT / K.snapT)); if (h.snapT >= K.snapT) { h.state = 'grip'; h.pos.copy(h.grip); } }
+      else {
+        let tgt;
+        if (h.state === 'drag') tgt = h.aim;
+        else { tgt = tmp2.copy(sh).addScaledVector(info.t, -0.5).addScaledVector(info.n, 0.1).addScaledVector(w.right, SD[k] * 0.1); }
+        tmp.subVectors(tgt, h.pos); const l = tmp.length(), mx = (h.state === 'drag' ? K.handSpeed : 2.5) * dt; h.pos.addScaledVector(tmp, l > mx ? mx / l : 1);
+        const q = w.uy(h.pos); w.surf(q.u, q.y, A); const off = tmp.subVectors(h.pos, A.p).dot(A.n); if (off < 0.05) h.pos.addScaledVector(A.n, 0.05 - off);   // skim the wall, never inside
+        h.cand = h.state === 'drag' ? candidate(h) : null;
+      }
+    }
+  }
+  const clampHands = () => { for (const k of SIDES) { const sh = shoulder(k), h = S.hands[k], d = h.pos.distanceTo(sh); if (d > 0.775) { tmp.subVectors(h.pos, sh).multiplyScalar(0.775 / d); h.pos.copy(sh).add(tmp); } } };
+
+  // ---------- feet
+  function updateFeet(dt, hipsP) {
+    const w = S.wall, busy = SIDES.some(k => S.feet[k].t < 1);
+    for (const k of SIDES) {
+      const F = S.feet[k]; F.cool -= dt;
+      if (F.t < 1) { F.t = Math.min(1, F.t + dt / 0.28); const e = sstep(F.t); F.pos.lerpVectors(F.from, F.to, e); F.pos.addScaledVector(info.n, 0.12 * Math.sin(Math.PI * F.t)); F.cur = F.hold; }
+    }
+    if (!busy) {
+      let bk = null, bn = 0;
+      for (const k of SIDES) { const F = S.feet[k]; if (F.cool > 0) continue; hipRoot({ hips: hipsP }, w, k, tmp); const d = F.pos.distanceTo(tmp), need = Math.max(d - 0.84, F.pos.y - (hipsP.y - 0.35)); if (need > bn) { bn = need; bk = k; } }
+      if (bk) {
+        const F = S.feet[bk], o = S.feet[bk === 'L' ? 'R' : 'L'], T = { pos: V(), hold: null };
+        footTarget(w, bk, S.hu, S.hy, hipsP, h => SIDES.some(q => S.hands[q].hold === h && isG(S.hands[q])) || o.hold === h, T);
+        if (T.pos.distanceTo(F.pos) > 0.12) { F.from.copy(F.pos); F.to.copy(T.pos); F.hold = T.hold; F.t = 0; } else F.cool = 0.4;
+      }
+    }
+    for (const k of SIDES) { const F = S.feet[k]; hipRoot({ hips: hipsP }, w, k, tmp); const d = F.pos.distanceTo(tmp); if (d > 0.9) { tmp2.subVectors(F.pos, tmp).multiplyScalar(0.9 / d); F.pos.copy(tmp).add(tmp2); } }
+  }
+
+  // ---------- pose
+  function buildPose(dt) {
+    solveStance(dt, false);
+    const hx = pose.head.clone(), nx = pose.neck.clone(), first = S.headInit; bodyJoints(S.wall, S.hu, S.hy, pose, info);
+    if (first) { pose.head.lerp(hx, 0.6); pose.neck.lerp(nx, 0.5); } S.headInit = true;   // head/neck ride the bumpy surface samples: low-pass them (no bone constraint)
+    updateHands(dt); updateFeet(dt, pose.hips); clampHands();
+    limbs(S.wall, pose, { L: S.hands.L.pos, R: S.hands.R.pos }, { L: S.feet.L.pos, R: S.feet.R.pos }, info);
+  }
+  const grips = () => SIDES.filter(k => isG(S.hands[k]));
+  function stamina(dt) {
+    const w = S.wall, gr = grips(), a = w.b.angle, af = a < 0 ? 0.6 : 1 + a / 30;
+    S.rest = gr.length === 2 && gr.every(k => S.hands[k].state === 'grip' && S.hands[k].hold.type === 'jug') && SIDES.every(k => S.hands[k].state !== 'drag');
+    if (S.rest) S.stamina = Math.min(K.stamina, S.stamina + K.rest * dt);
+    else if (gr.length) { let d = gr.reduce((s, k) => s + K.drain[S.hands[k].hold.type], 0) / gr.length * af * (gr.length === 1 ? K.oneHand : 1); if (onGround()) d *= K.groundDrain; S.stamina = Math.max(0, S.stamina - d * dt); }
+    S.offT = gr.length ? 0 : S.offT + dt;
+  }
+  function fall() {
+    if (S.phase !== 'climb') return;
+    for (const k of SIDES) { S.hands[k].src = null; if (S.hands[k].state === 'drag') S.hands[k].state = 'dangle'; S.hands[k].hold = S.hands[k].state === 'dangle' ? null : S.hands[k].hold; }
+    S.rd = createRagdoll(pose, prevPose, S.lastDt, { wall: S.wall }); S.phase = 'fall'; S.fallT = 0; S.falls++; modes.setMode('fall'); ring.visible = false;
+    S.last.fall = { stamina: S.stamina, off: S.offT };
+  }
+  function complete() {
+    S.phase = 'top'; S.t = 0; S.completed++; recordTick(S.id);
+    window.dispatchEvent(new CustomEvent('climb:complete', { detail: { id: S.id, stamina: S.stamina, moves: S.moves } }));
+    S.last.complete = { id: S.id, stamina: S.stamina, moves: S.moves }; ui.fade(true, 800); ring.visible = false;
+  }
+
+  // ---------- per frame (called only while mode != walk)
+  function update(dt, t) {
+    dt = Math.min(dt, 0.05); S.lastDt = dt; S.t += dt; const w = S.wall; if (!w) return;
+    if (S.phase === 'approach') {
+      const st = w.holds[0], tg = w.surf((w.holds[0].u + w.holds[1].u) / 2, 0.3, A).p, fx = tg.x + w.front.x * 0.62 - hero.s.x, fz = tg.z + w.front.z * 0.62 - hero.s.z, l = Math.hypot(fx, fz);
+      hero.update(dt, { x: -fx / (l || 1), y: fz / (l || 1), mag: l > 0.1 ? 1 : 0, run: false }, 0);
+      ccam.update(dt, stanceHipsPos().hips);
+      if (l < 0.12 || S.t > 1.1) { S.phase = 'blend'; S.t = 0; for (const j of JOINTS) walkSnap[j].copy(pose[j]); }
+      return;
+    }
+    if (S.phase === 'blend') {
+      solveStance(dt, true); bodyJoints(w, S.hu, S.hy, scratch, info);
+      const e = sstep(S.t / 0.7);
+      for (const k of SIDES) { S.hands[k].pos.copy(S.hands[k].grip); }
+      limbs(w, scratch, { L: S.hands.L.pos, R: S.hands.R.pos }, { L: S.feet.L.pos, R: S.feet.R.pos }, info);
+      for (const j of ['hips', 'tail', 'chest', 'neck', 'head', 'lSh', 'rSh', 'lHand', 'rHand', 'lFoot', 'rFoot']) pose[j].lerpVectors(walkSnap[j], scratch[j], e);
+      limbs(w, pose, { L: pose.rHand, R: pose.lHand }, { L: pose.rFoot, R: pose.lFoot }, info, e);
+      ccam.update(dt, scratch.hips);
+      if (S.t >= 0.7) { S.phase = "climb"; S.t = 0; }
+      return;
+    }
+    if (S.phase === 'climb') {
+      for (const j of JOINTS) prevPose[j].copy(pose[j]);
+      buildPose(dt); stamina(dt);
+      ccam.update(dt, SIDES.some(k => S.hands[k].state === 'drag') ? ccam.st.focus : stanceHipsPos().hips);   // camera holds still while a hand is dragged: 1:1 on screen
+      // highlight the hold that would grip
+      const dh = SIDES.map(k => S.hands[k]).find(h => h.cand); ring.visible = !!dh;
+      if (dh) { w.gripPos(dh.cand.hold, dh.cand.slot, ring.position); ring.position.addScaledVector(dh.cand.hold.n, 0.04); ring.quaternion.setFromUnitVectors(V(0, 0, 1), dh.cand.hold.n); ring.scale.setScalar(1 + 0.12 * Math.sin(t * 10)); }
+      // finish
+      const top = w.holds.length - 1, onTop = grips().filter(k => S.hands[k].state === 'grip' && S.hands[k].hold.i === top);
+      S.topT = onTop.length ? S.topT + dt : 0; if (onTop.length === 2 || S.topT >= 1) { complete(); return; }
+      if (S.stamina <= 0 || S.offT > K.offT) fall();
+      ui.set(S.stamina, isG(S.hands.L), isG(S.hands.R), onGround() ? 'Back' : 'Drop'); ui.tick(dt);
+      return;
+    }
+    if (S.phase === 'fall') {
+      S.fallT += dt; S.rd.update(dt, pose);
+      tmp.set(0, 0, 0); for (const j of ['hips', 'chest', 'head']) tmp.add(pose[j]); tmp.multiplyScalar(1 / 3); ccam.update(dt, tmp);
+      ui.set(S.stamina, false, false); if (S.fallT > 2.5 || (S.rd.settled && S.fallT > 0.7)) { if (S.fallT < 2.5) S.fallT = 2.5; }
+      if (S.fallT >= 2.5 && S.phase === 'fall') { S.phase = 'fallend'; S.t = 0; ui.fade(true, 220); S.last.fallDuration = S.rd.age; }
+      return;
+    }
+    if (S.phase === 'fallend') { S.rd.update(dt, pose); if (S.t >= 0.25) { endClimb(); S.last.fallBack = S.fallT + S.t; } return; }
+    if (S.phase === 'top') {
+      buildPose(dt); ccam.update(dt, stanceHipsPos().hips);
+      if (S.t >= 0.9) endClimb(); return;
+    }
+    if (S.phase === 'exit') { buildPose(dt); if (S.t >= 0.2) endClimb(); }
+  }
+
+  const debug = {
+    get phase() { return S.phase; }, get id() { return S.id; }, get stamina() { return S.stamina; }, get moves() { return S.moves; }, get falls() { return S.falls; }, get rest() { return S.rest; }, get last() { return S.last; },
+    get holds() { return S.wall?.holds ?? []; }, get hands() { return S.hands; }, get feet() { return S.feet; }, reach: K.reach, walls, S, pose,
+    get restPoseRd() { return S.rd; },
+    handScreen: (k, out = new THREE.Vector2()) => worldToScreen(S.hands[k].pos, camera, out),
+    holdScreen: (i, slot = 0, out = new THREE.Vector2()) => { S.wall.gripPos(S.wall.holds[i], slot, tmp); return worldToScreen(tmp, camera, out); },
+    shoulder: k => shoulder(k),
+  };
+  modes.handlers.climb = enter;
+  return { group, walls, update, enter, debug, ui };
 }
