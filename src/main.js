@@ -95,7 +95,7 @@ let T0 = 0;
 function logic(dt, t) {
   if (modes.mode === 'walk') { hero.update(dt, modes.uiOpen ? NOMOVE : input.move(), cam.st.yaw); cam.update(dt, hero, t); } else climb.update(dt, t);
   npcs.update(dt, t);
-  rig.begin(); rig.draw(hero.pose); npcs.draw(rig); rig.end();
+  rig.begin(); rig.draw(hero.pose, climb.outfit); npcs.draw(rig); rig.end();
   sky.position.set(camera.position.x, 0, camera.position.z); sea.update(camera.position, t);
   // sun/shadow follows the hero
   const c = new THREE.Vector3(Math.round(hero.s.x), hero.s.y, Math.round(hero.s.z)); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 55); sun.target.updateMatrixWorld();

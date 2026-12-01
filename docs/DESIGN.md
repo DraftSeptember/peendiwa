@@ -37,7 +37,7 @@ Heights 3.2 to 4.5 m. Neighbouring holds reachable: next hold <= 0.85 x reach fr
 - Drag is **relative**: the pointer delta moves the hand in the wall plane at on-screen 1:1, so the thumb never hides the hand. Left half = left hand, right half = right; simultaneous pointers by pointerId. Desktop: LMB/RMB, contextmenu suppressed.
 - On release: nearest hold within 0.28 m of the hand and within reach = grip (snap 0.12 s). Otherwise the hand dangles and can be dragged again. Both hands off > 0.35 s = fall. While dragging, highlight the hold that would grip.
 - Start: two hands on start holds. Finish: either hand grips the top hold, the other hand too or 1 s held = complete, mantle fade, tick.
-- Stamina 100. Drain/s by hold: jug 1, tufa 2, pocket 2.6, pinch 2.9, sloper 3.2, crimp 3.9. Two hands = average; one hand = x1.3. Angle: x0.6 slab, x(1 + overhang/60). Two hands on jugs/rest and no drag = +10/s. (G2b: tuned for human pace)
+- Stamina 100. Drain/s by hold: jug 1, tufa 2, pocket 2.6, pinch 2.9, sloper 3.2, crimp 3.9. Two hands = average; one hand = x1.3. Angle: x0.6 slab, x(1 + overhang/35). Two hands on jugs/rest and no drag = +10/s. (G2b: tuned for human pace; lead start value was overhang/60, tuned to /35 so hard ends at 5-40 at average pace)
 - Feet: nearest foothold/hold 0.55 to 0.95 m below the hips on their side, else smear by raycast; never animate more than one foot at a time.
 - Fall: 0 stamina or both hands off = Verlet ragdoll seeded from joints and velocity (15 points, distance constraints, 4 iterations at 60 Hz fixed step, ground + pad + boulder collision, pad bounce). Settles or 2.5 s = get up, back to walk at the marker.
 

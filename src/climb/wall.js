@@ -77,9 +77,14 @@ export function makeWall(b, groundHeight) {
     for (const g of SHAPES[h.type](h)) { g.applyMatrix4(_m); geos.push(g); }
   }
   const hm = new THREE.Mesh(mergeGeometries(geos), toon('vc')); hm.castShadow = false; hm.receiveShadow = false; hm.name = 'holds-' + b.id;
-  wall.group.add(hm); wall.holdMesh = hm;
-  // grip point of a hold for a slot
-  wall.gripPos = (hold, slot, out) => { const q = hold.slots[slot] || hold.slots[0]; return out.copy(hold.pos).addScaledVector(hold.side, q[0]).addScaledVector(hold.t, q[1]).addScaledVector(hold.n, hold.depth + 0.03); };
+  wall.group.add(hm); wall.holdMesh = hm; hm.updateMatrixWorld(true);
+  // grip point of a hold for a slot: 3 cm above the DRAWN surface under that slot (measured by ray, so the hand never floats or sinks whatever the shape: pocket hole, fin taper, dome edge)
+  const rcH = new THREE.Raycaster(), ro = new THREE.Vector3(), rd = new THREE.Vector3();
+  for (const hold of wall.holds) hold.sd = hold.slots.map(q => {
+    ro.copy(hold.pos).addScaledVector(hold.side, q[0]).addScaledVector(hold.t, q[1]).addScaledVector(hold.n, 0.5); rd.copy(hold.n).negate(); rcH.set(ro, rd);
+    const hit = rcH.intersectObject(hm, false)[0]; return hit ? (0.5 - hit.distance) : hold.depth;
+  });
+  wall.gripPos = (hold, slot, out) => { const si = hold.slots[slot] ? slot : 0, q = hold.slots[si]; return out.copy(hold.pos).addScaledVector(hold.side, q[0]).addScaledVector(hold.t, q[1]).addScaledVector(hold.n, hold.sd[si] + 0.03); };
   // ---- crash pad
   wall.surf(0, 1.0, o); const cx = o.p.x + front.x * 0.9, cz = o.p.z + front.z * 0.9, PW = 2.4, PD = 1.7, gh = groundHeight(cx, cz);
   const pad = new THREE.Mesh(new THREE.BoxGeometry(PW, C.climb.padH, PD), [toon('#2fa3a0'), toon('#2fa3a0'), toon('#f2b441'), toon('#2fa3a0'), toon('#2fa3a0'), toon('#2fa3a0')]);

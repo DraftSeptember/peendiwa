@@ -12,7 +12,8 @@
   async function dragToWorld(k, P, o = {}) { return D().dragTo(k, () => { const v = G().worldToScreen(P, G().camera); return [v.x, v.y]; }, 0, { pxPerFrame: 14, settle: 20, ...o }); }   // screen target re-read every step (camera may still ease)
   async function regrip(k, i) { const c = C(); const v = c.holdScreen(i, 0); await D().dragTo(k, v.x, v.y, { pxPerFrame: 14, settle: 20 }); }
 
-  const lat = (a, b, n) => { const d = a.clone().sub(b), dn = d.dot(n); return Math.sqrt(Math.max(0, d.lengthSq() - dn * dn)); };   // same metric as the game: distance in the wall plane
+  // same metric as the game: the view ray through P meets the hold's depth plane; distance to the grip point in that plane
+  const lat = (gp, P, n) => { const g = G(), T = TH(), v = g.worldToScreen(P, g.camera), ray = g.screenToRay(v.x, v.y, g.camera), pl = new T.Plane().setFromNormalAndCoplanarPoint(n, gp), hit = new T.Vector3(); return ray.intersectPlane(pl, hit) ? hit.distanceTo(gp) : 9; };
   const g0 = h => { const o = new (TH().Vector3)(); C().walls[C().id].gripPos(h, 0, o); return o; };
   async function grips(n = 20, id = 'easy', ia = 2, ib = 3) {
     await enter(id); const c = C(), w = c.walls[id], TH_ = TH(), res = { inside: 0, outside: 0, nIn: 0, nOut: 0, outInfo: [] };
@@ -103,5 +104,7 @@
     }
     return res;
   }
-  window.__climbChecks = { grips, displacement, twoPointers, falls, enter };
+  // contact: hand centre vs the drawn hold surface under it (ray along the hold normal, against the hold meshes). expect 0.03 above for every slot of every hold
+  function contact() { const g = G(), T = TH(), rc = new T.Raycaster(), r = []; for (const id of ["easy", "mid", "hard"]) { const w = C().walls[id]; for (const h of w.holds) for (let s = 0; s < h.slots.length; s++) { const gp = new T.Vector3(); w.gripPos(h, s, gp); rc.set(gp.clone().addScaledVector(h.n, 0.4), h.n.clone().negate()); const hit = rc.intersectObject(w.holdMesh, false)[0]; r.push(hit ? +(gp.clone().sub(hit.point).dot(h.n)).toFixed(3) : null); } } const v = r.filter(x => x !== null); return { n: r.length, misses: r.length - v.length, min: Math.min(...v), max: Math.max(...v) }; }
+  window.__climbChecks = { contact, grips, displacement, twoPointers, falls, enter };
 })();
