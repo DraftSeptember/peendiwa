@@ -20,6 +20,7 @@ import { updateJoystick } from './ui/joystick.js';
 import { makeBubble } from './ui/bubble.js';
 import { createButtons } from './ui/buttons.js';
 import { startAudio, toggleAudio } from './audio.js';
+import { createClimb } from './climb/climber.js';
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -59,6 +60,7 @@ for (const b of boulders) {
   scene.add(ring, arrow); b.ring = ring; b.arrow = arrow;
   b.pill = makeBubble(`<b style="font-size:18px">Climb</b><br><span style="font-size:12px">${b.name} · ${b.grade}</span>`, { fill: C.pal.marigold, onClick: () => modes.enterClimb(b.id), seed: 11 + boulders.indexOf(b) });
 }
+const climb = createClimb({ boulders, groundHeight }); scene.add(climb.group);
 const toast = makeBubble('', { seed: 5 }); let toastT = 0;
 const say = h => { toast.set(h); toast.show(true); toastT = 2.4; };
 modes.onStub = id => say(`Climbing "${boulders.find(b => b.id === id).name}" arrives in the next card!`);
@@ -79,7 +81,7 @@ addEventListener('resize', size); size();
 const stats = { calls: 0, tris: 0, fps: 0 }; const dbg = document.getElementById('dbg');
 if (C.debug) {
   dbg.style.display = 'block';
-  window.__game = { trails, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, boulders, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
+  window.__game = { climb, trails, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, boulders, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
     teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null };
 }
 

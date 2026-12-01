@@ -1,0 +1,63 @@
+// Climb pose solver: hips in face coords -> 15 joints wrapped on the wall surface; arms/legs by 2-bone IK; foot placement.
+// Screen sides: 'L' = screen-left hand/foot = rig joints 'r' (rig +side is screen right when seen from the wall), 'R' = screen-right = rig 'l'.
+import * as THREE from 'three';
+import { ik2 } from '../char/rig.js';
+import { C } from '../config.js';
+
+const K = C.climb, A = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, B = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() };
+const D = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, E = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() };
+const pole = new THREE.Vector3(), v = new THREE.Vector3();
+export const JK = { L: 'r', R: 'l' }, SD = { L: -1, R: 1 };
+
+// torso, head, shoulders, hips and leg roots. Returns pose (joints) plus frame info in `info`.
+export function bodyJoints(wall, hu, hy, p, info) {
+  const right = wall.right;
+  wall.surf(hu, hy, A); const hang = 0.27 + 0.2 * Math.max(0, -A.n.y);
+  p.hips.copy(A.p).addScaledVector(A.n, hang);
+  const cy = hy + 0.42 * A.t.y; wall.surf(hu, cy, B); p.chest.copy(B.p).addScaledVector(B.n, 0.25);
+  const ny = cy + 0.17 * B.t.y; wall.surf(hu, ny, D); p.neck.copy(D.p).addScaledVector(D.n, 0.26);
+  wall.surf(hu, ny + 0.17 * D.t.y, E); p.head.copy(E.p).addScaledVector(E.n, 0.3);
+  p.tail.copy(p.hips).addScaledVector(A.n, 0.22).addScaledVector(A.t, 0.04);
+  p.lSh.copy(p.chest).addScaledVector(right, 0.2).addScaledVector(B.t, -0.07);
+  p.rSh.copy(p.chest).addScaledVector(right, -0.2).addScaledVector(B.t, -0.07);
+  if (info) { info.n = B.n; info.t = B.t; info.hn = A.n; }
+}
+export function hipRoot(p, wall, key, out) { return out.copy(p.hips).addScaledVector(wall.right, key === 'R' ? 0.1 : -0.1); }
+
+// arms + legs from hand/foot positions (world). frame normal/tangent from info.
+export function limbs(wall, p, hands, feet, info) {
+  for (const k of ['L', 'R']) {
+    const j = JK[k], sd = SD[k];
+    p[j + 'Hand'].copy(hands[k]); pole.copy(info.t).multiplyScalar(-0.8).addScaledVector(wall.right, sd * 0.7).addScaledVector(info.n, 0.45);
+    ik2(p[j + 'Sh'], p[j + 'Hand'], K.arm, K.arm, pole, p[j + 'El']);
+    p[j + 'Foot'].copy(feet[k]); hipRoot(p, wall, k, v);
+    pole.copy(wall.right).multiplyScalar(sd * 1.0).addScaledVector(info.n, 0.25).addScaledVector(info.t, 0.1);
+    ik2(v, p[j + 'Foot'], K.leg, K.leg, pole, p[j + 'Knee']);
+  }
+}
+
+// ---- feet
+const S1 = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, root = new THREE.Vector3(), gp = new THREE.Vector3();
+export const TOE = 0.2;
+// smear/ground target for a foot of side k below hips (face coords hu, hy)
+export function footTarget(wall, k, hu, hy, hipsPos, occupied, out) {
+  const sd = SD[k], rootP = hipRoot({ hips: hipsPos }, wall, k, root);
+  let best = null, bs = 1e9;
+  for (const h of wall.holds) {      // real footholds: any hold 0.55..0.95 below the hips on this side
+    const dy = hipsPos.y - h.pos.y; if (dy < 0.55 || dy > 0.95) continue;
+    if (sd * (h.u - hu) < -0.15 || Math.abs(h.u - hu) > 0.5) continue;
+    if (occupied(h)) continue;
+    gp.copy(h.pos).addScaledVector(h.n, h.depth + TOE * 0.7); const d3 = gp.distanceTo(rootP); if (d3 > 0.88) continue;
+    const s = Math.abs(dy - 0.75) + Math.abs(h.u - (hu + sd * 0.14)) * 0.6; if (s < bs) { bs = s; best = h; }
+  }
+  if (best && bs < 0.5) { out.pos.copy(best.pos).addScaledVector(best.n, best.depth + TOE * 0.7); out.hold = best; return out; }
+  const uf = hu + sd * 0.14; let bd = null, bsc = 1e9;
+  for (let d = 0.5; d <= 0.96; d += 0.04) {
+    wall.surf(uf, hy - d, S1); const fl = wall.floor(S1.p.x, S1.p.z) - wall.base.y;
+    let pos;
+    if (hy - d < fl + 0.1) { wall.surf(uf, fl + 0.12, S1); pos = new THREE.Vector3().copy(S1.p).addScaledVector(S1.n, 0.3); pos.y = wall.floor(pos.x, pos.z) + 0.07; }
+    else pos = new THREE.Vector3().copy(S1.p).addScaledVector(S1.n, TOE);
+    const d3 = pos.distanceTo(rootP), sc = Math.abs(d - 0.72) + (d3 > 0.86 ? 4 + d3 : 0); if (sc < bsc) { bsc = sc; bd = pos; }
+  }
+  out.pos.copy(bd); out.hold = null; return out;
+}

@@ -1,0 +1,82 @@
+// A climbable face: a raycast grid over the boulder mesh (surface point + normal at face coords u,y), the holds placed on it, a crash pad.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { toon } from '../render/toon.js';
+import { C } from '../config.js';
+import { PROBLEMS, HOLD_COL } from './problems.js';
+
+const STEP = 0.14;
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _bx = new THREE.Vector3(), _by = new THREE.Vector3();
+
+// hold silhouettes in the hold frame (x right, y wall-up, z out of the wall). depth = how far the grip point sits proud of the surface.
+const ell = (sx, sy, sz, x, y, z, col) => { const g = new THREE.SphereGeometry(1, 12, 8); g.scale(sx, sy, sz); g.translate(x, y, z); return tint(g, col); };
+function tint(g, hex) { const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }
+const SHAPES = {
+  jug: h => [ell(h.rest ? 0.3 : 0.17, 0.12, 0.1, 0, 0, 0.05, HOLD_COL.jug), ell(h.rest ? 0.2 : 0.1, 0.05, 0.05, 0, 0.08, 0.12, '#f2b441')],
+  tufa: () => [ell(0.07, 0.3, 0.09, 0, 0, 0.05, HOLD_COL.tufa), ell(0.05, 0.05, 0.05, 0, -0.3, 0.06, HOLD_COL.tufa)],
+  pocket: () => { const t = new THREE.TorusGeometry(0.115, 0.035, 8, 16); t.scale(1, 0.85, 0.8); t.translate(0, 0, 0.03); return [tint(t, HOLD_COL.pocket), ell(0.1, 0.085, 0.02, 0, 0, 0.0, '#6b4f3a')]; },
+  pinch: () => [ell(0.045, 0.2, 0.1, 0, 0, 0.06, HOLD_COL.pinch)],
+  sloper: () => [ell(0.22, 0.17, 0.07, 0, 0, 0.02, HOLD_COL.sloper)],
+  crimp: () => [ell(0.2, 0.035, 0.07, 0, 0, 0.04, HOLD_COL.crimp)],
+};
+const DEPTH = { jug: 0.13, tufa: 0.11, pocket: 0.035, pinch: 0.12, sloper: 0.08, crimp: 0.08 };
+
+export function makeWall(b, groundHeight) {
+  const mesh = b.mesh, right = new THREE.Vector3(Math.cos(b.yaw), 0, -Math.sin(b.yaw)), front = b.front, base = mesh.position;
+  mesh.updateMatrixWorld();
+  const hw = b.w / 2 * 0.8, y0 = 0.15, y1 = b.h - 0.2, nu = Math.round(2 * hw / STEP) + 1, ny = Math.round((y1 - y0) / STEP) + 1;
+  const du = 2 * hw / (nu - 1), dy = (y1 - y0) / (ny - 1);
+  const P = new Float32Array(nu * ny * 3), N = new Float32Array(nu * ny * 3), rc = new THREE.Raycaster(), org = new THREE.Vector3(), dir = front.clone().negate();
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nu; i++) {
+    const u = -hw + i * du, y = y0 + j * dy;
+    org.copy(base).addScaledVector(right, u).addScaledVector(front, 9); org.y = base.y + y;
+    rc.set(org, dir); const hit = rc.intersectObject(mesh, false)[0], k = (j * nu + i) * 3;
+    if (hit) { P[k] = hit.point.x; P[k + 1] = hit.point.y; P[k + 2] = hit.point.z; }
+    else { P[k] = org.x - front.x * 9; P[k + 1] = org.y; P[k + 2] = org.z - front.z * 9; }
+  }
+  const pt = (i, j, o) => { const k = (Math.min(ny - 1, Math.max(0, j)) * nu + Math.min(nu - 1, Math.max(0, i))) * 3; return o.set(P[k], P[k + 1], P[k + 2]); };
+  const a = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3(), e = new THREE.Vector3();
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nu; i++) {
+    a.subVectors(pt(i + 1, j, c), pt(i - 1, j, d)); e.subVectors(pt(i, j + 1, c), pt(i, j - 1, d)); a.cross(e).normalize(); const k = (j * nu + i) * 3; N[k] = a.x; N[k + 1] = a.y; N[k + 2] = a.z;
+  }
+  const UP = new THREE.Vector3(0, 1, 0), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
+  const wall = {
+    b, id: b.id, right, front, base, hw, y0, y1, h: b.h, holds: [], group: new THREE.Group(),
+    // surface at face coords -> o = {p, n, t}; clamped to the grid
+    surf(u, y, o) {
+      const fu = Math.min(nu - 1.001, Math.max(0, (u + hw) / du)), fy = Math.min(ny - 1.001, Math.max(0, (y - y0) / dy)), i = Math.floor(fu), j = Math.floor(fy), tu = fu - i, ty = fy - j;
+      const g = (arr, out, ii, jj) => { const k = (jj * nu + ii) * 3; return out.set(arr[k], arr[k + 1], arr[k + 2]); };
+      const mix = (arr, out) => { out.set(0, 0, 0); out.addScaledVector(g(arr, v1, i, j), (1 - tu) * (1 - ty)).addScaledVector(g(arr, v2, i + 1, j), tu * (1 - ty)).addScaledVector(g(arr, v3, i, j + 1), (1 - tu) * ty).addScaledVector(g(arr, v4, i + 1, j + 1), tu * ty); return out; };
+      mix(P, o.p); mix(N, o.n).normalize();
+      // extrapolate past the grid edges along the tangent plane so far-off coords stay on the wall plane
+      const ex = u - Math.min(hw, Math.max(-hw, u)), ey = y - Math.min(y1, Math.max(y0, y));
+      if (ex || ey) { o.p.addScaledVector(right, ex).addScaledVector(UP, ey); }
+      o.t.copy(UP).addScaledVector(o.n, -o.n.y).normalize(); return o;
+    },
+    uy(p, o = {}) { o.u = (p.x - base.x) * right.x + (p.z - base.z) * right.z; o.y = p.y - base.y; return o; },
+    // signed clearance of world point p from the face (>0 outside). Used by ragdoll.
+    clearance(p, o) { const q = wall.uy(p), cu = Math.min(hw, Math.max(-hw, q.u)), cy = Math.min(y1, Math.max(y0, q.y)); wall.surf(cu, cy, o); return o.p.distanceTo(p) * Math.sign(v1.subVectors(p, o.p).dot(o.n) || 1); },
+  };
+  // ---- holds
+  const prob = PROBLEMS[b.id], o = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, geos = [];
+  for (const h of prob.holds) {
+    wall.surf(h.u, h.y, o);
+    const hold = { i: h.i, type: h.type, rest: h.rest, wide: h.wide, u: h.u, y: h.y, pos: o.p.clone(), n: o.n.clone(), t: o.t.clone(), side: new THREE.Vector3().crossVectors(o.t, o.n).negate(), slots: !h.wide ? [[0, 0]] : (h.type === 'tufa' || h.type === 'pinch') ? [[0, -0.13], [0, 0.13]] : [[-0.13, 0], [0.13, 0]], depth: DEPTH[h.type] };
+    wall.holds.push(hold);
+    _bx.copy(hold.side); _by.copy(hold.t); _m.makeBasis(_bx, _by, hold.n).setPosition(hold.pos);
+    for (const g of SHAPES[h.type](h)) { g.applyMatrix4(_m); geos.push(g); }
+  }
+  const hm = new THREE.Mesh(mergeGeometries(geos), toon('vc')); hm.castShadow = false; hm.receiveShadow = false; hm.name = 'holds-' + b.id;
+  wall.group.add(hm); wall.holdMesh = hm;
+  // grip point of a hold for a slot
+  wall.gripPos = (hold, slot, out) => { const q = hold.slots[slot] || hold.slots[0]; return out.copy(hold.pos).addScaledVector(hold.side, q[0]).addScaledVector(hold.t, q[1]).addScaledVector(hold.n, hold.depth + 0.03); };
+  // ---- crash pad
+  wall.surf(0, 1.0, o); const cx = o.p.x + front.x * 0.9, cz = o.p.z + front.z * 0.9, PW = 2.4, PD = 1.7, gh = groundHeight(cx, cz);
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(PW, C.climb.padH, PD), [toon('#2fa3a0'), toon('#2fa3a0'), toon('#f2b441'), toon('#2fa3a0'), toon('#2fa3a0'), toon('#2fa3a0')]);
+  pad.position.set(cx, gh + C.climb.padH / 2 - 0.01, cz); pad.rotation.y = b.yaw; pad.castShadow = true; pad.receiveShadow = true; wall.group.add(pad);
+  wall.pad = { x: cx, z: cz, hw: PW / 2, hd: PD / 2, top: gh + C.climb.padH - 0.01, mesh: pad };
+  // floor under (x,z): pad top inside the pad, else terrain
+  wall.floor = (x, z) => { const dx = x - cx, dz = z - cz, lu = dx * right.x + dz * right.z, lf = dx * front.x + dz * front.z; return (Math.abs(lu) < PW / 2 && Math.abs(lf) < PD / 2) ? Math.max(groundHeight(x, z), wall.pad.top) : groundHeight(x, z); };
+  wall.onPad = (x, z) => wall.floor(x, z) > groundHeight(x, z) + 0.01;
+  return wall;
+}
