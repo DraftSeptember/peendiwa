@@ -118,7 +118,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say }) {
     if (gr.length) {
       let au = 0, ay = 0; for (const k of gr) { const q = handFace(S.hands[k]); au += q.u - (gr.length === 1 ? SD[k] * 0.2 : 0); ay += q.y; } au /= gr.length; ay /= gr.length;
       const fl = (S.feet.L.pos.y + S.feet.R.pos.y) / 2 - w.base.y, fu = (w.uy(S.feet.L.pos).u + w.uy(S.feet.R.pos).u) / 2;
-      const hy = Math.min(fl + 0.86, Math.max(fl + 0.5, ay - 0.68)), hu = Math.min(fu + 0.35, Math.max(fu - 0.35, au));
+      S.wantUp = ay - 0.68 > fl + 0.92 + 0.03; const hy = Math.min(fl + 0.92, Math.max(fl + 0.5, ay - 0.68)), hu = Math.min(fu + 0.35, Math.max(fu - 0.35, au));
       S.fu += (hu - S.fu) * kk; S.fy += (hy - S.fy) * kk;
       // lean towards a dragged hand while the other hand is anchored
       let lu = 0, ly = 0;
@@ -161,7 +161,8 @@ export function createClimb({ boulders, groundHeight, hero, cam, say }) {
     }
     if (!busy) {
       let bk = null, bn = 0;
-      for (const k of SIDES) { const F = S.feet[k]; if (F.cool > 0) continue; hipRoot({ hips: hipsP }, w, k, tmp); const d = F.pos.distanceTo(tmp), need = Math.max(d - 0.84, F.pos.y - (hipsP.y - 0.35)); if (need > bn) { bn = need; bk = k; } }
+      if (S.wantUp) { const lo = S.feet.L.pos.y <= S.feet.R.pos.y ? 'L' : 'R'; if (S.feet[lo].cool <= 0) { bk = lo; bn = 0.01; } }   // hips are held back by straight legs: bring a foot up
+      if (!bk) for (const k of SIDES) { const F = S.feet[k]; if (F.cool > 0) continue; hipRoot({ hips: hipsP }, w, k, tmp); const d = F.pos.distanceTo(tmp), need = Math.max(d - 0.84, F.pos.y - (hipsP.y - 0.35)); if (need > bn) { bn = need; bk = k; } }
       if (bk) {
         const F = S.feet[bk], o = S.feet[bk === 'L' ? 'R' : 'L'], T = { pos: V(), hold: null };
         footTarget(w, bk, S.hu, S.hy, hipsP, h => SIDES.some(q => S.hands[q].hold === h && isG(S.hands[q])) || o.hold === h, T);

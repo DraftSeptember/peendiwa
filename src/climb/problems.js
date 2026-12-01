@@ -10,7 +10,7 @@ export const PROBLEMS = {
   ]) },
   mid: { id: 'mid', start: [0, 1], holds: H([
     ['pinch', -0.28, 1.65], ['pinch', 0.28, 1.70], ['crimp', -0.32, 1.95], ['tufa', 0.25, 2.18], ['pinch', -0.25, 2.42],
-    ['tufa', 0.30, 2.62], ['jug', 0.0, 2.85, 'rest'], ['crimp', -0.30, 3.08], ['tufa', 0.28, 3.28], ['pinch', -0.12, 3.52], ['tufa', 0.18, 3.78, 'wide'],
+    ['tufa', 0.30, 2.62], ['jug', 0.0, 2.85, 'rest'], ['crimp', -0.30, 3.08], ['tufa', 0.28, 3.28], ['pinch', -0.12, 3.52], ['tufa', 0.18, 3.72, 'wide'],
   ]) },
   hard: { id: 'hard', start: [0, 1], holds: H([
     ['pocket', -0.30, 1.65], ['pocket', 0.28, 1.70], ['crimp', -0.32, 1.92], ['sloper', 0.25, 2.15], ['crimp', -0.25, 2.38],

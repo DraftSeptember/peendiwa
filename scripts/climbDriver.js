@@ -32,7 +32,7 @@
       g.modes.enterClimb(id); for (let i = 0; i < 240 && C.phase !== 'climb'; i++) step(1);
     }
     const t0 = performance.now(), holds = C.holds, N = holds.length, res = { id, N, moves: 0, retries: 0, log: [], minStamina: 100 }; let frames = 0;
-    const hy = k => C.hands[k].hold ? C.hands[k].hold.y : -1, slotOf = (i, k) => holds[i].slots.length > 1 ? (k === 'L' ? 0 : 1) : 0;
+    const hy = k => C.hands[k].hold ? C.hands[k].hold.y : -1, slotOf = (i, k) => { const sl = holds[i].slots; if (sl.length < 2) return 0; if (sl[0][0] !== sl[1][0]) return k === 'L' ? 0 : 1; const o = C.hands[k === 'L' ? 'R' : 'L']; return o.hold && o.hold.i === i && o.slot === 0 ? 1 : 0; };
     const go = async (k, i) => {
       for (let tr = 0; tr < 4; tr++) {
         if (C.phase !== 'climb') return false;

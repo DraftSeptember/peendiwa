@@ -58,7 +58,7 @@ export function footTarget(wall, k, hu, hy, hipsPos, occupied, out) {
     if (sd * (h.u - hu) < -0.15 || Math.abs(h.u - hu) > 0.5) continue;
     if (occupied(h)) continue;
     gp.copy(h.pos).addScaledVector(h.n, h.depth + TOE * 0.7); const d3 = gp.distanceTo(rootP); if (d3 > 0.88) continue;
-    const s = Math.abs(dy - 0.75) + Math.abs(h.u - (hu + sd * 0.14)) * 0.6; if (s < bs) { bs = s; best = h; }
+    const s = Math.abs(dy - 0.8) + Math.abs(h.u - (hu + sd * 0.14)) * 0.6; if (s < bs) { bs = s; best = h; }
   }
   if (best && bs < 0.5) { out.pos.copy(best.pos).addScaledVector(best.n, best.depth + TOE * 0.7); out.hold = best; return out; }
   const uf = hu + sd * 0.14; let bd = null, bsc = 1e9;
@@ -67,7 +67,7 @@ export function footTarget(wall, k, hu, hy, hipsPos, occupied, out) {
     let pos;
     if (hy - d < fl + 0.1) { wall.surf(uf, fl + 0.12, S1); pos = new THREE.Vector3().copy(S1.p).addScaledVector(S1.n, 0.3); pos.y = wall.floor(pos.x, pos.z) + 0.07; }
     else pos = new THREE.Vector3().copy(S1.p).addScaledVector(S1.n, TOE);
-    const d3 = pos.distanceTo(rootP), sc = Math.abs(d - 0.72) + (d3 > 0.86 ? 4 + d3 : 0); if (sc < bsc) { bsc = sc; bd = pos; }
+    const d3 = pos.distanceTo(rootP), sc = Math.abs(d - 0.8) + (d3 > 0.86 ? 4 + d3 : 0); if (sc < bsc) { bsc = sc; bd = pos; }
   }
   out.pos.copy(bd); out.hold = null; return out;
 }
