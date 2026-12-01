@@ -7,10 +7,10 @@ const ICONS = {
 export function createButtons({ onJournal, onOutfit, onMusic }) {
   const mk = (id, i, fn) => {
     const b = document.createElement('button'); b.className = 'pebble'; b.id = 'btn-' + id; b.setAttribute('aria-label', id);
-    b.style.right = '14px'; b.style.bottom = (14 + i * 62) + 'px';
+    b.style.right = 'calc(16px + env(safe-area-inset-right))'; b.style.top = `calc(${16 + i * 68}px + env(safe-area-inset-top))`; // right edge from the top, 68 px apart (UI.md); never in the bottom thumb zones
     b.innerHTML = `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#26312f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[id]}</svg>`;
     b.addEventListener('pointerdown', e => e.stopPropagation()); b.addEventListener('click', fn); document.getElementById('ui').appendChild(b); return b;
   };
-  mk('journal', 0, onJournal); mk('outfit', 1, onOutfit); const m = mk('music', 2, () => { const on = onMusic(); m.style.opacity = on ? 1 : 0.55; });
-  const top = document.querySelectorAll('.pebble'); top.forEach((b, i) => { b.style.borderRadius = ['48% 52% 46% 54%/55% 45% 55% 45%', '52% 48% 55% 45%/48% 55% 45% 52%', '46% 54% 50% 50%/52% 48% 52% 48%'][i]; });
+  mk('journal', 0, onJournal); /* outfit stays out until it works (UI.md) */ const m = mk('music', 1, () => { const on = onMusic(); m.style.opacity = on ? 1 : 0.55; });
+  document.querySelectorAll('.pebble').forEach((b, i) => { b.style.borderRadius = ['48% 52% 46% 54%/55% 45% 55% 45%', '46% 54% 50% 50%/52% 48% 52% 48%'][i]; });
 }

@@ -5,7 +5,7 @@ const css = `
 .st-fill{position:absolute;left:0;top:0;bottom:0;width:100%;background:#2fa3a0;transition:background .2s}
 .st-lab{margin-top:6px;display:flex;gap:8px;justify-content:center;align-items:center}
 .st-h{width:16px;height:16px;border-radius:50% 46% 54% 50%;border:2.5px solid #26312f;background:#e9e2cf}.st-h.on{background:#f2b441}
-#climbback{position:absolute;left:14px;top:14px;display:none}
+#climbback{position:absolute;left:calc(16px + env(safe-area-inset-left));top:calc(16px + env(safe-area-inset-top));display:none}
 #climbfade{position:fixed;inset:0;background:#f4ecd8;opacity:0;pointer-events:none;transition:opacity .25s}
 #climbhint{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:none;background:#f8f0da;border:2.5px solid #26312f;border-radius:16px 18px 15px 17px;padding:8px 14px;font:700 14px inherit;color:#26312f;pointer-events:none;text-align:center}
 `;

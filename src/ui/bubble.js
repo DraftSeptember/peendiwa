@@ -31,6 +31,7 @@ export function makeBubble(html, { fill = '#f8f0da', onClick = null, seed = 7, m
   const svg = document.createElementNS(NS, 'svg'), path = document.createElementNS(NS, 'path');
   path.setAttribute('fill', fill); path.setAttribute('stroke', C.pal.ink); path.setAttribute('stroke-width', '2.6'); path.setAttribute('stroke-linejoin', 'round');
   svg.appendChild(path); el.appendChild(svg); const txt = document.createElement('div'); el.appendChild(txt);
+  if (!onClick) el.style.pointerEvents = 'none'; // non-tappable bubbles (toast) must not capture drags
   if (onClick) { el.style.cursor = 'pointer'; el.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); onClick(); }); }
   ui().appendChild(el);
   let last = '', tailX = -1, typed = null, rest = null, chars = [], shown = 0, acc = 0, cps = 40;
