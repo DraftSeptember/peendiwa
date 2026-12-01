@@ -11,8 +11,8 @@ function paint(g, hex) {
   g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g;
 }
 const T = (g, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, rz = 0, ry = 0) => g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)));
-function blob(x, y, z, r, sy, hexA, hexB, seed) {
-  const g = new THREE.IcosahedronGeometry(r, 1); g.deleteAttribute('uv'); g.deleteAttribute('normal');
+function blob(x, y, z, r, sy, hexA, hexB, seed, det = 1) {
+  const g = new THREE.IcosahedronGeometry(r, det); g.deleteAttribute('uv'); g.deleteAttribute('normal');
   const p = g.attributes.position, c = new THREE.Color(), A = new THREE.Color(hexA), B = new THREE.Color(hexB), a = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) { const f = 1 + (vnoise(p.getX(i) * 2 + seed, p.getZ(i) * 2 + p.getY(i)) - 0.5) * 0.3; p.setXYZ(i, p.getX(i) * f, p.getY(i) * f * sy, p.getZ(i) * f); c.copy(B).lerp(A, smoothstep(-r * 0.5, r * 0.8, p.getY(i))); a.set([c.r, c.g, c.b], i * 3); }
   g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.computeVertexNormals(); return T(g, x, y, z);
@@ -23,7 +23,7 @@ const cyl = (r0, r1, h, seg, hex) => paint(new THREE.CylinderGeometry(r0, r1, h,
 function distSeg(x, z, ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - ax - dx * t, z - az - dz * t); }
 export function makeProps(groundHeight, trails, boulders, addCollider) {
   const R = rng(42), out = [], [CX, CZ] = C.world.center, camp = C.world.camp;
-  const tree = mk([cyl(0.12, 0.2, 2.6, 6, '#6b4f3a').translate(0, 1.3, 0), blob(0, 3.2, 0, 1.5, 0.8, '#7db25a', '#3f7a45', 1), blob(0.8, 2.7, 0.4, 1.0, 0.8, '#6aa650', '#3f7a45', 2)]);
+  const tree = mk([cyl(0.12, 0.2, 2.6, 6, '#6b4f3a').translate(0, 1.3, 0), blob(0, 3.2, 0, 1.5, 0.8, '#7db25a', '#3f7a45', 1), blob(0.8, 2.7, 0.4, 1.0, 0.8, "#6aa650", "#3f7a45", 2, 0)]);
   const spots = [];
   for (let tries = 0; tries < 1200 && spots.length < 85; tries++) {
     const x = CX + (R() - 0.5) * 76, z = CZ - 40 + R() * 76;

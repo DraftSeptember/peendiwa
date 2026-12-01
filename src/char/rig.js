@@ -19,7 +19,7 @@ export function ik2(a, t, l1, l2, pole, out = new THREE.Vector3()) {
 }
 
 export function createRig(maxChars = 8) {
-  const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 7), toon('#ffffff'), maxChars * 26);
+  const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 5), toon('#ffffff'), maxChars * 26);
   mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(maxChars * 26 * 3), 3);
   mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true; mesh.count = 0;
   const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4(), col = new THREE.Color(), tmp = new THREE.Vector3();

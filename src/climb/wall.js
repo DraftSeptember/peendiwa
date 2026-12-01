@@ -8,18 +8,27 @@ import { PROBLEMS, HOLD_COL } from './problems.js';
 const STEP = 0.14;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _bx = new THREE.Vector3(), _by = new THREE.Vector3();
 
-// hold silhouettes in the hold frame (x right, y wall-up, z out of the wall). depth = how far the grip point sits proud of the surface.
-const ell = (sx, sy, sz, x, y, z, col) => { const g = new THREE.SphereGeometry(1, 12, 8); g.scale(sx, sy, sz); g.translate(x, y, z); return tint(g, col); };
+// hold silhouettes in the hold frame (x right, y wall-up, z out of the wall). Every shape is a solid, closed form that sits ON the rock:
+// its back is buried ~0.08 m, its front reaches DEPTH (the grip surface). No scaling hacks, so the contact point equals the drawn form.
+const ell = (sx, sy, sz, x, y, z, col, w = 10, h = 6) => { const g = new THREE.SphereGeometry(1, w, h); g.scale(sx, sy, sz); g.translate(x, y, z); return tint(g, col); };
 function tint(g, hex) { const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }
+// box whose front edge is bevelled on the +y side (kTop = share of the front depth cut away there)
+function slab(sx, sy, sz, x, y, z, col, kTop) { const g = new THREE.BoxGeometry(sx, sy, sz); const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getZ(i) > 0 && p.getY(i) > 0) p.setZ(i, sz / 2 * (1 - kTop)); g.translate(x, y, z); return tint(g, col); }
 const SHAPES = {
-  jug: h => [ell(h.rest ? 0.3 : 0.17, 0.12, 0.1, 0, 0, 0.05, HOLD_COL.jug), ell(h.rest ? 0.2 : 0.1, 0.05, 0.05, 0, 0.08, 0.12, '#f2b441')],
-  tufa: () => [ell(0.07, 0.3, 0.09, 0, 0, 0.05, HOLD_COL.tufa), ell(0.05, 0.05, 0.05, 0, -0.3, 0.06, HOLD_COL.tufa)],
-  pocket: () => { const t = new THREE.TorusGeometry(0.115, 0.035, 8, 16); t.scale(1, 0.85, 0.8); t.translate(0, 0, 0.03); return [tint(t, HOLD_COL.pocket), ell(0.1, 0.085, 0.02, 0, 0, 0.0, '#6b4f3a')]; },
-  pinch: () => [ell(0.045, 0.2, 0.1, 0, 0, 0.06, HOLD_COL.pinch)],
-  sloper: () => [ell(0.22, 0.17, 0.07, 0, 0, 0.02, HOLD_COL.sloper)],
-  crimp: () => [ell(0.2, 0.035, 0.07, 0, 0, 0.04, HOLD_COL.crimp)],
+  // jug: fat bucket with a thick light lip across the top
+  jug: h => { const k = h.rest ? 1.75 : 1; return [ell(0.17 * k, 0.12, 0.11, 0, 0, 0.04, HOLD_COL.jug, 12, 7), ell(0.15 * k, 0.05, 0.07, 0, 0.075, 0.085, '#f2b441', 10, 6)]; },
+  // tufa: long vertical round rib with knuckle ends
+  tufa: () => { const g = new THREE.CylinderGeometry(0.058, 0.07, 0.5, 8, 1); g.scale(1, 1, 1.25); g.translate(0, 0, 0.03); return [tint(g, HOLD_COL.tufa), ell(0.075, 0.075, 0.09, 0, 0.26, 0.03, HOLD_COL.tufa, 8, 5), ell(0.085, 0.085, 0.1, 0, -0.26, 0.03, HOLD_COL.tufa, 8, 5)]; },
+  // pocket: thick pale rim round a dark hole
+  pocket: () => { const t = new THREE.TorusGeometry(0.115, 0.048, 7, 16); t.scale(1, 0.9, 1.15); t.translate(0, 0, 0.02); const d = new THREE.CircleGeometry(0.12, 16); d.scale(1, 0.92, 1); d.translate(0, 0, 0.034); return [tint(t, HOLD_COL.pocket), tint(d, '#6b4f3a')]; },
+  // pinch: thin vertical fin, blade-shaped (deep at the bottom, tapering up)
+  pinch: () => [slab(0.075, 0.42, 0.2, 0, 0, 0.03, HOLD_COL.pinch, 0.7)],
+  // sloper: broad low dome
+  sloper: () => { const g = new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2); g.rotateX(Math.PI / 2); g.scale(0.26, 0.2, 0.11); g.translate(0, 0, -0.02); return [tint(g, HOLD_COL.sloper)]; },
+  // crimp: thin horizontal flat edge with a sloping top
+  crimp: () => [slab(0.42, 0.065, 0.16, 0, 0, 0.01, HOLD_COL.crimp, 0.55)],
 };
-const DEPTH = { jug: 0.13, tufa: 0.11, pocket: 0.035, pinch: 0.12, sloper: 0.08, crimp: 0.08 };
+const DEPTH = { jug: 0.15, tufa: 0.125, pocket: 0.075, pinch: 0.13, sloper: 0.09, crimp: 0.09 };
 
 export function makeWall(b, groundHeight) {
   const mesh = b.mesh, right = new THREE.Vector3(Math.cos(b.yaw), 0, -Math.sin(b.yaw)), front = b.front, base = mesh.position;
@@ -63,8 +72,9 @@ export function makeWall(b, groundHeight) {
     wall.surf(h.u, h.y, o);
     const hold = { i: h.i, type: h.type, rest: h.rest, wide: h.wide, u: h.u, y: h.y, pos: o.p.clone(), n: o.n.clone(), t: o.t.clone(), side: new THREE.Vector3().crossVectors(o.t, o.n).negate(), slots: !h.wide ? [[0, 0]] : (h.type === 'tufa' || h.type === 'pinch') ? [[0, -0.13], [0, 0.13]] : [[-0.13, 0], [0.13, 0]], depth: DEPTH[h.type] };
     wall.holds.push(hold);
-    _bx.copy(hold.side); _by.copy(hold.t); _m.makeBasis(_bx, _by, hold.n).setPosition(hold.pos);
-    for (const g of SHAPES[h.type](h)) { g.scale(1.25, 1.25, 1.1); g.applyMatrix4(_m); geos.push(g); }
+    _bx.copy(hold.side).negate(); _by.copy(hold.t);   // right-handed basis (x = t cross n): a left-handed one flips the winding and the holds render inside-out
+    _m.makeBasis(_bx, _by, hold.n).setPosition(hold.pos);
+    for (const g of SHAPES[h.type](h)) { g.applyMatrix4(_m); geos.push(g); }
   }
   const hm = new THREE.Mesh(mergeGeometries(geos), toon('vc')); hm.castShadow = false; hm.receiveShadow = false; hm.name = 'holds-' + b.id;
   wall.group.add(hm); wall.holdMesh = hm;
