@@ -26,8 +26,8 @@ export function walkPose(s, p) {
     // arms swing opposite to the same-side leg
     const sh = p[k + 'Sh'].copy(p.chest).addScaledVector(r, sd * 0.2).addScaledVector(UP, -0.07);
     const sa = -sw * (0.28 + 0.2 * run) * Math.min(1, amp);
-    t.copy(sh).addScaledVector(UP, -0.46 + 0.14 * run * Math.max(0, -sa * 2)).addScaledVector(f, sa).addScaledVector(r, sd * 0.05);
+    t.copy(sh).addScaledVector(UP, -0.62 + 0.14 * run * Math.max(0, -sa * 2)).addScaledVector(f, sa).addScaledVector(r, sd * 0.05);
     p[k + 'Hand'].copy(t);
-    pole.copy(f).multiplyScalar(-0.5).addScaledVector(r, sd * 0.6); ik2(sh, t, 0.28, 0.26, pole, p[k + 'El']);
+    pole.copy(f).multiplyScalar(-0.5).addScaledVector(r, sd * 0.6); ik2(sh, t, 0.39, 0.39, pole, p[k + "El"]);
   }
 }
