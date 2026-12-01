@@ -3,3 +3,5 @@
 - 2026-12-01 · ใช้กฎโควตา docs/workflow/LEAD_QUOTA_RULES.md ทันที
 - 2026-12-01 · อนุญาต git init (ยังไม่ได้สั่ง commit หรือ push)
 - 2026-12-01 · "proceed all": commit ในเครื่องเมื่อการ์ดผ่านการตรวจ และทำ G1 > G2 + G3 ต่อได้เลย (ไม่รวม push)
+- 2026-12-01 · อนุมัติสไตล์ UI ตาม docs/ui/mockup.html (แชต UI แยก ทำเฉพาะ UI) · ข้อกำหนดอยู่ที่ docs/ui/UI.md · การ์ด G4
+- 2026-12-01 · รวม mvp เข้า main · ลงคิว G4 · commit ไฟล์แชต UI แล้วเริ่ม G4 ส่วน A (ไม่รวม push)

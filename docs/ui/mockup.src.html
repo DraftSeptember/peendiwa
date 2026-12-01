@@ -1,0 +1,180 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>PEENDIWA UI mockup v1</title>
+<style>
+:root{--paper:#f8f0da;--lime:#e9e2cf;--stain:#8a6f55;--ink:#26312f;--marigold:#f2b441;
+--f:ui-rounded,"SF Pro Rounded","Segoe UI Variable Display","Leelawadee UI",Thonburi,"Noto Sans Thai",system-ui,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#dfe5dd;color:var(--ink);font:16px/1.4 var(--f)}
+body{display:flex;flex-direction:column;overflow:hidden}
+#bar{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 12px;background:#fff;border-bottom:1px solid #b9c2b8;align-items:center;font-size:14px}
+#bar .g{display:flex;gap:4px;flex-wrap:wrap}#bar button{font:600 14px var(--f);min-height:36px;padding:4px 11px;border:1px solid #93a097;background:#fff;color:var(--ink);border-radius:8px;cursor:pointer}
+#bar button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}#bar label{display:flex;gap:5px;align-items:center;min-height:36px;cursor:pointer}
+button:focus-visible{outline:3px solid #1d6fd1;outline-offset:2px}
+#wrap{flex:1;min-height:0;position:relative;overflow:hidden}#stage{position:absolute;overflow:hidden;transform-origin:0 0;background-size:cover;border-radius:14px;box-shadow:0 6px 24px #0004;user-select:none}
+#note{padding:7px 14px 10px;font-size:14px;background:#fff;border-top:1px solid #b9c2b8;min-height:52px}
+.inked{position:absolute;border:0;background:none;color:var(--ink);font:inherit;padding:0;text-align:center;isolation:isolate}
+.inked>svg.fr{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:-1;pointer-events:none}
+button.inked{cursor:pointer}
+.peb{width:56px;height:56px;display:grid;place-items:center}.peb svg.ic{width:30px;height:30px}
+.bub{transform:translate(-50%,-100%);padding:11px 18px 25px}
+.t1{font-weight:800;font-size:20px;line-height:1.25;white-space:nowrap}.t2{font-size:15px;font-weight:600;white-space:nowrap}
+.key{display:inline-grid;place-items:center;min-width:24px;height:24px;border:2px solid var(--ink);border-radius:6px;background:var(--paper);font-size:14px;margin-left:7px;vertical-align:2px}
+.name{position:absolute;left:14px;top:-15px;padding:2px 12px;color:#fff;border:2.5px solid var(--ink);border-radius:9px 11px 8px 12px;font-weight:800;font-size:15px;background:#a94722}
+.talk{text-align:left;font-size:18px;line-height:1.5;padding:20px 20px 42px}
+.dots{position:absolute;left:20px;bottom:21px;font-size:12px;letter-spacing:3px;color:var(--stain)}.go{position:absolute;right:18px;bottom:17px;font-weight:800;font-size:18px;animation:nod 1s infinite}
+@keyframes nod{50%{transform:translateY(3px)}}@keyframes pulse{50%{opacity:.45}}@keyframes shake{25%{transform:translate(-50%,0) rotate(-1.4deg)}75%{transform:translate(-50%,0) rotate(1.4deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+.ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.chip{padding:7px 16px;font-weight:700;font-size:15px;transform:translateX(-50%);white-space:nowrap}
+.rope{position:absolute;transform:translateX(-50%);width:190px;height:34px}.rope.low{animation:shake .45s infinite}
+.dim{position:absolute;inset:0;background:rgba(38,49,47,.45)}
+.zone{position:absolute;bottom:0;background:repeating-linear-gradient(45deg,#1d6fd155 0 8px,#1d6fd122 8px 16px);border:2px dashed #1d6fd1;pointer-events:none;color:#fff;font:700 14px var(--f);display:grid;place-items:center;text-shadow:0 1px 3px #000}
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;padding:8px 10px;border:0;border-bottom:2px dashed #26312f55;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;border-radius:8px}
+.row.on{background:#f2b44155}.row b{font-size:18px;display:block}.row small{font-size:15px}
+.gr{padding:1px 10px;border-radius:12px;background:var(--marigold);border:2px solid var(--ink);font-weight:800;font-size:15px}
+.box{width:34px;height:34px;flex:none;overflow:visible}
+.stamp{position:absolute;color:#a94722;border:3px solid #a94722;border-radius:10px;padding:2px 12px;font-weight:800;transform:rotate(-6deg);font-size:18px;background:#f8f0dae6}
+.leg{display:grid;grid-template-columns:repeat(3,auto);gap:3px 14px;font-size:15px;justify-content:start}.leg span{display:flex;gap:6px;align-items:center}
+h2{margin:0;font-size:26px;line-height:1.2}.set{display:flex;gap:10px;flex-wrap:wrap}
+button.sm{position:relative;min-height:48px;padding:8px 16px;font-weight:700;font-size:16px}button.cta{position:relative;min-height:52px;padding:11px 22px;font-weight:800;font-size:18px}
+.hint{left:50%;transform:translateX(-50%);padding:8px 16px;display:flex;align-items:center;gap:12px;text-align:left;font-weight:700;font-size:16px;line-height:1.35}
+</style></head><body>
+<div id="bar"><div class="g" id="dev"></div><div class="g" id="scr"></div><div class="g" id="lng"></div>
+<label><input type="checkbox" id="zones">Thumb zones</label><label><input type="checkbox" id="desk">Desktop hints</label><label><input type="checkbox" id="outf">Outfit button</label></div>
+<div id="wrap"><div id="stage"></div></div><div id="note"></div>
+<script>
+const SHOT = {/*SHOTS*/};
+const $ = s => document.querySelector(s), st = { dev: 'ipad', scr: 'walk', lng: 'en', line: 0, sel: 0, music: true, hint: 0 };
+const TX = {
+  en: { climb: 'Climb', again: 'Climb again', tries: n => n == 1 ? '1 try' : n + ' tries', no: 'Not tried yet', sent: 'Sent 1 Dec', book: 'Topo journal', sub: '1 of 3 sent', music: 'Music', on: 'on', off: 'off', lang: 'ภาษาไทย', close: 'Close', quest: 'Uncle Daeng: send any problem, then come back.', done: 'Sent!', see: 'Open journal', keep: 'Keep exploring', oof: 'Oof! Soft landing.', exit: 'Let go', stamp: 'SENT',
+    lines: ['Start with Morning Papaya, the friendly slab.', 'Stand tall and trust your feet.', 'Your journal is the book button. Go go!'],
+    h: ['Hold and drag: each thumb moves one hand', 'Let go on a hold to grip it', 'Rest both hands on big holds to recover'],
+    hd: ['Hold left or right mouse button to move one hand', 'Release on a hold to grip it', 'Rest both hands on big holds to recover'],
+    ty: ['jug', 'tufa', 'pocket', 'pinch', 'sloper', 'crimp'] },
+  th: { climb: 'ปีน', again: 'ปีนอีกครั้ง', tries: n => 'ลองแล้ว ' + n + ' ครั้ง', no: 'ยังไม่เคยลอง', sent: 'ปีนผ่าน 1 ธ.ค.', book: 'สมุดเส้นทาง', sub: 'ผ่านแล้ว 1 จาก 3', music: 'เพลง', on: 'เปิด', off: 'ปิด', lang: 'English', close: 'ปิด', quest: 'ลุงแดง: ปีนผ่านสักเส้น แล้วกลับมาหาลุง', done: 'ผ่านแล้ว!', see: 'เปิดสมุด', keep: 'เดินเล่นต่อ', oof: 'อุ๊ย! เบาะนุ่มดีนะ', exit: 'ปล่อยมือ', stamp: 'ผ่าน',
+    lines: ['เริ่มที่ Morning Papaya ก่อนเลย แผ่นหินเอียงใจดี', 'ยืนให้ตรง แล้วเชื่อเท้าตัวเองนะ', 'สมุดเส้นทางอยู่ที่ปุ่มรูปสมุด สู้ๆ นะ!'],
+    h: ['กดค้างแล้วลาก นิ้วโป้งละหนึ่งมือ', 'ปล่อยนิ้วตรงหินเพื่อจับ', 'จับหินใหญ่สองมือเพื่อพัก'],
+    hd: ['คลิกซ้ายหรือขวาค้าง เพื่อขยับทีละมือ', 'ปล่อยเมาส์ตรงหินเพื่อจับ', 'จับหินใหญ่สองมือเพื่อพัก'],
+    ty: ['จั๊ก', 'ทูฟา', 'พ็อกเก็ต', 'พินช์', 'สโลเปอร์', 'คริมป์'] } };
+const P = [['Morning Papaya', 'V0', 3, true], ['Tufa Noodle', 'V2', 2, false], ['Long Tail', 'V4', 0, false]];
+const NOTE = {
+  walk: 'Walk: two ink buttons only, moved to the upper right, away from both thumbs. Tap the book or the note.',
+  marker: 'At a boulder: one clear action, with grade and tries. Tap it to climb.',
+  talk: 'Dialogue: name tab, page dots and a nodding arrow. Tap the bubble for the next line.',
+  journal: 'Journal: tap a problem to see its topo and hold shapes. Music and language live here, so no settings screen is needed.',
+  climb: 'Climb, first time: the buttons disappear. Chalk circle = reach. Marigold burst = the hold that will grip. Tap the hint to see all three.',
+  low: 'Tired: the rope thins, frays into strands and shakes, so it reads without colour. Nothing covers the wall.',
+  fall: 'Fall: no fail screen. After the tumble the same label offers another try.',
+  done: 'Sent: one paper card with a stamp. Two big buttons, no score.' };
+const DIM = { ipad: [1180, 820], phone: [390, 844] }, INK = '#26312f';
+let sd = 7; const rn = a => ((sd = sd * 16807 % 2147483647) / 2147483647 - .5) * a;
+function frame(w, h, o = {}) {
+  sd = o.seed || 11; const H = h - (o.tail ? 14 : 0), R = Math.min(o.r ?? 16, w / 2, H / 2), p = [];
+  const arc = (cx, cy, a) => { for (let i = 0; i <= 4; i++) { const t = a + i / 4 * Math.PI / 2; p.push([cx + Math.cos(t) * R, cy + Math.sin(t) * R]); } };
+  const side = (x1, y1, x2, y2) => { const n = Math.floor(Math.hypot(x2 - x1, y2 - y1) / 46); for (let i = 1; i < n; i++) p.push([x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n]); };
+  arc(R, R, Math.PI); side(R, 0, w - R, 0); arc(w - R, R, -Math.PI / 2); side(w, R, w, H - R); arc(w - R, H - R, 0);
+  if (o.tail) { const tx = o.tx ?? w / 2; p.push([tx + 13, H], [tx + 1, h], [tx - 9, H]); } else side(w - R, H, R, H);
+  arc(R, H - R, Math.PI / 2); side(0, H - R, 0, R);
+  return 'M' + p.map(([x, y]) => (x + rn(1.8)).toFixed(1) + ' ' + (y + rn(1.8)).toFixed(1)).join(' L') + 'Z';
+}
+function ink(el, o = {}) {
+  const w = el.offsetWidth, h = el.offsetHeight, d = frame(w, h, o);
+  el.insertAdjacentHTML('afterbegin', `<svg class="fr" viewBox="0 0 ${w} ${h}"><path d="${d}" transform="translate(3 4)" fill="${INK}" opacity="${o.so ?? .55}"/><path d="${d}" fill="${o.fill || '#f8f0da'}" stroke="${INK}" stroke-width="2.8" stroke-linejoin="round"/></svg>`);
+}
+const ic = p => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="${INK}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const IC = {
+  book: '<path d="M4 5l8 1.500L20 5v13l-8 1.500L4 18z M12 6.500v13"/><path d="M14.200 11.500l1.300 1.600 2.300-3.600" stroke="#a94722"/>',
+  note: '<path d="M9 17.500V6l9-2v11.500"/><circle cx="6.700" cy="17.500" r="2.300"/><circle cx="15.700" cy="15.500" r="2.300"/>',
+  mute: '<path d="M3.500 3.500l17 17" stroke="#a94722" stroke-width="2.800"/>',
+  hat: '<path d="M3 16c3 2.500 15 2.500 18 0-1-2-3-2.500-4-3l-1.500-6h-7L7 13c-1 .5-3 1-4 3z M7 13c3 1.300 7 1.300 10 0"/>',
+  down: '<path d="M12 4v13 M6.500 12l5.500 6 5.500-6"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>' };
+const HI = ['<path d="M3 8q9-6 18 0-1 10-9 10T3 8zM6 9q6-3 12 0"/>', '<path d="M9 2q-3 10 0 20h6q3-10 0-20z"/>', '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.500" fill="#26312f"/>', '<path d="M7 3q4 4 0 9t0 9h10q-4-4 0-9t0-9z"/>', '<path d="M2 17q10-16 20 0z"/>', '<path d="M2 10h20l-2 5H4z"/>'];
+const HC = ['#2fa3a0', '#f2b441', '#d9683c', '#5f9b4c', '#a9aca0', '#f8f0da'];
+const hold = (i, s = 20) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="${HC[i]}" stroke="${INK}" stroke-width="2" stroke-linejoin="round">${HI[i]}</svg>`;
+function topo(k, w, h) {
+  const R = [[[58, 178, 0], [104, 172, 0], [76, 142, 2], [112, 122, 0], [70, 100, 1], [108, 80, 0], [84, 56, 2], [104, 34, 0]], [[64, 178, 1], [98, 174, 3], [80, 146, 1], [108, 126, 5], [78, 108, 0], [110, 88, 3], [88, 62, 1], [104, 38, 0]], [[60, 176, 0], [94, 168, 5], [122, 150, 4], [96, 128, 2], [130, 112, 5], [104, 90, 0], [132, 66, 4], [118, 40, 2]]][k];
+  const O = ['M34 196 L40 110 L58 30 L112 20 L136 60 L140 196Z', 'M30 196 L32 90 L46 24 L122 22 L138 80 L136 196Z', 'M44 196 L40 150 L30 90 L46 26 L146 24 L160 70 L142 120 L132 196Z'][k];
+  return `<svg viewBox="0 0 180 214" width="${w}" height="${h}"><path d="${O}" fill="#e9e2cf" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M50 150q-8-40 4-80M120 170q8-30 0-60" stroke="#a9aca0" stroke-width="3" fill="none"/><path d="M8 197q40-4 82 0t82-1" stroke="${INK}" stroke-width="3" fill="none" stroke-linecap="round"/><polyline points="${R.map(p => p[0] + ',' + p[1]).join(' ')}" fill="none" stroke="#a94722" stroke-width="2.4" stroke-dasharray="5 5"/>${R.map(p => `<g transform="translate(${p[0] - 9} ${p[1] - 9}) scale(.75)" fill="${HC[p[2]]}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round">${HI[p[2]]}</g>`).join('')}</svg>`;
+}
+const tick = on => `<svg class="box" viewBox="0 0 34 34" fill="none" stroke="${INK}" stroke-width="2.4"><path d="M5 6l24-1 1 24-25 1z" fill="#fff8"/>${on ? '<path d="M8 17l7 8L31 3" stroke="#a94722" stroke-width="4" stroke-linecap="round"/>' : ''}</svg>`;
+function rope(v, low) {
+  const x = 8 + 174 * v;
+  return `<svg viewBox="0 0 190 34" width="190" height="34" style="display:block" fill="none" stroke-linecap="round"><path d="M10 17H180" stroke="#26312f" stroke-width="20"/><path d="M10 17H180" stroke="#f8f0da" stroke-width="14"/><path d="M10 17H${x}" stroke="${low ? '#d9683c' : '#f2b441'}" stroke-width="${low ? 8 : 14}"/><path d="${Array.from({ length: Math.floor((x - 10) / 11) }, (_, i) => `M${10 + i * 11} 22l6-10`).join('')}" stroke="#8a4a22" stroke-width="2"/>${low ? `<path d="M${x} 17q8-8 15-7M${x} 17q10 0 17 1M${x} 17q8 7 14 7" stroke="#a94722" stroke-width="2.6"/>` : ''}</svg>`;
+}
+function go(s) { st.scr = s; st.line = 0; st.hint = 0; draw(); }
+function add(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); const e = t.content.firstChild; $('#stage').append(e); return e; }
+function peb(i, x, y, label, fn, seed = 5) { const e = add(`<button class="inked peb" aria-label="${label}" style="${x};top:${y}px">${ic(i)}</button>`); ink(e, { r: 28, fill: '#e9e2cf', seed }); e.onclick = fn; return e; }
+function walkBtns() {
+  const T = TX[st.lng], r = 'right:16px'; let y = 16;
+  peb(IC.book, r, y, T.book, () => go('journal')); y += 68;
+  if ($('#outf').checked) { peb(IC.hat, r, y, 'Outfit', () => {}, 9); y += 68; }
+  peb(IC.note + (st.music ? '' : IC.mute), r, y, T.music + ' ' + (st.music ? T.on : T.off), () => { st.music = !st.music; draw(); }, 13);
+}
+function label(title, sub, x, y, fn) { const e = add(`<button class="inked bub" style="left:${x}px;top:${y}px"><div class="t1">${title}${$('#desk').checked ? '<span class="key">E</span>' : ''}</div><div class="t2">${sub}</div></button>`); ink(e, { fill: '#f2b441', tail: 1, seed: 21 }); e.onclick = fn; }
+function childBtn(box, cls, text, fill, r, seed, fn) { const b = document.createElement('button'); b.className = 'inked ' + cls; b.textContent = text; box.append(b); ink(b, { fill, r, seed }); b.onclick = fn; }
+
+function climbUI(W, H, ph, T) {
+  const low = st.scr == 'low', g = ph ? { sh: [229, 449], hd: [254, 391], t: [254, 319], r: 140, feet: 576 } : { sh: [627, 439], hd: [654, 377], t: [655, 297], r: 155, feet: 672 };
+  const rays = [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4 + .2, c = Math.cos(a), d = Math.sin(a); return `<path d="M${g.t[0] + c * 31} ${g.t[1] + d * 31}L${g.t[0] + c * 39} ${g.t[1] + d * 39}" stroke="${INK}" stroke-width="7"/><path d="M${g.t[0] + c * 31} ${g.t[1] + d * 31}L${g.t[0] + c * 39} ${g.t[1] + d * 39}" stroke="#f2b441" stroke-width="4"/>`; }).join('');
+  add(`<svg class="ov" viewBox="0 0 ${W} ${H}" fill="none" stroke-linecap="round"><circle cx="${g.sh[0]}" cy="${g.sh[1]}" r="${g.r}" stroke="${INK}" stroke-opacity=".45" stroke-width="7" stroke-dasharray="4 14"/><circle cx="${g.sh[0]}" cy="${g.sh[1]}" r="${g.r}" stroke="#fffdf2" stroke-width="4" stroke-dasharray="4 14"/><path d="M${g.hd[0]} ${g.hd[1] - 18}Q${g.hd[0] + 14} ${(g.hd[1] + g.t[1]) / 2} ${g.t[0]} ${g.t[1] + 28}" stroke="#fffdf2" stroke-width="4" stroke-dasharray="1 9"/><circle cx="${g.hd[0]}" cy="${g.hd[1]}" r="16" stroke="${INK}" stroke-width="6"/><circle cx="${g.hd[0]}" cy="${g.hd[1]}" r="16" stroke="#fffdf2" stroke-width="3"/><g style="animation:pulse 1.2s infinite"><circle cx="${g.t[0]}" cy="${g.t[1]}" r="23" stroke="${INK}" stroke-width="8"/><circle cx="${g.t[0]}" cy="${g.t[1]}" r="23" stroke="#f2b441" stroke-width="4.5"/>${rays}</g></svg>`);
+  peb(IC.down, 'left:16px', 16, T.exit, () => go('marker'), 7);
+  ink(add('<div class="inked chip" style="left:50%;top:22px">Tufa Noodle · V2</div>'), { seed: 23 });
+  add(`<div class="rope ${low ? 'low' : ''}" style="left:50%;top:${g.feet}px" role="img" aria-label="stamina">${rope(low ? .16 : .72, low)}</div>`);
+  if (low) return;
+  const dk = $('#desk').checked, m = dk ? T.hd : T.h, w = ph ? 330 : 430;
+  const thumb = dk ? '<rect x="-13" y="-20" width="26" height="40" rx="13" fill="#f8f0da"/><path d="M-13-4v-3a13 13 0 0 1 13-13v16z" fill="#f2b441"/><path d="M0-20V-4M-13-4H13"/>' : '<path d="M-10 22V-6q0-14 10-14t10 14v28" fill="#f8f0da"/><path d="M-5-10q5-5 10 0"/>';
+  const big = x => `<svg x="${x}" y="14" width="38" height="38" viewBox="0 0 24 24" fill="#2fa3a0" stroke-width="2">${HI[0]}</svg>`;
+  const pic = [`<g transform="translate(30 36)">${thumb}</g><path d="M50 30q20-20 32-8" stroke-dasharray="2 7"/><circle cx="98" cy="24" r="9" fill="#f2b441"/>`, `<g transform="translate(36 40)">${thumb}</g><circle cx="86" cy="24" r="9" fill="#f2b441"/><path d="M86 8V4M100 14l4-3M72 14l-4-3M100 36l4 3"/>`, big(14) + big(62)][st.hint];
+  const e = add(`<button class="inked hint" style="top:80px;width:${w}px"><svg width="${ph ? 88 : 108}" viewBox="0 0 116 64" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="flex:none">${pic}</svg><span style="flex:1">${m[st.hint]}</span><span style="color:#6b543e;font-size:13px">${st.hint + 1}/3</span></button>`);
+  ink(e, { seed: 27 }); e.onclick = () => { st.hint = (st.hint + 1) % 3; draw(); };
+}
+function journalUI(W, H, ph, T) {
+  add('<div class="dim"></div>').onclick = () => go('walk');
+  const p = P[st.sel], w = ph ? 358 : 900, h = ph ? 800 : 600;
+  const rows = P.map((q, i) => `<button class="row ${i == st.sel ? 'on' : ''}" data-i="${i}"${ph ? ' style="min-height:60px;padding:4px 8px"' : ''}>${tick(q[3])}<span style="flex:1"><b>${q[0]}</b><small>${q[3] ? T.sent + ' · ' : ''}${q[2] ? T.tries(q[2]) : T.no}</small></span><span class="gr">${q[1]}</span></button>`).join('');
+  const e = add(`<div class="inked" role="dialog" aria-label="${T.book}" style="left:${(W - w) / 2}px;top:${(H - h) / 2}px;width:${w}px;height:${h}px;text-align:left;display:flex;flex-direction:${ph ? 'column' : 'row'}">
+  <div style="flex:1;padding:${ph ? '16px 16px 0' : '26px 34px'};display:flex;flex-direction:column;min-width:0"><h2>${T.book}</h2><div style="margin-bottom:${ph ? 2 : 10}px">${T.sub}</div><div>${rows}</div>${ph ? '' : `<p style="margin:16px 0 0">${T.quest}</p><div class="set" style="margin-top:auto"></div>`}</div>
+  ${ph ? '' : '<div style="width:0;margin:10px 0;border-left:3px dashed #26312f99"></div>'}
+  <div style="flex:${ph ? 'none' : 1};padding:${ph ? '6px 16px 18px' : '30px 30px 22px'};display:flex;flex-direction:column;align-items:center;min-width:0"><div style="position:relative">${topo(st.sel, ph ? 250 : 320, ph ? 298 : 380)}${p[3] ? `<span class="stamp" style="left:-26px;top:20px">${T.stamp}</span>` : ''}</div><div class="leg" style="margin-top:8px">${T.ty.map((t, i) => `<span>${hold(i)}${t}</span>`).join('')}</div>${ph ? `<p style="margin:10px 0;font-size:15px;align-self:start">${T.quest}</p><div class="set" style="align-self:start"></div>` : ''}</div></div>`);
+  ink(e, { r: 20, seed: 41, so: .35 });
+  peb(IC.x, `left:${(W + w) / 2 - 66}px`, (H - h) / 2 + 10, T.close, () => go('walk'), 3);
+  const set = e.querySelector('.set');
+  childBtn(set, 'sm', `${T.music}: ${st.music ? T.on : T.off}`, '#e9e2cf', 14, 51, () => { st.music = !st.music; draw(); });
+  childBtn(set, 'sm', T.lang, '#e9e2cf', 14, 52, () => { st.lng = st.lng == 'en' ? 'th' : 'en'; draw(); });
+  e.querySelectorAll('.row').forEach(b => b.onclick = () => { st.sel = +b.dataset.i; draw(); });
+}
+function doneUI(ph, T) {
+  add('<div class="dim" style="background:rgba(38,49,47,.25)"></div>');
+  const e = add(`<div class="inked" role="dialog" aria-label="${T.done}" style="left:50%;top:50%;width:${ph ? 350 : 440}px;transform:translate(-50%,-50%);padding:24px 16px 26px"><div style="font-weight:800;font-size:34px;line-height:1.3">${T.done}</div><div style="font-weight:700;font-size:18px">Tufa Noodle &nbsp;<span class="gr">V2</span></div><div style="position:relative;width:200px;margin:10px auto">${topo(1, 200, 238)}<span class="stamp" style="left:50px;top:96px;font-size:28px">${T.stamp}</span></div><div style="margin-bottom:16px;font-weight:600">${T.tries(4)}</div><div class="set" style="justify-content:center"></div></div>`);
+  const set = e.querySelector('.set');
+  childBtn(set, 'cta', T.keep, '#f2b441', 16, 71, () => go('walk'));
+  childBtn(set, 'cta', T.see, '#e9e2cf', 16, 72, () => { st.sel = 1; go('journal'); });
+  ink(e, { r: 22, seed: 61 });
+}
+function draw() {
+  const S = $('#stage'), [W, H] = DIM[st.dev], ph = st.dev == 'phone', T = TX[st.lng], s = st.scr;
+  S.innerHTML = ''; S.lang = st.lng; S.style.width = W + 'px'; S.style.height = H + 'px';
+  S.style.backgroundImage = `url(${SHOT[st.dev + '-' + { walk: 'camp', marker: 'marker', talk: 'npc', journal: 'camp', climb: 'climb', low: 'climb', fall: 'marker', done: 'marker' }[s]]})`; fit();
+  if (['walk', 'marker', 'talk', 'fall'].includes(s)) walkBtns();
+  const mk = ph ? [195, 222] : [590, 222];
+  if (s == 'marker') label(T.climb, `Tufa Noodle · V2 · ${T.tries(2)}`, ...mk, () => go('climb'));
+  if (s == 'fall') { label(T.again, `Tufa Noodle · V2 · ${T.tries(3)}`, ...mk, () => go('climb')); ink(add(`<div class="inked chip" style="left:50%;top:${ph ? 636 : 612}px;padding:10px 18px;pointer-events:none">${T.oof}</div>`), { seed: 31 }); }
+  if (s == 'talk') {
+    const [hx, hy] = ph ? [87, 338] : [492, 330], w = ph ? 300 : 350, left = Math.max(16, Math.min(W - w - 16, hx - w * .35)), last = st.line == T.lines.length - 1;
+    const e = add(`<button class="inked talk" style="left:${left}px;bottom:${H - hy + 4}px;width:${w}px"><span class="name">Nok</span><span>${T.lines[st.line]}</span><span class="dots">${T.lines.map((_, i) => i == st.line ? '●' : '○').join('')}</span><span class="go">${last ? '✕' : '▾'}</span></button>`);
+    ink(e, { tail: 1, tx: hx - left, seed: 17 }); e.onclick = () => { if (last) go('walk'); else { st.line++; draw(); } };
+  }
+  if (s == 'climb' || s == 'low') climbUI(W, H, ph, T);
+  if (s == 'journal') journalUI(W, H, ph, T);
+  if (s == 'done') doneUI(ph, T);
+  if ($('#zones').checked) { const a = `width:${ph ? 150 : 260}px;height:${ph ? 230 : 300}px`; add(`<div class="zone" style="left:0;${a}">left thumb</div>`); add(`<div class="zone" style="right:0;${a}">right thumb</div>`); }
+  $('#note').textContent = NOTE[s]; seg();
+}
+function fit() { const w = $('#wrap'), [W, H] = DIM[st.dev], k = Math.min((w.clientWidth - 16) / W, (w.clientHeight - 16) / H); $('#stage').style.transform = `translate(${(w.clientWidth - W * k) / 2}px,${(w.clientHeight - H * k) / 2}px) scale(${k})`; }
+function seg() {
+  for (const [k, o] of [['dev', [['ipad', 'iPad 1180×820'], ['phone', 'Phone 390×844']]], ['scr', [['walk', 'Walk'], ['marker', 'At boulder'], ['talk', 'Dialogue'], ['journal', 'Journal'], ['climb', 'Climb'], ['low', 'Tired'], ['fall', 'Fall'], ['done', 'Sent']]], ['lng', [['en', 'EN'], ['th', 'ไทย']]]]) {
+    const d = $('#' + k); d.innerHTML = '';
+    for (const [v, t] of o) { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', st[k] == v); b.onclick = () => { st[k] = v; if (k == 'scr') { st.line = 0; st.hint = 0; } draw(); }; d.append(b); }
+  }
+}
+for (const i of ['zones', 'desk', 'outf']) $('#' + i).onchange = draw;
+addEventListener('resize', fit); draw(); window.__m = { st, draw, go };
+</script></body></html>
