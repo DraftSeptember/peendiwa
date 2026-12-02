@@ -1,6 +1,7 @@
 // A pose is a map of 15 joint world positions. Walk animator, climb solver and ragdoll only output joints;
 // createRig() draws tapered ellipsoid segments between them (one InstancedMesh, shared by hero and NPCs).
 import * as THREE from 'three';
+import { C } from '../config.js';
 import { toon } from '../render/toon.js';
 
 export const JOINTS = ['head', 'neck', 'chest', 'hips', 'tail', 'lSh', 'rSh', 'lEl', 'rEl', 'lHand', 'rHand', 'lKnee', 'rKnee', 'lFoot', 'rFoot'];
@@ -33,13 +34,14 @@ export function createRig(maxChars = 8) {
   }
   const _b = new THREE.Vector3(), mid = new THREE.Vector3(), ax = new THREE.Vector3();
   function seg(a, b, r, hex, side, rz = r) { mid.addVectors(a, b).multiplyScalar(0.5); ax.subVectors(b, a); const l = ax.length(); put(mid, ax, side, r, l / 2 * 1.12 + r * 0.45, rz, hex); }
-  const UP = new THREE.Vector3(0, 1, 0), fwd = new THREE.Vector3(), side = new THREE.Vector3(), fwdL = new THREE.Vector3(), hatA = new THREE.Vector3(), shW = new THREE.Vector3();
+  const UP = new THREE.Vector3(0, 1, 0), fwd = new THREE.Vector3(), side = new THREE.Vector3(), fwdL = new THREE.Vector3(), hatA = new THREE.Vector3(), shAx = new THREE.Vector3(), shW = new THREE.Vector3();
   return {
     mesh,
     begin() { n = 0; },
     end() { mesh.count = n; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; },
     // draw one character from its pose. scale s adjusts thickness only (NPC variety)
-    draw(p, o = OUTFITS.hero, s = 1) {
+    draw(p, o = OUTFITS.hero, s = 1, sh = null) {
+      const shoeOn = sh?.mode === 'feet';
       side.subVectors(p.lSh, p.rSh).normalize();
       fwd.set(side.z, 0, -side.x).normalize(); // body forward (side = left minus right)
       const face = o.look ? fwdL.copy(o.look) : fwd;   // climb: face direction (towards the moving hand or up); the body keeps fwd
@@ -73,11 +75,23 @@ export function createRig(maxChars = 8) {
         const kn = p[k + 'Knee'], ft = p[k + 'Foot'], calf = _b.copy(kn).lerp(ft, 0.34);
         seg(hip, kn, 0.125 * s, o.pants, side); seg(kn, calf, 0.115 * s, o.pants, side);   // loose fisherman trousers end mid-calf
         seg(calf, ft, 0.05, o.skin, side);
-        mid.copy(ft).addScaledVector(fwd, 0.08).addScaledVector(UP, -0.03); put(mid, fwd, side, 0.065, 0.15, 0.05, o.skin);
+        if (shoeOn) { // climbing shoe: marigold upper, toe longer and pointed down, dark rubber rand
+          shAx.copy(fwd).addScaledVector(UP, -0.4);
+          mid.copy(ft).addScaledVector(fwd, 0.1).addScaledVector(UP, -0.03); put(mid, shAx, side, 0.08, 0.19, 0.07, C.shoes.upper);
+          mid.addScaledVector(shAx, 0.1).addScaledVector(UP, -0.025); put(mid, shAx, side, 0.076, 0.07, 0.045, C.shoes.rubber); mid.addScaledVector(shAx, -0.1).addScaledVector(UP, -0.025); put(mid, shAx, side, 0.07, 0.17, 0.03, C.shoes.rubber);
+        } else { mid.copy(ft).addScaledVector(fwd, 0.08).addScaledVector(UP, -0.03); put(mid, fwd, side, 0.065, 0.15, 0.05, o.skin); }
       }
       mid.copy(p.hips).addScaledVector(UP, 0.12); put(mid, UP, side, 0.2 * s, 0.03, 0.155 * s, o.hat);               // rope belt
       mid.copy(p.tail).addScaledVector(UP, -0.04); put(mid, UP, side, 0.095, 0.12, 0.08, o.bag);                       // chalk bag on the back
       mid.copy(p.tail).addScaledVector(UP, 0.09); put(mid, UP, side, 0.055, 0.02, 0.055, o.hat);
+      if (sh?.mode === 'belt') for (const sd of [-1, 1]) { // pair clipped at the back of the belt, beside the chalk bag
+        mid.copy(p.tail).addScaledVector(side, sd * 0.17).addScaledVector(UP, -0.06).addScaledVector(fwd, -0.03); put(mid, UP, side, 0.05, 0.1, 0.04, C.shoes.upper);
+        mid.addScaledVector(UP, -0.07); put(mid, UP, side, 0.052, 0.03, 0.042, C.shoes.rubber);
+      } else if (sh?.mode === 'ground') for (const sd of [-1, 1]) { // pair on the ground beside the pad
+        fwdL.set(Math.sin(sh.yaw), 0, Math.cos(sh.yaw)); shAx.set(fwdL.z, 0, -fwdL.x);
+        mid.set(sh.x, sh.y + 0.05, sh.z).addScaledVector(shAx, sd * 0.1).addScaledVector(fwdL, sd * 0.04); put(mid, fwdL, shAx, 0.06, 0.13, 0.05, C.shoes.upper);
+        mid.y = sh.y + 0.02; put(mid, fwdL, shAx, 0.065, 0.135, 0.025, C.shoes.rubber);
+      }
     },
   };
 }
