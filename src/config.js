@@ -6,15 +6,15 @@ export const C = {
   cam: { fov: 117, minHFov: 70, dist: 3.6, up: 1.9, near: 0.3, far: 3000, followDelay: 1.5, orbitSpeed: 0.005, distPortrait: 3.1 },
   ink: { width: 1.0, crease: 0.1, pos: 0.05, neg: 0.3, fadeA: 70, fadeB: 300 },
   walk: { speed: 3.2, run: 5, runStick: 0.85, accel: 12, turn: 10, radius: 0.35 },
-  world: { size: 90, center: [0, -6], bound: 34, maxZ: 22, seaLevel: -0.12, camp: [0, 1], markerRange: 1.6 },
+  world: { seed: 'peendiwa-1', genVersion: 1, size: 90, center: [0, -6], bound: 34, maxZ: 22, seaLevel: -0.12, camp: [0, 1], markerRange: 1.6 },
   shadow: { size: 2048, half: 26 },
   boulders: [
-    { id:'easy', name:'Morning Papaya', grade:'V0', pos:[-17,-9], yaw:0.95, w:4.2, h:3.8, d:3.2, angle:-8 },
-    { id:'mid',  name:'Tufa Noodle',    grade:'V2', pos:[15,-16], yaw:-0.75, w:4.4, h:4.35, d:3.4, angle:15 },
-    { id:'hard', name:'Long Tail',      grade:'V4', pos:[-3,-28], yaw:0.1,  w:5.0, h:4.5, d:3.6, angle:35 },
+    { id:'easy', kind:'slab', name:'Morning Papaya', grade:'V0', pos:[-17,-9], yaw:0.95, w:4.2, h:3.8, d:3.2, angle:-8 },
+    { id:'mid',  kind:'overhang', name:'Tufa Noodle',    grade:'V2', pos:[15,-16], yaw:-0.75, w:4.4, h:4.35, d:3.4, angle:15 },
+    { id:'hard', kind:'roof', name:'Long Tail',      grade:'V4', pos:[-3,-28], yaw:0.1,  w:5.0, h:4.5, d:3.6, angle:35 },
   ],
   shoes: { upper: '#2f6f6a', climbScale: 1.3, rubber: '#4a4440', pickupDist: 4, sideOff: 1.1 },
-  debug: new URLSearchParams(location.search).has('debug'),
+  debug: typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug'),
   // climb (G2)
   climb: {
     reach: 0.78, solveReach: 0.74, lean: 0.35, snapR: 0.28, snapT: 0.12, offT: 0.35, handSpeed: 3.8,
