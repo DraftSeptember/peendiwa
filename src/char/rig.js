@@ -77,8 +77,8 @@ export function createRig(maxChars = 8) {
         seg(calf, ft, 0.05, o.skin, side);
         if (shoeOn) { // climbing shoe: marigold upper, toe longer and pointed down, dark rubber rand
           shAx.copy(fwd).addScaledVector(UP, -0.4);
-          mid.copy(ft).addScaledVector(fwd, 0.1).addScaledVector(UP, -0.03); put(mid, shAx, side, 0.068, 0.19, 0.055, C.shoes.upper);
-          mid.addScaledVector(UP, -0.035); put(mid, shAx, side, 0.072, 0.195, 0.032, C.shoes.rubber);
+          mid.copy(ft).addScaledVector(fwd, 0.1).addScaledVector(UP, -0.03); put(mid, shAx, side, 0.08, 0.19, 0.07, C.shoes.upper);
+          mid.addScaledVector(shAx, 0.1).addScaledVector(UP, -0.025); put(mid, shAx, side, 0.076, 0.07, 0.045, C.shoes.rubber); mid.addScaledVector(shAx, -0.1).addScaledVector(UP, -0.025); put(mid, shAx, side, 0.07, 0.17, 0.03, C.shoes.rubber);
         } else { mid.copy(ft).addScaledVector(fwd, 0.08).addScaledVector(UP, -0.03); put(mid, fwd, side, 0.065, 0.15, 0.05, o.skin); }
       }
       mid.copy(p.hips).addScaledVector(UP, 0.12); put(mid, UP, side, 0.2 * s, 0.03, 0.155 * s, o.hat);               // rope belt
