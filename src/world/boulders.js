@@ -7,15 +7,16 @@ import { vnoise, smoothstep, rng } from './noise.js';
 import { PROBLEMS } from '../climb/problems.js';
 
 function profile(b, y) { // forward shear of the face at height y (m): slab leans back, overhangs lean out
-  const a = Math.tan(b.angle * Math.PI / 180);
-  if (b.id === 'easy') return a * y;                                  // slab: top moves back
-  if (b.id === 'mid') return a * Math.max(0, y - 0.9) * 1.1;          // vertical, then up to 15 deg over
-  return a * Math.max(0, y - 0.8) * 1.15 + 0.25 * Math.sin(Math.min(1, y / b.h) * Math.PI) ; // roof bulge
+  const a = Math.tan(b.angle * Math.PI / 180), k = b.kind;
+  if (k === 'slab') return a * y;                                     // slab: top moves back
+  if (k === 'overhang' || k === 'vertical' || k === 'tufaWall') return a * Math.max(0, y - 0.9) * 1.1;   // vertical, then up to 15 deg over
+  const bulge = k === 'caveLip' ? 0.35 : k === 'prow' ? 0.15 : 0.25;
+  return a * Math.max(0, y - 0.8) * 1.15 + bulge * Math.sin(Math.min(1, y / b.h) * Math.PI);   // roof bulge
 }
 const gauss = (dx, dy, sx, sy) => Math.exp(-(dx * dx) / (sx * sx) - (dy * dy) / (sy * sy));
 // list of relief features in face coords (x from centre, y from base): {k:'bump'|'ridge', x, y, sx, sy, a}
 function faceFeatures(b, seed) {
-  const F = [], holds = PROBLEMS[b.id].holds, R = rng(Math.floor(seed * 100) + 7);
+  const F = [], holds = (b.holds || PROBLEMS[b.id].holds), R = rng(Math.floor(seed * 100) + 7);
   for (const h of holds) {
     if (h.type === 'jug') F.push({ x: h.u, y: h.y, sx: h.rest ? 0.34 : 0.22, sy: 0.2, a: 0.07 });
     else if (h.type === 'tufa') F.push({ x: h.u, y: h.y, sx: 0.1, sy: 0.55, a: 0.1, wob: 1 });
@@ -25,14 +26,14 @@ function faceFeatures(b, seed) {
     else if (h.type === 'crimp') F.push({ x: h.u, y: h.y, sx: 0.3, sy: 0.05, a: 0.06 });
   }
   const far = (x, y, m) => holds.every(h => Math.hypot(h.u - x, (h.y - y) * 0.8) > m);
-  const hw = b.w / 2 * 0.78, nR = b.id === 'mid' ? 5 : 3, nP = b.id === 'hard' ? 9 : 6;
+  const hw = b.w / 2 * 0.78, nR = b.kind === 'overhang' || b.kind === 'tufaWall' ? 5 : 3, nP = b.kind === 'roof' || b.kind === 'caveLip' ? 9 : 6;
   for (let t = 0, n = 0; n < nR && t < 60; t++) { const x = (R() * 2 - 1) * hw, y = 0.8 + R() * (b.h - 1.8); if (far(x, y, 0.45)) { F.push({ x, y, sx: 0.09 + R() * 0.06, sy: 0.35 + R() * 0.35, a: 0.07 + R() * 0.05, wob: 1 }); n++; } }
   for (let t = 0, n = 0; n < nP && t < 80; t++) { const x = (R() * 2 - 1) * hw, y = 0.6 + R() * (b.h - 1.2); if (far(x, y, 0.5)) { F.push({ x, y, sx: 0.09 + R() * 0.06, sy: 0.07 + R() * 0.05, a: -(0.05 + R() * 0.05) }); n++; } }
   return F;
 }
 function field(b, F, seed, x, y) { // outward relief (m) at face coords
   let f = 0; const t = vnoise(x * 0.6 + seed, y * 0.55 + seed * 0.3) * 3.0, fl = Math.floor(t);
-  f += (fl + smoothstep(0.62, 1.0, t - fl)) * (b.id === 'easy' ? 0.04 : 0.012);   // facet terraces
+  f += (fl + smoothstep(0.62, 1.0, t - fl)) * (b.kind === 'slab' ? 0.04 : 0.012);   // facet terraces
   for (const q of F) {
     let dx = x - q.x; if (q.wob) dx -= 0.07 * Math.sin((y - q.y) * 2.6 + q.x * 7);
     const dy = y - q.y; let g = gauss(dx, dy, q.sx, q.sy);
