@@ -5,8 +5,11 @@ import { toon } from './render/toon.js';
 import { lens, screenToRay, worldToScreen, distort, undistort } from './render/lens.js';
 import { createCam } from './render/cam.js';
 import { makeBoulders, boulderColliders } from './world/boulders.js';
-import { setPads, groundHeight, makeTerrain } from './world/terrain.js';
-import { colliders, addCollider } from './world/colliders.js';
+import { setPads, setGround, groundHeight, makeTerrain } from './world/terrain.js';
+import { colliders, addCollider, setColliders, setBounds } from './world/colliders.js';
+import { buildSector, ENV } from './world/sector.js';
+import { hubGates, SECTOR_IDS, GATE_R } from './world/gen/layout.js';
+import { updateGateLabels, hideGateLabels } from './world/gates.js';
 import { makeKarst } from './world/karst.js';
 import { makeProps } from './world/props.js';
 import { makeSky, makeSea } from './world/sky.js';
@@ -16,7 +19,7 @@ import { createHero } from './char/hero.js';
 import { startLoop } from './core/loop.js';
 import { input, initInput } from './core/input.js';
 import { modes } from './core/modes.js';
-import { load, save } from './core/save.js';
+import { load, save, getSector, setSector } from './core/save.js';
 import { updateJoystick } from './ui/joystick.js';
 import { makeLabel } from './ui/bubble.js';
 import { createButtons } from './ui/buttons.js';
@@ -36,14 +39,15 @@ scene.fog = new THREE.Fog(C.pal.skyHor, 70, 520);
 setPads(C.boulders);
 const boulders = makeBoulders(groundHeight);
 const trails = boulders.map((b, i) => { const c = C.world.camp, m = [(c[0] + b.marker.x) / 2 + (i - 1) * 2.5, (c[1] + b.marker.z) / 2 + (i === 1 ? -3 : 2)]; return [c, m, [b.marker.x, b.marker.z], [b.marker.x + b.front.x * 0.8, b.marker.z + b.front.z * 0.8]]; });
-const terrain = makeTerrain(trails); scene.add(terrain);
-boulders.forEach(b => scene.add(b.mesh)); boulderColliders(boulders).forEach(c => addCollider(c.x, c.z, c.r, c.h));
-const [walls, islets] = makeKarst(groundHeight, addCollider); scene.add(walls, islets);
-makeProps(groundHeight, trails, boulders, addCollider).forEach(o => scene.add(o));
+const hubGroup = new THREE.Group(); scene.add(hubGroup); // everything that belongs to Camp Bay
+const terrain = makeTerrain(trails.concat(hubGates().map(g => g.path))); hubGroup.add(terrain);
+boulders.forEach(b => hubGroup.add(b.mesh)); boulderColliders(boulders).forEach(c => addCollider(c.x, c.z, c.r, c.h));
+const [walls, islets] = makeKarst(groundHeight, addCollider); hubGroup.add(walls); scene.add(islets);
+makeProps(groundHeight, trails, boulders, addCollider).forEach(o => hubGroup.add(o));
 const sky = makeSky(); scene.add(sky); const sea = makeSea(); scene.add(sea);
 
 // light
-scene.add(new THREE.AmbientLight('#e4f3ec', 1.5));
+const amb = new THREE.AmbientLight('#e4f3ec', 1.5); scene.add(amb);
 const sun = new THREE.DirectionalLight('#fff0d0', 2.0), sunDir = new THREE.Vector3(-30, 26, 18).normalize();
 sun.castShadow = true; sun.shadow.mapSize.set(C.shadow.size, C.shadow.size); const sc = sun.shadow.camera, H = C.shadow.half;
 Object.assign(sc, { left: -H, right: H, top: H, bottom: -H, near: 1, far: 110 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
@@ -60,20 +64,76 @@ const arrowMat = toon(C.pal.marigold);
 for (const b of boulders) {
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.78, 28).rotateX(-Math.PI / 2), ringMat); ring.position.set(b.marker.x, b.marker.y + 0.04, b.marker.z); ring.renderOrder = 2;
   const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 4).rotateX(Math.PI), arrowMat); arrow.castShadow = true;
-  scene.add(ring, arrow); b.ring = ring; b.arrow = arrow;
-  b.pill = makeLabel(b, () => modes.enterClimb(b.id), 11 + boulders.indexOf(b));
+  hubGroup.add(ring, arrow); b.ring = ring; b.arrow = arrow;
 }
-const shoes = createShoes(hero, boulders);
+// boulder labels: one per problem, made on first visit and kept for the session
+const pills = new Map();
+const pillFor = b => { let p = pills.get(b.id); if (!p) { p = makeLabel(b, () => modes.enterClimb(b.id), 11 + pills.size); pills.set(b.id, p); } return p; };
+boulders.forEach(b => { b.pill = pillFor(b); });
+const active = [...boulders]; // boulders of the location you stand in (shared with shoes)
+const shoes = createShoes(hero, active);
 const climb = createClimb({ boulders, groundHeight, hero, cam }); scene.add(climb.group);
 let near = null;
-function nearestMarker() { let best = null, bd = C.world.markerRange; for (const b of boulders) { const d = Math.hypot(hero.s.x - b.marker.x, hero.s.z - b.marker.z); if (d < bd) { bd = d; best = b; } } return best; }
+function nearestMarker() { let best = null, bd = C.world.markerRange; for (const b of active) { const d = Math.hypot(hero.s.x - b.marker.x, hero.s.z - b.marker.z); if (d < bd) { bd = d; best = b; } } return best; }
 input.on('key', c => { if (c === 'KeyE' && near && modes.mode === 'walk') modes.enterClimb(near.id); });
 
 // ui
-const npcs = createNpcs(camera, hero); scene.add(npcs.group); input.on('key', c => npcs.key(c));
+const npcs = createNpcs(camera, hero); hubGroup.add(npcs.group);
+const hubColliders = colliders.slice();
+
+// ---- locations: the hub stays built (hidden while away); a sector is built on entry and disposed on leaving
+let place = { id: 'hub', gates: hubGates() };
+const buildMs = {}; // first build of each sector this session
+function look(env) {
+  const u = sky.children[0].material.uniforms; u.top.value.set(env.top); u.hor.value.set(env.hor); scene.background.set(env.hor); scene.fog.color.set(env.hor); [scene.fog.near, scene.fog.far] = env.fog;
+  amb.color.set(env.amb[0]); amb.intensity = env.amb[1]; sun.color.set(env.sun[0]); sun.intensity = env.sun[1]; sunDir.set(...env.dir).normalize(); islets.visible = env.islets;
+  Object.assign(sc, { left: -env.shadow, right: env.shadow, top: env.shadow, bottom: -env.shadow }); sc.updateProjectionMatrix();
+}
+function goTo(id) {
+  const from = place.id, t0 = performance.now();
+  hideGateLabels(from);
+  for (const b of active) b.pill.show(false);
+  if (from !== 'hub') { place.walls.dispose(); place.sector.dispose(); }
+  if (id === 'hub') {
+    setGround(null); setBounds(null); setColliders(hubColliders); hubGroup.visible = true; climb.firstWalls.group.visible = true;
+    place = { id, gates: hubGates() }; active.splice(0, active.length, ...boulders);
+  } else {
+    hubGroup.visible = false; climb.firstWalls.group.visible = false; npcs.hide();
+    const sector = buildSector(id);
+    setGround(sector.ground); setBounds(sector.bounds); setColliders(sector.colliders); scene.add(sector.group);
+    const w = climb.addWalls(sector.boulders);
+    sector.boulders.forEach(b => { b.pill = pillFor(sector.layout.boulders.find(q => q.id === b.id)); });
+    place = { id, gates: sector.gates, sector, walls: w }; active.splice(0, active.length, ...sector.boulders);
+  }
+  look(ENV[id]); shoes.reset(); modes.lastProblem = null; near = null;
+  // arrive at the gate that leads back to where you came from, facing inward
+  const g = place.gates.find(q => q.to === from) ?? place.gates[0];
+  hero.teleport(g.spawn[0], g.spawn[1], g.yaw); hero.s.speed = 0; cam.st.yaw = g.yaw; cam.st.pitch = 0;
+  hero.update(0, NOMOVE, cam.st.yaw); cam.update(1, hero, T0);
+  setSector(id);
+  if (id !== 'hub') { const ms = Math.round(performance.now() - t0), first = !(id in buildMs); if (first) buildMs[id] = ms; console.info(`[sector] ${id} ${first ? 'first build' : 'rebuild'} ${ms} ms`); }
+}
+// walking into a gate zone: fade out, swap, fade in
+const veil = document.createElement('div'); veil.id = 'gatefade'; veil.style.cssText = 'position:fixed;inset:0;z-index:40;background:#f4ecd8;opacity:0;pointer-events:none'; document.body.appendChild(veil);
+const trip = { to: null, t: 0, phase: 'idle', armed: true };
+function gates(dt) {
+  const F = C.world.gateFade;
+  if (trip.phase === 'idle') {
+    if (modes.mode !== 'walk') return;
+    const g = place.gates.find(q => Math.hypot(hero.s.x - q.pos[0], hero.s.z - q.pos[1]) < GATE_R);
+    if (!g) { trip.armed = true; return; }
+    if (!trip.armed || modes.uiOpen) return;
+    Object.assign(trip, { to: g.to, t: 0, phase: 'out', armed: false }); modes.uiOpen = true; return;
+  }
+  trip.t += dt; const k = Math.min(1, trip.t / F);
+  veil.style.opacity = trip.phase === 'out' ? k : 1 - k;
+  if (k < 1) return;
+  if (trip.phase === 'out') { goTo(trip.to); trip.phase = 'in'; trip.t = 0; } else { trip.phase = 'idle'; modes.uiOpen = false; }
+}
+input.on('key', c => { if (place.id === 'hub') npcs.key(c); });
 const music = load().music !== false; setAudio(music);   // saved music setting is applied before the first tap
-const journal = createJournal({ onMusic: () => toggleMusic(), isMusic: () => audioInfo().on }); input.on('key', c => { if (c === 'KeyJ') journal.toggle(); });
-const buttons = createButtons({ onJournal: () => journal.toggle(), onMusic: () => toggleMusic(), music });
+const journal = createJournal({ onMusic: () => toggleMusic(), isMusic: () => audioInfo().on }); input.on('key', c => { if (c === 'KeyJ' && trip.phase === 'idle') journal.toggle(); });
+const buttons = createButtons({ onJournal: () => { if (trip.phase === 'idle') journal.toggle(); }, onMusic: () => toggleMusic(), music });
 function toggleMusic() { const o = toggleAudio(); const s = load(); s.music = o; save(s); buttons.setMusic(o); return o; }
 climb.ui.bind(climb.debug, camera);
 // "Sent" card: shown once the climb has ended and the player is back at the boulder
@@ -91,7 +151,7 @@ const stats = { calls: 0, tris: 0, fps: 0 }; const dbg = document.getElementById
 if (C.debug) {
   dbg.style.display = 'block';
   window.__game = { shoes: shoes.S, climb: climb.debug, trails, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, boulders, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
-    npcs, journal, buttons, audioInfo, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null };
+    npcs, journal, buttons, audioInfo, goTo, trip, buildMs, active, hubGates, get place() { return place; }, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null };
 }
 
 const NOMOVE = { x: 0, y: 0, mag: 0, run: false };
@@ -99,19 +159,22 @@ let fa = 0, fn = 0;
 let T0 = 0;
 function logic(dt, t) {
   if (modes.mode === 'walk') { hero.update(dt, modes.uiOpen ? NOMOVE : input.move(), cam.st.yaw); cam.update(dt, hero, t); } else climb.update(dt, t);
-  npcs.update(dt, t);
-  rig.begin(); shoes.update(); rig.draw(hero.pose, climb.outfit, 1, shoes.S); npcs.draw(rig); rig.end();
+  gates(dt);
+  const home = place.id === 'hub';
+  if (home) npcs.update(dt, t);
+  rig.begin(); shoes.update(); rig.draw(hero.pose, climb.outfit, 1, shoes.S); if (home) npcs.draw(rig); rig.end();
   sky.position.set(camera.position.x, 0, camera.position.z); sea.update(camera.position, t);
   // sun/shadow follows the hero
   const c = new THREE.Vector3(Math.round(hero.s.x), hero.s.y, Math.round(hero.s.z)); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 55); sun.target.updateMatrixWorld();
   // markers
   near = modes.mode === 'walk' && !modes.uiOpen ? nearestMarker() : null;
-  for (const b of boulders) {
-    const p = Math.sin(t * 3 + b.pos[0]) * 0.12, isN = b === near;
-    b.arrow.position.set(b.marker.x, b.marker.y + 2.35 + p, b.marker.z); b.arrow.rotation.y = t * 1.5; b.ring.scale.setScalar(isN ? 1.15 + Math.sin(t * 6) * 0.05 : 1);
-    b.arrow.visible = b.ring.visible = modes.mode === "walk";
+  place.sector?.markers(near, t, modes.mode === 'walk');
+  for (const b of active) {
+    const isN = b === near;
+    if (b.arrow) { b.arrow.position.set(b.marker.x, b.marker.y + 2.35 + Math.sin(t * 3 + b.pos[0]) * 0.12, b.marker.z); b.arrow.rotation.y = t * 1.5; b.ring.scale.setScalar(isN ? 1.15 + Math.sin(t * 6) * 0.05 : 1); b.arrow.visible = b.ring.visible = modes.mode === 'walk'; }
     const show = isN; if (show && !b.pill.visible) b.pill.refresh(); b.pill.show(show); if (show) b.pill.place(new THREE.Vector3(b.marker.x, b.marker.y + 2.75, b.marker.z), camera);
   }
+  updateGateLabels(place.id, place.gates, hero, camera, groundHeight);
   if (modes.mode !== 'walk') climb.ui.update(dt);
   updateJoystick();
 }
@@ -120,5 +183,8 @@ function draw(dt) {
   stats.calls = renderer.info.render.calls; stats.tris = renderer.info.render.triangles;
   fa += dt; fn++; if (fa > 0.5) { stats.fps = Math.round(fn / fa); fa = fn = 0; if (C.debug) dbg.textContent = `${stats.fps}fps ${stats.calls} calls ${(stats.tris / 1000).toFixed(1)}k tris`; }
 }
+// reload inside a sector: start at its gate (old or unknown saves start in the hub as before)
+if (SECTOR_IDS.includes(getSector())) goTo(getSector());
 startLoop((dt, t) => { T0 = t; logic(dt, t); draw(dt); });
+if (C.debug) window.__game.draw = () => draw(0);
 if (C.debug) window.__game.step = (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { T0 += dt; logic(dt, T0); } };

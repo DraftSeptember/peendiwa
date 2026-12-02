@@ -6,14 +6,15 @@ import { getTicks, getAttempts, load } from '../core/save.js';
 import { PROBLEMS, HOLD_COL } from '../climb/problems.js';
 import { inkEl, INK, HI, TYPES } from './ink.js';
 import { pebble, ICONS, icon } from './buttons.js';
-import { t, lang, setLang, onLang } from '../data/lang.js';
+import { t, lang, setLang, onLang, pname } from '../data/lang.js';
+import { findProblem } from '../world/gen/layout.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmtDate = v => { const d = typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? new Date(v.slice(0, 10) + 'T12:00:00') : null; return d && !isNaN(d) ? new Intl.DateTimeFormat(lang === 'th' ? 'th-TH' : 'en-GB', { day: 'numeric', month: 'short' }).format(d) : ''; };
 const shape = (i, s = 20) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="${HOLD_COL[TYPES[i]]}" stroke="${INK}" stroke-width="2" stroke-linejoin="round" aria-hidden="true">${HI[i]}</svg>`;
 const OUT = ['M34 196 L40 110 L58 30 L112 20 L136 60 L140 196Z', 'M30 196 L32 90 L46 24 L122 22 L138 80 L136 196Z', 'M44 196 L40 150 L30 90 L46 26 L146 24 L160 70 L142 120 L132 196Z'];
-function topo(i, cls) {
-  const b = C.boulders[i], hs = PROBLEMS[b.id].holds, P = h => [87 + h.u * 130, 190 - h.y / b.h * 170];
+function topo(b, cls) {
+  const hs = b.holds || PROBLEMS[b.id].holds, i = (b.sector ? Number(b.id.split('-')[1]) : C.boulders.findIndex(q => q.id === b.id)) % OUT.length, P = h => [87 + h.u * 130, 190 - h.y / b.h * 170];
   return `<svg class="${cls}" viewBox="0 0 180 214" aria-hidden="true"><path d="${OUT[i]}" fill="#e9e2cf" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M50 150q-8-40 4-80M120 170q8-30 0-60" stroke="#a9aca0" stroke-width="3" fill="none"/>`
     + `<path d="M8 197q40-4 82 0t82-1" stroke="${INK}" stroke-width="3" fill="none" stroke-linecap="round"/><polyline points="${hs.map(h => P(h).map(v => v.toFixed(0)).join(',')).join(' ')}" fill="none" stroke="#a94722" stroke-width="2.4" stroke-dasharray="5 5"/>`
     + hs.map(h => { const [x, y] = P(h), k = TYPES.indexOf(h.type); return `<g transform="translate(${(x - 9).toFixed(0)} ${(y - 9).toFixed(0)}) scale(.75)" fill="${HOLD_COL[h.type]}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round">${HI[k]}</g>`; }).join('') + '</svg>';
@@ -35,7 +36,7 @@ export function createJournal({ onMusic = () => false, isMusic = () => true } = 
   api.render = () => {
     const tk = getTicks(), at = getAttempts(), n = C.boulders.filter(b => tk[b.id]).length, qd = load().quest?.daeng === 'done', wide = innerWidth >= 720, p = C.boulders[sel], focusK = document.activeElement?.dataset?.k;
     const rows = C.boulders.map((b, i) => { const a = Math.max(0, Math.floor(Number(at[b.id]) || 0)); return `<button class="row${i === sel ? ' on' : ''}" data-k="r${i}" aria-current="${i === sel}">${tick(!!tk[b.id])}<span style="flex:1"><b>${esc(b.name)}</b><small>${tk[b.id] ? esc(t('sentOn', fmtDate(tk[b.id]))) + ' · ' : ''}${esc(a ? t('tries', a) : t('noTries'))}</small></span><span class="gr">${esc(b.grade)}</span></button>`; }).join('');
-    const pic = `<div class="tp">${topo(sel, 'jt')}${tk[p.id] ? `<span class="stamp" style="left:-26px;top:20px">${esc(t('stamp'))}</span>` : ''}</div><div class="leg">${TYPES.map((k, i) => `<span>${shape(i)}${esc(t('h_' + k))}</span>`).join('')}</div>`;
+    const pic = `<div class="tp">${topo(p, 'jt')}${tk[p.id] ? `<span class="stamp" style="left:-26px;top:20px">${esc(t('stamp'))}</span>` : ''}</div><div class="leg">${TYPES.map((k, i) => `<span>${shape(i)}${esc(t('h_' + k))}</span>`).join('')}</div>`;
     const foot = `<p class="qs"><b>${esc(t('questT'))}:</b> ${esc(t(qd ? 'questDone' : 'quest'))}</p><div class="set"></div>`;
     jc.classList.toggle('wide', wide); jc.setAttribute('aria-label', t('book')); jin.className = 'jin' + (wide ? ' wide' : '');
     jin.innerHTML = `<div class="pg"><h2>${esc(t('book'))}</h2><div class="sub">${esc(t('tally', n, C.boulders.length))}</div>${rows}${wide ? foot : ''}</div>${wide ? '<div class="sep"></div>' : ''}<div class="pg pic">${pic}${wide ? '' : foot}</div>`;
@@ -48,13 +49,13 @@ export function createJournal({ onMusic = () => false, isMusic = () => true } = 
   api.hide = () => { if (!api.open) return; api.open = false; jb.style.display = 'none'; done(); };
   api.toggle = () => (api.open ? api.hide() : api.show());
   api.showSent = id => {
-    const i = Math.max(0, C.boulders.findIndex(b => b.id === id)); sentId = id; sel = i; if (!api.open) opener = opener || document.activeElement;
+    if (!findProblem(id)) return; const i = C.boulders.findIndex(b => b.id === id); sentId = id; if (i >= 0) sel = i; if (!api.open) opener = opener || document.activeElement;
     if (api.sent) return; api.sent = true; sync(); sb.style.display = 'flex'; renderSent(); focusTo(sb, 'k');
   };
   function renderSent() {
-    const b = C.boulders.find(q => q.id === sentId), i = C.boulders.indexOf(b), a = Math.max(0, Math.floor(Number(getAttempts()[b.id]) || 0));
+    const b = findProblem(sentId), a = Math.max(0, Math.floor(Number(getAttempts()[b.id]) || 0));
     sc.setAttribute('aria-label', t('sentT'));
-    sin.className = 'sin'; sin.innerHTML = `<div class="big">${esc(t('sentT'))}</div><div class="nm"><b>${esc(b.name)}</b> <span class="gr">${esc(b.grade)}</span></div><div class="tp s">${topo(i, 'jt s')}<span class="stamp big2" style="left:50px;top:96px">${esc(t('stamp'))}</span></div><div class="tr">${esc(t('tries', a))}</div><div class="set c"></div>`;
+    sin.className = 'sin'; sin.innerHTML = `<div class="big">${esc(t('sentT'))}</div><div class="nm"><b>${esc(pname(b))}</b> <span class="gr">${esc(b.grade)}</span></div><div class="tp s">${topo(b, 'jt s')}<span class="stamp big2" style="left:50px;top:96px">${esc(t('stamp'))}</span></div><div class="tr">${esc(t('tries', a))}</div><div class="set c"></div>`;
     inkEl(sc, { r: 22, seed: 61 }, true);
     set(sin.querySelector('.set'), [['k', t('keep'), '#f2b441', 71, () => api.hideSent(), 'cta'], ['j', t('openBook'), '#e9e2cf', 72, () => { api.hideSent(true); api.show(); }, 'cta']]);
   }

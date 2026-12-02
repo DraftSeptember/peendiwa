@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { C } from '../config.js';
 import { INK, HI, inkEl } from './ink.js';
 import { pebble, icon, ICONS } from './buttons.js';
-import { t, onLang } from '../data/lang.js';
+import { t, onLang, pname } from '../data/lang.js';
+import { findProblem } from '../world/gen/layout.js';
 import { input } from '../core/input.js';
 import { worldToScreen, lens } from '../render/lens.js';
 import { load, save } from '../core/save.js';
@@ -32,7 +33,7 @@ export function createClimbUI({ onBack }) {
   const fade = document.createElement('div'); fade.id = 'climbfade'; document.body.appendChild(fade);
   const G = Object.fromEntries(SIDES.map(k => { const g = ov.querySelector('#oh' + k), s = x => g.querySelector(x); return [k, { g, r1: s('.r1'), r2: s('.r2'), gd: s('.gd'), h1: s('.h1'), h2: s('.h2'), bu: s('.bu') }]; }));
 
-  const onChip = () => { const b = C.boulders.find(p => p.id === d?.id); if (b) { chip.textContent = `${b.name} · ${b.grade}`; if (shown) inkEl(chip, { seed: 23 }); } };
+  const onChip = () => { const b = d?.id && findProblem(d.id); if (b) { chip.textContent = `${pname(b)} · ${b.grade}`; if (shown) inkEl(chip, { seed: 23 }); } };
   const setRope = v => {
     const key = Math.round(v * 10); if (key === lv) return; lv = key;
     const f = Math.max(0, Math.min(1, v / 100)), len = 170 * f, x = 10 + len, low = f < 0.22;

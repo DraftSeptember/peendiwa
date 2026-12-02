@@ -30,13 +30,34 @@ const SHAPES = {
 };
 const DEPTH = { jug: 0.15, tufa: 0.125, pocket: 0.075, pinch: 0.13, sloper: 0.09, crimp: 0.09 };
 
+// front-most surface under every grid point, by rasterising the front-facing triangles in boulder space (x = u, z = depth)
+function faceGrid(geo, P, { nu, ny, hw, y0, du, dy, base, right, front }) {
+  const p = geo.attributes.position, ix = geo.index.array, Z = new Float32Array(nu * ny).fill(-Infinity);
+  for (let t = 0; t < ix.length; t += 3) {
+    const a = ix[t], b = ix[t + 1], c = ix[t + 2], ax = p.getX(a), ay = p.getY(a), bx = p.getX(b), by = p.getY(b), cx = p.getX(c), cy = p.getY(c), area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+    if (area <= 1e-10) continue;
+    const i0 = Math.max(0, Math.ceil((Math.min(ax, bx, cx) + hw) / du - 1e-6)), i1 = Math.min(nu - 1, Math.floor((Math.max(ax, bx, cx) + hw) / du + 1e-6));
+    const j0 = Math.max(0, Math.ceil((Math.min(ay, by, cy) - y0) / dy - 1e-6)), j1 = Math.min(ny - 1, Math.floor((Math.max(ay, by, cy) - y0) / dy + 1e-6));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const x = -hw + i * du, y = y0 + j * dy, wa = ((bx - x) * (cy - y) - (cx - x) * (by - y)) / area, wb = ((cx - x) * (ay - y) - (ax - x) * (cy - y)) / area, wc = 1 - wa - wb;
+      if (wa < -1e-5 || wb < -1e-5 || wc < -1e-5) continue;
+      const z = wa * p.getZ(a) + wb * p.getZ(b) + wc * p.getZ(c); if (z > Z[j * nu + i]) Z[j * nu + i] = z;
+    }
+  }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nu; i++) {
+    const u = -hw + i * du, z = Z[j * nu + i] === -Infinity ? 0 : Z[j * nu + i], k = (j * nu + i) * 3;
+    P[k] = base.x + right.x * u + front.x * z; P[k + 1] = base.y + y0 + j * dy; P[k + 2] = base.z + right.z * u + front.z * z;
+  }
+}
+
 export function makeWall(b, groundHeight) {
   const mesh = b.mesh, right = new THREE.Vector3(Math.cos(b.yaw), 0, -Math.sin(b.yaw)), front = b.front, base = mesh.position;
   mesh.updateMatrixWorld();
   const hw = b.w / 2 * 0.8, y0 = 0.15, y1 = b.h - 0.2, nu = Math.round(2 * hw / STEP) + 1, ny = Math.round((y1 - y0) / STEP) + 1;
   const du = 2 * hw / (nu - 1), dy = (y1 - y0) / (ny - 1);
   const P = new Float32Array(nu * ny * 3), N = new Float32Array(nu * ny * 3), rc = new THREE.Raycaster(), org = new THREE.Vector3(), dir = front.clone().negate();
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nu; i++) {
+  if (b.sector) faceGrid(mesh.geometry, P, { nu, ny, hw, y0, du, dy, base, right, front }); // generated boulders: same surface, no per-ray pass over every triangle
+  else for (let j = 0; j < ny; j++) for (let i = 0; i < nu; i++) {
     const u = -hw + i * du, y = y0 + j * dy;
     org.copy(base).addScaledVector(right, u).addScaledVector(front, 9); org.y = base.y + y;
     rc.set(org, dir); const hit = rc.intersectObject(mesh, false)[0], k = (j * nu + i) * 3;
@@ -67,7 +88,7 @@ export function makeWall(b, groundHeight) {
     clearance(p, o) { const q = wall.uy(p), cu = Math.min(hw, Math.max(-hw, q.u)), cy = Math.min(y1, Math.max(y0, q.y)); wall.surf(cu, cy, o); return o.p.distanceTo(p) * Math.sign(v1.subVectors(p, o.p).dot(o.n) || 1); },
   };
   // ---- holds
-  const prob = PROBLEMS[b.id], o = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, geos = [];
+  const prob = b.holds ? b : PROBLEMS[b.id], o = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, geos = [];
   for (const h of prob.holds) {
     wall.surf(h.u, h.y, o);
     const hold = { i: h.i, type: h.type, rest: h.rest, wide: h.wide, u: h.u, y: h.y, pos: o.p.clone(), n: o.n.clone(), t: o.t.clone(), side: new THREE.Vector3().crossVectors(o.t, o.n).negate(), slots: !h.wide ? [[0, 0]] : (h.type === 'tufa' || h.type === 'pinch') ? [[0, -0.13], [0, 0.13]] : [[-0.13, 0], [0.13, 0]], depth: DEPTH[h.type] };
@@ -87,7 +108,12 @@ export function makeWall(b, groundHeight) {
   wall.gripPos = (hold, slot, out) => { const si = hold.slots[slot] ? slot : 0, q = hold.slots[si]; return out.copy(hold.pos).addScaledVector(hold.side, q[0]).addScaledVector(hold.t, q[1]).addScaledVector(hold.n, hold.sd[si] + 0.03); };
   // ---- crash pad
   wall.surf(0, 1.0, o); const cx = o.p.x + front.x * 0.9, cz = o.p.z + front.z * 0.9, PW = 2.4, PD = 1.7, gh = groundHeight(cx, cz);
-  const pad = new THREE.Mesh(new THREE.BoxGeometry(PW, C.climb.padH, PD), [toon('#2fa3a0'), toon('#2fa3a0'), toon('#f2b441'), toon('#2fa3a0'), toon('#2fa3a0'), toon('#2fa3a0')]);
+  const padGeo = new THREE.BoxGeometry(PW, C.climb.padH, PD), side = toon('#2fa3a0');
+  if (b.sector) { // generated pads are vertex coloured so a sector's pads merge into one draw call
+    const cl = [], a = new THREE.Color('#2fa3a0'), t = new THREE.Color('#f2b441'); for (let i = 0; i < padGeo.attributes.position.count; i++) { const c = padGeo.attributes.normal.getY(i) > 0.5 ? t : a; cl.push(c.r, c.g, c.b); }
+    padGeo.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); padGeo.deleteAttribute('uv'); padGeo.clearGroups();
+  }
+  const pad = new THREE.Mesh(padGeo, b.sector ? toon('vc') : [side, side, toon('#f2b441'), side, side, side]);
   pad.position.set(cx, gh + C.climb.padH / 2 - 0.01, cz); pad.rotation.y = b.yaw; pad.castShadow = true; pad.receiveShadow = false; wall.group.add(pad);
   wall.pad = { x: cx, z: cz, hw: PW / 2, hd: PD / 2, top: gh + C.climb.padH - 0.01, mesh: pad };
   // floor under (x,z): pad top inside the pad, else terrain

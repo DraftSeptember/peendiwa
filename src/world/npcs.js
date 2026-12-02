@@ -112,5 +112,6 @@ export function createNpcs(camera, hero) {
     }
   }
   function draw(rig) { for (const n of list) rig.draw(n.pose, n.outfit, n.s); }
-  return { group, list, byId, update, draw, key, advance, nearest };
+  function hide() { for (const n of list) { if (n.talking) close(n); n.cool = 0; n.dist = 99; n.bubble.show(false); } } // the player left the hub
+  return { group, list, byId, update, draw, key, advance, nearest, hide };
 }

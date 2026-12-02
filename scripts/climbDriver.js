@@ -30,7 +30,7 @@
     const o = { mouse: false, pxPerFrame: 14, settle: 8, restTo: 85, wait: 0, log: false, ...PRESETS[opts.preset], ...opts }, g = G(), C = g.climb;
     if (C.phase !== 'idle' && C.phase !== 'climb') throw new Error('climb phase ' + C.phase);
     if (C.phase === 'idle') {
-      const b = g.boulders.find(q => q.id === id); g.teleport(b.marker.x, b.marker.z, Math.atan2(-b.front.x, -b.front.z)); g.step(30, 1 / 60);
+      const b = (g.active ?? g.boulders).find(q => q.id === id) /* the location you stand in */; g.teleport(b.marker.x, b.marker.z, Math.atan2(-b.front.x, -b.front.z)); g.step(30, 1 / 60);
       g.modes.enterClimb(id); for (let i = 0; i < 240 && C.phase !== 'climb'; i++) step(1);
     }
     const t0 = performance.now(), holds = C.holds, N = holds.length, res = { id, N, moves: 0, retries: 0, log: [], minStamina: 100 }; let frames = 0;

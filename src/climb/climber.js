@@ -1,5 +1,6 @@
 // Climb logic: enter/exit, relative hand drag (pointer ids), grip/snap, body solve, stamina, fall, top-out.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { C } from '../config.js';
 import { makeWall } from './wall.js';
 import { bodyJoints, limbs, footTarget, hipRoot, JK, SD } from './ik.js';
@@ -20,7 +21,22 @@ const A = { p: V(), n: V(), t: V() }, tmp = V(), tmp2 = V(), plane = new THREE.P
 
 export function createClimb({ boulders, groundHeight, hero, cam, say }) {
   const group = new THREE.Group(), walls = {}, camera = cam.camera, ccam = createClimbCam(camera);
-  for (const b of boulders) { const w = makeWall(b, groundHeight); walls[b.id] = w; group.add(w.group); }
+  // walls come and go with the location: addWalls(list) -> {group, dispose()}
+  function addWalls(list) {
+    const g = new THREE.Group(), made = list.map(b => (walls[b.id] = makeWall(b, groundHeight)));
+    made.forEach(w => g.add(w.group));
+    if (list[0]?.sector) { // one mesh for all the pads of a sector
+      const geos = made.map(w => { const m = w.pad.mesh; m.updateMatrix(); m.geometry.applyMatrix4(m.matrix); m.removeFromParent(); return m.geometry; });
+      const pads = new THREE.Mesh(mergeGeometries(geos), toon('vc')); pads.castShadow = true; geos.forEach(q => q.dispose()); g.add(pads);
+    }
+    group.add(g);
+    function dispose() {
+      g.removeFromParent(); g.traverse(o => o.geometry?.dispose()); for (const w of made) delete walls[w.id];
+      if (made.includes(S.wall)) { if (S.phase !== 'idle') { S.phase = 'idle'; modes.setMode('walk'); ui.show(false); ui.fade(false); ring.visible = false; } S.wall = null; S.id = null; S.rd = null; for (const k of SIDES) { S.hands[k].hold = S.hands[k].cand = null; S.feet[k].hold = S.feet[k].cur = null; } }
+    }
+    return { group: g, dispose };
+  }
+  const first = addWalls(boulders);
   const ui = createClimbUI({ onBack: () => back() });
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.13, 0.18, 24), new THREE.MeshBasicMaterial({ color: C.pal.marigold, depthTest: false, transparent: true })); ring.renderOrder = 9; ring.visible = false; group.add(ring);
   const pose = hero.pose, prevPose = newPose(), walkSnap = newPose(), scratch = newPose(), info = {};
@@ -37,7 +53,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say }) {
     S.wall = w; S.id = id; S.phase = 'approach'; S.t = 0; S.headInit = false; S.stamina = K.stamina; S.offT = 0; S.topT = 0; S.moves = 0; S.rest = false; S.lean.u = S.lean.y = 0;
     S.attempted = false; modes.setMode('climb'); modes.lastProblem = id;
     // start stance: hands on the two start holds
-    const st = w.holds.filter((h, i) => i < 2);
+    const st = w.holds.slice(0, 2).sort((a, b) => a.u - b.u);   // left hand on the left start hold (generated pairs come in either order)
     SIDES.forEach((k, i) => { const h = S.hands[k]; h.state = 'grip'; h.hold = st[i]; h.slot = 0; h.src = null; h.lastHold = st[i].i; w.gripPos(st[i], 0, h.grip); h.pos.copy(h.grip); h.aim.copy(h.grip); });
     S.fu = (st[0].u + st[1].u) / 2; S.fy = (st[0].y + st[1].y) / 2 - 0.85; S.hu = S.fu; S.hy = S.fy;
     bodyJoints(w, S.hu, S.hy, scratch, info);
@@ -275,5 +291,5 @@ export function createClimb({ boulders, groundHeight, hero, cam, say }) {
     shoulder: k => shoulder(k),
   };
   modes.handlers.climb = enter;
-  return { group, walls, update, enter, debug, ui, get outfit() { return S.phase === 'climb' || S.phase === 'top' || S.phase === 'exit' ? OUT : undefined; } };
+  return { group, walls, firstWalls: first, addWalls, update, enter, debug, ui, get outfit() { return S.phase === 'climb' || S.phase === 'top' || S.phase === 'exit' ? OUT : undefined; } };
 }

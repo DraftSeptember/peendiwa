@@ -3,9 +3,10 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { C } from '../config.js';
 import { toon } from '../render/toon.js';
 import { vnoise, smoothstep, rng } from './noise.js';
+import { HUB_GAP_DEG } from './gen/layout.js';
 
-function pillar(cx, cz, y0, R, H, seed, cap = true) {
-  const g = new THREE.CylinderGeometry(1, 1, 1, 16, 12, false); g.deleteAttribute('uv');
+export function pillar(cx, cz, y0, R, H, seed, cap = true, sr = 16, sh = 12) {
+  const g = new THREE.CylinderGeometry(1, 1, 1, sr, sh, false); g.deleteAttribute('uv');
   const p = g.attributes.position, col = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) {
     const a = Math.atan2(p.getZ(i), p.getX(i)), t = p.getY(i) + 0.5, cap0 = p.getY(i) > 0.499;
@@ -34,7 +35,9 @@ export function makeKarst(groundHeight, addCollider) {
   for (let deg = -22; deg <= 202; deg += 9) {
     const a = deg * Math.PI / 180, R = 51 + (r() - 0.5) * 5, x = CX + Math.cos(a) * R, z = CZ - Math.sin(a) * R;
     const edge = Math.min(1, Math.min(deg + 22, 202 - deg) / 40), H = (13 + r() * 14) * (0.4 + 0.6 * edge), rad = 7 + r() * 4;
-    geos.push(pillar(x, z, groundHeight(x, z) - 4, rad, H + 4, r() * 50));
+    const ps = r() * 50;
+    if (HUB_GAP_DEG.includes(deg)) continue; // gate gaps
+    geos.push(pillar(x, z, groundHeight(x, z) - 4, rad, H + 4, ps));
     addCollider(x, z, rad * 0.8);
   }
   const m = new THREE.Mesh(mergeGeometries(geos), toon('vc', { pal: 'rock' })); m.receiveShadow = true;
