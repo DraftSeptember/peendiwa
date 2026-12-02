@@ -11,6 +11,7 @@ import { makeKarst } from './world/karst.js';
 import { makeProps } from './world/props.js';
 import { makeSky, makeSea } from './world/sky.js';
 import { createRig } from './char/rig.js';
+import { createShoes } from './char/shoes.js';
 import { createHero } from './char/hero.js';
 import { startLoop } from './core/loop.js';
 import { input, initInput } from './core/input.js';
@@ -62,6 +63,7 @@ for (const b of boulders) {
   scene.add(ring, arrow); b.ring = ring; b.arrow = arrow;
   b.pill = makeLabel(b, () => modes.enterClimb(b.id), 11 + boulders.indexOf(b));
 }
+const shoes = createShoes(hero, boulders);
 const climb = createClimb({ boulders, groundHeight, hero, cam }); scene.add(climb.group);
 let near = null;
 function nearestMarker() { let best = null, bd = C.world.markerRange; for (const b of boulders) { const d = Math.hypot(hero.s.x - b.marker.x, hero.s.z - b.marker.z); if (d < bd) { bd = d; best = b; } } return best; }
@@ -98,7 +100,7 @@ let T0 = 0;
 function logic(dt, t) {
   if (modes.mode === 'walk') { hero.update(dt, modes.uiOpen ? NOMOVE : input.move(), cam.st.yaw); cam.update(dt, hero, t); } else climb.update(dt, t);
   npcs.update(dt, t);
-  rig.begin(); rig.draw(hero.pose, climb.outfit); npcs.draw(rig); rig.end();
+  rig.begin(); shoes.update(); rig.draw(hero.pose, climb.outfit, 1, shoes.S); npcs.draw(rig); rig.end();
   sky.position.set(camera.position.x, 0, camera.position.z); sea.update(camera.position, t);
   // sun/shadow follows the hero
   const c = new THREE.Vector3(Math.round(hero.s.x), hero.s.y, Math.round(hero.s.z)); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 55); sun.target.updateMatrixWorld();
