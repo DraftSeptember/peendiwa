@@ -6,7 +6,7 @@ Units are metres, Y up. All tunables live in `src/config.js`. Dependencies: thre
 Andaman limestone bay in late-afternoon warmth. Not a town. ArtRef.mp4 only supplies technique: toon, ink outline, wide lens.
 - Palette: sky #57bdb5 to #bfe6d8 at the horizon, sea #2f9c9a, sand #f0dfb8, limestone #e9e2cf / shade #a9aca0 / stain #8a6f55, foliage #5f9b4c / #3f7a45, accents terracotta #d9683c, marigold #f2b441, ink #26312f.
 - Sky: gradient + flat stacked cumulus + karst islets on the sea. No diagonal paint streaks.
-- Hero: adult climber. Bucket hat (marigold), teal tank top, loose terracotta Thai fisherman trousers, barefoot on the ground, chalk bag at the back. No satchel, no school clothes.
+- Hero: adult climber. Bucket hat (marigold), teal tank top, loose terracotta Thai fisherman trousers, barefoot on the ground, chalk bag at the back. Climbing shoes (marigold upper, dark rubber #4a4440) clip to the back of the belt while walking, go on the feet for a climb, and come off after it (owner 2026-12-02, card G5). No satchel, no school clothes.
 - UI: round limestone-pebble buttons, warm paper bubbles with wobbly hand-drawn SVG outline and a tail. System font stack (rounded/handwritten), Thai glyphs must render.
 
 ## Modules
