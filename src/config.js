@@ -13,7 +13,7 @@ export const C = {
     { id:'mid',  name:'Tufa Noodle',    grade:'V2', pos:[15,-16], yaw:-0.75, w:4.4, h:4.35, d:3.4, angle:15 },
     { id:'hard', name:'Long Tail',      grade:'V4', pos:[-3,-28], yaw:0.1,  w:5.0, h:4.5, d:3.6, angle:35 },
   ],
-  shoes: { upper: '#f2b441', rubber: '#4a4440', pickupDist: 4, sideOff: 1.1 },
+  shoes: { upper: '#2f6f6a', climbScale: 1.3, rubber: '#4a4440', pickupDist: 4, sideOff: 1.1 },
   debug: new URLSearchParams(location.search).has('debug'),
   // climb (G2)
   climb: {

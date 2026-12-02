@@ -75,10 +75,10 @@ export function createRig(maxChars = 8) {
         const kn = p[k + 'Knee'], ft = p[k + 'Foot'], calf = _b.copy(kn).lerp(ft, 0.34);
         seg(hip, kn, 0.125 * s, o.pants, side); seg(kn, calf, 0.115 * s, o.pants, side);   // loose fisherman trousers end mid-calf
         seg(calf, ft, 0.05, o.skin, side);
-        if (shoeOn) { // climbing shoe: marigold upper, toe longer and pointed down, dark rubber rand
-          shAx.copy(fwd).addScaledVector(UP, -0.4);
-          mid.copy(ft).addScaledVector(fwd, 0.1).addScaledVector(UP, -0.03); put(mid, shAx, side, 0.08, 0.19, 0.07, C.shoes.upper);
-          mid.addScaledVector(shAx, 0.1).addScaledVector(UP, -0.025); put(mid, shAx, side, 0.076, 0.07, 0.045, C.shoes.rubber); mid.addScaledVector(shAx, -0.1).addScaledVector(UP, -0.025); put(mid, shAx, side, 0.07, 0.17, 0.03, C.shoes.rubber);
+        if (shoeOn) { // climbing shoe: teal upper, toe longer and pointed down, dark rubber rand
+          const q = C.shoes.climbScale; shAx.copy(fwd).addScaledVector(UP, -0.4);
+          mid.copy(ft).addScaledVector(fwd, 0.1 * q).addScaledVector(UP, -0.03 * q); put(mid, shAx, side, 0.08 * q, 0.19 * q, 0.07 * q, C.shoes.upper);
+          mid.addScaledVector(shAx, 0.1 * q).addScaledVector(UP, -0.025 * q); put(mid, shAx, side, 0.076 * q, 0.07 * q, 0.045 * q, C.shoes.rubber); mid.addScaledVector(shAx, -0.1 * q).addScaledVector(UP, -0.025 * q); put(mid, shAx, side, 0.07 * q, 0.17 * q, 0.03 * q, C.shoes.rubber);
         } else { mid.copy(ft).addScaledVector(fwd, 0.08).addScaledVector(UP, -0.03); put(mid, fwd, side, 0.065, 0.15, 0.05, o.skin); }
       }
       mid.copy(p.hips).addScaledVector(UP, 0.12); put(mid, UP, side, 0.2 * s, 0.03, 0.155 * s, o.hat);               // rope belt
