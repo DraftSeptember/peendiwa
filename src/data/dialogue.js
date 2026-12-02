@@ -1,11 +1,11 @@
-// Every player-facing string of the NPCs and the journal lives here.
+// Every player-facing string of the NPCs, English and Thai. NPCS[id].name / .lines[state] resolve in the current language on every read, so a switch needs no reload.
 // Tokens: {next} = the problem Nok suggests next ("Name (grade)").
 // States: none = no ticks yet, some = 1-2 ticks, all = all three.
-export const NPCS = {
+import { lang } from './lang.js';
+
+const L = {
   nok: {
-    name: 'Nok',
-    idle: '...',
-    lines: {
+    en: {
       none: [
         'Ah-choo! Sorry. Chalk. It is in my tea now.',
         'Sawasdee ka! I am Nok. I live here. Mostly in chalk.',
@@ -26,11 +26,30 @@ export const NPCS = {
         'Coconut ice cream is on me. เก่งมาก!',
       ],
     },
+    th: {
+      none: [
+        'ฮัดเช้ย! ขอโทษนะ ชอล์กเข้าไปในชาฉันแล้ว',
+        'สวัสดีค่ะ! ฉันนก อยู่ที่นี่ ตัวเปื้อนชอล์กตลอดเลย',
+        'เริ่มที่ Morning Papaya ก่อนนะ แผ่นหินใจดี ยืนตรงๆ แล้วเชื่อเท้าตัวเอง',
+        'แล้วค่อยไป Tufa Noodle บีบเส้นเบาๆ อย่าบีบคอมัน สบายๆ',
+        'สมุดอยู่ที่ปุ่มรูปสมุดนะ ไปเลย! สู้ๆ นะ!',
+      ],
+      some: [
+        'ผ่านแล้วหนึ่งเส้น! มือเธอดูมีความสุขจัง',
+        'ต่อไปลอง {next} เอาสะโพกชิดผนัง แล้วค่อยเอื้อม',
+        'พักที่หินก้อนใหญ่ได้นะ มะละกอยังต้องพักเลย ไม่เป็นไรจ้า',
+        'ลุงแดงมีเรื่องเล่าเรื่องเส้นยากเยอะเลย อยู่ริมทะเล กำลังยุ่งอยู่',
+      ],
+      all: [
+        'ครบทั้งสามเส้น! ฉันจะไปบอกคนทั้งหาดเลย',
+        'อยากตบมือให้ แต่เดี๋ยวเธอเปื้อนชอล์ก สายไปแล้ว คิกๆ',
+        'Long Tail ดุเหมือนสัตว์ร้าย แต่เธอเอาอยู่! เก่งมาก!',
+        'ไอศกรีมมะพร้าวฉันเลี้ยงเอง เก่งมากเลย!',
+      ],
+    },
   },
   daeng: {
-    name: 'Uncle Daeng',
-    idle: '...',
-    lines: {
+    en: {
       none: [
         'Oh! A visitor. Do not mind me. I am working very hard. At resting.',
         'Uncle Daeng. My knees retired in 1998. The rest of me is still negotiating.',
@@ -51,23 +70,41 @@ export const NPCS = {
         'Now sit. Coconut? Ask Nok. She is hiding them. ฮ่าๆ',
       ],
     },
+    th: {
+      none: [
+        'โอ้ แขกมาเยือน ไม่ต้องสนใจลุงนะ ลุงกำลังทำงานหนักอยู่ งานพักผ่อนน่ะ',
+        'ลุงแดงเอง เข่าลุงเกษียณตั้งแต่ปี 2541 ส่วนตัวลุงยังต่อรองอยู่',
+        'ฝากงานเล็กๆ ปีนผ่านสักเส้น แล้วกลับมาบอกลุงนะ',
+        'เส้นยากคือ Long Tail หลังแคมป์ เป็นหลังคา! ยกเท้าขึ้น ทำตัวเป็นจิ้งจก',
+        'ลุงอยู่ตรงนี้แหละ เปลไม่หนีไปไหน ลุงก็เหมือนกัน ฮ่าๆ',
+      ],
+      some: [
+        'กลับมาแล้ว! ไม่ต้องบอก ลุงเห็นชอล์กติดรอยยิ้มอยู่นั่น',
+        'ภารกิจสำเร็จ มานั่งใต้ร่มลุงได้เลย สบายๆ',
+        'ทีนี้ Long Tail หน้าตาเหมือนสัตว์ร้าย แต่เป็นสัตว์ร้ายขี้เกียจนะ',
+        'ตรงหลังคา หายใจออกก่อนจับคริมป์ แรงโน้มถ่วงไม่ชอบคนยิ้ม',
+      ],
+      all: [
+        'ครบสามเส้น! เข่าลุงร้องไห้ด้วยความดีใจ',
+        'ลุงจะบอกทุกคนว่าลุงสอนเอง จริงๆ ไม่ได้สอนหรอก แต่จะบอก',
+        'ถ้าตกก็ไม่เป็นไร เบาะนุ่ม ทะเลก็อุ่น',
+        'นั่งก่อนสิ อยากกินมะพร้าว? ไปถามนก เธอซ่อนไว้ ฮ่าๆ',
+      ],
+    },
   },
 };
+const ST = ['none', 'some', 'all'];
+const lines = id => { const o = {}; for (const s of ST) Object.defineProperty(o, s, { get: () => L[id][lang][s], enumerable: true }); return o; };
+const mk = id => ({ get name() { return L[id].name[lang]; }, idle: '...', lines: lines(id) });
+L.nok.name = { en: 'Nok', th: 'นก' }; L.daeng.name = { en: 'Uncle Daeng', th: 'ลุงแดง' };
+export const NPCS = { nok: mk('nok'), daeng: mk('daeng') };
 
-export const JOURNAL = {
-  title: 'Crag Journal',
-  subtitle: 'สมุดจดปีนผา',
-  close: 'Close',
-  open: 'Journal',
-  tries: n => (n === 1 ? '1 try' : `${n} tries`),
-  noTries: 'No tries yet',
-  sent: d => `Sent ${d}`,
-  notSent: 'Not sent yet',
-  stamp: 'SENT!',
-  tally: (n, total) => `${n} of ${total} sent`,
-  quest: {
-    title: "Daeng's errand",
-    open: 'Send any problem, then tell Uncle Daeng.',
-    done: 'Done. Uncle Daeng approves.',
-  },
-};
+// Where `text` sits in the NPC's current lines: { i: page index, n: page count } for the page dots. {next} lines match on their fixed parts.
+export function pageInfo(id, text) {
+  for (const s of ST) {
+    const a = L[id][lang][s], i = a.findIndex(l => { const [p, q] = l.split('{next}'); return q === undefined ? l === text : text.startsWith(p) && text.endsWith(q); });
+    if (i >= 0) return { i, n: a.length };
+  }
+  return { i: 0, n: 1 };
+}
+

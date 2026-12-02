@@ -1,16 +1,25 @@
-// Round limestone-pebble buttons (journal, outfit, music). Journal/outfit are stubs for later cards.
-const ICONS = {
-  journal: '<path d="M6 5h9a3 3 0 0 1 3 3v11H9a3 3 0 0 1-3-3z M6 16a3 3 0 0 1 3-3h9"/>',
-  outfit: '<path d="M4 15c0-1 2-1.5 8-1.5s8 .5 8 1.5M8 14c0-4 1.5-7 4-7s4 3 4 7M9 8l-1-3h8l-1 3"/>',
-  music: '<path d="M9 17V6l9-2v11M9 17a2.5 2.5 0 1 1-2.5-2.5M18 15a2.5 2.5 0 1 1-2.5-2.5"/>',
+// Inked limestone pebbles (56x56) on the right edge from the top, 68 px apart: journal, music. Outfit stays out until it works (UI.md).
+import { inkEl, INK } from './ink.js';
+import { t, onLang } from '../data/lang.js';
+
+export const ICONS = {
+  book: '<path d="M4 5l8 1.5L20 5v13l-8 1.5L4 18z M12 6.5v13"/><path d="M14.2 11.5l1.3 1.6 2.3-3.6" stroke="#a94722"/>',
+  note: '<path d="M9 17.5V6l9-2v11.5"/><circle cx="6.7" cy="17.5" r="2.3"/><circle cx="15.7" cy="15.5" r="2.3"/>',
+  mute: '<path d="M3.5 3.5l17 17" stroke="#a94722" stroke-width="2.8"/>',
+  down: '<path d="M12 4v13 M6.5 12l5.5 6 5.5-6"/>', back: '<path d="M15 5l-7 7 7 7"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
 };
-export function createButtons({ onJournal, onOutfit, onMusic }) {
-  const mk = (id, i, fn) => {
-    const b = document.createElement('button'); b.className = 'pebble'; b.id = 'btn-' + id; b.setAttribute('aria-label', id);
-    b.style.right = 'calc(16px + env(safe-area-inset-right))'; b.style.top = `calc(${16 + i * 68}px + env(safe-area-inset-top))`; // right edge from the top, 68 px apart (UI.md); never in the bottom thumb zones
-    b.innerHTML = `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#26312f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[id]}</svg>`;
-    b.addEventListener('pointerdown', e => e.stopPropagation()); b.addEventListener('click', fn); document.getElementById('ui').appendChild(b); return b;
-  };
-  mk('journal', 0, onJournal); /* outfit stays out until it works (UI.md) */ const m = mk('music', 1, () => { const on = onMusic(); m.style.opacity = on ? 1 : 0.55; });
-  document.querySelectorAll('.pebble').forEach((b, i) => { b.style.borderRadius = ['48% 52% 46% 54%/55% 45% 55% 45%', '46% 54% 50% 50%/52% 48% 52% 48%'][i]; });
+export const icon = p => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="${INK}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+// a round pebble button; `label` is a function so the accessible name follows the language
+export function pebble(parent, cls, seed, label, fn) {
+  const b = document.createElement('button'); b.className = 'inked peb ' + cls; parent.appendChild(b); inkEl(b, { r: 28, fill: '#e9e2cf', seed, w: 56, h: 56 });
+  b.addEventListener('pointerdown', e => e.stopPropagation()); b.addEventListener('click', fn);
+  b.relabel = () => b.setAttribute('aria-label', label()); b.relabel(); onLang(b.relabel); return b;
+}
+export function createButtons({ onJournal, onMusic, music = true }) {
+  const ui = document.getElementById('ui'); let on = music;
+  const at = (i, label, fn) => { const e = pebble(ui, 'wpeb', 5 + i * 8, label, fn); e.style.right = 'calc(16px + env(safe-area-inset-right))'; e.style.top = `calc(${16 + i * 68}px + env(safe-area-inset-top))`; return e; };
+  const j = at(0, () => t('openBook'), onJournal), m = at(1, () => `${t('music')}: ${t(on ? 'on' : 'off')}`, () => onMusic());
+  j.insertAdjacentHTML('beforeend', icon(ICONS.book)); m.setAttribute('role', 'switch');
+  const api = { journal: j, music: m, setMusic(v) { on = v; m.querySelector('.ic')?.remove(); m.insertAdjacentHTML('beforeend', icon(ICONS.note + (on ? '' : ICONS.mute))); m.setAttribute('aria-checked', on); m.relabel(); } };
+  api.setMusic(on); return api;
 }

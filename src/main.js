@@ -17,9 +17,9 @@ import { input, initInput } from './core/input.js';
 import { modes } from './core/modes.js';
 import { load, save } from './core/save.js';
 import { updateJoystick } from './ui/joystick.js';
-import { makeBubble } from './ui/bubble.js';
+import { makeLabel } from './ui/bubble.js';
 import { createButtons } from './ui/buttons.js';
-import { startAudio, toggleAudio } from './audio.js';
+import { startAudio, toggleAudio, setAudio, audioInfo } from './audio.js';
 import { createNpcs } from './world/npcs.js';
 import { createJournal } from './ui/journal.js';
 import { createClimb } from './climb/climber.js';
@@ -60,20 +60,23 @@ for (const b of boulders) {
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.78, 28).rotateX(-Math.PI / 2), ringMat); ring.position.set(b.marker.x, b.marker.y + 0.04, b.marker.z); ring.renderOrder = 2;
   const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 4).rotateX(Math.PI), arrowMat); arrow.castShadow = true;
   scene.add(ring, arrow); b.ring = ring; b.arrow = arrow;
-  b.pill = makeBubble(`<b style="font-size:18px">Climb</b><br><span style="font-size:12px">${b.name} · ${b.grade}</span>`, { fill: C.pal.marigold, onClick: () => modes.enterClimb(b.id), seed: 11 + boulders.indexOf(b) });
+  b.pill = makeLabel(b, () => modes.enterClimb(b.id), 11 + boulders.indexOf(b));
 }
 const climb = createClimb({ boulders, groundHeight, hero, cam }); scene.add(climb.group);
-const toast = makeBubble('', { seed: 5 }); let toastT = 0;
-const say = h => { toast.set(h); toast.show(true); toastT = 2.4; };
-modes.onStub = id => say(`Climbing "${boulders.find(b => b.id === id).name}" arrives in the next card!`);
 let near = null;
 function nearestMarker() { let best = null, bd = C.world.markerRange; for (const b of boulders) { const d = Math.hypot(hero.s.x - b.marker.x, hero.s.z - b.marker.z); if (d < bd) { bd = d; best = b; } } return best; }
 input.on('key', c => { if (c === 'KeyE' && near && modes.mode === 'walk') modes.enterClimb(near.id); });
 
 // ui
 const npcs = createNpcs(camera, hero); scene.add(npcs.group); input.on('key', c => npcs.key(c));
-const journal = createJournal(); input.on('key', c => { if (c === 'KeyJ') journal.toggle(); });
-createButtons({ onJournal: () => journal.toggle(), onOutfit: () => say('Outfit: coming soon'), onMusic: () => { const o = toggleAudio(); const s = load(); s.music = o; save(s); return o; } });
+const music = load().music !== false; setAudio(music);   // saved music setting is applied before the first tap
+const journal = createJournal({ onMusic: () => toggleMusic(), isMusic: () => audioInfo().on }); input.on('key', c => { if (c === 'KeyJ') journal.toggle(); });
+const buttons = createButtons({ onJournal: () => journal.toggle(), onMusic: () => toggleMusic(), music });
+function toggleMusic() { const o = toggleAudio(); const s = load(); s.music = o; save(s); buttons.setMusic(o); return o; }
+climb.ui.bind(climb.debug, camera);
+// "Sent" card: shown once the climb has ended and the player is back at the boulder
+let sentId = null; addEventListener('climb:complete', e => { sentId = e.detail.id; });
+modes.listeners.push(m => { if (m === 'walk' && sentId) { journal.showSent(sentId); sentId = null; } });
 initInput(canvas);
 addEventListener('pointerdown', () => { if (load().music !== false) startAudio(); }, { once: true });
 addEventListener('keydown', () => { if (load().music !== false) startAudio(); }, { once: true });
@@ -86,7 +89,7 @@ const stats = { calls: 0, tris: 0, fps: 0 }; const dbg = document.getElementById
 if (C.debug) {
   dbg.style.display = 'block';
   window.__game = { climb: climb.debug, trails, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, boulders, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
-    npcs, journal, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null };
+    npcs, journal, buttons, audioInfo, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null };
 }
 
 const NOMOVE = { x: 0, y: 0, mag: 0, run: false };
@@ -100,14 +103,14 @@ function logic(dt, t) {
   // sun/shadow follows the hero
   const c = new THREE.Vector3(Math.round(hero.s.x), hero.s.y, Math.round(hero.s.z)); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 55); sun.target.updateMatrixWorld();
   // markers
-  near = modes.mode === 'walk' ? nearestMarker() : null;
+  near = modes.mode === 'walk' && !modes.uiOpen ? nearestMarker() : null;
   for (const b of boulders) {
     const p = Math.sin(t * 3 + b.pos[0]) * 0.12, isN = b === near;
     b.arrow.position.set(b.marker.x, b.marker.y + 2.35 + p, b.marker.z); b.arrow.rotation.y = t * 1.5; b.ring.scale.setScalar(isN ? 1.15 + Math.sin(t * 6) * 0.05 : 1);
     b.arrow.visible = b.ring.visible = modes.mode === "walk";
-    const show = isN; b.pill.show(show); if (show) b.pill.place(new THREE.Vector3(b.marker.x, b.marker.y + 2.75, b.marker.z), camera);
+    const show = isN; if (show && !b.pill.visible) b.pill.refresh(); b.pill.show(show); if (show) b.pill.place(new THREE.Vector3(b.marker.x, b.marker.y + 2.75, b.marker.z), camera);
   }
-  if (toastT > 0) { toastT -= dt; toast.place(new THREE.Vector3(hero.s.x, hero.s.y + 2.1, hero.s.z), camera); if (toastT <= 0) toast.show(false); }
+  if (modes.mode !== 'walk') climb.ui.update(dt);
   updateJoystick();
 }
 function draw(dt) {

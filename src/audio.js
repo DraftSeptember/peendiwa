@@ -19,4 +19,7 @@ export function startAudio() {
   lfo.connect(lg).connect(sw.gain); src.connect(lp).connect(sw).connect(master); src.start(); lfo.start();
   timer = setInterval(pluck, 3800);
 }
+// the saved setting is applied before the first tap (music saved off: no sound until the player turns it on, one tap does it)
+export function setAudio(v) { on = v; if (master) master.gain.value = on ? 0.5 : 0; }
+export const audioInfo = () => ({ on, ctx: ctx ? ctx.state : null, gain: master ? master.gain.value : null });
 export function toggleAudio() { on = !on; if (!ctx) startAudio(); if (master) master.gain.value = on ? 0.5 : 0; return on; }
