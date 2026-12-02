@@ -8,4 +8,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 export const getTicks = () => { const t = load().ticks; return isObj(t) ? t : {}; };
 export const getAttempts = () => { const a = load().attempts; return isObj(a) ? a : {}; };
 export function recordAttempt(id) { const s = load(), a = isObj(s.attempts) ? s.attempts : {}; a[id] = (Number(a[id]) || 0) + 1; s.attempts = a; save(s); }
+// G4 language: 'en' | 'th' | null (not chosen yet)
+export const getLang = () => { const l = load().lang; return l === 'en' || l === 'th' ? l : null; };
+export function setSavedLang(l) { const s = load(); s.lang = l; save(s); }
 export function recordTick(id) { const s = load(), t = isObj(s.ticks) ? s.ticks : {}; if (!t[id]) t[id] = today(); s.ticks = t; save(s); }
