@@ -6,6 +6,8 @@ import { resolve } from '../world/colliders.js';
 const PAIRS = [['head', 'neck'], ['neck', 'chest'], ['chest', 'hips'], ['hips', 'tail'], ['chest', 'lSh'], ['chest', 'rSh'], ['lSh', 'rSh'], ['lSh', 'lEl'], ['lEl', 'lHand'], ['rSh', 'rEl'], ['rEl', 'rHand'],
   ['hips', 'lKnee'], ['lKnee', 'lFoot'], ['hips', 'rKnee'], ['rKnee', 'rFoot'],
   ['lSh', 'hips'], ['rSh', 'hips'], ['neck', 'lSh'], ['neck', 'rSh'], ['lKnee', 'rKnee'], ['chest', 'lKnee'], ['chest', 'rKnee'], ['neck', 'hips']];
+// one-sided limits (never closer than): keep a leg or arm from folding its foot/hand into the body, and the two legs from passing through each other
+const MINS = [['hips', 'lFoot', 0.55], ['hips', 'rFoot', 0.55], ['lSh', 'lHand', 0.32], ['rSh', 'rHand', 0.32], ['lFoot', 'rFoot', 0.16], ['lKnee', 'rKnee', 0.22], ['chest', 'lFoot', 0.6], ['chest', 'rFoot', 0.6]];
 const R = { head: 0.15, hips: 0.14, chest: 0.12, neck: 0.08, tail: 0.1, lFoot: 0.07, rFoot: 0.07 };
 const H = 1 / 60, G = -9.8, o = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() };
 
@@ -18,6 +20,7 @@ export function createRagdoll(pose, prev, dt, ctx) {
     return { name, p, q: p.clone().addScaledVector(v, -H), r: R[name] ?? 0.08 };
   });
   const by = Object.fromEntries(pts.map(x => [x.name, x])), cons = PAIRS.map(([a, b]) => ({ a: by[a], b: by[b], d: by[a].p.distanceTo(by[b].p) }));
+  const mins = MINS.map(([a, b, d]) => ({ a: by[a], b: by[b], d }));
   const rd = { age: 0, acc: 0, settled: false, quiet: 0, pts, touched: false, maxStep: 0 };
   function collide(x) {
     const p = x.p, fl = wall.floor(p.x, p.z), onPad = wall.onPad(p.x, p.z);
@@ -32,9 +35,12 @@ export function createRagdoll(pose, prev, dt, ctx) {
   function step() {
     for (const x of pts) { const vx = (x.p.x - x.q.x) * 0.996, vy = (x.p.y - x.q.y) * 0.996, vz = (x.p.z - x.q.z) * 0.996; x.q.copy(x.p); x.p.x += vx; x.p.y += vy + G * H * H; x.p.z += vz; }
     for (let it = 0; it < 4; it++) {
+      for (const c of mins) { const dx = c.b.p.x - c.a.p.x, dy = c.b.p.y - c.a.p.y, dz = c.b.p.z - c.a.p.z, l = Math.hypot(dx, dy, dz) || 1e-6; if (l >= c.d) continue; const k = (l - c.d) / l * 0.5; c.a.p.x += dx * k; c.a.p.y += dy * k; c.a.p.z += dz * k; c.b.p.x -= dx * k; c.b.p.y -= dy * k; c.b.p.z -= dz * k; }
       for (const c of cons) { const dx = c.b.p.x - c.a.p.x, dy = c.b.p.y - c.a.p.y, dz = c.b.p.z - c.a.p.z, l = Math.hypot(dx, dy, dz) || 1e-6, k = (l - c.d) / l * 0.5; c.a.p.x += dx * k; c.a.p.y += dy * k; c.a.p.z += dz * k; c.b.p.x -= dx * k; c.b.p.y -= dy * k; c.b.p.z -= dz * k; }
       for (const x of pts) collide(x);
     }
+    for (const c of cons) { const dx = c.b.p.x - c.a.p.x, dy = c.b.p.y - c.a.p.y, dz = c.b.p.z - c.a.p.z, l = Math.hypot(dx, dy, dz) || 1e-6, k = (l - c.d) / l * 0.5; c.a.p.x += dx * k; c.a.p.y += dy * k; c.a.p.z += dz * k; c.b.p.x -= dx * k; c.b.p.y -= dy * k; c.b.p.z -= dz * k; }
+    // last pass: bone lengths win over the contact pushes
     let mv = 0; for (const x of pts) { if (!Number.isFinite(x.p.x + x.p.y + x.p.z)) { x.p.copy(x.q); } mv = Math.max(mv, x.p.distanceTo(x.q) / H); }
     rd.age += H; rd.maxStep = Math.max(rd.maxStep, mv * H); rd.quiet = (rd.touched && mv < 0.45) ? rd.quiet + H : 0; if (rd.age > 0.7 && rd.quiet > 0.35) rd.settled = true;
   }

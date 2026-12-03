@@ -1,0 +1,26 @@
+// G7 helper: node scripts/g7Shot.mjs <WxH> <out.png|-> <jsFile>  runs jsFile (async body, has `g=__game`) in headless Edge at the size, then screenshots.
+// The body may return a value (printed as JSON). Needs dev server on port 5195. Page errors are printed.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+const [size, out, jsFile] = process.argv.slice(2), [W, H] = size.split('x').map(Number), mobile = W < 600;
+const EXE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', URL = process.env.G7URL || 'http://localhost:5195/?debug', sleep = ms => new Promise(r => setTimeout(r, ms));
+const port = 9500 + Math.floor(Math.random() * 400), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g7-'));
+const br = spawn(EXE, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, '--use-angle=d3d11', '--ignore-gpu-blocklist', '--hide-scrollbars', '--mute-audio', `--window-size=${W},${H}`, 'about:blank'], { stdio: 'ignore' });
+let tabs; for (let i = 0; i < 50; i++) { try { tabs = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (tabs.find(t => t.type === 'page')) break; } catch { /* wait */ } await sleep(200); }
+const ws = new WebSocket(tabs.find(t => t.type === 'page').webSocketDebuggerUrl); await new Promise(r => (ws.onopen = r));
+let n = 0; const pend = new Map(), errs = []; ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } else if (m.method === 'Runtime.exceptionThrown') errs.push(JSON.stringify(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text)); else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errs.push('console.error ' + m.params.args.map(a => a.value ?? a.description).join(' ')); };
+const send = (method, params = {}) => new Promise(r => { const id = ++n; pend.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
+const ev = async e => { let r; for (let i = 0; i < 20 && !r; i++) { r = (await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result; if (!r) await sleep(300); } if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails.exception?.description || r.exceptionDetails.text)); return r.result.value; };
+await send('Page.enable'); await send('Runtime.enable'); await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile });
+if (mobile) await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+await send('Page.navigate', { url: URL });
+await ev(`new Promise(r=>{let n=0;const f=()=>window.__game?r(1):++n>250?r(0):setTimeout(f,100);f()})`);
+for (const s of ['climbDriver', 'climbChecks', 'climbShots', 'uiMeasure', 'sectorChecks', 'climbBudget']) await ev(`import('/scripts/${s}.js')`);
+await sleep(400);
+const code = fs.readFileSync(jsFile, 'utf8');
+let res; try { res = await ev(`(async()=>{const g=__game;${code}\n})().then(v=>JSON.stringify(v))`); } catch (e) { console.log('EVAL ERROR', e.message); }
+if (res !== undefined) console.log(res);
+if (out !== '-') { await sleep(300); const cl = process.env.CLIP?.split(',').map(Number); const r = await send('Page.captureScreenshot', { format: 'png', ...(cl ? { clip: { x: cl[0], y: cl[1], width: cl[2], height: cl[3], scale: cl[4] || 1 } } : {}) }); fs.writeFileSync(out, Buffer.from(r.result.data, 'base64')); }
+console.log('errors:', errs.length ? errs : 'none');
+ws.close(); br.kill(); await sleep(300); try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
+process.exit(0);

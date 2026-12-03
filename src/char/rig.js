@@ -23,6 +23,11 @@ export function createRig(maxChars = 8) {
   const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 5), toon('#ffffff'), maxChars * 32);
   mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(maxChars * 32 * 3), 3);
   mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true; mesh.count = 0;
+  // heads: own finer sphere (12x9, the 8x5 sphere had a cone chin), child of the rig mesh
+  const hmesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 9), mesh.material, maxChars);
+  hmesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(maxChars * 3), 3);
+  hmesh.frustumCulled = false; hmesh.castShadow = true; hmesh.receiveShadow = true; hmesh.count = 0; mesh.add(hmesh);
+  let nh = 0;
   const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4(), col = new THREE.Color(), tmp = new THREE.Vector3();
   let n = 0;
   function put(c, axis, side, rx, ry, rz, hex) {
@@ -32,13 +37,13 @@ export function createRig(maxChars = 8) {
     M.makeBasis(X.multiplyScalar(rx), Y.multiplyScalar(ry), Z.multiplyScalar(rz)).setPosition(c);
     mesh.setMatrixAt(n, M); mesh.setColorAt(n, col.set(hex)); n++;
   }
-  const _b = new THREE.Vector3(), mid = new THREE.Vector3(), ax = new THREE.Vector3();
+  const _a2 = new THREE.Vector3(), _c2 = new THREE.Vector3(), hc = new THREE.Vector3(), _b = new THREE.Vector3(), mid = new THREE.Vector3(), ax = new THREE.Vector3();
   function seg(a, b, r, hex, side, rz = r) { mid.addVectors(a, b).multiplyScalar(0.5); ax.subVectors(b, a); const l = ax.length(); put(mid, ax, side, r, l / 2 * 1.12 + r * 0.45, rz, hex); }
   const UP = new THREE.Vector3(0, 1, 0), fwd = new THREE.Vector3(), side = new THREE.Vector3(), fwdL = new THREE.Vector3(), hatA = new THREE.Vector3(), shAx = new THREE.Vector3(), shW = new THREE.Vector3();
   return {
     mesh,
-    begin() { n = 0; },
-    end() { mesh.count = n; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; },
+    begin() { n = 0; nh = 0; },
+    end() { mesh.count = n; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; hmesh.count = nh; hmesh.instanceMatrix.needsUpdate = true; hmesh.instanceColor.needsUpdate = true; },
     // draw one character from its pose. scale s adjusts thickness only (NPC variety)
     draw(p, o = OUTFITS.hero, s = 1, sh = null) {
       const shoeOn = sh?.mode === 'feet';
@@ -50,7 +55,10 @@ export function createRig(maxChars = 8) {
       put(p.hips, UP, side, 0.2 * s, 0.15 * s, 0.15 * s, o.pants);
       seg(p.neck, p.head, 0.06, o.skin, side);
       tmp.subVectors(p.head, p.neck).normalize();
-      put(p.head, tmp, side, 0.158, 0.168, 0.158, o.skin);                                   // round friendly head
+      mid.copy(p.neck).addScaledVector(tmp, 0.035); put(mid, tmp, side, 0.08, 0.12, 0.075, o.skin);   // neck: a thick short column that runs up into the head (no cone, no gap)
+      mid.copy(p.head).addScaledVector(tmp, -0.02);                                                     // head sits 2 cm down on the neck
+      Y.copy(tmp).normalize(); X.copy(side).addScaledVector(Y, -side.dot(Y)).normalize(); Z.crossVectors(X, Y);
+      M.makeBasis(X.multiplyScalar(0.152), Y.multiplyScalar(0.165), Z.multiplyScalar(0.158)).setPosition(mid); hmesh.setMatrixAt(nh, M); hmesh.setColorAt(nh, col.set(o.skin)); nh++;   // round friendly head
       if (o.noHat) { // headband + ponytail (NPC variant)
         mid.copy(p.head).addScaledVector(tmp, 0.07); put(mid, tmp, side, 0.166, 0.03, 0.166, o.hat);
         mid.copy(p.head).addScaledVector(fwd, -0.17).addScaledVector(tmp, -0.06); put(mid, UP, side, 0.07, 0.17, 0.07, o.hair);
@@ -63,14 +71,24 @@ export function createRig(maxChars = 8) {
         }
       }
       if (o.beard) { mid.copy(p.head).addScaledVector(fwd, 0.1).addScaledVector(tmp, -0.12); put(mid, UP, side, 0.09, 0.07, 0.07, o.beard); }
-      mid.copy(p.head).addScaledVector(tmp, 0.0).addScaledVector(face, -0.09); put(mid, tmp, side, 0.15, 0.14, 0.11, o.hair);
-      for (const sd of [-1, 1]) { mid.copy(p.head).addScaledVector(face, 0.145).addScaledVector(side, sd * 0.06).addScaledVector(tmp, 0.0); put(mid, UP, side, 0.018, 0.026, 0.014, o.hair); }
-      mid.copy(p.head).addScaledVector(face, 0.15).addScaledVector(tmp, -0.05); put(mid, UP, side, 0.02, 0.016, 0.016, o.skin === '#b9805a' ? '#a06d49' : o.skin);
+      mid.copy(p.head).addScaledVector(tmp, 0.0).addScaledVector(face, -0.045).addScaledVector(tmp, 0.02); put(mid, tmp, side, 0.162, 0.15, 0.14, o.hair);
+      hc.copy(p.head).addScaledVector(tmp, -0.02);
+      for (const sd of [-1, 1]) {
+        mid.copy(hc).addScaledVector(face, 0.138).addScaledVector(side, sd * 0.057).addScaledVector(tmp, 0.012); put(mid, UP, side, 0.026, 0.034, 0.016, o.hair);      // eyes
+        mid.copy(hc).addScaledVector(face, 0.128).addScaledVector(side, sd * 0.1).addScaledVector(tmp, -0.05); put(mid, UP, side, 0.03, 0.022, 0.016, o.cheek ?? '#d98f6a');   // cheeks
+      }
+      mid.copy(hc).addScaledVector(face, 0.162).addScaledVector(tmp, -0.03); put(mid, UP, side, 0.021, 0.022, 0.024, o.nose ?? (o.skin === '#b9805a' ? '#a06d49' : o.skin));   // nose
+      if (!o.beard) {   // small smile: flat bar with the corners lifted
+        mid.copy(hc).addScaledVector(face, 0.143).addScaledVector(tmp, -0.085); put(mid, UP, side, 0.034, 0.011, 0.012, '#6b2f26');
+        for (const sd of [-1, 1]) { mid.copy(hc).addScaledVector(face, 0.141).addScaledVector(side, sd * 0.04).addScaledVector(tmp, -0.074); put(mid, UP, side, 0.014, 0.012, 0.012, '#6b2f26'); }
+      }
       for (const k of ['l', 'r']) {
         mid.copy(p[k + 'Sh']).lerp(p.chest, 0.12); put(mid, UP, side, 0.09, 0.09, 0.09, o.top);   // shoulder cap, sunk into the yoke
-        _b.copy(p[k + 'Sh']).lerp(p[k + 'El'], 0.5); seg(p[k + 'Sh'], _b, 0.066, o.top, side);   // sleeve
-        seg(_b, p[k + 'El'], 0.05, o.skin, side); seg(p[k + 'El'], p[k + 'Hand'], 0.04, o.skin, side);
-        put(p[k + 'Hand'], UP, side, 0.05, 0.055, 0.05, o.skin);
+        _b.copy(p[k + 'Sh']).lerp(p[k + 'El'], 0.55); seg(p[k + 'Sh'], _b, 0.072, o.top, side);   // sleeve: slightly thicker upper arm
+        _a2.copy(p[k + 'Sh']).lerp(p[k + 'El'], 0.9); seg(_b, _a2, 0.062, o.top, side);             // taper towards the elbow
+        _c2.copy(p[k + 'El']).lerp(p[k + 'Hand'], 0.45); seg(_a2, _c2, 0.056, o.skin, side);        // elbow into forearm
+        seg(_c2, p[k + 'Hand'], 0.042, o.skin, side);                                                 // forearm tapers to the wrist
+        put(p[k + 'Hand'], UP, side, 0.052, 0.058, 0.05, o.skin);
         const hip = tmp.copy(p.hips).addScaledVector(side, k === 'l' ? 0.1 : -0.1);
         const kn = p[k + 'Knee'], ft = p[k + 'Foot'], calf = _b.copy(kn).lerp(ft, 0.34);
         seg(hip, kn, 0.125 * s, o.pants, side); seg(kn, calf, 0.115 * s, o.pants, side);   // loose fisherman trousers end mid-calf

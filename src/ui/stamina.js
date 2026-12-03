@@ -10,6 +10,7 @@ import { findProblem } from '../world/gen/layout.js';
 import { input } from '../core/input.js';
 import { worldToScreen, lens } from '../render/lens.js';
 import { load, save } from '../core/save.js';
+import { holdHalf } from '../climb/wall.js';
 
 const V = () => new THREE.Vector3(), P = new THREE.Vector2(), A = { p: V(), n: V(), t: V() }, q = V(), SIDES = ['L', 'R'], W2 = '#fffdf2';
 const RAYS = Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4 + 0.2, x = Math.cos(a), y = Math.sin(a); return `M${(x * 31).toFixed(1)} ${(y * 31).toFixed(1)}L${(x * 39).toFixed(1)} ${(y * 39).toFixed(1)}`; }).join('');
@@ -44,8 +45,8 @@ export function createClimbUI({ onBack }) {
   };
   const renderHint = () => {
     if (!active) { hint.style.display = 'none'; return; }
-    hint.innerHTML = `<svg width="108" viewBox="0 0 116 64" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none">${pic(step, touch)}</svg><span style="flex:1">${t(touch ? 'hT' : 'hM')[step]}</span><span class="cnt">${step + 1}/3</span>`;
-    hint.style.display = 'flex'; inkEl(hint, { seed: 27 });
+    hint.innerHTML = `<svg class="hp" width="108" viewBox="0 0 116 64" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none">${pic(step, touch)}</svg><span style="flex:1">${t(touch ? 'hT' : 'hM')[step]}</span><span class="cnt">${step + 1}/3</span>`;
+    hint.style.display = 'flex'; measureHint(); inkEl(hint, { seed: 27 });
   };
   input.on('down', p => { const tc = p.type !== 'mouse'; if (tc !== touch) { touch = tc; renderHint(); } });
   onLang(() => { onChip(); renderHint(); if (fall.style.display !== 'none') { fall.textContent = t('oof'); inkEl(fall, { seed: 31 }); } lv = -1; setRope(d?.stamina ?? 100); });
@@ -74,13 +75,54 @@ export function createClimbUI({ onBack }) {
       else { o.bu.style.display = 'none'; o.gd.setAttribute('d', ''); }
     }
   }
+  // ---- keep the HUD off the rock you can reach. Boxes = screen rects of every hold within reach (+12 cm), padded 6 px; the rope and the hint card pick a free spot.
+  const hr = [], hh = [0, 0], c4 = V(), g4 = V(), PADB = 6;
+  const hit = r => { for (const b of hr) if (r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1]) return true; return false; };
+  const cross = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+  function holdBoxes() {
+    hr.length = 0; const w = d.S.wall, R = d.reach + 0.12, sh = SIDES.map(k => d.shoulder(k));
+    for (const h of w.holds) {
+      w.gripPos(h, 0, g4); if (!sh.some(s => s.distanceTo(g4) <= R)) continue;
+      holdHalf(h, hh); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c4.copy(h.pos).addScaledVector(h.side, a * hh[0]).addScaledVector(h.t, b * hh[1]); worldToScreen(c4, cam, P); x0 = Math.min(x0, P.x); x1 = Math.max(x1, P.x); y0 = Math.min(y0, P.y); y1 = Math.max(y1, P.y); }
+      hr.push([x0 - PADB, y0 - PADB, x1 + PADB, y1 + PADB]);
+    }
+  }
+  // hint card: two sizes (full: picture + text, text: text only), tried in turn at top centre, the corners, the sides and the bottom; the first free one wins, the current one is kept while it stays free; none free = hidden
+  let hsz = { full: [430, 80], text: [280, 90] }, hslot = '', TOP0 = 80;
+  function sizeOf(v) { const W = lens.size.w; hint.style.width = Math.min(v === 'full' ? 430 : 280, W - 32) + 'px'; const pc = hint.querySelector('.hp'); if (pc) pc.style.display = v === 'full' ? '' : 'none'; }
+  function measureHint() {
+    const was = hint.style.visibility; hint.style.visibility = 'hidden'; hint.style.left = hint.style.top = '0px'; hint.style.transform = 'none';
+    for (const v of ['full', 'text']) { sizeOf(v); hsz[v] = [hint.offsetWidth, hint.offsetHeight]; }
+    hint.style.visibility = was; hslot = ''; hint.dataset.v = '';
+  }
+  function placeHint(ropeR) {
+    if (!active || hint.style.display === 'none') return;
+    const W = lens.size.w, H = lens.size.h, m = 16, [fw, fh] = hsz.full, [tw, th] = hsz.text, ink = [chip.getBoundingClientRect(), back.getBoundingClientRect()].map(b => [b.left - 4, b.top - 4, b.right + 4, b.bottom + 4]);
+    const S = [['full', 'tc', (W - fw) / 2, TOP0, fw, fh], ['text', 'tc', (W - tw) / 2, TOP0, tw, th], ['text', 'tl', m, TOP0, tw, th], ['text', 'tr', W - m - tw, TOP0, tw, th], ['text', 'ml', m, (H - th) / 2, tw, th], ['text', 'mr', W - m - tw, (H - th) / 2, tw, th],
+      ['full', 'bc', (W - fw) / 2, H - m - fh, fw, fh], ['text', 'bc', (W - tw) / 2, H - m - th, tw, th], ['text', 'bl', m, H - m - th, tw, th], ['text', 'br', W - m - tw, H - m - th, tw, th], ['text', 'ql', m, H * 0.62, tw, th], ['text', 'qr', W - m - tw, H * 0.62, tw, th]];
+    const ok = s => { const r = [s[2], s[3], s[2] + s[4], s[3] + s[5]]; return !hit(r) && !ink.some(b => cross(r, b)) && !(ropeR && cross(r, ropeR)) && r[0] >= 0 && r[2] <= W && r[1] >= 0 && r[3] <= H; };
+    let pick = S.find(s => s[0] + s[1] === hslot && ok(s)) || S.find(ok);
+    if (!pick) { hint.style.visibility = 'hidden'; hslot = ''; return; }
+    if (pick[0] + pick[1] !== hslot) { hslot = pick[0] + pick[1]; sizeOf(pick[0]); }
+    hint.style.left = pick[2].toFixed(0) + 'px'; hint.style.top = pick[3].toFixed(0) + 'px'; hint.style.transform = 'none'; hint.style.visibility = 'visible';
+    if (hint.dataset.v !== hslot) { hint.dataset.v = hslot; inkEl(hint, { seed: 27 }); }
+  }
+  let ropeR = null;
   function placeRope(dt) {
     const W = lens.size.w, H = lens.size.h, [zw, zh] = zone(), pz = d.pose; let fy = -1e9;
     for (const j of [pz.lFoot, pz.rFoot]) { worldToScreen(j, cam, P); fy = Math.max(fy, P.y); } worldToScreen(pz.hips, cam, P);
+    const rect = (x, y) => [x - 95, y, x + 95, y + 34], inZone = (x, y) => (x - 95 < zw || x + 95 > W - zw) && y + 34 > H - zh;
     let x = Math.max(16 + 95, Math.min(W - 16 - 95, P.x)), y = fy + 14; if (y + 34 > H - 16) y = H - 16 - 34;
-    if (x - 95 < zw && y + 34 > H - zh) y = H - zh - 34 - 8; if (x + 95 > W - zw && y + 34 > H - zh) y = H - zh - 34 - 8;   // stays above the thumb zones
-    const kk2 = Math.min(1, dt * 12); rx = rope.dataset.on ? rx + (x - rx) * kk2 : x; ry = rope.dataset.on ? ry + (y - ry) * kk2 : y; rope.dataset.on = 1;
-    rope.style.left = rx.toFixed(1) + 'px'; rope.style.top = ry.toFixed(1) + 'px';
+    if (inZone(x, y)) y = H - zh - 34 - 8;   // stays above the thumb zones
+    if (hit(rect(x, y))) { // free spot nearest to the preferred one, searched on a grid across the screen
+      let best = null, bd = 1e12; for (let yy = H - 16 - 34; yy >= 88; yy -= 12) for (let xx = 16 + 95; xx <= W - 16 - 95; xx += 16) { if (inZone(xx, yy) || hit(rect(xx, yy))) continue; const dd = (xx - x) ** 2 + (yy - y) ** 2; if (dd < bd) { bd = dd; best = [xx, yy]; } }
+      if (best) [x, y] = best;
+    }
+    const kk2 = Math.min(1, dt * 12); let nx = rope.dataset.on ? rx + (x - rx) * kk2 : x, ny = rope.dataset.on ? ry + (y - ry) * kk2 : y;
+    if (hit(rect(nx, ny))) { nx = x; ny = y; }   // the eased step must not sweep over a hold either
+    rx = nx; ry = ny; rope.dataset.on = 1;
+    rope.style.left = rx.toFixed(1) + 'px'; rope.style.top = ry.toFixed(1) + 'px'; ropeR = rect(rx, ry);
   }
   const doneStep = () => (step === 0 ? SIDES.some(k => d.hands[k].state === 'drag' && d.hands[k].moved > 14) : step === 1 ? d.moves >= 1 : d.rest && d.stamina < 99);   // rest = both hands on big holds while recovering
   const api = {
@@ -101,7 +143,7 @@ export function createClimbUI({ onBack }) {
       rope.style.display = ov.style.display = cl ? '' : 'none';
       if (!cl) { if (hint.style.display !== 'none') hint.style.display = 'none'; rope.dataset.on = ''; return; }
       if (active) { let ch = false; while (step < 3 && doneStep()) { step++; ch = true; } if (ch) { store({ hints: step, hintsOver: step >= 3 }); active = step < 3; renderHint(); } else if (hint.style.display === 'none') renderHint(); }
-      setRope(d.stamina); placeRope(dt); overlay();
+      cam.updateMatrixWorld(); holdBoxes(); setRope(d.stamina); placeRope(dt); placeHint(ropeR); overlay();
     },
   };
   return api;
