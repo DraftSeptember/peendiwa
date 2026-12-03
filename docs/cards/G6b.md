@@ -45,3 +45,16 @@ Lead review (round 1, 2026-12-02, from the card log + screenshots in the branch)
 - Hub gate sign: the paper label looks blank at 4 m; the sector name must be readable there.
 - Criterion 5: slab falls landing off the pad also happen on hub easy (G2 behaviour, not caused here) -> level 2 backlog, not this card. Hand tick per sector -> owner on a real device.
 - Round 2 (new dev, rule 4): fix drip palette + gate label only. Pass = drip screenshot reads cream limestone with cool shade, label readable at 4 m, numbers in criteria 1/2/6 unchanged.
+
+### Round 2
+
+2026-12-03, branch `claude/g6b-r2-faca35` (main merged in first). Only drip colours and the gate signs changed (`render/toon.js`, `world/sector.js`, `world/gates.js`). Measured at 1180x820 `?debug` in headless Edge (d3d11), driving `scripts/sectorChecks.js`; screenshots are full page captures (canvas + DOM).
+
+- Drip palette PASS (by eye; lead to confirm): `drip.jpg`, same viewpoint. Sunlit limestone cream (sampled about #e9dbc0 / #e7dcbe, base #e9e2cf), stain streaks #8a6f55 on the roof lip, no maroon, shade side and roof underside violet-grey #8f93a8 / #767a9c with teal sea light on the west side, stalactites and roof kept. Floor is sand with a darker tone under the roof, trail normal dirt. The green ground that covered the clearing south of the cave is now sand (green only beyond the rim; trees and ferns stay). Cast shadows on the sand read muted taupe. Cause of the lavender cast was the ambient light (#c3bdff 2.1), now #d8e0f0 1.8 with sun #fff2d4 1.9. Roof lip has twice the columns (narrower streaks). Garden and shell palettes and terrain untouched.
+- Gate signs PASS: `hub-gate-{garden,shell,drip}.jpg` and `-th.jpg`, hero 4 m before each gate. The DOM paper label did render in round 1; what looked like a blank label was the empty white plank on the 3D post (round-1 shots did not include the DOM). The plank is removed (all gate signs, so the sector exit signs too) and the label text is now 20 px / 800 (was 15 px / 600). EN and TH names read.
+- Criterion 1: hub camp view 63 calls / 107,348 tris (round 1: 63 / 107,420; before G6b 63 / 107,324, so +0 / +24). At 4 m from the gates (16-yaw max): garden 66 / 107,536, shell 72 / 107,548, drip 71 / 112,280; round 1 code measured the same way: same calls, +72 tris each.
+- Criterion 6: budget max garden 37 / 97,106, shell 39 / 76,410, drip 39 / 83,796 (was 80,340; roof columns). First build 123 / 87 / 91 ms on a cold load, 62-96 ms on a later one. JS 239.38 KB gzip.
+- Criterion 2: 3 round trips on foot (one per sector), plus 3 more: hub `renderer.info.memory` 29 geometries / 5 textures before and after every trip, inside 51-52 / 5. Programs (32, 35, 40) and DOM nodes (177, 240, 292) grow on the first visit to each sector and stay at 40 / 292 on trips 4-6.
+- Console: no errors or warnings from the game; the only entry is a 404 for `/favicon.ico`.
+- `gen-check.mjs` ALL OK; `gen-geo-check.mjs` all PASS, exit 0; `layout-check.mjs` PASS.
+- Not re-run: climbAll (no climb, layout or boulder geometry change), criteria 3, 5, 7, 8.

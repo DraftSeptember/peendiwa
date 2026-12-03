@@ -11,7 +11,7 @@ const PALL = ['#f0dfb8','#c9a56e','#5f9b4c','#3f7a45','#7db25a','#e9e2cf','#a9ac
 const ROCK = ['#e9e2cf','#a9aca0','#8a6f55','#3f7a45','#5f9b4c'];
 // biome variants: vertex colours are classified by the base list, then painted with the swapped colour
 const swap = (base, m) => ({ in: base, out: base.map(h => m[h] ?? h) });
-const DRIP = { '#f0dfb8': '#dccfd0', '#c9a56e': '#b8988c', '#5f9b4c': '#4e9a86', '#3f7a45': '#35706a', '#7db25a': '#6fb39a', '#e9e2cf': '#dcd5dc', '#a9aca0': '#8f93a8', '#8a6f55': '#83677a', '#eef6ea': '#e4f2f4', '#d8c08f': '#c4aeb4', '#9fc7a8': '#82bcc2' };
+const DRIP = { '#a9aca0': '#8f93a8' }; // only the shade side of rock turns cool; limestone, stain, floor and foliage keep the base colours
 const PALS = {
   rock: swap(ROCK, {}),
   ground: swap(PALL, {}),
@@ -21,7 +21,7 @@ const PALS = {
   rockShell: swap(ROCK, { '#e9e2cf': '#f3ecd6', '#a9aca0': '#b5b4a0' }),
   drip: swap(PALL, DRIP),
   rockDrip: swap(ROCK, DRIP),
-  cave: swap(['#dcd5dc', '#8f93a8', '#767a9c', '#6aa9ad', '#83677a', '#4e9a86'], {}),
+  cave: swap(['#e9e2cf', '#8f93a8', '#767a9c', '#6aa9ad', '#8a6f55', '#5f9b4c', '#3f7a45'], {}),
 };
 function snapPatch(sh, P) {
   const PAL = P.in;

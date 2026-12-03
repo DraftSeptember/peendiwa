@@ -18,7 +18,6 @@ export function gateParts(g, ground) {
   add(new THREE.CylinderGeometry(0.08, 0.11, 2.1, 6), '#6b4f3a', sx, y + 0.95, sz);
   add(new THREE.BoxGeometry(1.1, 0.36, 0.1), '#8a6f55', sx - px * 0.15, y + 1.8, sz - pz * 0.15, 1, 1, 1, 0, 0, ry);
   parts.push(paint(new THREE.ConeGeometry(0.34, 0.45, 4).rotateY(Math.PI / 4).rotateZ(-Math.PI / 2).scale(1, 1, 0.22).translate(0.92, 0, 0).rotateY(ry).translate(sx, y + 1.8, sz), '#8a6f55'));
-  add(new THREE.BoxGeometry(0.8, 0.3, 0.12), '#eef6ea', sx, y + 1.35, sz, 1, 1, 1, 0, 0, ry);
   colliders.push([sx, sz, 0.2, 2]);
   for (const s of [-1, 1]) {
     const rx = x + px * s * ROCK_OFF + ox * 0.8, rz = z + pz * s * ROCK_OFF + oz * 0.8, gy = ground(rx, rz);
@@ -33,7 +32,7 @@ export function gateParts(g, ground) {
 
 // paper label with the destination name over each sign; one DOM node per gate, kept for the session
 const labels = new Map(), v = new THREE.Vector3(), c = new THREE.Vector3();
-const html = to => `<div class="t2">${SECTORS[to][lang === 'th' ? 1 : 0]}</div>`;
+const html = to => `<div class="t1">${SECTORS[to][lang === 'th' ? 1 : 0]}</div>`;
 onLang(() => labels.forEach((b, k) => b.set(html(k.split('>')[1]))));
 export function updateGateLabels(from, gates, hero, camera, ground) {
   for (const g of gates) {

@@ -16,7 +16,7 @@ export const ENV = {
   hub: { top: C.pal.skyTop, hor: C.pal.skyHor, fog: [70, 520], amb: ['#e4f3ec', 1.5], sun: ['#fff0d0', 2.0], dir: [-30, 26, 18], shadow: C.shadow.half, islets: true },
   garden: { top: '#5cb6a2', hor: '#cdeac2', fog: [34, 230], amb: ['#d3edc4', 1.55], sun: ['#ffe7ac', 2.25], dir: [-22, 30, 14], shadow: 19, islets: false, ground: 'garden', rock: 'rockGarden' },
   shell: { top: '#4fc2c8', hor: '#daf4e8', fog: [90, 560], amb: ['#f6f4e2', 1.75], sun: ['#fff6da', 2.25], dir: [-26, 30, -10], shadow: 19, islets: true, ground: 'shell', rock: 'rockShell' },
-  drip: { top: '#58b4bc', hor: '#bfe6dc', fog: [45, 380], amb: ['#c3bdff', 2.1], sun: ['#ffe4c0', 1.7], dir: [-14, 32, 20], shadow: 19, islets: true, ground: 'drip', rock: 'rockDrip' },
+  drip: { top: '#58b4bc', hor: '#bfe6dc', fog: [45, 380], amb: ['#d8e0f0', 1.8], sun: ['#fff2d4', 1.9], dir: [-14, 32, 20], shadow: 19, islets: true, ground: 'drip', rock: 'rockDrip' },
 };
 
 function groundFn(L) {
@@ -45,7 +45,7 @@ function terrain(L, ground, pal) {
     const patch = vnoise(x * 0.14 + 3, z * 0.14), fleck = vnoise(x * 0.42 + 11, z * 0.42 + 5);
     if (L.id === 'garden') { c.copy(leaf).lerp(leafD, smoothstep(0.4, 0.62, patch)); if (fleck > 0.64) c.copy(light); }
     else if (L.id === 'shell') { c.copy(sand); if (fleck > 0.74) c.copy(wet); c.lerp(leaf, smoothstep(2, 6, Math.hypot(x, z) - L.rOf(Math.atan2(z, x)))); }
-    else { c.copy(wet); if (patch > 0.52) c.copy(shade); if (fleck > 0.7) c.copy(sand); if (z > 11 + (patch - 0.5) * 12) c.copy(patch > 0.5 ? leafD : leaf); if (sc < -17 + (fleck - 0.5) * 6) c.copy(aqua); }
+    else { c.copy(sand); if (z < -3 + (patch - 0.5) * 8) c.copy(wet); if (fleck > 0.74) c.copy(wet); /* warm floor, a step darker under the roof */ c.lerp(leaf, smoothstep(2, 6, Math.hypot(x, z) - L.rOf(Math.atan2(z, x)))); if (sc < -17 + (fleck - 0.5) * 6) c.copy(aqua); }
     c.lerp(dirt, (1 - smoothstep(0.7, 1.5, distPath(x, z, paths))) * 0.95);
     const rock = smoothstep(3.5, 7, y) * 0.8 + smoothstep(0.85, 0.5, ny) * smoothstep(2, 4, y);
     c.lerp(lime, Math.min(1, rock)); c.lerp(shade, smoothstep(0.7, 0.4, ny) * smoothstep(2, 5, y) * 0.5);
@@ -102,7 +102,7 @@ function longtail(x, z, yaw) { // a longtail boat at anchor: teal hull with a ra
 
 // cave mouth roof over the north half of the drip clearing: bumpy underside, broken lip face, green top. Returns {geo, lip(x), under(x,z)}
 function caveRoof() {
-  const X0 = -36, X1 = 36, Z0 = -39, nx = 30, nz = 18, pos = [], col = [], idx = [], c = new THREE.Color();
+  const X0 = -36, X1 = 36, Z0 = -39, nx = 60, nz = 18, pos = [], col = [], idx = [], c = new THREE.Color();
   const lip = x => -3 + (vnoise(x * 0.16 + 2, 4) - 0.5) * 7 + (vnoise(x * 0.55, 9) - 0.5) * 2.2 - 9 * (x / 36) ** 4;
   const under = (x, z) => { const t = (z - Z0) / (lip(x) - Z0); return 8.4 + 2.6 * t + (vnoise(x * 0.22, z * 0.22 + 3) - 0.5) * 2.2 + (vnoise(x * 0.7 + 5, z * 0.7) - 0.5) * 0.7 - 1.1 * smoothstep(0.86, 1, t); };
   const top = (x, z) => { const t = (z - Z0) / (lip(x) - Z0); return 16.5 - 3.2 * t * t + (vnoise(x * 0.2 + 8, z * 0.2) - 0.5) * 2.4; };
@@ -113,12 +113,12 @@ function caveRoof() {
     for (let j = 0; j <= rows; j++) for (let i = 0; i <= nx; i++) { const x = X0 + (X1 - X0) * i / nx, z = Z0 + (lip(x) - Z0) * j / rows; push(x, fy(x, z), z, colour(x, z, j / rows)); }
     strip(base, rows);
   };
-  sheet(under, (x, z, t) => { const n = vnoise(x * 0.3 + 1, z * 0.3); if (x < -13 + (n - 0.5) * 12) return n > 0.45 ? '#6aa9ad' : '#8f93a8'; if (t > 0.86) return '#dcd5dc'; return n > 0.58 ? '#767a9c' : n < 0.3 ? '#83677a' : '#8f93a8'; }, nz);
-  sheet(top, (x, z, t) => (vnoise(x * 0.25, z * 0.25) > 0.35 || t > 0.8 ? '#4e9a86' : '#dcd5dc'), 8);
+  sheet(under, (x, z, t) => { const n = vnoise(x * 0.3 + 1, z * 0.3); if (x < -13 + (n - 0.5) * 12) return n > 0.45 ? '#6aa9ad' : '#8f93a8'; if (t > 0.86) return '#e9e2cf'; return n > 0.58 ? '#767a9c' : '#8f93a8'; }, nz);
+  sheet(top, (x, z, t) => (vnoise(x * 0.25, z * 0.25) > 0.35 || t > 0.8 ? (vnoise(x * 0.5, z * 0.5 + 7) > 0.55 ? '#3f7a45' : '#5f9b4c') : '#e9e2cf'), 8);
   const base = pos.length / 3;
   for (let j = 0; j <= 3; j++) for (let i = 0; i <= nx; i++) {
     const x = X0 + (X1 - X0) * i / nx, z = lip(x), bulge = j === 1 || j === 2 ? 0.6 + vnoise(x * 0.6, j) * 0.9 : 0, s = vnoise(x * 0.9 + 3, 2.2);
-    push(x, lerp(under(x, z), top(x, z), j / 3), z + bulge, j === 3 ? '#4e9a86' : s > 0.62 ? '#83677a' : s < 0.3 ? '#8f93a8' : '#dcd5dc');
+    push(x, lerp(under(x, z), top(x, z), j / 3), z + bulge, j === 3 ? '#5f9b4c' : s > 0.7 ? '#8a6f55' : '#e9e2cf');
   }
   strip(base, 3);
   const indexed = new THREE.BufferGeometry(); indexed.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); indexed.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); indexed.setIndex(idx);
@@ -127,7 +127,7 @@ function caveRoof() {
 }
 
 function stalactites(L, roof) { // hang from the roof, thickest along the lip
-  const g = mk([paint(new THREE.ConeGeometry(0.34, 1.9, 6, 2), '#dcd5dc').rotateX(Math.PI).translate(0, -0.85, 0), paint(new THREE.ConeGeometry(0.2, 0.9, 5, 1), '#8f93a8').rotateX(Math.PI).translate(0.36, -0.38, 0.1)]);
+  const g = mk([paint(new THREE.ConeGeometry(0.34, 1.9, 6, 2), '#e9e2cf').rotateX(Math.PI).translate(0, -0.85, 0), paint(new THREE.ConeGeometry(0.2, 0.9, 5, 1), '#8f93a8').rotateX(Math.PI).translate(0.36, -0.38, 0.1)]);
   const R = stream(C.world.seed, L.id, 'stalactites'), n = 54, m = new THREE.InstancedMesh(g, toon('vc', { pal: 'cave' }), n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
   for (let i = 0; i < n; i++) {
     const x = R.range(-30, 30), back = i % 3 === 0, z = back ? R.range(-28, -8) : roof.lip(x) - R.range(0.2, 2.6), s = R.range(0.55, back ? 1.1 : 1.5);
