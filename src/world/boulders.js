@@ -77,7 +77,7 @@ export function boulderGeo(b, seed) {
   const g = lite ? new THREE.BoxGeometry(b.w, b.h, b.d, 21, 25, 5) : new THREE.BoxGeometry(b.w, b.h, b.d, 26, 30, 8);
   if (lite) { const bot = g.groups[3], ix = Array.from(g.index.array); ix.splice(bot.start, bot.count); g.setIndex(ix); g.clearGroups(); } // the bottom is buried
   const p = g.attributes.position, hx = b.w / 2, hy = b.h / 2, hz = b.d / 2, F = faceFeatures(b, seed);
-  const col = new Float32Array(p.count * 3), tmp = new THREE.Color(), fld = new Float32Array(p.count), Wt = new Float32Array(p.count), QZ = new Float32Array(p.count), RB = new Float32Array(p.count), Mf = new Float32Array(p.count), gro = new Float32Array(p.count);
+  const col = new Float32Array(p.count * 3), tmp = new THREE.Color(), fld = new Float32Array(p.count), Wt = new Float32Array(p.count), QZ = new Float32Array(p.count), RB = new Float32Array(p.count), Mf = new Float32Array(p.count), Mn = new Float32Array(p.count), gro = new Float32Array(p.count);
   const cl = new THREE.Color(C.pal.lime), cs = new THREE.Color(C.pal.limeShade), cst = new THREE.Color(C.pal.stain), cg = new THREE.Color(C.pal.leafDark);
   const hs = b.holds || PROBLEMS[b.id].holds, MG = 0.35, ub = [Math.min(...hs.map(h => h.u)) - MG, Math.max(...hs.map(h => h.u)) + MG], yb = [Math.min(...hs.map(h => h.y)) - MG, Math.max(...hs.map(h => h.y)) + MG];   // hold area + 0.35 m stays as it was
   for (let i = 0; i < p.count; i++) {
@@ -88,8 +88,8 @@ export function boulderGeo(b, seed) {
     if (lite) k += (1 - k) * 0.85 * smoothstep(0, 0.7, qz) * smoothstep(0, 0.6, qy) * (1 - smoothstep(0.75, 1, Math.abs(qx)));
     // M = 1 on the climbing face (front 90% of the depth, inside 0.84 of the half width): that part is shaped exactly as before
     const bx = qx * k * hx, by = qy * k * hy + hy, dd = Math.hypot(Math.max(0, ub[0] - bx, bx - ub[1]), Math.max(0, yb[0] - by, by - yb[1]));
-    const Mz = smoothstep(-0.85, -0.55, qz), M = (1 - (1 - Mz) * (1 - smoothstep(yb[1] - 1.0, yb[1] - 0.4, by))) * (1 - smoothstep(0.02, 0.3, dd)), W = 1 - M;   // on roofs the top of the back sits in front of the top holds: keep it QZ[i] = qz;   // lid: only its front part is kept
-    Wt[i] = W; Mf[i] = M;
+    const Mz = smoothstep(-0.85, -0.55, qz), M = (1 - (1 - Mz) * (1 - smoothstep(yb[1] - 1.0, yb[1] - 0.4, by))) * (1 - smoothstep(0.02, 0.7, dd)), W = 1 - M;   // on roofs the top of the back sits in front of the top holds: keep it QZ[i] = qz;   // lid: only its front part is kept
+    Wt[i] = W; Mf[i] = M; Mn[i] = Math.max(M, Mz * (1 - smoothstep(0.25, 1.3, dd)));   // Mn: wider mask for the calm normals only (G10: the old narrow ramp left a crease line where it ended)
     k += (1 + (inf / l2 - 1) * 0.12 - k) * W;         // everywhere else rounder: no straight box edges
     qx *= k; qy *= k; qz *= k;
     let x = qx * hx, y = (qy * hy) + hy, z = qz * hz;  // y from 0
@@ -105,7 +105,7 @@ export function boulderGeo(b, seed) {
   g.computeVertexNormals();
   const nrm = g.attributes.normal, nv = new THREE.Vector3(), np = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {   // climbing face: calm the normals towards the plain profile surface (no noisy toon bands); relief stays in the geometry
-    const M = Mf[i]; nv.set(nrm.getX(i), nrm.getY(i), nrm.getZ(i)); const fc = M * smoothstep(0.35, 0.6, nv.z); if (fc <= 0) continue;
+    const M = Mn[i]; nv.set(nrm.getX(i), nrm.getY(i), nrm.getZ(i)); const fc = M * smoothstep(0.35, 0.6, nv.z); if (fc <= 0) continue;
     const y = p.getY(i), e = 0.05, dz = (profile(b, y + e) - profile(b, Math.max(0, y - e))) / (y - e < 0 ? e : 2 * e);
     const bx = (vnoise(p.getX(i) * 0.5 + seed, y * 0.45) - 0.5) * 0.5, by = (vnoise(p.getX(i) * 0.45, y * 0.5 + seed + 4) - 0.5) * 0.5;   // broad lumps only: bands split into big calm patches
     np.set(bx, -dz + by, 1).normalize(); nv.lerp(np, 0.8 * fc).normalize(); nrm.setXYZ(i, nv.x, nv.y, nv.z);
@@ -117,10 +117,10 @@ export function boulderGeo(b, seed) {
     tmp.lerp(cst, smoothstep(0.6, 0.95, streak) * 0.4 * (0.5 + 0.5 * smoothstep(b.h, 0, y)) * W);
     // drip streaks from the top lip: grey halo, stain core, each its own length
     const sn = vnoise(s * 5 + seed * 1.9, y * 0.16 + 4.2), L = b.h * (0.35 + 0.55 * vnoise(s * 1.3 + seed, 9.1)), along = smoothstep(b.h - L - 0.35, b.h - L + 0.1, y) * W;
-    const sideOnly = smoothstep(0.7, 0.4, ny); tmp.lerp(cs, smoothstep(0.55, 0.66, sn) * along * 0.9 * sideOnly).lerp(cst, smoothstep(0.68, 0.78, sn) * along * sideOnly);
+    const sideOnly = smoothstep(0.7, 0.4, ny); tmp.lerp(cs, smoothstep(0.55, 0.66, sn) * along * 0.9 * sideOnly).lerp(cst, smoothstep(0.68, 0.78, sn) * along * sideOnly * 0.4);   // G10: stain core only tints (a full-strength core snapped to a flat brown band)
     tmp.lerp(cst, smoothstep(0.7, 0, y) * 0.28);
     { const v = -ny + (vnoise(x * 0.38 + seed * 0.7, y * 0.33 + 2) - 0.5) * 0.8; tmp.lerp(cs, smoothstep(0.8, 0.88, v) * Mf[i]); }   // climbing face: a few big soft shade patches from the calm normal, no streaks
-    tmp.lerp(cs, gro[i] * 0.6 * W); tmp.lerp(cs, smoothstep(0.15, 0.5, RB[i]) * 0.9).lerp(cst, smoothstep(0.6, 0.95, RB[i]) * 0.9);                                            // runnels read a touch greyer
+    tmp.lerp(cs, gro[i] * 0.6 * W); tmp.lerp(cs, smoothstep(0.1, 0.4, RB[i]) * 0.95).lerp(cst, smoothstep(0.6, 0.95, RB[i]) * 0.25);   // G10: ribs read as grey rock (the stain tint is too weak to snap to the brown palette entry)                                            // runnels read a touch greyer
     tmp.lerp(cst, smoothstep(-0.05, -0.1, fld[i]) * 0.85);                     // pocket interiors read dark
     if (ny > 0.7 && y > b.h * 0.55) tmp.lerp(cg, 0.7);   // moss/foliage cap on top
     col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
