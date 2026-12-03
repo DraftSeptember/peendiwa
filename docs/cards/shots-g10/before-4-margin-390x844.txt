@@ -1,0 +1,19 @@
+== 390x844 easy
+{"id":"easy","size":[390,844],"samples":246,"minClimber":77,"minHold":91,"worstFrame":114,"minAll":77,"done":true,"moves":7}
+errors: none
+== 390x844 mid
+{"id":"mid","size":[390,844],"samples":397,"minClimber":93,"minHold":91,"worstFrame":996,"minAll":91,"done":true,"moves":10}
+errors: none
+== 390x844 hard
+{"id":"hard","size":[390,844],"samples":506,"minClimber":84,"minHold":56,"worstFrame":735,"minAll":56,"done":true,"moves":11}
+errors: none
+== 390x844 garden-1
+{"id":"garden-1","size":[390,844],"samples":256,"minClimber":94,"minHold":99,"worstFrame":261,"minAll":94,"done":true,"moves":7}
+errors: none
+== 390x844 shell-1
+{"id":"shell-1","size":[390,844],"samples":311,"minClimber":96,"minHold":105,"worstFrame":114,"minAll":96,"done":true,"moves":9}
+errors: none
+== 390x844 drip-1
+{"id":"drip-1","size":[390,844],"samples":454,"minClimber":89,"minHold":89,"worstFrame":990,"minAll":89,"done":true,"moves":11}
+errors: none
+done
