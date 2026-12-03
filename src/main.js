@@ -27,6 +27,7 @@ import { startAudio, toggleAudio, setAudio, audioInfo } from './audio.js';
 import { createNpcs } from './world/npcs.js';
 import { createJournal } from './ui/journal.js';
 import { createClimb } from './climb/climber.js';
+import { createInspect } from './climb/inspect.js';
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -68,14 +69,16 @@ for (const b of boulders) {
 }
 // boulder labels: one per problem, made on first visit and kept for the session
 const pills = new Map();
-const pillFor = b => { let p = pills.get(b.id); if (!p) { p = makeLabel(b, () => modes.enterClimb(b.id), 11 + pills.size); pills.set(b.id, p); } return p; };
+const pillFor = b => { let p = pills.get(b.id); if (!p) { p = makeLabel(b, () => modes.enterClimb(b.id), 11 + pills.size, () => inspect.enter(b.id)); pills.set(b.id, p); } return p; };
 boulders.forEach(b => { b.pill = pillFor(b); });
 const active = [...boulders]; // boulders of the location you stand in (shared with shoes)
 const shoes = createShoes(hero, active);
 const climb = createClimb({ boulders, groundHeight, hero, cam }); scene.add(climb.group);
+const inspect = createInspect({ climb, cam });   // G13: look at a face from its marker
 let near = null;
 function nearestMarker() { let best = null, bd = C.world.markerRange; for (const b of active) { const d = Math.hypot(hero.s.x - b.marker.x, hero.s.z - b.marker.z); if (d < bd) { bd = d; best = b; } } return best; }
 input.on('key', c => { if (c === 'KeyE' && near && modes.mode === 'walk') modes.enterClimb(near.id); });
+input.on('key', c => { if (c !== 'KeyL') return; if (modes.mode === 'inspect') inspect.exit(); else if (near && modes.mode === 'walk') inspect.enter(near.id); });
 
 // ui
 const npcs = createNpcs(camera, hero); hubGroup.add(npcs.group);
@@ -150,7 +153,7 @@ addEventListener('resize', size); size();
 const stats = { calls: 0, tris: 0, fps: 0 }; const dbg = document.getElementById('dbg');
 if (C.debug) {
   dbg.style.display = 'block';
-  window.__game = { shoes: shoes.S, climb: climb.debug, trails, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, boulders, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
+  window.__game = { shoes: shoes.S, climb: climb.debug, inspect, trails, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, boulders, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
     npcs, journal, buttons, audioInfo, goTo, trip, buildMs, active, hubGates, get place() { return place; }, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null };
 }
 
@@ -158,11 +161,11 @@ const NOMOVE = { x: 0, y: 0, mag: 0, run: false };
 let fa = 0, fn = 0;
 let T0 = 0;
 function logic(dt, t) {
-  if (modes.mode === 'walk') { hero.update(dt, modes.uiOpen ? NOMOVE : input.move(), cam.st.yaw); const tk = place.id === 'hub' ? npcs.list.find(n => n.talking) : null; cam.update(dt, hero, t, tk && { x: tk.x, z: tk.z, head: tk.pose.head }); } else climb.update(dt, t);
+  if (modes.mode === 'walk') { hero.update(dt, modes.uiOpen ? NOMOVE : input.move(), cam.st.yaw); const tk = place.id === 'hub' ? npcs.list.find(n => n.talking) : null; cam.update(dt, hero, t, tk && { x: tk.x, z: tk.z, head: tk.pose.head }); } else if (modes.mode === 'inspect') inspect.update(dt); else climb.update(dt, t);
   gates(dt);
   const home = place.id === 'hub';
   if (home) npcs.update(dt, t);
-  rig.begin(); shoes.update(); rig.draw(hero.pose, climb.outfit, 1, shoes.S); if (home) npcs.draw(rig); rig.end();
+  rig.begin(); shoes.update(); if (modes.mode !== 'inspect') rig.draw(hero.pose, climb.outfit, 1, shoes.S); if (home) npcs.draw(rig); rig.end();
   sky.position.set(camera.position.x, 0, camera.position.z); sea.update(camera.position, t);
   // sun/shadow follows the hero
   const c = new THREE.Vector3(Math.round(hero.s.x), hero.s.y, Math.round(hero.s.z)); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 55); sun.target.updateMatrixWorld();
@@ -175,7 +178,7 @@ function logic(dt, t) {
     const show = isN; if (show && !b.pill.visible) b.pill.refresh(); b.pill.show(show); if (show) b.pill.place(new THREE.Vector3(b.marker.x, b.marker.y + 2.75, b.marker.z), camera);
   }
   updateGateLabels(place.id, place.gates, hero, camera, groundHeight);
-  if (modes.mode !== 'walk') climb.ui.update(dt);
+  if (modes.mode === 'climb' || modes.mode === 'fall') climb.ui.update(dt);
   updateJoystick();
 }
 function draw(dt) {

@@ -97,13 +97,13 @@ function patch(pos, chv, idx, col) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
   g.setAttribute('color', new THREE.BufferAttribute(cl, 3)); g.setAttribute('ch', new THREE.Float32BufferAttribute(chv, 1)); g.setAttribute('br', new THREE.BufferAttribute(new Float32Array(n), 1)); return g;
 }
-// start tick: a short slanted chalk stroke on the rock under a start hold (built in world space from the wall surface)
-function tick(wall, h, to, rock) {
-  const pos = [], chv = [], idx = [], nor = [], yC = h.y - HALF[h.type][1] - 0.12;
-  for (let s = 0; s < 4; s++) for (let l = -1; l <= 1; l++) {
-    wall.surf(h.u + (s / 3 - 0.5) * 0.09 + l * 0.011, yC + (s / 3 - 0.5) * 0.13, to); pos.push(to.p.x + to.n.x * 0.006, to.p.y + to.n.y * 0.006, to.p.z + to.n.z * 0.006); nor.push(to.n.x, to.n.y, to.n.z); chv.push(l ? 0 : 1);
+// chalk tick: a short slanted chalk stroke on the rock (built in world space from the wall surface). Start holds have one under them; the player adds more (G13).
+function tick(wall, u0, yC, to, rock, dx = 0.09, dy = 0.13, N = 3, wd = 0.011) {
+  const pos = [], chv = [], idx = [], nor = [];
+  for (let s = 0; s <= N; s++) for (let l = -1; l <= 1; l++) {
+    wall.surf(u0 + (s / N - 0.5) * dx + l * wd, yC + (s / N - 0.5) * dy, to); pos.push(to.p.x + to.n.x * 0.006, to.p.y + to.n.y * 0.006, to.p.z + to.n.z * 0.006); nor.push(to.n.x, to.n.y, to.n.z); chv.push(l ? 0 : 1);
   }
-  for (let s = 0; s < 3; s++) for (let l = 0; l < 2; l++) { const a = s * 3 + l; idx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); }
+  for (let s = 0; s < N; s++) for (let l = 0; l < 2; l++) { const a = s * 3 + l; idx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); }
   const g = patch(pos, chv, idx, new Float32Array(new THREE.Color(rock[0]).toArray())); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return g;
 }
 // geometry of one hold in its own frame (shape + its chalk patch); rock = [light, shade]. Exported for the type sheet (scripts/g11Sheet.js).
@@ -179,23 +179,37 @@ export function makeWall(b, groundHeight) {
   const shadeAt = hd => { if (!fcol) return false; rc.set(so.copy(hd.pos).addScaledVector(hd.n, 0.6), sd.copy(hd.n).negate()); const hit = rc.intersectObject(mesh, false)[0]; if (!hit) return false; cc.setRGB(0, 0, 0); for (const k of [hit.face.a, hit.face.b, hit.face.c]) { cv.fromBufferAttribute(fcol, k); cc.add(cv); } cc.multiplyScalar(1 / 3); let bi = 0, bd = 9; FC.forEach((q, i) => { const d = (q.r - cc.r) ** 2 + (q.g - cc.g) ** 2 + (q.b - cc.b) ** 2; if (d < bd) { bd = d; bi = i; } }); return bi === 1; };
   for (const h of prob.holds) {
     wall.surf(h.u, h.y, o);
-    const hold = { i: h.i, type: h.type, rest: h.rest, wide: h.wide, u: h.u, y: h.y, pos: o.p.clone(), n: o.n.clone(), t: o.t.clone(), side: new THREE.Vector3().crossVectors(o.t, o.n).negate(), slots: !h.wide ? [[0, 0]] : (h.type === 'tufa' || h.type === 'pinch') ? [[0, -0.13], [0, 0.13]] : [[-0.13, 0], [0.13, 0]], depth: DEPTH[h.type] };
+    const shade = shadeAt({ pos: o.p, n: o.n });
+    const hold = { i: h.i, shade, type: h.type, rest: h.rest, wide: h.wide, u: h.u, y: h.y, pos: o.p.clone(), n: o.n.clone(), t: o.t.clone(), side: new THREE.Vector3().crossVectors(o.t, o.n).negate(), slots: !h.wide ? [[0, 0]] : (h.type === 'tufa' || h.type === 'pinch') ? [[0, -0.13], [0, 0.13]] : [[-0.13, 0], [0.13, 0]], depth: DEPTH[h.type] };
     wall.holds.push(hold);
     _bx.copy(hold.side).negate(); _by.copy(hold.t);   // right-handed basis (x = t cross n): a left-handed one flips the winding and the holds render inside-out
     _m.makeBasis(_bx, _by, hold.n).setPosition(hold.pos);
-    const gs = holdGeos({ ...h, shade: shadeAt(hold) }, rockC); for (const g of gs) { g.applyMatrix4(_m); geos.push(g); vc += g.attributes.position.count; }
+    const gs = holdGeos({ ...h, shade }, rockC); for (const g of gs) { g.applyMatrix4(_m); geos.push(g); vc += g.attributes.position.count; }
     hold.br = 0; hold.cr = [vc - gs.at(-1).attributes.position.count, vc];   // the chalk patch's vertex range (in-reach lift)
-    if (h.i < 2) { const tk = tick(wall, h, to, rockC); geos.push(tk); hold.cr[1] = vc += tk.attributes.position.count; }   // start holds: a short chalk tick under them
+    if (h.i < 2) { const tk = tick(wall, h.u, h.y - HALF[h.type][1] - 0.12, to, rockC); geos.push(tk); hold.cr[1] = vc += tk.attributes.position.count; }   // start holds: a short chalk tick under them
   }
-  const hm = new THREE.Mesh(mergeGeometries(geos), holdMat()); hm.castShadow = false; hm.receiveShadow = false; hm.name = 'holds-' + b.id;
+  const baseGeo = mergeGeometries(geos), hm = new THREE.Mesh(baseGeo, holdMat()); hm.castShadow = false; hm.receiveShadow = false; hm.name = 'holds-' + b.id;
   wall.group.add(hm); wall.holdMesh = hm; hm.updateMatrixWorld(true);
   // in-reach cue: the chalk of the holds in `on` (a Set of hold indices, or null) eases a little brighter (only the chalk). Reduced motion: no easing, just the step.
-  const brA = hm.geometry.attributes.br, still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let brA = hm.geometry.attributes.br; const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   wall.reach = (on, dt) => {
     let dirty = false;
     for (const h of wall.holds) { const tg = on && on.has(h.i) ? 1 : 0; let v = still ? tg : h.br + (tg - h.br) * Math.min(1, dt * 8); if (Math.abs(v - tg) < 0.01) v = tg; if (v !== h.br) { h.br = v; brA.array.fill(v, h.cr[0], h.cr[1]); dirty = true; } }
     if (dirty) brA.needsUpdate = true; return dirty;
   };
+  // G13 player tick marks [{h} | {u, y}]: merged into the holds' own mesh (no new material, no new draw call). A tick sits under its hold (below the start tick on start holds) or at its foot spot.
+  let tickKey = '[]';
+  wall.tickSpot = m => (m.h === undefined ? [m.u, m.y] : (hd => hd && [hd.u, hd.y - HALF[hd.type][1] - (hd.i < 2 ? 0.25 : 0.1)])(wall.holds[m.h]));
+  wall.setTicks = list => {
+    const key = JSON.stringify(list); if (key === tickKey) return; tickKey = key;
+    const add = list.map(m => wall.tickSpot(m)).filter(Boolean).map(([u, y]) => { const g = tick(wall, u, y, to, rockC, 0.13, 0.08, 6, 0.017), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { wall.uy(v1.fromBufferAttribute(p, i), uyT); v2.copy(base).addScaledVector(right, uyT.u).addScaledVector(front, 9).y = base.y + uyT.y; rc.set(v2, dir); const hit = rc.intersectObject(mesh, false)[0]; const lift = i % 3 === 1 && i > 2 && i < p.count - 3 ? 0.006 : 0.0005; if (hit) { v2.copy(hit.point).addScaledVector(front, lift); p.setXYZ(i, v2.x, v2.y, v2.z); } }   // on the drawn rock (not the coarse climbing grid); only the spine stands proud, so the ink pass draws no line round it
+      const ch = g.attributes.ch; for (let i = 3; i < p.count - 3; i++) if (i % 3 !== 1) ch.setX(i, 0.3);   // a bolder stroke than a start tick: chalk reaches across it
+      return g; });
+    const old = hm.geometry; hm.geometry = add.length ? mergeGeometries([baseGeo, ...add]) : baseGeo; old.dispose(); add.forEach(g => g.dispose());
+    brA = hm.geometry.attributes.br; for (const h of wall.holds) { brA.array.fill(h.br, h.cr[0], h.cr[1]); } brA.needsUpdate = true;
+  };
+  const uyT = {};
   // grip point of a hold for a slot: 3 cm above the DRAWN surface under that slot (measured by ray, so the hand never floats or sinks whatever the shape: pocket hole, fin taper, dome edge)
   const rcH = new THREE.Raycaster(), ro = new THREE.Vector3(), rd = new THREE.Vector3();
   for (const hold of wall.holds) hold.sd = hold.slots.map(q => {

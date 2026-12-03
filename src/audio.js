@@ -33,7 +33,18 @@ export function breathe(pump, dt) {
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05 + 0.07 * over, t + len * 0.3); g.gain.linearRampToValueAtTime(0, t + len * 0.8);
   s.connect(f).connect(g).connect(master); s.start(t, Math.random() * 2); s.stop(t + len);
 }
+// G13 feel: a short rock-rub under the fingertips. Pale rock is sandy (bright, grainy), grey polished rock is smoother (dull)
+let white = null, rubs = 0, rubKind = null;
+export function rub(polished) {
+  rubs++; rubKind = polished ? 'polished' : 'sandy';
+  if (!ctx || !on) return;
+  if (!white) { white = ctx.createBuffer(1, ctx.sampleRate / 2, ctx.sampleRate); const d = white.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < 0.15 ? 1 : 0.35); }
+  const t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = white;
+  f.type = 'bandpass'; f.Q.value = polished ? 0.9 : 0.6; f.frequency.setValueAtTime(polished ? 900 : 3200, t); f.frequency.linearRampToValueAtTime(polished ? 700 : 2200, t + 0.18);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(polished ? 0.09 : 0.13, t + 0.03); g.gain.linearRampToValueAtTime(0.03, t + 0.1); g.gain.linearRampToValueAtTime(0.07, t + 0.13); g.gain.linearRampToValueAtTime(0, t + 0.2);
+  s.connect(f).connect(g).connect(master); s.start(t, Math.random() * 0.25); s.stop(t + 0.22);
+}
 // the saved setting is applied before the first tap (music saved off: no sound until the player turns it on, one tap does it)
 export function setAudio(v) { on = v; if (master) master.gain.value = on ? 0.5 : 0; }
-export const audioInfo = () => ({ on, breaths, ctx: ctx ? ctx.state : null, gain: master ? master.gain.value : null });
+export const audioInfo = () => ({ on, breaths, rubs, rubKind, ctx: ctx ? ctx.state : null, gain: master ? master.gain.value : null });
 export function toggleAudio() { on = !on; if (!ctx) startAudio(); if (master) master.gain.value = on ? 0.5 : 0; return on; }

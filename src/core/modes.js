@@ -1,4 +1,4 @@
-// Game modes: walk | climb | fall. enterClimb is a stub for G2 (climb dev sets `modes.handlers.climb`).
+// Game modes: walk | inspect | climb | fall. enterClimb is a stub for G2 (climb dev sets `modes.handlers.climb`).
 export const modes = {
   mode: 'walk', uiOpen: false, // uiOpen: a modal (journal) blocks walking input
  listeners: [], stubCalls: 0, lastProblem: null,

@@ -11,11 +11,12 @@ import { input } from '../core/input.js';
 import { worldToScreen, lens } from '../render/lens.js';
 import { load, save } from '../core/save.js';
 import { holdHalf } from '../climb/wall.js';
+import { createGripRing } from './gripRing.js';
 
 const V = () => new THREE.Vector3(), P = new THREE.Vector2(), A = { p: V(), n: V(), t: V() }, q = V(), SIDES = ['L', 'R'], W2 = '#fffdf2';
 const RAYS = Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4 + 0.2, x = Math.cos(a), y = Math.sin(a); return `M${(x * 31).toFixed(1)} ${(y * 31).toFixed(1)}L${(x * 39).toFixed(1)} ${(y * 39).toFixed(1)}`; }).join('');
 const handG = k => `<g id="oh${k}" style="display:none"><path class="r1" stroke="${INK}" stroke-opacity=".45" stroke-width="7" stroke-dasharray="4 14"/><path class="r2" stroke="${W2}" stroke-width="4" stroke-dasharray="4 14"/><path class="gd" stroke="${W2}" stroke-width="4" stroke-dasharray="1 9"/>`
-  + `<circle class="h1" r="16" stroke="${INK}" stroke-width="6"/><circle class="h2" r="16" stroke="${W2}" stroke-width="3"/><g class="bu pulse" style="display:none"><circle r="23" stroke="${INK}" stroke-width="8"/><circle r="23" stroke="#f2b441" stroke-width="4.5"/><path d="${RAYS}" stroke="${INK}" stroke-width="7"/><path d="${RAYS}" stroke="#f2b441" stroke-width="4"/></g></g>`;
+  + `<circle class="h1" r="16" stroke="${INK}" stroke-width="6"/><circle class="h2" r="16" stroke="${W2}" stroke-width="3"/><g class="bu pulse" style="display:none"><circle vector-effect="non-scaling-stroke" r="23" stroke="${INK}" stroke-width="8"/><circle vector-effect="non-scaling-stroke" r="23" stroke="#f2b441" stroke-width="4.5"/><path vector-effect="non-scaling-stroke" d="${RAYS}" stroke="${INK}" stroke-width="7"/><path vector-effect="non-scaling-stroke" d="${RAYS}" stroke="#f2b441" stroke-width="4"/></g></g>`;
 const zone = () => (innerWidth >= 768 ? [260, 300] : [150, 230]);
 const thumb = touch => (touch ? '<path d="M-10 22V-6q0-14 10-14t10 14v28" fill="#f8f0da"/><path d="M-5-10q5-5 10 0"/>' : '<rect x="-13" y="-20" width="26" height="40" rx="13" fill="#f8f0da"/><path d="M-13-4v-3a13 13 0 0 1 13-13v16z" fill="#f2b441"/><path d="M0-20V-4M-13-4H13"/>');
 const big = x => `<svg x="${x}" y="14" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round">${HI[0]}</svg>`;
@@ -42,6 +43,7 @@ export function createClimbUI({ onBack, onChalk }) {
   const rq = s => rope.querySelector(s), rf = rq('.rf'), rt = rq('.rt'), cf = rq('.cf'), pf = rq('.pf');
   const ov = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); ov.id = 'climbov'; ov.setAttribute('class', 'ov'); ov.setAttribute('fill', 'none'); ov.setAttribute('stroke-linecap', 'round'); ov.style.display = 'none';
   ov.innerHTML = SIDES.map(handG).join(''); ui.appendChild(ov);
+  const grip = createGripRing(ui);
   const fade = document.createElement('div'); fade.id = 'climbfade'; document.body.appendChild(fade);
   const G = Object.fromEntries(SIDES.map(k => { const g = ov.querySelector('#oh' + k), s = x => g.querySelector(x); return [k, { g, r1: s('.r1'), r2: s('.r2'), gd: s('.gd'), h1: s('.h1'), h2: s('.h2'), bu: s('.bu') }]; }));
 
@@ -90,8 +92,8 @@ export function createClimbUI({ onBack, onChalk }) {
     for (const k of SIDES) {
       const h = d.hands[k], o = G[k], on = h.state === 'drag'; o.g.style.display = on ? '' : 'none'; if (!on) continue;
       const dd = circle(h, 40); o.r1.setAttribute('d', dd); o.r2.setAttribute('d', dd);
-      worldToScreen(h.pos, cam, P); const hx = P.x, hy = P.y; for (const e of [o.h1, o.h2]) { e.setAttribute('cx', hx.toFixed(1)); e.setAttribute('cy', hy.toFixed(1)); }
-      if (h.cand) { d.S.wall.gripPos(h.cand.hold, h.cand.slot, q); worldToScreen(q, cam, P); o.bu.setAttribute('transform', `translate(${P.x.toFixed(1)} ${P.y.toFixed(1)})`); o.bu.style.display = ''; o.gd.setAttribute('d', `M${hx.toFixed(1)} ${hy.toFixed(1)}Q${((hx + P.x) / 2 + 14).toFixed(1)} ${((hy + P.y) / 2 - 14).toFixed(1)} ${P.x.toFixed(1)} ${P.y.toFixed(1)}`); }
+      worldToScreen(h.pos, cam, P); const hx = P.x, hy = P.y, felt = h.felt >= 0; for (const e of [o.h1, o.h2]) { e.style.display = felt ? 'none' : ''; /* G13: felt = the spread fingers show, the burst opens wider round them */ e.setAttribute('cx', hx.toFixed(1)); e.setAttribute('cy', hy.toFixed(1)); }
+      if (h.cand) { d.S.wall.gripPos(h.cand.hold, h.cand.slot, q); worldToScreen(q, cam, P); o.bu.setAttribute('transform', `translate(${P.x.toFixed(1)} ${P.y.toFixed(1)}) scale(${felt ? 1.6 : 1})`); o.bu.style.display = ''; o.gd.setAttribute('d', `M${hx.toFixed(1)} ${hy.toFixed(1)}Q${((hx + P.x) / 2 + 14).toFixed(1)} ${((hy + P.y) / 2 - 14).toFixed(1)} ${P.x.toFixed(1)} ${P.y.toFixed(1)}`); }
       else { o.bu.style.display = 'none'; o.gd.setAttribute('d', ''); }
     }
   }
@@ -169,7 +171,7 @@ export function createClimbUI({ onBack, onChalk }) {
     show(v) {
       shown = v; document.querySelectorAll('.wpeb').forEach(b => { b.style.display = v ? 'none' : ''; });   // walk pebbles would swallow right-thumb drags
       if (v) { entered = true; const s = load(); step = Math.min(3, s.hints | 0); active = !s.hintsOver && step < 3; onChip(); }
-      else { if (entered) store({ hintsOver: true }); entered = active = false; cdx = 0; chip.style.transform = ''; for (const e of [back, chalk, chip, hint, fall, rope, ov]) e.style.display = 'none'; rope.dataset.on = ''; for (const f of puffs.splice(0)) f.e.remove(); }
+      else { if (entered) store({ hintsOver: true }); entered = active = false; cdx = 0; chip.style.transform = ''; for (const e of [back, chalk, chip, hint, fall, rope, ov]) e.style.display = 'none'; grip.hide(); rope.dataset.on = ''; for (const f of puffs.splice(0)) f.e.remove(); }
     },
     set(label) { setBack(label === 'Back' ? 'back' : 'drop'); },   // labels come from data/strings.js; the English words climb.js passes are only keys
     fade(to, ms = 250) { fade.style.transition = `opacity ${ms}ms`; fade.style.opacity = to ? '1' : '0'; },
@@ -182,9 +184,9 @@ export function createClimbUI({ onBack, onChalk }) {
       prevPh = ph;
       rope.style.display = ov.style.display = cl ? '' : 'none';
       chalk.style.display = cl && d.chalkable ? '' : 'none';
-      if (!cl) { if (hint.style.display !== 'none') hint.style.display = 'none'; rope.dataset.on = ''; return; }
+      if (!cl) { grip.hide(); if (hint.style.display !== 'none') hint.style.display = 'none'; rope.dataset.on = ''; return; }
       if (active) { let ch = false; while (step < 3 && doneStep()) { step++; ch = true; } if (ch) { store({ hints: step, hintsOver: step >= 3 }); active = step < 3; renderHint(); } else if (hint.style.display === 'none') renderHint(); }
-      cam.updateMatrixWorld(); holdBoxes(); placeChip(); setRope(d.pump, d.core, d.lowCore); placeRope(dt); placeHint(ropeR); overlay(); drawPuffs(dt);
+      cam.updateMatrixWorld(); holdBoxes(); hr.push(...grip.update(d, cam)); placeChip(); setRope(d.pump, d.core, d.lowCore); placeRope(dt); placeHint(ropeR); overlay(); drawPuffs(dt);
     },
   };
   return api;

@@ -25,3 +25,31 @@ export function createClimbCam(camera) {
     get swung() { return st.t >= C.climb.camSwing; },
   };
 }
+// G13 inspect camera: looks at a point of the face from `dist` metres, swung round the face by `yaw`. Never closer than C.inspect.min to the rock nor under the ground.
+export function createInspectCam(camera) {
+  const st = { t: 0, from: { p: new THREE.Vector3(), q: new THREE.Quaternion() }, pos: new THREE.Vector3(), at: new THREE.Vector3(), first: true };
+  const A = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, B = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, dir = new THREE.Vector3(), q = new THREE.Quaternion(), p = new THREE.Vector3();
+  // distance from p to the face around it (the wall skin sampled every 8 cm within 96 cm)
+  function nearest(wall, p) {
+    const c = wall.uy(p, uv); let best = 9;
+    for (let i = -12; i <= 12; i++) for (let j = -12; j <= 12; j++) { wall.surf(Math.max(-wall.hw, Math.min(wall.hw, c.u + i * 0.08)), Math.max(wall.y0, Math.min(wall.y1, c.y + j * 0.08)), B); best = Math.min(best, p.distanceTo(B.p)); }
+    return wall.clearance(p, B) < 0 ? 0 : best;
+  }
+  const uv = {};
+  return {
+    st,
+    begin() { st.t = 0; st.first = true; st.from.p.copy(camera.position); st.from.q.copy(camera.quaternion); },
+    // v = {yaw, y, dist}
+    update(dt, wall, v) {
+      const I = C.climb.inspect, k = st.first ? 1 : Math.min(1, dt * 10);
+      wall.surf(v.yaw / I.yaw * wall.hw * 0.6, v.y, A);
+      dir.copy(wall.front).multiplyScalar(0.6).addScaledVector(A.n, 0.4); dir.y = Math.max(-0.3, Math.min(0.3, A.n.y)); dir.normalize().applyAxisAngle(UP, v.yaw * 0.7);
+      p.copy(A.p).addScaledVector(dir, v.dist); p.y = Math.max(p.y, groundHeight(p.x, p.z) + 0.35);
+      for (let i = 0; i < 30; i++) { const d = nearest(wall, p); if (d >= I.min + 0.03) break; p.addScaledVector(wall.front, I.min + 0.04 - d); p.y = Math.max(p.y, groundHeight(p.x, p.z) + 0.35); }   // never closer than `min` to any part of the face
+      if (p.distanceTo(A.p) > I.max) p.sub(A.p).setLength(I.max).add(A.p);
+      st.pos.lerp(p, k); st.at.lerp(A.p, k); st.first = false; st.t = Math.min(st.t + dt, C.climb.camSwing);
+      _m.lookAt(st.pos, st.at, UP); q.setFromRotationMatrix(_m); const e = sstep(st.t / C.climb.camSwing);
+      camera.position.lerpVectors(st.from.p, st.pos, e); camera.quaternion.slerpQuaternions(st.from.q, q, e); camera.updateMatrixWorld();
+    },
+  };
+}
