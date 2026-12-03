@@ -10,5 +10,5 @@
 | 5 | NPC 2 ตัว + กล่องคำพูด | G3 | รวมแล้ว | docs/cards/G3.md |
 | 6 | สมุด topo + ติ๊ก + localStorage | G3 | รวมแล้ว | docs/cards/G3.md |
 | 7 | ตัวสร้างหินและเส้นทางจาก seed (เกรดวัดจากการจำลองแรง) | G6a | รวมแล้ว | docs/DESIGN.md "Locations and map", docs/cards/G6a.md |
-| 8 | 3 โซนนอกวงหินปูน + ประตูเปลี่ยนฉาก | G6b | มีแบบ | docs/cards/G6b.md |
+| 8 | 3 โซนนอกวงหินปูน + ประตูเปลี่ยนฉาก | G6b | รวมแล้ว | docs/cards/G6b.md |
 | 9 | หน้าแผนที่ในสมุด + รายการเส้นทางตามโซน | G6c | มีแบบ | docs/cards/G6c.md |
