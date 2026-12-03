@@ -1,5 +1,5 @@
 // G9 fall table (browser, ?debug): await import('/scripts/climbDriver.js'); await import('/scripts/g9Falls.js');
-// await __g9.all(5) -> {rows, by, T}. Each fall: climb to a stop, then both hands off or stamina 0; hips at rest vs the pad rectangles (wall.pads or wall.pad).
+// await __g9.all(5) -> {rows, by, T}. Each fall: climb to a stop, then both hands off, or a pumped-out pop (one hand off, pump at 100); hips at rest vs the pad rectangles (wall.pads or wall.pad).
 (() => {
   const G = () => window.__game, step = n => G().step(n, 1 / 60);
   const pads = w => w.pads || [w.pad];
@@ -13,7 +13,7 @@
     const g = G(), C = g.climb, r = await window.__climbDriver.run(id, { stop, preset: 'average' });
     const w = C.walls[id]; if (C.phase !== 'climb' || r.fail) { const ph = C.phase; if (C.phase === 'climb') { C.S.phase = 'exit'; C.S.t = 1; } step(300); return { id, stop, mode, err: r.fail || 'phase ' + ph, off: 9, on: false, h0: 0 }; }
     const hip = C.pose.hips, h0 = hip.y - w.floor(hip.x, hip.z);
-    if (mode === 'stamina') C.S.stamina = -1e6; else for (const k of ['L', 'R']) { C.hands[k].state = 'dangle'; C.hands[k].hold = null; }
+    if (mode === 'pump') { C.hands.L.state = 'dangle'; C.hands.L.hold = null; C.S.pump = 100; } else for (const k of ['L', 'R']) { C.hands[k].state = 'dangle'; C.hands[k].hold = null; }
     let last = null, f = 0, minAbove = 9, fin = true;
     for (; f < 900 && g.modes.mode !== 'walk'; f++) { step(1); if (C.phase === 'fall' || C.phase === 'fallend') { const h = C.pose.hips; fin &&= Number.isFinite(h.x + h.y + h.z); last = [h.x, h.z]; for (const k of ['hips', 'head', 'lFoot', 'rFoot', 'chest']) { const p = C.pose[k]; minAbove = Math.min(minAbove, p.y - w.floor(p.x, p.z)); } } }
     step(20);
@@ -25,7 +25,7 @@
     for (const id of ids) {
       const N = G().climb.walls[id].holds.length, stops = [];
       for (let k = 0; k < n; k++) { const s = Math.min(N - 1, Math.round(3 + (N - 4) * k / (n - 1))); if (!stops.includes(s)) stops.push(s); }
-      for (const s of stops) for (const m of ['hands', 'stamina']) out.push(await one(id, s, m));
+      for (const s of stops) for (const m of ['hands', 'pump']) out.push(await one(id, s, m));
     }
     return out;
   }

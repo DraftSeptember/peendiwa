@@ -18,7 +18,12 @@ export const C = {
   // climb (G2)
   climb: {
     reach: 0.78, solveReach: 0.74, lean: 0.35, snapR: 0.28, snapT: 0.12, offT: 0.35, handSpeed: 3.8,
-    stamina: 100, oneHand: 1.3, rest: 10, groundDrain: 0.2,
+    // G12: two gauges. stamina / rest / drain below are only the route generator's grade model (world/gen/problem.js), not the live climb.
+    stamina: 100, rest: 10,
+    pump: { max: 100, drop: 85, rate: { jug: 1, tufa: 2, pocket: 2.6, sloper: 3.2, pinch: 3.6, crimp: 4.5 }, oneHand: 1.3, slab: 0.6, angleDiv: 35,
+      smearDeg: 20, smear: 1.25, ground: 0.2, rest: 10, shake: 14, shakeDelay: 0.5, shakeAmp: 0.04, shakeHz: 3, chalkT: 1.2, chalk: 8, chalkMul: 0.85, chalkDur: 8,
+      warn: 80, breathe: 60, tremorAt: 4.5, popAt: 6, jitter: 0.003, vibMs: 15, vibEvery: 0.3, sloperHips: 0.25, sloperDeg: 70, sloperDelay: 0.4, pinchLean: 0.45 },
+    core: { max: 100, cost: 1.5, rest: 3, low: 15, back: 30, lowReach: 0.62 },
     drain: { jug: 1, tufa: 2, pocket: 2.6, pinch: 2.9, sloper: 3.2, crimp: 3.9 },
     arm: 0.39, leg: 0.46, camDist: 2.4, camDistPortrait: 2.9, camSwing: 0.9, enterT: 0.8, padH: 0.14,
     // G9 falls: let-go push away from the rock (m/s along the face normal), swing back under an overhang (m/s per unit sin(angle)); crash pad: max size, gap kept to the walk marker, base size
