@@ -39,3 +39,9 @@ How it works / changes outside `src/world/`:
 - Generated boulders only (hub vertices identical): fewer segments, no buried bottom face, front crest squared up so the top hold is reachable (garden-6 top hold was out of reach before).
 - Also touched: `render/toon.js` (biome palettes), journal/stamina/bubble (look up generated ids, Thai names), `core/save.js` (`sector`, `genVersion`), `data/lang.js`, `char/shoes.js`, `config.js`, `main.js`, `scripts/climbDriver.js` (finds boulders of the current location).
 - Follow-ups: slab falls missing the pad (hub too); journal list of sector problems is G6c.
+
+Lead review (round 1, 2026-12-02, from the card log + screenshots in the branch):
+- Not merged yet. Criterion 4 FAIL for drip: the whole cave reads lavender with maroon stripes on the roof, a dark teal floor and a pink trail. The design shifts only the shade side of the rock to #8f93a8; lit limestone stays cream #e9e2cf, stain #8a6f55, floor sand/dirt warm. Garden and shell pass by eye.
+- Hub gate sign: the paper label looks blank at 4 m; the sector name must be readable there.
+- Criterion 5: slab falls landing off the pad also happen on hub easy (G2 behaviour, not caused here) -> level 2 backlog, not this card. Hand tick per sector -> owner on a real device.
+- Round 2 (new dev, rule 4): fix drip palette + gate label only. Pass = drip screenshot reads cream limestone with cool shade, label readable at 4 m, numbers in criteria 1/2/6 unchanged.
