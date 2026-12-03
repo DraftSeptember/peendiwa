@@ -17,7 +17,7 @@ import { toon } from '../render/toon.js';
 const K = C.climb, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 const sstep = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 const SIDES = ['L', 'R'], isG = h => h.state === 'grip' || h.state === 'snap';
-const A = { p: V(), n: V(), t: V() }, tmp = V(), tmp2 = V(), plane = new THREE.Plane(), hit = V();
+const reachSet = new Set(), A = { p: V(), n: V(), t: V() }, tmp = V(), tmp2 = V(), plane = new THREE.Plane(), hit = V();
 
 export function createClimb({ boulders, groundHeight, hero, cam, say }) {
   const group = new THREE.Group(), walls = {}, camera = cam.camera, ccam = createClimbCam(camera);
@@ -63,7 +63,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say }) {
     ccam.begin(w, scratch.hips); ui.show(true); ui.hint('Left / right half of the screen = left / right hand. Drag a hand onto a hold and let go.', 6); ui.fade(false);
   }
   function endClimb() {
-    const w = S.wall, b = w, yaw = Math.atan2(-w.front.x, -w.front.z);
+    const w = S.wall, b = w, yaw = Math.atan2(-w.front.x, -w.front.z); w.reach(null, 1);
     S.phase = 'idle'; for (const k of SIDES) { S.hands[k].src = null; S.hands[k].state = 'dangle'; S.hands[k].hold = null; }
     hero.teleport(b.b.marker.x, b.b.marker.z, yaw); hero.s.speed = 0; cam.st.yaw = yaw; cam.st.pitch = 0;
     modes.setMode('walk'); ui.show(false); ui.fade(false); ring.visible = false; S.rd = null;
@@ -235,6 +235,9 @@ export function createClimb({ boulders, groundHeight, hero, cam, say }) {
   // ---------- per frame (called only while mode != walk)
   function update(dt, t) {
     dt = Math.min(dt, 0.05); S.lastDt = dt; S.t += dt; const w = S.wall; if (!w) return;
+    // in-reach cue (G11): the chalk of holds a hand could take brightens a little; it fades back when the climb ends
+    if (S.phase === 'climb') { reachSet.clear(); for (const hold of w.holds) { w.gripPos(hold, 0, tmp); for (const k of SIDES) { const hd = S.hands[k]; if (!(isG(hd) && hd.hold === hold) && shoulder(k).distanceTo(tmp) <= K.reach) reachSet.add(hold.i); } } w.reach(reachSet, dt); }
+    else if (S.phase !== 'approach' && S.phase !== 'blend') w.reach(null, dt);
     if (S.phase === 'approach') {
       const st = w.holds[0], tg = w.surf((w.holds[0].u + w.holds[1].u) / 2, 0.3, A).p, fx = tg.x + w.front.x * 0.62 - hero.s.x, fz = tg.z + w.front.z * 0.62 - hero.s.z, l = Math.hypot(fx, fz);
       hero.update(dt, { x: -fx / (l || 1), y: fz / (l || 1), mag: l > 0.1 ? 1 : 0, run: false }, 0);

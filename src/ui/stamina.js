@@ -18,9 +18,9 @@ const handG = k => `<g id="oh${k}" style="display:none"><path class="r1" stroke=
   + `<circle class="h1" r="16" stroke="${INK}" stroke-width="6"/><circle class="h2" r="16" stroke="${W2}" stroke-width="3"/><g class="bu pulse" style="display:none"><circle r="23" stroke="${INK}" stroke-width="8"/><circle r="23" stroke="#f2b441" stroke-width="4.5"/><path d="${RAYS}" stroke="${INK}" stroke-width="7"/><path d="${RAYS}" stroke="#f2b441" stroke-width="4"/></g></g>`;
 const zone = () => (innerWidth >= 768 ? [260, 300] : [150, 230]);
 const thumb = touch => (touch ? '<path d="M-10 22V-6q0-14 10-14t10 14v28" fill="#f8f0da"/><path d="M-5-10q5-5 10 0"/>' : '<rect x="-13" y="-20" width="26" height="40" rx="13" fill="#f8f0da"/><path d="M-13-4v-3a13 13 0 0 1 13-13v16z" fill="#f2b441"/><path d="M0-20V-4M-13-4H13"/>');
-const big = x => `<svg x="${x}" y="14" width="38" height="38" viewBox="0 0 24 24" fill="#2fa3a0" stroke-width="2">${HI[0]}</svg>`;
-const pic = (i, touch) => [`<g transform="translate(30 36)">${thumb(touch)}</g><path d="M50 30q20-20 32-8" stroke-dasharray="2 7"/><circle cx="98" cy="24" r="9" fill="#f2b441"/>`,
-  `<g transform="translate(36 40)">${thumb(touch)}</g><circle cx="86" cy="24" r="9" fill="#f2b441"/><path d="M86 8V4M100 14l4-3M72 14l-4-3M100 36l4 3"/>`, big(14) + big(62)][i];
+const big = x => `<svg x="${x}" y="14" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round">${HI[0]}</svg>`;
+const pic = (i, touch) => [`<g transform="translate(30 36)">${thumb(touch)}</g><path d="M50 30q20-20 32-8" stroke-dasharray="2 7"/><circle cx="98" cy="24" r="9" fill="none"/><circle cx="98" cy="24" r="3" fill="#fff" stroke-width="1"/>`,
+  `<g transform="translate(36 40)">${thumb(touch)}</g><circle cx="86" cy="24" r="9" fill="none"/><circle cx="86" cy="24" r="3" fill="#fff" stroke-width="1"/><path d="M86 8V4M100 14l4-3M72 14l-4-3M100 36l4 3"/>`, big(14) + big(62)][i];
 
 export function createClimbUI({ onBack }) {
   const ui = document.getElementById('ui'), mk = (tag, id, cls) => { const e = document.createElement(tag); e.id = id; e.className = cls; e.style.display = 'none'; ui.appendChild(e); return e; };
