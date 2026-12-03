@@ -47,6 +47,9 @@ const SHAPES = {
   // crimp: thin horizontal flat edge with a sloping top
   crimp: () => [shadow(0.24, 0.07, 0.02, -0.03), slab(0.42, 0.065, 0.16, 0, 0, 0.01, HOLD_COL.crimp, 0.55)],
 };
+// half sizes (m) of the drawn hold along its side and up axes, shadow disc excluded: the HUD uses them to keep cards and the rope off holds within reach
+const HALF = { jug: [0.17, 0.13], tufa: [0.085, 0.3], pocket: [0.165, 0.15], pinch: [0.075, 0.22], sloper: [0.26, 0.2], crimp: [0.21, 0.07] };
+export const holdHalf = (h, o = [0, 0]) => { o[0] = HALF[h.type][0] * (h.type === 'jug' && h.rest ? 1.75 : 1); o[1] = HALF[h.type][1]; return o; };
 const DEPTH = { jug: 0.15, tufa: 0.125, pocket: 0.075, pinch: 0.13, sloper: 0.09, crimp: 0.09 };
 
 // front-most surface under every grid point, by rasterising the front-facing triangles in boulder space (x = u, z = depth)

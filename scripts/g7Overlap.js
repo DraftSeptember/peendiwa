@@ -30,9 +30,10 @@
       const hr = holdRects(), E = { hint: el('climbhint'), rope: el('rope'), chip: el('climbchip') }; res.samples++;
       if (E.hint) { res.hintShown++; res.hintPos.add(Math.round(E.hint[0] / 40) + ',' + Math.round(E.hint[1] / 40)); } else if (document.getElementById('climbhint')?.style.display !== 'none') res.hintHidden++;
       if (E.rope) res.ropeShown++;
-      for (const k2 of Object.keys(E)) { if (!E[k2]) continue; let a = 0; for (const h of hr) a = Math.max(a, ov(E[k2], h.r)); if (a > 0) { res.overlaps[k2]++; res.worst[k2] = Math.max(res.worst[k2], Math.round(a)); res.first[k2] ??= { sample: res.samples, rect: E[k2].map(Math.round), hold: hr.find(h => ov(E[k2], h.r) > 0).type }; } }
+      for (const k2 of Object.keys(E)) { if (!E[k2]) continue; let a = 0; for (const h of hr) a = Math.max(a, ov(E[k2], h.r)); if (a > 0) { res.overlaps[k2]++; res.worst[k2] = Math.max(res.worst[k2], Math.round(a)); res.first[k2] ??= { sample: res.samples, frame: n, rect: E[k2].map(Math.round), hold: hr.find(h => ov(E[k2], h.r) > 0).type }; } }
+      if (opts.stopOnHit && Object.values(res.overlaps).some(x => x)) throw new Error('G7STOP'); if (opts.stopAt && n >= opts.stopAt) throw new Error('G7STOP');
     } } };
-    const r = await D.run(id, { preset: opts.preset || 'average' }); g.step = orig; res.hintPos = res.hintPos.size; res.done = r.done; res.moves = r.moves; res.stamina = +(r.stamina ?? 0).toFixed(1);
+    let r = {}; try { r = await D.run(id, { preset: opts.preset || 'average' }); } catch (e) { if (e.message !== 'G7STOP') { g.step = orig; throw e; } res.stopped = n; } g.step = orig; res.hintPos = res.hintPos.size; res.done = r.done; res.moves = r.moves; res.stamina = +(r.stamina ?? 0).toFixed(1);
     return res;
   }
   window.__g7 = { run, holdRects, el };
