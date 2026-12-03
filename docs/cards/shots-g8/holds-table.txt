@@ -1,0 +1,21 @@
+easy       holds  9 worst shift 0.00 cm (hold -1 ) worst normal 0.00 deg
+mid        holds 11 worst shift 0.00 cm (hold -1 ) worst normal 0.00 deg
+hard       holds 12 worst shift 0.00 cm (hold -1 ) worst normal 0.00 deg
+garden-1   holds  9 worst shift 0.00 cm (hold -1 ) worst normal 0.00 deg
+garden-2   holds 11 worst shift 0.00 cm (hold -1 ) worst normal 0.00 deg
+garden-3   holds 11 worst shift 0.00 cm (hold -1 ) worst normal 0.00 deg
+garden-4   holds 12 worst shift 0.00 cm (hold -1 ) worst normal 0.00 deg
+garden-5   holds 11 worst shift 0.00 cm (hold -1 ) worst normal 0.00 deg
+garden-6   holds 13 worst shift 0.00 cm (hold -1 ) worst normal 0.00 deg
+shell-1    holds 11 worst shift 0.00 cm (hold -1 ) worst normal 0.00 deg
+shell-2    holds  9 worst shift 0.00 cm (hold -1 ) worst normal 0.00 deg
+shell-3    holds 10 worst shift 0.00 cm (hold -1 ) worst normal 0.00 deg
+shell-4    holds 12 worst shift 0.00 cm (hold -1 ) worst normal 0.00 deg
+shell-5    holds 10 worst shift 0.00 cm (hold -1 ) worst normal 0.00 deg
+shell-6    holds  9 worst shift 0.00 cm (hold -1 ) worst normal 0.00 deg
+drip-1     holds 12 worst shift 0.00 cm (hold -1 ) worst normal 0.00 deg
+drip-2     holds 12 worst shift 0.00 cm (hold -1 ) worst normal 0.00 deg
+drip-3     holds 12 worst shift 0.00 cm (hold -1 ) worst normal 0.00 deg
+drip-4     holds 12 worst shift 0.00 cm (hold -1 ) worst normal 0.00 deg
+drip-5     holds 13 worst shift 0.00 cm (hold -1 ) worst normal 0.00 deg
+WORST 0.00 cm 0.00 deg PASS
