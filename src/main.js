@@ -158,7 +158,7 @@ const NOMOVE = { x: 0, y: 0, mag: 0, run: false };
 let fa = 0, fn = 0;
 let T0 = 0;
 function logic(dt, t) {
-  if (modes.mode === 'walk') { hero.update(dt, modes.uiOpen ? NOMOVE : input.move(), cam.st.yaw); cam.update(dt, hero, t); } else climb.update(dt, t);
+  if (modes.mode === 'walk') { hero.update(dt, modes.uiOpen ? NOMOVE : input.move(), cam.st.yaw); const tk = place.id === 'hub' ? npcs.list.find(n => n.talking) : null; cam.update(dt, hero, t, tk && { x: tk.x, z: tk.z, head: tk.pose.head }); } else climb.update(dt, t);
   gates(dt);
   const home = place.id === 'hub';
   if (home) npcs.update(dt, t);
