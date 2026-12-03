@@ -52,10 +52,11 @@ const SHAPES = {
 };
 // chalk patch on the grip surface in the hold frame: [cx, cy, rx, ry, inner radius share (ring)]
 const CHALK = { jug: [0, 0.075, 0.12, 0.034, 0], crimp: [0, 0.024, 0.17, 0.027, 0], sloper: [0, 0.03, 0.15, 0.09, 0], pinch: [0, -0.03, 0.033, 0.14, 0], tufa: [0, 0, 0.05, 0.19, 0], pocket: [0, 0, 0.15, 0.14, 0.62] };
-const MB = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), RC = new THREE.Raycaster(), RO = new THREE.Vector3(), RD = new THREE.Vector3(0, 0, -1);
+const CCACHE = {}, MB = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), RC = new THREE.Raycaster(), RO = new THREE.Vector3(), RD = new THREE.Vector3(0, 0, -1);
 // a soft-edged chalk disc (or ring round a pocket) laid on the hold's surface (rays along -z hit the drawn form), smeared a little down and sideways. Start holds and jugs/rests: a bigger patch.
 function chalk(h, shape) {
   const [cx, cy, rx0, ry0, rin] = CHALK[h.type], big = h.i < 2 || h.rest || h.type === 'jug', k = big ? 1.3 : 1, rx = rx0 * k * (h.rest && h.type === 'jug' ? 1.75 : 1), ry = ry0 * (h.type === 'crimp' ? 1 : k), skew = (((h.i * 37) % 7) - 3) / 12;
+  const key = h.type + (h.rest ? 1 : 0) + (big ? 1 : 0) + (h.i * 37) % 7, hit0 = CCACHE[key]; if (hit0) return patch(hit0[0], hit0[1], hit0[2], shape[0].attributes.color.array);   // the patch only depends on type, rest, size and skew: built once
   const tm = new THREE.Mesh(mergeGeometries(shape), MB), R = 3, S = 9, ring = rin > 0, prof = ring ? [0, 1, 1, 0] : [1, 1, 0.6, 0], pos = [], chv = [], idx = [];
   for (let i = 0; i <= R; i++) for (let j = 0; j < (!ring && i === 0 ? 1 : S); j++) {   // solid: centre vertex then 3 rings; ring: 4 rings
     const t = ring ? rin + (1 - rin) * i / R : i / R, a = j / S * Math.PI * 2, v = Math.sin(a) * ry * t - 0.28 * ry * t * t, u = Math.cos(a) * rx * t + skew * rx * v / ry;
@@ -65,7 +66,7 @@ function chalk(h, shape) {
   tm.geometry.dispose();
   const at = (i, j) => (ring ? i * S + j % S : i === 0 ? 0 : 1 + (i - 1) * S + j % S);
   for (let j = 0; j < S; j++) { if (!ring) idx.push(0, at(1, j), at(1, j + 1)); for (let i = ring ? 0 : 1; i < R; i++) idx.push(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j), at(i + 1, j + 1), at(i, j + 1)); }
-  return patch(pos, chv, idx, shape[0].attributes.color.array);
+  CCACHE[key] = [pos, chv, idx]; return patch(pos, chv, idx, shape[0].attributes.color.array);
 }
 // geometry from positions + chalk weights, lit by its own normals; colour = the hold's body colour (rgb of the first vertex of the shape)
 function patch(pos, chv, idx, col) {
