@@ -20,4 +20,4 @@ export const PROBLEMS = {
 };
 
 // hold look: size (m) and colour. silhouette is built in wall.js
-export const HOLD_COL = { jug: '#d9683c', tufa: '#6b4f3a', pocket: '#eef6ea', pinch: '#2fa3a0', sloper: '#3f7a45', crimp: '#f2b441' };
+export const HOLD_COL = { jug: '#d9683c', tufa: '#6b4f3a', pocket: '#eef6ea', pinch: '#d4467c', sloper: '#3f7a45', crimp: '#f2b441' };
