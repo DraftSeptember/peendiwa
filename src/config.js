@@ -24,8 +24,13 @@ export const C = {
       smearDeg: 20, smear: 1.25, ground: 0.2, rest: 10, shake: 14, shakeDelay: 0.5, shakeAmp: 0.04, shakeHz: 3, chalkT: 1.2, chalk: 8, chalkMul: 0.85, chalkDur: 8,
       warn: 80, breathe: 60, tremorAt: 4.5, popAt: 6, jitter: 0.003, vibMs: 15, vibEvery: 0.3, sloperHips: 0.25, sloperDeg: 70, sloperDelay: 0.4, pinchLean: 0.45 },
     // G13 hold mastery, by tier 0 Unknown / 1 Familiar / 2 Dialed-in (tier = attempts in which the hold was gripped; a tick mark = Dialed-in)
-    mastery: { familiar: 1, dialed: 3, radius: [0.22, 0.28, 0.34], pump: [1.25, 1.15, 1], feelT: 0.3, unfelt: 8, vibMs: 10, ringPx: [26, 17], ringSloper: 35,
+    mastery: { familiar: 1, dialed: 3, radius: [0.22, 0.28, 0.34], pump: [1.4, 1.15, 1], feelT: 0.3, unfelt: 8,
+      // G13b: how much of its type shape a hold shows by tier, the ease to a new look (s), and the vibrate pattern [on, off, on, ...] ms that a feel gives by type
+      reveal: [0, 0.5, 1], revealT: 1.2, vib: { jug: [40], crimp: [8, 40, 8], sloper: [25], pinch: [15, 30, 15], pocket: [10], tufa: [20, 30, 10, 30, 20] },
+      ringPx: [26, 17], ringSloper: 35,
       ticks: 4, tickPick: 0.2, tickWipe: 0.16 },
+    // G13b: the plain knob every Unknown hold shows (half sizes a, b; height h of its dome above the 3 cm it is buried; p = foot softness) and its chalk smear (half sizes, lift)
+    knob: { a: 0.13, b: 0.11, h: 0.11, p: 1.6, bury: 0.03, chalk: [0.085, 0.052], start: 1.2 },
     // G13 inspect camera: distance off the face (m), yaw span (rad), drag speeds, tap = a pointer that moved less than tapPx and lasted less than tapT s
     inspect: { dist: 2, distPortrait: 2.4, min: 0.6, max: 2.5, yaw: 1.1, turn: 0.006, lift: 0.006, zoom: 0.0015, tapPx: 10, tapT: 0.5 },
     core: { max: 100, cost: 1.5, rest: 3, low: 15, back: 30, lowReach: 0.62 },

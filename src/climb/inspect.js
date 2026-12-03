@@ -77,6 +77,6 @@ export function createInspect({ climb, cam }) {
   addEventListener('wheel', e => { if (modes.mode === 'inspect') zoom(S.dist * Math.exp(e.deltaY * I.zoom)); }, { passive: true });
   input.on('key', c => { if (c === 'Escape' && S.on) exit(); });
 
-  function update(dt) { S.clock += dt; if (S.msgT > 0 && (S.msgT -= dt) <= 0) text(); icam.update(dt, S.wall, S); }
+  function update(dt) { S.wall.morph(dt); S.clock += dt; if (S.msgT > 0 && (S.msgT -= dt) <= 0) text(); icam.update(dt, S.wall, S); }
   return { enter, exit, update, tap, pick, S, cam: icam };
 }

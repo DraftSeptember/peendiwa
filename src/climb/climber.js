@@ -41,13 +41,15 @@ export function createClimb({ boulders, groundHeight, hero, cam, say }) {
   const ui = createClimbUI({ onBack: () => back(), onChalk: () => chalkUp() });
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.13, 0.18, 24), new THREE.MeshBasicMaterial({ color: C.pal.marigold, depthTest: false, transparent: true })); ring.renderOrder = 9; ring.visible = false; group.add(ring);
   const pose = hero.pose, prevPose = newPose(), walkSnap = newPose(), scratch = newPose(), info = {};
-  const S = { phase: 'idle', wall: null, id: null, t: 0, pump: 0, core: CO.max, lowCore: false, peak: 0, coreMin: CO.max, pops: 0, shake: null, clock: 0, vibT: 0, offT: 0, topT: 0, hu: 0, hy: 0, fu: 0, fy: 0, lean: { u: 0, y: 0 }, hands: {}, feet: {}, moves: 0, falls: 0, lastDt: 1 / 60, rd: null, fallT: 0, rest: false, completed: 0, last: {}, tier: [], gripped: new Set(), unfelt: 0, feels: 0, lastGrip: null };
+  const S = { phase: 'idle', wall: null, id: null, t: 0, pump: 0, core: CO.max, lowCore: false, peak: 0, coreMin: CO.max, pops: 0, shake: null, clock: 0, vibT: 0, offT: 0, topT: 0, hu: 0, hy: 0, fu: 0, fy: 0, lean: { u: 0, y: 0 }, hands: {}, feet: {}, moves: 0, falls: 0, lastDt: 1 / 60, rd: null, fallT: 0, rest: false, completed: 0, last: {}, tier: [], gripped: new Set(), bonus: new Set(), unfelt: 0, feels: 0, lastGrip: null };
   const mkHand = k => ({ k, pos: V(), aim: V(), state: 'dangle', hold: null, slot: 0, from: V(), snapT: 0, src: null, grip: V(), lastHold: -1, cand: null, hover: -1, hoverT: 0, felt: -1, risk: 0, crimpT: 0, slipT: 0, dangT: 0, chalking: -1, chalked: 0 });
   const resetHand = h => { h.crimpT = h.slipT = h.dangT = h.chalked = h.risk = 0; h.chalking = -1; resetFeel(h); };
   const resetFeel = h => { h.hover = h.felt = -1; h.hoverT = 0; };
   // G13 mastery: tiers are read once when the climb starts; a grip counts (once per attempt) towards the next climb
   const tierOf = hold => S.tier[hold.i] ?? 0;
   function note(i) { if (!S.attempted || S.gripped.has(i)) return; S.gripped.add(i); recordMastery(S.id, [i]); }
+  // G13b: coming off a hold teaches it too (pop, slip, or falling while on it): one more, once per hold per attempt
+  function slipped(i) { if (!S.gripped.has(i) || S.bonus.has(i)) return; S.bonus.add(i); recordMastery(S.id, [i]); }
   const reach = () => (S.lowCore ? CO.lowReach : K.reach);
   const leanMax = () => (SIDES.some(k => S.hands[k].state === 'drag') && SIDES.some(k => isG(S.hands[k]) && S.hands[k].hold.type === 'pinch') ? P.pinchLean : K.lean);   // pinch: side-pull stability
   const mkFoot = k => ({ k, pos: V(), from: V(), to: V(), t: 1, hold: null, cool: 0, cur: null });
@@ -59,7 +61,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say }) {
     if (modes.mode !== 'walk' || S.phase !== 'idle') return;
     const w = walls[id]; if (!w) return;
     S.wall = w; S.id = id; S.phase = 'approach'; S.t = 0; S.headInit = false; S.pump = S.peak = 0; S.core = S.coreMin = CO.max; S.lowCore = false; S.pops = 0; S.shake = null; delete S.last.pop; S.offT = 0; S.topT = 0; S.moves = 0; S.rest = false; S.lean.u = S.lean.y = 0;
-    S.attempted = false; S.tier = holdTiers(id, w.holds.length); S.gripped = new Set(); S.unfelt = S.feels = 0; S.lastGrip = null; w.setTicks(getTickMarks(id)); modes.setMode('climb'); modes.lastProblem = id;
+    S.attempted = false; S.tier = holdTiers(id, w.holds.length); S.gripped = new Set(); S.bonus = new Set(); S.unfelt = S.feels = 0; S.lastGrip = null; w.setTicks(getTickMarks(id)); modes.setMode('climb'); modes.lastProblem = id;
     // start stance: hands on the two start holds
     const st = w.holds.slice(0, 2).sort((a, b) => a.u - b.u);   // left hand on the left start hold (generated pairs come in either order)
     SIDES.forEach((k, i) => { const h = S.hands[k]; h.state = 'grip'; h.hold = st[i]; h.slot = 0; h.src = null; h.lastHold = st[i].i; w.gripPos(st[i], 0, h.grip); h.pos.copy(h.grip); h.aim.copy(h.grip); resetHand(h); });
@@ -78,7 +80,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say }) {
   }
   function back() {
     if (S.phase !== 'climb') return;
-    if (onGround()) { S.phase = 'exit'; S.t = 0; ui.fade(true, 200); } else for (const k of SIDES) release(S.hands[k], true);
+    if (onGround()) { S.phase = 'exit'; S.t = 0; ui.fade(true, 200); } else for (const k of SIDES) { const h = S.hands[k]; if (isG(h)) slipped(h.hold.i); release(h, true); }
   }
   input.on('key', c => { if (c === 'Escape') back(); });
   const onGround = () => SIDES.every(k => S.feet[k].pos.y < S.wall.floor(S.feet[k].pos.x, S.feet[k].pos.z) + 0.14);
@@ -117,7 +119,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say }) {
     if (i !== h.hover) { h.hover = i; h.hoverT = 0; h.felt = -1; }
     if (i < 0) return;
     h.hoverT += dt;
-    if (h.felt < 0 && h.hoverT >= M.feelT - 1e-6) { h.felt = i; S.feels++; S.last.feel = { k: h.k, i, t: S.clock, after: h.hoverT }; vibrate(M.vibMs); rub(h.cand.hold.shade); }
+    if (h.felt < 0 && h.hoverT >= M.feelT - 1e-6) { const hd = h.cand.hold, pat = M.vib[hd.type]; h.felt = i; S.feels++; S.last.feel = { k: h.k, i, t: S.clock, after: h.hoverT, type: hd.type, vib: pat }; vibrate(pat); rub(hd.shade, hd.type); }   // G13b: touch tells the type before the eye does
   }
   // G13 wheel: turn the wrist to the next free slot of the gripped hold (the hand that gripped last, else the other)
   function turn(dir) {
@@ -269,7 +271,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say }) {
   // ---------- G12: pump (forearms) + core
   const vibrate = ms => { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(ms); };
   function open(h, cause) {   // a hand comes off its hold (it dangles; only both hands off is a fall)
-    S.pops++; S.last.pop = { k: h.k, cause, t: S.clock, i: h.hold?.i }; ui.puff(h.pos); vibrate(40);
+    S.pops++; S.last.pop = { k: h.k, cause, t: S.clock, i: h.hold?.i }; if (h.hold) slipped(h.hold.i); ui.puff(h.pos); vibrate(40);
     h.state = 'dangle'; h.hold = null; h.src = null; h.cand = null; h.dangT = h.crimpT = h.slipT = 0;
   }
   const chalkable = () => (S.phase === 'climb' && !SIDES.some(k => S.hands[k].chalking >= 0) && grips().length ? SIDES.find(k => S.hands[k].state === 'dangle') ?? null : null);
@@ -314,6 +316,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say }) {
   }
   function fall() {
     if (S.phase !== 'climb') return;
+    for (const k of SIDES) if (isG(S.hands[k])) slipped(S.hands[k].hold.i);
     for (const k of SIDES) { S.hands[k].src = null; if (S.hands[k].state === 'drag') S.hands[k].state = 'dangle'; S.hands[k].hold = S.hands[k].state === 'dangle' ? null : S.hands[k].hold; }
     S.rd = createRagdoll(pose, prevPose, S.lastDt, { wall: S.wall }); S.phase = 'fall'; S.fallT = 0; S.falls++; modes.setMode('fall'); ring.visible = false;
     S.shake = null; S.last.fall = { pump: S.pump, core: S.core, off: S.offT };
@@ -327,6 +330,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say }) {
   // ---------- per frame (called only while mode != walk)
   function update(dt, t) {
     dt = Math.min(dt, 0.05); S.lastDt = dt; S.t += dt; const w = S.wall; if (!w) return;
+    if (S.phase !== 'approach' && S.phase !== 'blend') w.morph(dt);   // G13b: learned holds grow their new look once the climb has begun
     // in-reach cue (G11): the chalk of holds a hand could take brightens a little; it fades back when the climb ends
     if (S.phase === 'climb') { reachSet.clear(); for (const hold of w.holds) { w.gripPos(hold, 0, tmp); for (const k of SIDES) { const hd = S.hands[k]; if (!(isG(hd) && hd.hold === hold) && shoulder(k).distanceTo(tmp) <= reach()) reachSet.add(hold.i); } } w.reach(reachSet, dt); }
     else if (S.phase !== 'approach' && S.phase !== 'blend') w.reach(null, dt);

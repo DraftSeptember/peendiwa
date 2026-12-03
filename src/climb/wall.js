@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { toon } from '../render/toon.js';
 import { C } from '../config.js';
 import { PROBLEMS } from './problems.js';
+import { holdTiers } from '../core/save.js';
 
 const STEP = 0.14;
 const FACEC = ['#e9e2cf', '#a9aca0', '#8a6f55', '#3f7a45', '#5f9b4c'];   // the boulder's base vertex colours (render/toon.js ROCK): light, shade, stain, foliage
@@ -25,6 +26,41 @@ function bump(wx, hy, x, y, col, low, f, nx = 12, ny = 8) {
 }
 // rock colours per sector (the same swaps as render/toon.js): [light, shade]
 const ROCKC = { garden: ['#e8e3c8', '#8fa877'], shell: ['#f3ecd6', '#b5b4a0'], drip: ['#e9e2cf', '#8f93a8'] }, HUBC = ['#e9e2cf', '#a9aca0'];
+// G13b: one geometry per hold morphs between a plain knob (every type alike) and its full shape. Per vertex the way to the knob is stored as deltas
+// (dp position, dn normal, dc colour, dch chalk weight; all zero on the full shape and on ticks); the attribute rv (0 knob .. 1 full, one value per hold) mixes them in the vertex shader.
+// Knob colour, normal and height are functions of the knob position only, so parts of any shape that lie on it look the same whatever their tessellation.
+const KN = C.climb.knob;
+const knobZ = (x, y) => KN.h * Math.pow(Math.max(0, 1 - (x / KN.a) ** 2 - (y / KN.b) ** 2), KN.p) - KN.bury;
+const knobN = (x, y, o) => { const q = Math.max(0, 1 - (x / KN.a) ** 2 - (y / KN.b) ** 2), k = KN.h * KN.p * Math.pow(q, KN.p - 1) * 2; return o.set(k * x / KN.a ** 2, k * y / KN.b ** 2, 1).normalize(); };
+function morphAttrs(g, to) {   // to(i, o) -> o = {x, y, z, n: Vector3, c: Color, ch}; null: the vertex never changes
+  const p = g.attributes.position, n = g.attributes.normal, c = g.attributes.color, ch = g.attributes.ch, m = p.count, dp = new Float32Array(m * 3), dn = new Float32Array(m * 3), dc = new Float32Array(m * 3), dch = new Float32Array(m), o = { n: new THREE.Vector3(), c: new THREE.Color() };
+  if (to) for (let i = 0; i < m; i++) { to(i, o); dp.set([o.x - p.getX(i), o.y - p.getY(i), o.z - p.getZ(i)], i * 3); dn.set([o.n.x - n.getX(i), o.n.y - n.getY(i), o.n.z - n.getZ(i)], i * 3); dc.set([o.c.r - c.getX(i), o.c.g - c.getY(i), o.c.b - c.getZ(i)], i * 3); dch[i] = o.ch - ch.getX(i); }
+  g.setAttribute('dp', new THREE.BufferAttribute(dp, 3)); g.setAttribute('dn', new THREE.BufferAttribute(dn, 3)); g.setAttribute('dc', new THREE.BufferAttribute(dc, 3)); g.setAttribute('dch', new THREE.BufferAttribute(dch, 1)); g.setAttribute('rv', new THREE.BufferAttribute(new Float32Array(m).fill(1), 1)); return g;
+}
+// where each vertex of a shape part lies on the knob, as [u, v, depth under the skin] (u, v in the unit disc). Each form is laid down the way it faces the climber, so half-way looks like the shape growing out.
+function disc(g, part) {
+  const q = g.parameters, type = g.type, p = g.attributes.position;
+  // the tufa's two end balls (6 x 4) are its skin: laid out as a disc (poles top and bottom), the second one turned half a side so the outline is round
+  if (type === 'SphereGeometry' && q.widthSegments === 6) { const turn = part === 2 ? Math.PI / 8 : 0, c = Math.cos(turn), s = Math.sin(turn); return i => { const ix = i % 7, iy = Math.floor(i / 7), v = Math.cos(iy / 4 * Math.PI) * 0.85 + (iy === 0 ? 0.15 : iy === 4 ? -0.15 : 0), u = (ix / 3 - 1) * Math.sqrt(1 - v * v); return [u * c - v * s, u * s + v * c, part === 2 ? 0.004 : 0]; }; }
+  if (type === 'SphereGeometry') { const W = q.widthSegments, H = q.heightSegments; return i => { const a = (i % (W + 1)) / W * Math.PI * 2, b = Math.floor(i / (W + 1)) / H * Math.PI, x = -Math.cos(a) * Math.sin(b), y = Math.cos(b), back = Math.sin(a) * Math.sin(b) < -1e-6; return back ? [x * 0.7, y * 0.7, 0.05] : [x, y, W === 5 ? 0.022 : part ? 0.018 : 0]; }; }   // a shape's first ball is the knob's skin, further ones lie hidden under it
+  if (type === 'PlaneGeometry') { const W = q.widthSegments, H = q.heightSegments; return i => { const u = (i % (W + 1)) / W * 2 - 1, v = 1 - Math.floor(i / (W + 1)) / H * 2; return [u * Math.sqrt(1 - v * v / 2), v * Math.sqrt(1 - u * u / 2), 0]; }; }
+  if (g.userData.ring) { const { radii, S } = g.userData.ring; return i => { const r = radii[Math.floor(i / S)], a = (i % S) / S * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * r, 0]; }; }
+  if (type === 'CircleGeometry') return i => { if (i === 0) return [0, 0, 0.001]; const a = (i - 1) / q.segments * Math.PI * 2; return [Math.cos(a) * 0.3, Math.sin(a) * 0.3, 0]; };
+  g.computeBoundingBox(); const b = g.boundingBox, cx = (b.min.x + b.max.x) / 2, cy = (b.min.y + b.max.y) / 2, hx = (b.max.x - b.min.x) / 2 || 1, hy = (b.max.y - b.min.y) / 2 || 1;   // thin boxes and the tufa column: tucked under the middle
+  return i => [(p.getX(i) - cx) / hx * 0.4, (p.getY(i) - cy) / hy * 0.4, 0.035];
+}
+const _kg = new THREE.Color(), _kd = new THREE.Color();
+function knobColor(o, c) { _kg.set(c.G); _kd.set(c.D); const t = Math.max(0, Math.min(1, 0.45 - o.y / KN.b * 0.55)) * 0.55 * Math.min(1, Math.max(0, o.z) / 0.03); o.c.copy(_kg).lerp(_kd, t); }
+function knobPart(g, part, c) { const at = disc(g, part); return morphAttrs(g, (i, o) => { const [u, v, sink] = at(i); o.x = u * KN.a; o.y = v * KN.b; const z = knobZ(o.x, o.y); knobN(o.x, o.y, o.n); o.z = z; knobColor(o, c); o.z = z - sink; o.ch = 0; }); }
+// the chalk patch at reveal 0: the same soft smear for every type (a start hold's a little bigger), on the knob
+function knobChalk(g, h, c) {
+  const ring = h.type === 'pocket', S = ring ? 14 : 9, k = h.i < 2 ? KN.start : 1, rx = KN.chalk[0] * k, ry = KN.chalk[1] * k, skew = (((h.i * 37) % 7) - 3) / 12;
+  return morphAttrs(g, (n, o) => { const i = ring ? Math.floor(n / S) : n === 0 ? 0 : 1 + Math.floor((n - 1) / S), j = ring ? n % S : n === 0 ? 0 : (n - 1) % S, t = i / 3, a = j / S * Math.PI * 2, v = Math.sin(a) * ry * t - 0.28 * ry * t * t;
+    o.x = Math.cos(a) * rx * t + skew * rx * v / ry; o.y = 0.012 + v; o.z = knobZ(o.x, o.y); knobN(o.x, o.y, o.n); knobColor(o, c); o.z += [0.007, 0.006, 0.004, 0.001][i]; o.ch = [1, 0.9, 0.55, 0][i]; });
+}
+// move a hold geometry into the world: the deltas turn with it
+const _r3 = new THREE.Matrix3(), _dv = new THREE.Vector3();
+function place(g, m) { g.applyMatrix4(m); _r3.setFromMatrix4(m); for (const k of ['dp', 'dn']) { const a = g.attributes[k]; for (let i = 0; i < a.count; i++) { _dv.fromBufferAttribute(a, i).applyMatrix3(_r3); a.setXYZ(i, _dv.x, _dv.y, _dv.z); } } return g; }
 // hold material: unsnapped vertex colours + a lit band and a shade band from the view-space normal, both gentle (form, not a dark piece).
 // Chalk (G11 r2): matte powder. vertex attribute ch = how much chalk, br = 0..1 in-reach lift (written by wall.reach). Mixed in after the lighting (no toon band, no highlight): an off-white,
 // ragged edge, a little patchy and streaked downwards (3D value noise in rock space, so it never swims).
@@ -33,7 +69,9 @@ export function holdMat() {
   if (HOLDMAT) return HOLDMAT;
   HOLDMAT = toon('#ffffff', { vertexColors: true });
   HOLDMAT.onBeforeCompile = sh => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float ch; attribute float br; varying float vCh; varying float vBr; varying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCh = ch; vBr = br; vW = position;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float ch; attribute float br; attribute float rv; attribute float dch; attribute vec3 dp; attribute vec3 dn; attribute vec3 dc; varying float vCh; varying float vBr; varying vec3 vW;')
+      .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb += dc * (1.0 - rv);').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(normal + dn * (1.0 - rv));')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += dp * (1.0 - rv); vCh = ch + dch * (1.0 - rv); vBr = br; vW = transformed;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying float vCh; varying float vBr; varying vec3 vW;
 float h3(vec3 p){ p=fract(p*0.3183099+vec3(.1,.2,.3)); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
@@ -49,7 +87,7 @@ float n3(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(m
    gl_FragColor.rgb = mix(gl_FragColor.rgb, cc, a);
  }`);
   };
-  HOLDMAT.customProgramCacheKey = () => 'g11-hold2';
+  HOLDMAT.customProgramCacheKey = () => 'g13b-hold';
   return HOLDMAT;
 }
 // c = { G: body (the face's own colour at that spot), R: slightly lighter detail, D: dark (hollows, thin shadow lines) }
@@ -63,7 +101,7 @@ const SHAPES = {
     const RR = [0.085, 0.1, 0.125, 0.15, 0.18, 0.23, 0.3], ZZ = [0.03, 0.055, 0.075, 0.062, 0.035, 0.012, -0.03], S = 14, pos = [], idx = [];
     for (let i = 0; i < RR.length; i++) for (let j = 0; j < S; j++) { const a = j / S * Math.PI * 2; pos.push(Math.cos(a) * RR[i], Math.sin(a) * RR[i] * 0.92, ZZ[i]); }
     for (let i = 0; i < RR.length - 1; i++) for (let j = 0; j < S; j++) { const a = i * S + j, b = i * S + (j + 1) % S, d = (i + 1) * S + j, e = (i + 1) * S + (j + 1) % S; idx.push(a, d, b, b, d, e); }
-    const t = new THREE.BufferGeometry(); t.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); t.setIndex(idx); t.computeVertexNormals();
+    const t = new THREE.BufferGeometry(); t.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); t.setIndex(idx); t.computeVertexNormals(); t.userData.ring = { radii: [0.3, 0.43, 0.56, 0.69, 0.81, 0.91, 1], S };
     const d = new THREE.CircleGeometry(0.098, 16); d.scale(1, 0.92, 1); d.translate(0, 0, 0.03); return [tint(t, c.G), tint(d, c.D)];
   },
   // pinch: a vertical rib, deep at the bottom, tapering up; soft shade towards its foot
@@ -104,10 +142,10 @@ function tick(wall, u0, yC, to, rock, dx = 0.09, dy = 0.13, N = 3, wd = 0.011) {
     wall.surf(u0 + (s / N - 0.5) * dx + l * wd, yC + (s / N - 0.5) * dy, to); pos.push(to.p.x + to.n.x * 0.006, to.p.y + to.n.y * 0.006, to.p.z + to.n.z * 0.006); nor.push(to.n.x, to.n.y, to.n.z); chv.push(l ? 0 : 1);
   }
   for (let s = 0; s < N; s++) for (let l = 0; l < 2; l++) { const a = s * 3 + l; idx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); }
-  const g = patch(pos, chv, idx, new Float32Array(new THREE.Color(rock[0]).toArray())); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return g;
+  const g = patch(pos, chv, idx, new Float32Array(new THREE.Color(rock[0]).toArray())); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return morphAttrs(g, null);
 }
 // geometry of one hold in its own frame (shape + its chalk patch); rock = [light, shade]. Exported for the type sheet (scripts/g11Sheet.js).
-export function holdGeos(h, rock = HUBC) { const base = new THREE.Color(rock[h.shade ? 1 : 0]), c = { G: '#' + base.getHexString(), R: '#' + base.clone().lerp(new THREE.Color('#ffffff'), 0.1).getHexString(), D: '#' + new THREE.Color(rock[1]).multiplyScalar(0.5).getHexString() }, s = SHAPES[h.type](h, c); return [...s, chalk(h, s)]; }
+export function holdGeos(h, rock = HUBC) { const base = new THREE.Color(rock[h.shade ? 1 : 0]), c = { G: '#' + base.getHexString(), R: '#' + base.clone().lerp(new THREE.Color('#ffffff'), 0.1).getHexString(), D: '#' + new THREE.Color(rock[1]).multiplyScalar(0.5).getHexString() }, s = SHAPES[h.type](h, c), k = chalk(h, s); s.forEach((g, n) => knobPart(g, n, c)); return [...s, knobChalk(k, h, c)]; }
 // half sizes (m) of the drawn hold along its side and up axes: the HUD uses them to keep cards and the rope off holds within reach
 const HALF = { jug: [0.17, 0.13], tufa: [0.085, 0.3], pocket: [0.165, 0.15], pinch: [0.075, 0.22], sloper: [0.26, 0.2], crimp: [0.21, 0.07] };
 export const holdHalf = (h, o = [0, 0]) => { o[0] = HALF[h.type][0] * (h.type === 'jug' && h.rest ? 1.75 : 1); o[1] = HALF[h.type][1]; return o; };
@@ -184,8 +222,8 @@ export function makeWall(b, groundHeight) {
     wall.holds.push(hold);
     _bx.copy(hold.side).negate(); _by.copy(hold.t);   // right-handed basis (x = t cross n): a left-handed one flips the winding and the holds render inside-out
     _m.makeBasis(_bx, _by, hold.n).setPosition(hold.pos);
-    const gs = holdGeos({ ...h, shade }, rockC); for (const g of gs) { g.applyMatrix4(_m); geos.push(g); vc += g.attributes.position.count; }
-    hold.br = 0; hold.cr = [vc - gs.at(-1).attributes.position.count, vc];   // the chalk patch's vertex range (in-reach lift)
+    const gs = holdGeos({ ...h, shade }, rockC), v0 = vc; for (const g of gs) { place(g, _m); geos.push(g); vc += g.attributes.position.count; }
+    hold.vr = [v0, vc]; hold.rv = 1; hold.br = 0; hold.cr = [vc - gs.at(-1).attributes.position.count, vc];   // the chalk patch's vertex range (in-reach lift)
     if (h.i < 2) { const tk = tick(wall, h.u, h.y - HALF[h.type][1] - 0.12, to, rockC); geos.push(tk); hold.cr[1] = vc += tk.attributes.position.count; }   // start holds: a short chalk tick under them
   }
   const baseGeo = mergeGeometries(geos), hm = new THREE.Mesh(baseGeo, holdMat()); hm.castShadow = false; hm.receiveShadow = false; hm.name = 'holds-' + b.id;
@@ -197,17 +235,30 @@ export function makeWall(b, groundHeight) {
     for (const h of wall.holds) { const tg = on && on.has(h.i) ? 1 : 0; let v = still ? tg : h.br + (tg - h.br) * Math.min(1, dt * 8); if (Math.abs(v - tg) < 0.01) v = tg; if (v !== h.br) { h.br = v; brA.array.fill(v, h.cr[0], h.cr[1]); dirty = true; } }
     if (dirty) brA.needsUpdate = true; return dirty;
   };
+  // G13b: how much of its type shape each hold shows follows its tier (saved mastery, tick marks). A new wall shows it at once; later learn() sets new looks and morph(dt) eases to them
+  // over revealT (reduced motion: step). Only called when the player is at the wall (climb start, inspect).
+  const fillRv = h => hm.geometry.attributes.rv.array.fill(h.rv, h.vr[0], h.vr[1]);
+  wall.learn = (now = false) => {
+    const tiers = holdTiers(b.id, wall.holds.length);
+    for (const h of wall.holds) { const to = C.climb.mastery.reveal[tiers[h.i]]; if (now || still) { if (h.rv !== to) { h.rv = to; fillRv(h); hm.geometry.attributes.rv.needsUpdate = true; } h.ease = null; h.rvTo = to; } else if (to !== h.rvTo) { h.rvTo = to; h.ease = { from: h.rv, t: 0 }; } }
+  };
+  wall.morph = dt => {
+    let dirty = false;
+    for (const h of wall.holds) { const e = h.ease; if (!e) continue; e.t += dt; const x = Math.min(1, e.t / C.climb.mastery.revealT); h.rv = x >= 1 - 1e-6 ? h.rvTo : e.from + (h.rvTo - e.from) * x * x * (3 - 2 * x); if (h.rv === h.rvTo) h.ease = null; fillRv(h); dirty = true; }
+    if (dirty) hm.geometry.attributes.rv.needsUpdate = true; return dirty;
+  };
+  wall.learn(true);
   // G13 player tick marks [{h} | {u, y}]: merged into the holds' own mesh (no new material, no new draw call). A tick sits under its hold (below the start tick on start holds) or at its foot spot.
   let tickKey = '[]';
   wall.tickSpot = m => (m.h === undefined ? [m.u, m.y] : (hd => hd && [hd.u, hd.y - HALF[hd.type][1] - (hd.i < 2 ? 0.25 : 0.1)])(wall.holds[m.h]));
   wall.setTicks = list => {
-    const key = JSON.stringify(list); if (key === tickKey) return; tickKey = key;
+    wall.learn(); const key = JSON.stringify(list); if (key === tickKey) return; tickKey = key;
     const add = list.map(m => wall.tickSpot(m)).filter(Boolean).map(([u, y]) => { const g = tick(wall, u, y, to, rockC, 0.13, 0.08, 6, 0.017), p = g.attributes.position;
       for (let i = 0; i < p.count; i++) { wall.uy(v1.fromBufferAttribute(p, i), uyT); v2.copy(base).addScaledVector(right, uyT.u).addScaledVector(front, 9).y = base.y + uyT.y; rc.set(v2, dir); const hit = rc.intersectObject(mesh, false)[0]; const lift = i % 3 === 1 && i > 2 && i < p.count - 3 ? 0.006 : 0.0005; if (hit) { v2.copy(hit.point).addScaledVector(front, lift); p.setXYZ(i, v2.x, v2.y, v2.z); } }   // on the drawn rock (not the coarse climbing grid); only the spine stands proud, so the ink pass draws no line round it
       const ch = g.attributes.ch; for (let i = 3; i < p.count - 3; i++) if (i % 3 !== 1) ch.setX(i, 0.3);   // a bolder stroke than a start tick: chalk reaches across it
       return g; });
     const old = hm.geometry; hm.geometry = add.length ? mergeGeometries([baseGeo, ...add]) : baseGeo; old.dispose(); add.forEach(g => g.dispose());
-    brA = hm.geometry.attributes.br; for (const h of wall.holds) { brA.array.fill(h.br, h.cr[0], h.cr[1]); } brA.needsUpdate = true;
+    brA = hm.geometry.attributes.br; for (const h of wall.holds) { brA.array.fill(h.br, h.cr[0], h.cr[1]); fillRv(h); } brA.needsUpdate = hm.geometry.attributes.rv.needsUpdate = true;
   };
   const uyT = {};
   // grip point of a hold for a slot: 3 cm above the DRAWN surface under that slot (measured by ray, so the hand never floats or sinks whatever the shape: pocket hole, fin taper, dome edge)
