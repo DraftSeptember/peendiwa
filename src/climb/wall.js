@@ -14,19 +14,38 @@ const ell = (sx, sy, sz, x, y, z, col, w = 10, h = 6) => { const g = new THREE.S
 function tint(g, hex) { const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }
 // box whose front edge is bevelled on the +y side (kTop = share of the front depth cut away there)
 function slab(sx, sy, sz, x, y, z, col, kTop) { const g = new THREE.BoxGeometry(sx, sy, sz); const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getZ(i) > 0 && p.getY(i) > 0) p.setZ(i, sz / 2 * (1 - kTop)); g.translate(x, y, z); return tint(g, col); }
+// contact shadow: a flat dark ellipse just proud of the rock, pushed down and away from the sun, so the hold stands off the wall instead of being a sticker
+const CONTACT = '#8d897a';
+const shadow = (rx, ry, ox = 0.022, oy = -0.03) => { const g = new THREE.CircleGeometry(1, 14); g.scale(rx, ry, 1); g.translate(ox, oy, 0.012); return tint(g, CONTACT); };
+// hold material: unsnapped vertex colours + a lit band (faces turned up / to the sun) and a shade band (faces turned down / away) with hard edges, both from the view-space normal.
+// A face looking straight at the camera (hs about 0.45) stays the base colour; the thresholds bring the bands in on the dome, the lip and the underside.
+let HOLDMAT = null;
+function holdMat() {
+  if (HOLDMAT) return HOLDMAT;
+  HOLDMAT = toon('#ffffff', { vertexColors: true });
+  HOLDMAT.onBeforeCompile = sh => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+ { float hs = dot(normalize(vNormal), normalize(vec3(-0.7, 0.55, 0.45)));
+   float lit = smoothstep(0.6, 0.66, hs), dark = 1.0 - smoothstep(0.16, 0.22, hs);
+   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), 0.42 * lit);
+   diffuseColor.rgb *= mix(vec3(1.0), vec3(0.56, 0.6, 0.7), dark); }`);
+  };
+  HOLDMAT.customProgramCacheKey = () => 'g7-hold';
+  return HOLDMAT;
+}
 const SHAPES = {
   // jug: fat bucket with a thick light lip across the top
-  jug: h => { const k = h.rest ? 1.75 : 1; return [ell(0.17 * k, 0.12, 0.11, 0, 0, 0.04, HOLD_COL.jug, 12, 7), ell(0.15 * k, 0.05, 0.07, 0, 0.075, 0.085, '#f2b441', 10, 6)]; },
+  jug: h => { const k = h.rest ? 1.75 : 1; return [shadow(0.2 * k, 0.15), ell(0.17 * k, 0.12, 0.11, 0, 0, 0.04, HOLD_COL.jug, 12, 7), ell(0.15 * k, 0.05, 0.07, 0, 0.075, 0.085, '#f2b441', 10, 6)]; },
   // tufa: long vertical round rib with knuckle ends
-  tufa: () => { const g = new THREE.CylinderGeometry(0.058, 0.07, 0.5, 8, 1); g.scale(1, 1, 1.25); g.translate(0, 0, 0.03); return [tint(g, HOLD_COL.tufa), ell(0.075, 0.075, 0.09, 0, 0.26, 0.03, HOLD_COL.tufa, 8, 5), ell(0.085, 0.085, 0.1, 0, -0.26, 0.03, HOLD_COL.tufa, 8, 5)]; },
+  tufa: () => { const g = new THREE.CylinderGeometry(0.058, 0.07, 0.5, 8, 1); g.scale(1, 1, 1.25); g.translate(0, 0, 0.03); return [shadow(0.1, 0.3, 0.025, -0.02), tint(g, HOLD_COL.tufa), ell(0.075, 0.075, 0.09, 0, 0.26, 0.03, HOLD_COL.tufa, 8, 5), ell(0.085, 0.085, 0.1, 0, -0.26, 0.03, HOLD_COL.tufa, 8, 5)]; },
   // pocket: thick pale rim round a dark hole
-  pocket: () => { const t = new THREE.TorusGeometry(0.115, 0.048, 7, 16); t.scale(1, 0.9, 1.15); t.translate(0, 0, 0.02); const d = new THREE.CircleGeometry(0.12, 16); d.scale(1, 0.92, 1); d.translate(0, 0, 0.034); return [tint(t, HOLD_COL.pocket), tint(d, '#6b4f3a')]; },
+  pocket: () => { const t = new THREE.TorusGeometry(0.115, 0.048, 7, 16); t.scale(1, 0.9, 1.15); t.translate(0, 0, 0.02); const d = new THREE.CircleGeometry(0.12, 16); d.scale(1, 0.92, 1); d.translate(0, 0, 0.034); return [shadow(0.17, 0.16), tint(t, HOLD_COL.pocket), tint(d, '#6b4f3a')]; },
   // pinch: thin vertical fin, blade-shaped (deep at the bottom, tapering up)
-  pinch: () => [slab(0.075, 0.42, 0.2, 0, 0, 0.03, HOLD_COL.pinch, 0.7)],
+  pinch: () => [shadow(0.052, 0.235, 0.022, -0.02), slab(0.075, 0.42, 0.2, 0, 0, 0.03, HOLD_COL.pinch, 0.7)],
   // sloper: broad low dome
-  sloper: () => { const g = new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2); g.rotateX(Math.PI / 2); g.scale(0.26, 0.2, 0.11); g.translate(0, 0, -0.02); return [tint(g, HOLD_COL.sloper)]; },
+  sloper: () => { const g = new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2); g.rotateX(Math.PI / 2); g.scale(0.26, 0.2, 0.11); g.translate(0, 0, -0.02); return [shadow(0.29, 0.22), tint(g, HOLD_COL.sloper), ell(0.14, 0.075, 0.03, -0.07, 0.075, 0.062, '#79b07a', 8, 5)]; },
   // crimp: thin horizontal flat edge with a sloping top
-  crimp: () => [slab(0.42, 0.065, 0.16, 0, 0, 0.01, HOLD_COL.crimp, 0.55)],
+  crimp: () => [shadow(0.24, 0.07, 0.02, -0.03), slab(0.42, 0.065, 0.16, 0, 0, 0.01, HOLD_COL.crimp, 0.55)],
 };
 const DEPTH = { jug: 0.15, tufa: 0.125, pocket: 0.075, pinch: 0.13, sloper: 0.09, crimp: 0.09 };
 
@@ -97,7 +116,7 @@ export function makeWall(b, groundHeight) {
     _m.makeBasis(_bx, _by, hold.n).setPosition(hold.pos);
     for (const g of SHAPES[h.type](h)) { g.applyMatrix4(_m); geos.push(g); }
   }
-  const hm = new THREE.Mesh(mergeGeometries(geos), toon('vc')); hm.castShadow = false; hm.receiveShadow = false; hm.name = 'holds-' + b.id;
+  const hm = new THREE.Mesh(mergeGeometries(geos), holdMat()); hm.castShadow = false; hm.receiveShadow = false; hm.name = 'holds-' + b.id;
   wall.group.add(hm); wall.holdMesh = hm; hm.updateMatrixWorld(true);
   // grip point of a hold for a slot: 3 cm above the DRAWN surface under that slot (measured by ray, so the hand never floats or sinks whatever the shape: pocket hole, fin taper, dome edge)
   const rcH = new THREE.Raycaster(), ro = new THREE.Vector3(), rd = new THREE.Vector3();

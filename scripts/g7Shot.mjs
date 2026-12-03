@@ -14,7 +14,7 @@ const ev = async e => { let r; for (let i = 0; i < 20 && !r; i++) { r = (await s
 await send('Page.enable'); await send('Runtime.enable'); await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile });
 if (mobile) await send('Emulation.setTouchEmulationEnabled', { enabled: true });
 await send('Page.navigate', { url: URL });
-await ev(`new Promise(r=>{const f=()=>window.__game?r(1):setTimeout(f,100);f()})`);
+await ev(`new Promise(r=>{let n=0;const f=()=>window.__game?r(1):++n>250?r(0):setTimeout(f,100);f()})`);
 for (const s of ['climbDriver', 'climbChecks', 'climbShots', 'uiMeasure', 'sectorChecks', 'climbBudget']) await ev(`import('/scripts/${s}.js')`);
 await sleep(400);
 const code = fs.readFileSync(jsFile, 'utf8');
