@@ -74,7 +74,7 @@ export function createRig(maxChars = 8) {
       mid.copy(p.head).addScaledVector(tmp, 0.0).addScaledVector(face, -0.045).addScaledVector(tmp, 0.02); put(mid, tmp, side, 0.162, 0.15, 0.14, o.hair);
       hc.copy(p.head).addScaledVector(tmp, -0.02);
       for (const sd of [-1, 1]) {
-        mid.copy(hc).addScaledVector(face, 0.138).addScaledVector(side, sd * 0.057).addScaledVector(tmp, 0.012); put(mid, UP, side, 0.026, 0.034, 0.016, o.hair);      // eyes
+        mid.copy(hc).addScaledVector(face, 0.138).addScaledVector(side, sd * 0.058).addScaledVector(tmp, 0.012); put(mid, UP, side, 0.016, 0.021, 0.012, o.eye ?? "#2b2420");      // eyes
         mid.copy(hc).addScaledVector(face, 0.128).addScaledVector(side, sd * 0.1).addScaledVector(tmp, -0.05); put(mid, UP, side, 0.03, 0.022, 0.016, o.cheek ?? '#d98f6a');   // cheeks
       }
       mid.copy(hc).addScaledVector(face, 0.162).addScaledVector(tmp, -0.03); put(mid, UP, side, 0.021, 0.022, 0.024, o.nose ?? (o.skin === '#b9805a' ? '#a06d49' : o.skin));   // nose
