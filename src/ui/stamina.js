@@ -1,4 +1,4 @@
-// Climb overlay (createClimbUI keeps its API: show, set, fade, hint, tick). Exit pebble, name chip, stamina rope, three first-climb hints, fall chip, and the wall overlay:
+// Climb overlay (createClimbUI: show, set, fade, puff). Exit pebble, chalk-up pebble, name chip, two gauges (thin core bar + pump rope, G12), three first-climb hints, fall chip, and the wall overlay:
 // while a hand drags: dashed chalk circle at the true reach, ring on the hand, marigold burst on the hold that would grip now. Nothing else on the wall, no numbers.
 // main.js calls bind(climb.debug, camera) once and update(dt) every frame in climb/fall (read-only access to climber state).
 import * as THREE from 'three';
@@ -22,34 +22,54 @@ const big = x => `<svg x="${x}" y="14" width="38" height="38" viewBox="0 0 24 24
 const pic = (i, touch) => [`<g transform="translate(30 36)">${thumb(touch)}</g><path d="M50 30q20-20 32-8" stroke-dasharray="2 7"/><circle cx="98" cy="24" r="9" fill="none"/><circle cx="98" cy="24" r="3" fill="#fff" stroke-width="1"/>`,
   `<g transform="translate(36 40)">${thumb(touch)}</g><circle cx="86" cy="24" r="9" fill="none"/><circle cx="86" cy="24" r="3" fill="#fff" stroke-width="1"/><path d="M86 8V4M100 14l4-3M72 14l-4-3M100 36l4 3"/>`, big(14) + big(62)][i];
 
-export function createClimbUI({ onBack }) {
+const FOREARM = '<path d="M3 20c4-1 7-4 9-8l2-5 2.500 1V4l2-1v4l2-3 1.500 1-2 4q1 5-3 7-5 4-11 6z"/>';
+const BAG = '<path d="M7 9h10l1.500 9q0 3-6.500 3t-6.500-3zM6.500 9h11M9 6q0-2 1-3M13 6V3M16 6l1-2"/>';
+const GH = 48;   // height of the gauge pair
+
+export function createClimbUI({ onBack, onChalk }) {
   const ui = document.getElementById('ui'), mk = (tag, id, cls) => { const e = document.createElement(tag); e.id = id; e.className = cls; e.style.display = 'none'; ui.appendChild(e); return e; };
-  let kk = 'back', d = null, cam = null, shown = false, entered = false, step = 0, active = false, touch = matchMedia('(pointer: coarse)').matches, fallT = 0, lv = -1, prevPh = '', rx = 0, ry = 0;
+  let kk = 'back', d = null, cam = null, shown = false, entered = false, step = 0, active = false, touch = matchMedia('(pointer: coarse)').matches, fallT = 0, lv = '', prevPh = '', rx = 0, ry = 0;
   const back = pebble(ui, 'cback', 7, () => t(kk), () => onBack()); back.id = 'climbback'; back.style.display = 'none';
+  const chalk = pebble(ui, 'cchalk', 19, () => t('chalk'), () => onChalk()); chalk.id = 'climbchalk'; chalk.style.display = 'none'; chalk.insertAdjacentHTML('beforeend', icon(BAG));
+  chalk.style.right = 'calc(16px + env(safe-area-inset-right))'; chalk.style.top = 'calc(16px + env(safe-area-inset-top))';
   const chip = mk('div', 'climbchip', 'inked chip'), hint = mk('div', 'climbhint', 'inked hint'), fall = mk('div', 'fallchip', 'inked chip fall'), rope = mk('div', 'rope', 'rope');
-  rope.setAttribute('role', 'img'); rope.innerHTML = `<svg viewBox="0 0 190 34" width="190" height="34" fill="none" aria-hidden="true"><path class="tk" d="M10 17H180" stroke="${INK}" stroke-width="20" stroke-linecap="round"/><path class="tp" d="M10 17H180" stroke="#f8f0da" stroke-width="14" stroke-linecap="round"/><path class="rf" stroke="#f2b441" stroke-width="14"/><path class="rt" stroke="#8a4a22" stroke-width="2"/><path class="rr" stroke="#a94722" stroke-width="2.6" stroke-linecap="round"/></svg>`;
-  const rq = s => rope.querySelector(s), rf = rq('.rf'), rt = rq('.rt'), rr = rq('.rr'), tk = rq('.tk'), tp = rq('.tp');
+  // core: thin bar (full = fresh). pump: the rope (fills up as the forearms tire), forearm pebble on its left end
+  rope.setAttribute('role', 'img'); rope.style.height = GH + 'px';
+  rope.innerHTML = `<style>@keyframes pumped{50%{opacity:.5}}.rope .pf.hot{animation:pumped .7s infinite}</style><svg viewBox="0 0 190 ${GH}" width="190" height="${GH}" fill="none" aria-hidden="true" stroke-linecap="round">`
+    + `<path d="M34 8H180" stroke="${INK}" stroke-width="10"/><path d="M34 8H180" stroke="#f8f0da" stroke-width="6"/><path class="cf" stroke="#2fa3a0" stroke-width="6"/>`
+    + `<g class="pf"><path d="M34 31H180" stroke="${INK}" stroke-width="20"/><path d="M34 31H180" stroke="#f8f0da" stroke-width="14"/><path class="rf" stroke="#f2b441" stroke-width="14"/><path class="rt" stroke="#8a4a22" stroke-width="2" stroke-linecap="butt"/></g>`
+    + `<circle cx="14" cy="31" r="13" fill="#e9e2cf" stroke="${INK}" stroke-width="2.500"/><g transform="translate(4 21) scale(.83)" stroke="${INK}" stroke-width="2" stroke-linejoin="round">${FOREARM}</g></svg>`;
+  const rq = s => rope.querySelector(s), rf = rq('.rf'), rt = rq('.rt'), cf = rq('.cf'), pf = rq('.pf');
   const ov = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); ov.id = 'climbov'; ov.setAttribute('class', 'ov'); ov.setAttribute('fill', 'none'); ov.setAttribute('stroke-linecap', 'round'); ov.style.display = 'none';
   ov.innerHTML = SIDES.map(handG).join(''); ui.appendChild(ov);
   const fade = document.createElement('div'); fade.id = 'climbfade'; document.body.appendChild(fade);
   const G = Object.fromEntries(SIDES.map(k => { const g = ov.querySelector('#oh' + k), s = x => g.querySelector(x); return [k, { g, r1: s('.r1'), r2: s('.r2'), gd: s('.gd'), h1: s('.h1'), h2: s('.h2'), bu: s('.bu') }]; }));
 
   const onChip = () => { const b = d?.id && findProblem(d.id); if (b) { chip.textContent = `${pname(b)} · ${b.grade}`; if (shown) inkEl(chip, { seed: 23 }); } };
-  const setRope = v => {
-    const key = Math.round(v * 10); if (key === lv) return; lv = key;
-    const f = Math.max(0, Math.min(1, v / 100)), len = 170 * f, x = 10 + len, low = f < 0.22;
-    rf.setAttribute('d', len > 0.4 ? `M10 17H${x.toFixed(1)}` : ''); rf.setAttribute('stroke', low ? '#d9683c' : '#f2b441'); rf.setAttribute('stroke-width', low ? 8 : 14);
-    rt.setAttribute('d', Array.from({ length: Math.floor(len / 11) }, (_, i) => `M${10 + i * 11} ${low ? 21 : 22}l6-${low ? 6 : 10}`).join(''));
-    rr.setAttribute('d', low && len > 0.4 ? `M${x} 17q8-8 15-7M${x} 17q10 0 17 1M${x} 17q8 7 14 7` : '');
-    tk.setAttribute('stroke-width', low ? 15 : 20); tp.setAttribute('stroke-width', low ? 9 : 14); rope.classList.toggle('low', low); rope.setAttribute('aria-label', `${t('stamina')} ${Math.round(f * 100)}%`);
+  const setRope = (pump, core, low) => {
+    const key = `${Math.round(pump * 10)} ${Math.round(core * 5)} ${low}`; if (key === lv) return; lv = key;
+    const f = Math.max(0, Math.min(1, pump / 100)), len = 146 * f, x = 34 + len, hot = pump > C.climb.pump.warn, c = Math.max(0, Math.min(1, core / 100));
+    rf.setAttribute('d', len > 0.4 ? `M34 31H${x.toFixed(1)}` : ''); rf.setAttribute('stroke', hot ? '#d9683c' : '#f2b441');
+    rt.setAttribute('d', Array.from({ length: Math.floor(len / 11) }, (_, i) => `M${34 + i * 11} 36l6-10`).join(''));
+    cf.setAttribute('d', c > 0.003 ? `M34 8H${(34 + 146 * c).toFixed(1)}` : ''); cf.setAttribute('stroke', low ? '#d9683c' : '#2fa3a0');
+    pf.classList.toggle('hot', hot); rope.setAttribute('aria-label', `${t('pump')} ${Math.round(f * 100)}%, ${t('core')} ${Math.round(c * 100)}%`);
   };
+  // chalk dust: a few pale puffs in the overlay (DOM only, no draw calls)
+  const puffs = [];
+  function drawPuffs(dt) {
+    for (let i = puffs.length - 1; i >= 0; i--) {
+      const f = puffs[i]; f.t += dt; if (f.t >= 0.7) { f.e.remove(); puffs.splice(i, 1); continue; }
+      worldToScreen(f.p, cam, P); const k = f.t / 0.7;
+      f.e.setAttribute('transform', `translate(${P.x.toFixed(1)} ${(P.y + 14 * k).toFixed(1)}) scale(${(0.6 + k).toFixed(2)})`); f.e.setAttribute('opacity', (0.9 * (1 - k)).toFixed(2));
+    }
+  }
   const renderHint = () => {
     if (!active) { hint.style.display = 'none'; return; }
     hint.innerHTML = `<svg class="hp" width="108" viewBox="0 0 116 64" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none">${pic(step, touch)}</svg><span style="flex:1">${t(touch ? 'hT' : 'hM')[step]}</span><span class="cnt">${step + 1}/3</span>`;
     hint.style.display = 'flex'; measureHint(); inkEl(hint, { seed: 27 });
   };
   input.on('down', p => { const tc = p.type !== 'mouse'; if (tc !== touch) { touch = tc; renderHint(); } });
-  onLang(() => { onChip(); renderHint(); if (fall.style.display !== 'none') { fall.textContent = t('oof'); inkEl(fall, { seed: 31 }); } lv = -1; setRope(d?.stamina ?? 100); });
+  onLang(() => { onChip(); renderHint(); if (fall.style.display !== 'none') { fall.textContent = t('oof'); inkEl(fall, { seed: 31 }); } lv = ''; setRope(d?.pump ?? 0, d?.core ?? 100, !!d?.lowCore); });
   const setBack = k => { if (k === kk) return; kk = k; back.querySelector('.ic')?.remove(); back.insertAdjacentHTML('beforeend', icon(k === 'back' ? ICONS.back : ICONS.down)); back.relabel(); };
   back.insertAdjacentHTML('beforeend', icon(ICONS.back));
   const store = o => { const s = load(); Object.assign(s, o); save(s); };
@@ -124,12 +144,12 @@ export function createClimbUI({ onBack }) {
   function placeRope(dt) {
     const W = lens.size.w, H = lens.size.h, [zw, zh] = zone(), pz = d.pose; let fy = -1e9;
     for (const j of [pz.lFoot, pz.rFoot]) { worldToScreen(j, cam, P); fy = Math.max(fy, P.y); } worldToScreen(pz.hips, cam, P); const hipX = P.x; worldToScreen(pz.head, cam, P); const headY = P.y;   // the rope never goes above the climber's head
-    const rect = (x, y, sc) => [x - 95 * sc, y, x + 95 * sc, y + 34 * sc], inZone = (x, y, sc) => (x - 95 * sc < zw || x + 95 * sc > W - zw) && y + 34 * sc > H - zh;
-    const find = (x, y, top, pd, sc) => { let best = null, bd = 1e12; for (let yy = H - 16 - 34 * sc; yy >= top; yy -= 12) for (let xx = 16 + 95 * sc; xx <= W - 16 - 95 * sc; xx += 16) { if (inZone(xx, yy, sc) || hit(rect(xx, yy, sc), pd)) continue; const dd = (xx - x) ** 2 + (yy - y) ** 2; if (dd < bd) { bd = dd; best = [xx, yy]; } } return best; };
+    const rect = (x, y, sc) => [x - 95 * sc, y, x + 95 * sc, y + GH * sc], inZone = (x, y, sc) => (x - 95 * sc < zw || x + 95 * sc > W - zw) && y + GH * sc > H - zh;
+    const find = (x, y, top, pd, sc) => { let best = null, bd = 1e12; for (let yy = H - 16 - GH * sc; yy >= top; yy -= 12) for (let xx = 16 + 95 * sc; xx <= W - 16 - 95 * sc; xx += 16) { if (inZone(xx, yy, sc) || hit(rect(xx, yy, sc), pd)) continue; const dd = (xx - x) ** 2 + (yy - y) ** 2; if (dd < bd) { bd = dd; best = [xx, yy]; } } return best; };
     let pick = null, pref = null;
     for (const sc of RSZ) {
-      let x = Math.max(16 + 95 * sc, Math.min(W - 16 - 95 * sc, hipX)), y = fy + 14; if (y + 34 * sc > H - 16) y = H - 16 - 34 * sc;
-      if (inZone(x, y, sc)) y = H - zh - 34 * sc - 8;   // stays above the thumb zones
+      let x = Math.max(16 + 95 * sc, Math.min(W - 16 - 95 * sc, hipX)), y = fy + 14; if (y + GH * sc > H - 16) y = H - 16 - GH * sc;
+      if (inZone(x, y, sc)) y = H - zh - GH * sc - 8;   // stays above the thumb zones
       pref ||= [x, y, sc];
       if (!hit(rect(x, y, sc))) { pick = [x, y, sc]; break; }
       // free spot nearest to the preferred one: sideways or lower first, then up as far as the head; padded hold boxes first, the bare boxes if nothing else is free
@@ -140,29 +160,31 @@ export function createClimbUI({ onBack }) {
     const kk2 = Math.min(1, dt * 12), same = rope.dataset.on && sc === rsc; let nx = same ? rx + (x - rx) * kk2 : x, ny = same ? ry + (y - ry) * kk2 : y;
     if (hit(rect(nx, ny, sc))) { nx = x; ny = y; }   // the eased step must not sweep over a hold either
     rx = nx; ry = ny; rope.dataset.on = 1;
-    if (sc !== rsc) { rsc = sc; rope.style.width = 190 * sc + 'px'; const sv = rope.firstElementChild; sv.style.width = 190 * sc + 'px'; sv.style.height = 34 * sc + 'px'; }
+    if (sc !== rsc) { rsc = sc; rope.style.width = 190 * sc + 'px'; const sv = rope.firstElementChild; sv.style.width = 190 * sc + 'px'; sv.style.height = GH * sc + 'px'; rope.style.height = GH * sc + 'px'; }
     rope.style.left = rx.toFixed(1) + 'px'; rope.style.top = ry.toFixed(1) + 'px'; ropeR = rect(rx, ry, sc);
   }
-  const doneStep = () => (step === 0 ? SIDES.some(k => d.hands[k].state === 'drag' && d.hands[k].moved > 14) : step === 1 ? d.moves >= 1 : d.rest && d.stamina < 99);   // rest = both hands on big holds while recovering
+  const doneStep = () => (step === 0 ? SIDES.some(k => d.hands[k].state === 'drag' && d.hands[k].moved > 14) : step === 1 ? d.moves >= 1 : d.rest && d.pump > 1 || !!d.shake);   // rest = both hands on big holds while recovering
   const api = {
     bind(dbg, camera) { d = dbg; cam = camera; },
     show(v) {
       shown = v; document.querySelectorAll('.wpeb').forEach(b => { b.style.display = v ? 'none' : ''; });   // walk pebbles would swallow right-thumb drags
       if (v) { entered = true; const s = load(); step = Math.min(3, s.hints | 0); active = !s.hintsOver && step < 3; onChip(); }
-      else { if (entered) store({ hintsOver: true }); entered = active = false; cdx = 0; chip.style.transform = ''; for (const e of [back, chip, hint, fall, rope, ov]) e.style.display = 'none'; rope.dataset.on = ''; }
+      else { if (entered) store({ hintsOver: true }); entered = active = false; cdx = 0; chip.style.transform = ''; for (const e of [back, chalk, chip, hint, fall, rope, ov]) e.style.display = 'none'; rope.dataset.on = ''; for (const f of puffs.splice(0)) f.e.remove(); }
     },
-    set(v, gl, gr, label) { if (label) setBack(label === 'Back' ? 'back' : 'drop'); },   // labels come from data/strings.js; the English words climb.js passes are only keys
+    set(label) { setBack(label === 'Back' ? 'back' : 'drop'); },   // labels come from data/strings.js; the English words climb.js passes are only keys
     fade(to, ms = 250) { fade.style.transition = `opacity ${ms}ms`; fade.style.opacity = to ? '1' : '0'; },
-    hint() {}, tick() {},
+    hint() {},
+    puff(p) { if (!shown) return; const e = document.createElementNS('http://www.w3.org/2000/svg', 'g'); e.innerHTML = [[-12, 2, 7], [0, -9, 9], [12, 1, 7], [-3, 9, 5], [9, 11, 4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fffdf2"/>`).join(''); e.setAttribute('opacity', '0'); ov.appendChild(e); puffs.push({ e, p: p.clone(), t: 0 }); },
     update(dt) {
       if (!shown || !d) return; const ph = d.phase, pre = ph === 'approach' || ph === 'blend', cl = ph === 'climb';
       back.style.display = pre || cl ? '' : 'none'; chip.style.display = pre || cl ? 'block' : 'none'; if ((pre || cl) && !chip.firstElementChild) inkEl(chip, { seed: 23 });
       if (ph === 'fall') { if (prevPh !== 'fall') { fallT = 0; fall.textContent = t('oof'); } fallT += dt; const on = fallT < 2.4; if (on && fall.style.display === 'none') { fall.style.display = 'block'; inkEl(fall, { seed: 31 }); } fall.style.display = on ? 'block' : 'none'; } else fall.style.display = 'none';
       prevPh = ph;
       rope.style.display = ov.style.display = cl ? '' : 'none';
+      chalk.style.display = cl && d.chalkable ? '' : 'none';
       if (!cl) { if (hint.style.display !== 'none') hint.style.display = 'none'; rope.dataset.on = ''; return; }
       if (active) { let ch = false; while (step < 3 && doneStep()) { step++; ch = true; } if (ch) { store({ hints: step, hintsOver: step >= 3 }); active = step < 3; renderHint(); } else if (hint.style.display === 'none') renderHint(); }
-      cam.updateMatrixWorld(); holdBoxes(); placeChip(); setRope(d.stamina); placeRope(dt); placeHint(ropeR); overlay();
+      cam.updateMatrixWorld(); holdBoxes(); placeChip(); setRope(d.pump, d.core, d.lowCore); placeRope(dt); placeHint(ropeR); overlay(); drawPuffs(dt);
     },
   };
   return api;

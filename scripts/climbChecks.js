@@ -75,11 +75,11 @@
     return r;
   }
 
-  // 10 falls: 5 by both hands off (real pointerdown on both halves, held), 5 by stamina drain (hang on the wall)
+  // 10 falls: 5 by both hands off (real pointerdown on both halves, held), 5 by pump (hang on the wall until the hands pop)
   async function falls(n = 10) {
     const res = { runs: [], ok: 0 };
     for (let t = 0; t < n; t++) {
-      const viaStamina = t % 2 === 1, id = viaStamina ? ['mid', 'hard'][(t >> 1) % 2] : ['easy', 'mid', 'hard'][(t >> 1) % 3], g = G(), c = C(), stopAt = 2 + (t % 4) * 2;
+      const viaStamina = t % 2 === 1, id = viaStamina ? ['mid', 'hard'][(t >> 1) % 2] : ['easy', 'mid', 'hard'][(t >> 1) % 3], g = G(), c = C(), stopAt = viaStamina ? 4 + (t >> 1) % 2 : 2 + (t % 4) * 2;   // pump falls start from stances with no jug (one hand on a jug = shake out, never a fall)
       await enter(id); if (stopAt > 2) await D().run(id, { stop: Math.min(stopAt, c.holds.length - 1) });
       const w = c.walls[id], hold = { easy: 0, mid: 0, hard: 0 };
       if (!viaStamina) { send('pointerdown', { pointerId: 501, pointerType: 'touch', clientX: 300, clientY: 400, button: 0, buttons: 1 }); send('pointerdown', { pointerId: 502, pointerType: 'touch', clientX: 880, clientY: 400, button: 0, buttons: 1 }); }
@@ -98,7 +98,7 @@
         if (started !== null && g.modes.mode === 'walk') tEnd = f;
       }
       if (send && !viaStamina) { send('pointerup', { pointerId: 501, pointerType: 'touch', clientX: 300, clientY: 400, button: 0, buttons: 0 }); send('pointerup', { pointerId: 502, pointerType: 'touch', clientX: 880, clientY: 400, button: 0, buttons: 0 }); }
-      const dur = started !== null && tEnd !== null ? (tEnd - started) / 60 : null, run = { id, via: viaStamina ? 'stamina' : 'hands-off', fell: started !== null, finite, minAboveFloor: +minAbove.toFixed(3), minClearRock: +minClear.toFixed(3), backToWalkSec: dur && +dur.toFixed(2), cause: c.last.fall };
+      const dur = started !== null && tEnd !== null ? (tEnd - started) / 60 : null, run = { id, via: viaStamina ? 'pump' : 'hands-off', fell: started !== null, finite, minAboveFloor: +minAbove.toFixed(3), minClearRock: +minClear.toFixed(3), backToWalkSec: dur && +dur.toFixed(2), cause: c.last.fall };
       run.ok = run.fell && finite && minAbove >= -0.02 && minClear >= -0.06 && dur !== null && dur <= 3.5; if (run.ok) res.ok++; res.runs.push(run);
       step(30);
     }

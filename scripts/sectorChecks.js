@@ -73,23 +73,23 @@
         g.step = (k = 1, dt = 1 / 60) => { for (let i = 0; i < k; i++) { orig(1, dt); if (++n % 40 === 0 && g.climb.phase === 'climb') { const [c, t] = shot(); calls = Math.max(calls, c); tris = Math.max(tris, t); } } };
         const r = await window.__climbDriver.run(b.id, opts); g.step = orig; step(5);
         const s = JSON.parse(localStorage.getItem('peendiwa.v1'));
-        out.push({ id: b.id, grade: b.grade, holds: r.N, done: r.done, moves: r.moves, retries: r.retries, end: Math.round(r.stamina), fail: r.fail, tick: s.ticks?.[b.id], tries: s.attempts?.[b.id], calls, tris, sentCard: g.journal.sent });
+        out.push({ id: b.id, grade: b.grade, holds: r.N, done: r.done, moves: r.moves, retries: r.retries, end: Math.round(r.pump), peak: r.peak, pops: r.pops, fail: r.fail, tick: s.ticks?.[b.id], tries: s.attempts?.[b.id], calls, tris, sentCard: g.journal.sent });
         g.journal.hideSent(); step(2);
       }
     }
     g.goTo('hub'); step(5); return out;
   }
-  // start a problem, make n moves, then let both hands go (or run the stamina out) and watch the ragdoll
+  // start a problem, make n moves, then let both hands go (or pump the last hand out) and watch the ragdoll
   async function fallOn(id, mode = 'hands', moves = 4) {
     if (!window.__climbDriver) await import('/scripts/climbDriver.js');
     const g = G(), C = g.climb; await window.__climbDriver.run(id, { stop: 2 + moves });
-    const wall = C.walls[id], s0 = C.stamina; if (mode === 'stamina') C.S.stamina = 0; else for (const k of ['L', 'R']) { C.hands[k].state = 'dangle'; C.hands[k].hold = null; }
+    const wall = C.walls[id], s0 = C.pump; if (mode === 'pump') { C.hands.L.state = 'dangle'; C.hands.L.hold = null; C.S.pump = 100; } else for (const k of ['L', 'R']) { C.hands[k].state = 'dangle'; C.hands[k].hold = null; }
     let rest = null, landed = null, frames = 0, onPad = false, minAbove = 9, finite = true;
     for (; frames < 600 && g.modes.mode !== 'walk'; frames++) {
       step(1);
       if (C.phase === 'fall') { const h = C.pose.hips; finite &&= Number.isFinite(h.x + h.y + h.z); onPad = wall.onPad(h.x, h.z); const dx = h.x - wall.pad.x, dz = h.z - wall.pad.z; rest = [+(dx * wall.right.x + dz * wall.right.z).toFixed(2), +(dx * wall.front.x + dz * wall.front.z).toFixed(2), +(h.y - wall.floor(h.x, h.z)).toFixed(2)]; landed ??= wall.floor(h.x, h.z) && h.y - wall.floor(h.x, h.z) < 0.25 ? [...rest, onPad] : null; for (const k of ['hips', 'head', 'lFoot', 'rFoot']) { const p = C.pose[k]; minAbove = Math.min(minAbove, p.y - wall.floor(p.x, p.z)); } }
     }
-    return { id, mode, staminaBefore: Math.round(s0), finite, hipsRestOnPad: onPad, rest /* [along face, out from pad centre, height above floor] */, landed, minAbove: +minAbove.toFixed(2), seconds: +(frames / 60).toFixed(2), mode_after: g.modes.mode };
+    return { id, mode, pumpBefore: Math.round(s0), finite, hipsRestOnPad: onPad, rest /* [along face, out from pad centre, height above floor] */, landed, minAbove: +minAbove.toFixed(2), seconds: +(frames / 60).toFixed(2), mode_after: g.modes.mode };
   }
   window.__g6b = { walk, enter, leave, tour, roundTrips, budget, climbAll, fallOn, sweep, shot, mem, settle, route, backToCamp };
 })();

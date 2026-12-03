@@ -1,4 +1,5 @@
 // Tiny WebAudio ambience: lapping waves (filtered noise + slow swell) and sparse pentatonic plucks.
+import { C } from './config.js';
 let ctx = null, master = null, on = true, timer = 0;
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16];
 function pluck() {
@@ -13,13 +14,26 @@ export function startAudio() {
   ctx = new AC(); master = ctx.createGain(); master.gain.value = on ? 0.5 : 0; master.connect(ctx.destination);
   const buf = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate), d = buf.getChannelData(0); let b = 0;
   for (let i = 0; i < d.length; i++) { b = b * 0.97 + (Math.random() * 2 - 1) * 0.12; d[i] = b; }
-  const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+  noise = buf; const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
   const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700;
   const sw = ctx.createGain(); sw.gain.value = 0.5; const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.11; lg.gain.value = 0.35;
   lfo.connect(lg).connect(sw.gain); src.connect(lp).connect(sw).connect(master); src.start(); lfo.start();
   timer = setInterval(pluck, 3800);
 }
+// G12: breathing over 60 pump, faster as it rises (one filtered noise swell per breath)
+let breathT = 0, breaths = 0, noise = null;
+export function breathe(pump, dt) {
+  const over = (pump - C.climb.pump.breathe) / (C.climb.pump.max - C.climb.pump.breathe);
+  if (over < 0) { breathT = 0; return; }
+  if ((breathT -= dt) > 0) return;
+  const len = 2.4 - 1.5 * Math.min(1, over); breathT = len; breaths++;
+  if (!ctx || !on) return;
+  const t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise;
+  f.type = 'bandpass'; f.frequency.setValueAtTime(900, t); f.frequency.linearRampToValueAtTime(520, t + len * 0.8); f.Q.value = 1.2;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05 + 0.07 * over, t + len * 0.3); g.gain.linearRampToValueAtTime(0, t + len * 0.8);
+  s.connect(f).connect(g).connect(master); s.start(t, Math.random() * 2); s.stop(t + len);
+}
 // the saved setting is applied before the first tap (music saved off: no sound until the player turns it on, one tap does it)
 export function setAudio(v) { on = v; if (master) master.gain.value = on ? 0.5 : 0; }
-export const audioInfo = () => ({ on, ctx: ctx ? ctx.state : null, gain: master ? master.gain.value : null });
+export const audioInfo = () => ({ on, breaths, ctx: ctx ? ctx.state : null, gain: master ? master.gain.value : null });
 export function toggleAudio() { on = !on; if (!ctx) startAudio(); if (master) master.gain.value = on ? 0.5 : 0; return on; }
