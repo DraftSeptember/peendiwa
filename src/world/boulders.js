@@ -45,29 +45,31 @@ function field(b, F, seed, x, y) { // outward relief (m) at face coords
 // G8: everything except the climbing face (|x| <= 0.84 half width, front half of the depth) is weathered after the old shaping:
 // bulge/lean/taper, undercut + skirt, uneven top, vertical runnels, tufa ribs. W = 1 - M, with M = 1 inside the hold area, so holds do not move.
 const IN3 = (a, b, x) => smoothstep(a, b, x);
-function weather(b, seed, hx, hz, p, Wt, q) {
+function weather(b, seed, hx, hz, p, Wt, q, QZ, RB) {
   const R = rng(Math.floor(seed * 100) + 31), H = b.h, ribKind = b.kind === 'overhang' || b.kind === 'roof' || b.kind === 'caveLip';
-  const lean = [(R() - 0.5) * 0.7, (R() - 0.5) * 0.7], ribs = [];   // per side lean (m at the top), tufa ribs {side, z0, y0, y1}
-  if (ribKind) { ribs.push({ side: R() < 0.5 ? -1 : 1, z0: (R() - 0.5) * 0.8 * hz, y0: H * (0.38 + R() * 0.14), y1: H * 0.9 }); ribs.push({ side: -ribs[0].side, z0: (R() - 0.5) * 0.9 * hz, y0: H * (0.45 + R() * 0.15), y1: H * 0.86 }); }
+  const lean = [(R() - 0.5) * 0.7, (R() - 0.5) * 0.7], ribs = [], notch = [[H * (0.3 + R() * 0.4), 0.3 + R() * 0.25], [H * (0.3 + R() * 0.4), 0.3 + R() * 0.25]], bulgeF = [R() * 6, R() * 6];   // per side lean (m at the top), tufa ribs {side, z0, y0, y1}
+  if (ribKind) { ribs.push({ side: R() < 0.5 ? -1 : 1, z0: (0.25 + R() * 0.3) * hz, y0: H * (0.38 + R() * 0.14), y1: H * 0.9 }); ribs.push({ side: -ribs[0].side, z0: (0.1 + R() * 0.4) * hz, y0: H * (0.45 + R() * 0.15), y1: H * 0.86 }); }
   for (let i = 0; i < p.count; i++) {
     const W = Wt[i]; if (W < 0.001) continue;
     let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const hf = Math.min(1, y / H), rx = x / hx, rz = z / hz, rl = Math.hypot(rx, rz) || 1, nx = rx / rl, nz = rz / rl;
+    const hf = Math.min(1, y / H), rx = x / hx, rz = z / hz, rl = Math.hypot(rx, rz) || 1, fr = IN3(0.3, 0.7, QZ[i]);
+    const nx = rx / rl * (1 - fr) + Math.sign(x) * fr, nz = rz / rl * (1 - fr), sd = x > 0 ? 1 : 0;   // on the front face only the outline moves sideways: nothing grows towards the climber
     const s = Math.atan2(rz, rx) * (hx + hz) / 2;                        // arc coordinate (m) round the plan
     let o = 0.16 * Math.sin(Math.PI * hf) - 0.22 * IN3(0.78, 1, hf);     // bulge in the middle, shoulders pulled in
     o += (vnoise(s * 0.7 + seed * 2, y * 0.55 + seed) - 0.5) * 0.85 + (vnoise(s * 1.6 + seed, y * 1.3) - 0.5) * 0.3;   // big lumps
     o += lean[x > 0 ? 1 : 0] * (hf - 0.5) * (x > 0 ? 1 : -1);            // one side leans out, the other in
     o -= 0.14 * Math.exp(-(((y - 0.5) / 0.28) ** 2)) - 0.12 * IN3(0.32, 0.05, y);   // undercut above a flared skirt
+    o += 0.28 * Math.sin(y * 1.5 + bulgeF[sd]) - notch[sd][1] * Math.exp(-(((y - notch[sd][0]) / 0.4) ** 2)) - 0.45 * IN3(0.9, 0.0, y) * fr;   // irregular outline: bulges, one notch, bottom corner rounded into the skirt
     const gr = IN3(0.6, 0.82, vnoise(s * 2.3 + seed * 3.1, y * 0.1 + 7)) * IN3(0.35, 0.9, y) * (1 - IN3(H - 0.35, H - 0.05, y));
     o -= 0.07 * gr;                                                      // vertical water runnels
-    let rib = 0;
-    for (const r of ribs) { const gz = Math.exp(-(((z - r.z0) / 0.17) ** 2)), side = Math.sign(x) === r.side ? IN3(0.7, 0.95, Math.abs(rx)) : 0;
-      rib += side * (0.13 * gz * IN3(r.y0 - 0.15, r.y0 + 0.3, y) * IN3(r.y1, r.y1 - 0.35, y) + 0.07 * gz * Math.exp(-(((y - r.y0) / 0.2) ** 2))); }
+    let rib = 0, rbA = 0;
+    for (const r of ribs) { const gz = Math.exp(-(((z - r.z0) / 0.3) ** 2)), side = Math.sign(x) === r.side ? IN3(0.7, 0.95, Math.abs(rx)) : 0;
+      const rr = side * (0.3 * gz * IN3(r.y0 - 0.15, r.y0 + 0.3, y) * IN3(r.y1, r.y1 - 0.35, y) + 0.2 * gz * Math.exp(-(((y - r.y0) / 0.28) ** 2))); rib += rr; rbA = Math.max(rbA, rr / 0.3); }
     x += nx * o * W; z += nz * o * W; x += Math.sign(x) * rib * W;
     // uneven top: the lid falls away behind the lip, with a few knobs
-    const drop = IN3(0.62, 1, hf) * W * (0.05 + 0.8 * vnoise(x * 0.45 + seed * 1.3, z * 0.5) + 0.35 * (0.5 - 0.5 * Math.max(-1, Math.min(1, rz))) + 0.5 * IN3(0.84, 1.05, Math.abs(rx)) * (0.4 + vnoise(seed + (x > 0 ? 5 : 0), 2)) - 0.1);
+    const drop = IN3(0.62, 1, hf) * W * (0.05 + 0.8 * vnoise(x * 0.45 + seed * 1.3, z * 0.5) + 0.35 * (0.5 - 0.5 * Math.max(-1, Math.min(1, rz))) + 0.5 * IN3(0.84, 1.05, Math.abs(rx)) * (0.4 + vnoise(seed + (x > 0 ? 5 : 0), 2)) + (0.35 + 0.35 * vnoise(seed * 3 + sd * 7, 1)) * IN3(0.0, 1, fr) * 1.4 + (sd ? 0.3 : 0) * IN3(1.4, 2.2, Math.abs(x)) - 0.1);
     y = Math.max(0.05, y - drop);
-    p.setXYZ(i, x, y, z); q[i] = gr;
+    p.setXYZ(i, x, y, z); q[i] = gr; RB[i] = Math.min(1, rbA);
   }
 }
 export function boulderGeo(b, seed) {
@@ -75,8 +77,9 @@ export function boulderGeo(b, seed) {
   const g = lite ? new THREE.BoxGeometry(b.w, b.h, b.d, 21, 25, 5) : new THREE.BoxGeometry(b.w, b.h, b.d, 26, 30, 8);
   if (lite) { const bot = g.groups[3], ix = Array.from(g.index.array); ix.splice(bot.start, bot.count); g.setIndex(ix); g.clearGroups(); } // the bottom is buried
   const p = g.attributes.position, hx = b.w / 2, hy = b.h / 2, hz = b.d / 2, F = faceFeatures(b, seed);
-  const col = new Float32Array(p.count * 3), tmp = new THREE.Color(), fld = new Float32Array(p.count), Wt = new Float32Array(p.count), Mf = new Float32Array(p.count), gro = new Float32Array(p.count);
+  const col = new Float32Array(p.count * 3), tmp = new THREE.Color(), fld = new Float32Array(p.count), Wt = new Float32Array(p.count), QZ = new Float32Array(p.count), RB = new Float32Array(p.count), Mf = new Float32Array(p.count), gro = new Float32Array(p.count);
   const cl = new THREE.Color(C.pal.lime), cs = new THREE.Color(C.pal.limeShade), cst = new THREE.Color(C.pal.stain), cg = new THREE.Color(C.pal.leafDark);
+  const hs = b.holds || PROBLEMS[b.id].holds, MG = 0.35, ub = [Math.min(...hs.map(h => h.u)) - MG, Math.max(...hs.map(h => h.u)) + MG], yb = [Math.min(...hs.map(h => h.y)) - MG, Math.max(...hs.map(h => h.y)) + MG];   // hold area + 0.35 m stays as it was
   for (let i = 0; i < p.count; i++) {
     let qx = p.getX(i) / hx, qy = p.getY(i) / hy, qz = p.getZ(i) / hz;
     const inf = Math.max(Math.abs(qx), Math.abs(qy), Math.abs(qz)), l2 = Math.hypot(qx, qy, qz) || 1;
@@ -84,7 +87,8 @@ export function boulderGeo(b, seed) {
     // generated problems finish within 0.2-0.45 m of the top: keep the face standing up to there instead of curling away under the top hold
     if (lite) k += (1 - k) * 0.85 * smoothstep(0, 0.7, qz) * smoothstep(0, 0.6, qy) * (1 - smoothstep(0.75, 1, Math.abs(qx)));
     // M = 1 on the climbing face (front 90% of the depth, inside 0.84 of the half width): that part is shaped exactly as before
-    const M = smoothstep(-0.85, -0.55, qz) * (1 - smoothstep(0.84, 0.98, Math.abs(qx * k))), W = 1 - M;
+    const bx = qx * k * hx, by = qy * k * hy + hy, dd = Math.hypot(Math.max(0, ub[0] - bx, bx - ub[1]), Math.max(0, yb[0] - by, by - yb[1]));
+    const Mz = smoothstep(-0.85, -0.55, qz), M = (1 - (1 - Mz) * (1 - smoothstep(yb[1] - 1.0, yb[1] - 0.4, by))) * (1 - smoothstep(0.02, 0.3, dd)), W = 1 - M;   // on roofs the top of the back sits in front of the top holds: keep it QZ[i] = qz;   // lid: only its front part is kept
     Wt[i] = W; Mf[i] = M;
     k += (1 + (inf / l2 - 1) * 0.12 - k) * W;         // everywhere else rounder: no straight box edges
     qx *= k; qy *= k; qz *= k;
@@ -97,7 +101,7 @@ export function boulderGeo(b, seed) {
     z += profile(b, y);
     p.setXYZ(i, x, y, z);
   }
-  weather(b, seed, hx, hz, p, Wt, gro);
+  weather(b, seed, hx, hz, p, Wt, gro, QZ, RB);
   g.computeVertexNormals();
   const nrm = g.attributes.normal, nv = new THREE.Vector3(), np = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {   // climbing face: calm the normals towards the plain profile surface (no noisy toon bands); relief stays in the geometry
@@ -116,7 +120,7 @@ export function boulderGeo(b, seed) {
     const sideOnly = smoothstep(0.7, 0.4, ny); tmp.lerp(cs, smoothstep(0.55, 0.66, sn) * along * 0.9 * sideOnly).lerp(cst, smoothstep(0.68, 0.78, sn) * along * sideOnly);
     tmp.lerp(cst, smoothstep(0.7, 0, y) * 0.28);
     { const v = -ny + (vnoise(x * 0.38 + seed * 0.7, y * 0.33 + 2) - 0.5) * 0.8; tmp.lerp(cs, smoothstep(0.8, 0.88, v) * Mf[i]); }   // climbing face: a few big soft shade patches from the calm normal, no streaks
-    tmp.lerp(cs, gro[i] * 0.6 * W);                                            // runnels read a touch greyer
+    tmp.lerp(cs, gro[i] * 0.6 * W); tmp.lerp(cs, smoothstep(0.15, 0.5, RB[i]) * 0.9).lerp(cst, smoothstep(0.6, 0.95, RB[i]) * 0.9);                                            // runnels read a touch greyer
     tmp.lerp(cst, smoothstep(-0.05, -0.1, fld[i]) * 0.85);                     // pocket interiors read dark
     if (ny > 0.7 && y > b.h * 0.55) tmp.lerp(cg, 0.7);   // moss/foliage cap on top
     col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
