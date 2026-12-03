@@ -66,3 +66,52 @@ One limestone bay, several **sectors**. The hub (today's bay: camp, beach, Nok, 
 - **Budget per scene (L3 stays as is):** hub unchanged. Each sector <= 70 draw calls and <= 110,000 triangles including shadows, all JS still <= 250 KB gzip. Only the scene you stand in exists.
 - **Map page (journal):** a new first page "Map" drawn as hand-drawn SVG from the same layout data: coastline, karst ring as wobbly bumps, the hub and 3 sector blobs, dashed trails, boulder pebbles (filled = ticked), a little marigold hat for "you are here". Tap a sector: the journal flips to that sector's problem list (same card style as today). No fast travel. Generated text must read in Thai.
 - **Later, not in G6:** NPCs in sectors, chalk/tick wear decals (research section 7), brushing, weather per sector, a "new season" reseed.
+
+## Climb mechanics (owner 2026-12-03, source docs/GAME_MECHANICS.md, cards G12-G16)
+Our take on the GDD, kept cozy: falling is never a game over, every penalty is short, the default auto-feet stay so a touch player can still climb with two thumbs. All numbers live in `src/config.js` (`K.pump`, `K.core`, `K.mastery`, `K.feet`, `K.train`). Touch mapping of the GDD inputs: half-press = drag the hand onto a hold and hover (feel); full press = release (commit); scroll/directional micro-adjust = mouse wheel on desktop, no touch equivalent. No new packages; haptics = `navigator.vibrate` where it exists, no-op elsewhere.
+
+Phases (each phase is a card; a later card builds on the earlier ones):
+| card | GDD | scope | depends |
+|---|---|---|---|
+| G12 | §4 | Core stamina + forearm pump, per-type hold behaviour, shake out, chalk up, two gauges | G11 |
+| G13 | §2, §3 | hold mastery (Unknown / Familiar / Dialed-in) saved per hold, feel-then-commit grip, grip stability ring on the hand, inspect mode, tick marks, haptic + audio feedback | G12 |
+| G14 | §5 | foot mode (feet button), edging / smearing / heel-toe hook, hips-in + flag, cut loose | G12 |
+| G15 | §6 | 4 attributes + XP, base-camp training (hangboard, campus board, mobility mat, 4x4), tendon fatigue, skin / calluses, perks | G13, G14 |
+| G16 | §7 | V0-V10 grades from the force sim, sit start / crux / 2 s finish, chalk density + decoy chalk by grade, undercling type, deadpoint, two betas per route | G13, G14 |
+
+### G12 Core + pump
+- Two gauges replace the single stamina. **Pump** 0-100: rises while hands grip; at 100 the hand on the harder hold opens (dangles) and pump drops to 85; it is not a fall by itself. **Core** 0-100: each new hold gripped costs 1.5 x angle factor; regained +3/s on a rest; below 15 the reach drops from 0.78 to 0.62 m (no big moves) until it is back over 30. Fall stays: both hands off > 0.35 s. `stamina <= 0` no longer falls.
+- Pump rate %/s per hand on the hold, averaged over gripping hands, x1.3 on one hand, angle factor as today (x0.6 slab, x(1 + overhang/35)): jug 1, tufa 2, pocket 2.6, sloper 3.2, pinch 3.6, crimp 4.5. Overhang > 20 deg with both feet smearing: x1.25.
+- Rest: two hands on jugs, no drag = -10/s. **Shake out**: one hand on a jug, the other hand dangling and still for 0.5 s = -14/s while it shakes (hand swings 4 cm at 3 Hz). **Chalk up**: pebble button (and C) while a hand dangles: 1.2 s hand-to-bag, pump -8 at once and that hand's rate x0.85 for 8 s; chalk puff.
+- Crimp: the same crimp held 4.5 s with no move of either hand = tremor (hand jitter 3 mm, vibrate 15 ms every 0.3 s); 6.0 s = that hand pops. A grip by either hand resets the timer.
+- Sloper: hips more than 0.25 m above the sloper grip, or the pull (shoulder to hand) more than 70 deg off the hold normal, slips that hand after 0.4 s (chalk dust).
+- Pinch: while the other hand is dragging, the body may lean 0.45 m instead of 0.35 (side-pull stability).
+- UI: the bar becomes two: a thin core bar and the pump bar (forearm icon) in the same pebble style; pump bar pulses over 80. Audio: breathing gets faster over 60 pump.
+- Tuning target (driver at average pace): easy, mid, hard still complete; hard peaks at 70-98 pump with 0 pops; a hold on a crimp for 6 s pops.
+
+### G13 Hold mastery and reading
+- Mastery per hold, saved (`save.mastery[problemOrBoulderId][holdIndex]` = attempts in which that hold was gripped): 0 = **Unknown**, 1-2 = **Familiar**, 3+ or tick-marked = **Dialed-in**.
+- Unknown: pump x1.4, grip radius 0.22 m. Familiar: x1.15, 0.28 m. Dialed-in: x1.0, 0.34 m, snaps to the best slot.
+- Feel then commit: a dragged hand within the radius of a hold for 0.3 s "feels" it: fingers spread pose, vibrate 10 ms, a soft rock-rub sound by surface (sandy on cream, smoother on polished). Releasing after the feel = grip. Releasing on an Unknown hold without the feel = grip with +8 pump.
+- Grip stability ring: a thin ring round the hand, only while it grips an Unknown hold; radius shrinks and colour goes paper -> marigold -> terracotta as slip risk (pump, crimp timer, sloper angle) rises. No marker on holds (owner G11 rule stands).
+- Inspect: at the climb marker a second pill "Look" orbits the camera round the face (drag), 0.6-2.5 m off the face; the topo page in the journal shows only the route's general line.
+- Tick marks: in Inspect, tap a hold or a foot spot to draw a chalk tick under it (max 4 per problem, saved); a ticked hold is Dialed-in; tap again to wipe it.
+- Wheel on desktop while a hand grips: rotate the wrist through the hold's grip slots.
+
+### G14 Feet and COG
+- Auto-feet stay the default. A "Feet" pebble button (and F) toggles foot mode: the camera tilts 20 deg down, drags move the feet (left half = left foot), the hands stay put. A foot snaps to a foothold within 0.15 m (0.10 m if the spot is Unknown and not ticked); elsewhere it smears.
+- Technique by placement: on a foothold or hold edge = **edge** (secure); on blank rock = **smear** (slips if the face overhangs > 10 deg or the foot is set more than 25 deg off the face normal); on a hold at or above hip height = **heel/toe hook** (that side's arm pump x0.5).
+- COG: hips horizontally inside the feet span +/- 0.15 m with both feet set = **hips-in**, arm pump x0.5; one foot set and the free leg out to the side opposite the moving hand = **flag**, x0.6. Two feet lose contact on a face over 15 deg = **cut loose**: pump +30 at once, core -10.
+
+### G15 Progression and training
+- Attributes 1-10, saved: finger strength (crimp/pinch pump x(1 - 0.03 per level), Unknown crimp pop at +0.3 s per level), endurance (core max +5 per level, shake-out -1/s more per level), flexibility (reach +0.01 m and hook height range per level, hips-in window +0.01 m), route reading (attempts to Dialed-in -1 at levels 4 and 8).
+- XP: grips by type -> finger, time on wall -> endurance, hooks and high feet -> flexibility, falls and newly Dialed-in holds -> route reading. Level n needs 40 x n XP.
+- Base camp (near Nok): hangboard (hold a rhythm), campus board (timed taps up rungs), mobility mat (hold slow stretches), 4x4 (four short laps of the easy problem). 3 sessions per real day, shown in the journal.
+- Over 3 sessions a day or over 5 pump pops in a day: tendon fatigue, finger strength -1 until the next real day. Skin: crimp/pocket grips over 60 in a day = thin skin, grip radius -0.02 until next day, then callus +1% friction (sloper slip angle +1 deg), max +10%.
+- Perks: Silent Feet (flexibility 4: foot snap +0.03 m), Drop Knee (flexibility 6: on overhang with one foot hooked, pump x0.8), Micro-Shake (endurance 5: shake out on any hold at -4/s).
+
+### G16 Grades and routes
+- Grade V0-V10 from the existing force sim (G6a), bands: V0-V2 slab/vertical big jugs thick chalk; V3-V5 vertical crimps/slopers + 1-2 decoy chalked holds off the route; V6-V8 30-45 deg pinches/micro-crimps, sparse chalk; V9-V10 roof, no chalk.
+- Route anatomy: sit start (start pose sitting on the pad), crux (the move pair with the highest required pump, marked only in the topo), finish = top hold held 2 s with both hands (today 1 s).
+- New hold type undercling (pump 2.4; peels at once if no foot is set). Deadpoint: a release past reach (up to 0.95 m) costs core 15 and needs core > 30.
+- Every generated route keeps two sequences that differ by 2+ holds: a power one (deadpoints) and a technical one (hooks/feet).
