@@ -1,13 +1,22 @@
 // G7 helper: node scripts/g7Shot.mjs <WxH> <out.png|-> <jsFile>  runs jsFile (async body, has `g=__game`) in headless Edge at the size, then screenshots.
 // The body may return a value (printed as JSON). Needs dev server on port 5195. Page errors are printed.
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 const [size, out, jsFile] = process.argv.slice(2), [W, H] = size.split('x').map(Number), mobile = W < 600;
 const EXE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', URL = process.env.G7URL || 'http://localhost:5195/?debug', sleep = ms => new Promise(r => setTimeout(r, ms));
 const port = 9500 + Math.floor(Math.random() * 400), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g7-'));
 const br = spawn(EXE, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, '--use-angle=d3d11', '--ignore-gpu-blocklist', '--hide-scrollbars', '--mute-audio', `--window-size=${W},${H}`, 'about:blank'], { stdio: 'ignore' });
+// cleanup: kill the whole Edge tree (br.kill() only ended the parent and left GPU/renderer children holding the profile), then remove this run's profile folder. Runs on every exit path.
+let cleaned = false; const cleanup = () => { if (cleaned) return; cleaned = true; try { ws?.close(); } catch { /* ignore */ }
+  try { execFileSync('taskkill', ['/PID', String(br.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* already gone */ }
+  for (let i = 0; i < 20; i++) { try { fs.rmSync(dir, { recursive: true, force: true }); break; } catch { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250); } } };
+let ws; const bail = (msg, code = 1) => { console.log(msg); cleanup(); process.exit(code); };
+process.on('SIGINT', () => bail('interrupted', 130)); process.on('SIGTERM', () => bail('terminated', 143));
+process.on('uncaughtException', e => bail('ERROR ' + (e?.stack || e))); process.on('unhandledRejection', e => bail('ERROR ' + (e?.stack || e)));
+setTimeout(() => bail('TIMEOUT after ' + (process.env.G7TIMEOUT || 600) + ' s'), 1000 * (process.env.G7TIMEOUT || 600)).unref();
 let tabs; for (let i = 0; i < 50; i++) { try { tabs = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (tabs.find(t => t.type === 'page')) break; } catch { /* wait */ } await sleep(200); }
-const ws = new WebSocket(tabs.find(t => t.type === 'page').webSocketDebuggerUrl); await new Promise(r => (ws.onopen = r));
+if (!tabs?.find(t => t.type === 'page')) bail('ERROR Edge did not start (no page on port ' + port + ')');
+ws = new WebSocket(tabs.find(t => t.type === 'page').webSocketDebuggerUrl); await new Promise(r => (ws.onopen = r));
 let n = 0; const pend = new Map(), errs = []; ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } else if (m.method === 'Runtime.exceptionThrown') errs.push(JSON.stringify(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text)); else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errs.push('console.error ' + m.params.args.map(a => a.value ?? a.description).join(' ')); };
 const send = (method, params = {}) => new Promise(r => { const id = ++n; pend.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
 const ev = async e => { let r; for (let i = 0; i < 20 && !r; i++) { r = (await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result; if (!r) await sleep(300); } if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails.exception?.description || r.exceptionDetails.text)); return r.result.value; };
