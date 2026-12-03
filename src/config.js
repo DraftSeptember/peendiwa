@@ -7,7 +7,7 @@ export const C = {
   ink: { width: 1.0, crease: 0.1, pos: 0.05, neg: 0.3, fadeA: 70, fadeB: 300 },
   walk: { speed: 3.2, run: 5, runStick: 0.85, accel: 12, turn: 10, radius: 0.35 },
   world: { seed: 'peendiwa-1', genVersion: 1, size: 90, center: [0, -6], bound: 34, maxZ: 22, seaLevel: -0.12, camp: [0, 1], markerRange: 1.6, gateFade: 0.35, gateLabelRange: 17 },
-  shadow: { size: 2048, half: 26 },
+  shadow: { size: 2048, half: 26, radius: 0, bias: -0.0008, normalBias: 0.1 },
   boulders: [
     { id:'easy', kind:'slab', name:'Morning Papaya', grade:'V0', pos:[-17,-9], yaw:0.95, w:4.2, h:3.8, d:3.2, angle:-8 },
     { id:'mid',  kind:'overhang', name:'Tufa Noodle',    grade:'V2', pos:[15,-16], yaw:-0.75, w:4.4, h:4.35, d:3.4, angle:15 },

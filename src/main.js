@@ -30,7 +30,7 @@ import { createClimb } from './climb/climber.js';
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.BasicShadowMap; renderer.info.autoReset = false;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false;
 const post = createPost(renderer);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(C.pal.skyHor);
 scene.fog = new THREE.Fog(C.pal.skyHor, 70, 520);
@@ -50,7 +50,7 @@ const sky = makeSky(); scene.add(sky); const sea = makeSea(); scene.add(sea);
 const amb = new THREE.AmbientLight('#e4f3ec', 1.5); scene.add(amb);
 const sun = new THREE.DirectionalLight('#fff0d0', 2.0), sunDir = new THREE.Vector3(-30, 26, 18).normalize();
 sun.castShadow = true; sun.shadow.mapSize.set(C.shadow.size, C.shadow.size); const sc = sun.shadow.camera, H = C.shadow.half;
-Object.assign(sc, { left: -H, right: H, top: H, bottom: -H, near: 1, far: 110 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
+Object.assign(sc, { left: -H, right: H, top: H, bottom: -H, near: 1, far: 110 }); sun.shadow.bias = C.shadow.bias; sun.shadow.normalBias = C.shadow.normalBias; sun.shadow.radius = C.shadow.radius;   // radius 0: one hardware bilinear compare, the edge follows the true line (no stair steps) and stays about one texel wide
 scene.add(sun, sun.target);
 
 // hero + rig

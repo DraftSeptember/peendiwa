@@ -20,7 +20,7 @@ await sleep(400);
 const code = fs.readFileSync(jsFile, 'utf8');
 let res; try { res = await ev(`(async()=>{const g=__game;${code}\n})().then(v=>JSON.stringify(v))`); } catch (e) { console.log('EVAL ERROR', e.message); }
 if (res !== undefined) console.log(res);
-if (out !== '-') { await sleep(300); const r = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(out, Buffer.from(r.result.data, 'base64')); }
+if (out !== '-') { await sleep(300); const cl = process.env.CLIP?.split(',').map(Number); const r = await send('Page.captureScreenshot', { format: 'png', ...(cl ? { clip: { x: cl[0], y: cl[1], width: cl[2], height: cl[3], scale: cl[4] || 1 } } : {}) }); fs.writeFileSync(out, Buffer.from(r.result.data, 'base64')); }
 console.log('errors:', errs.length ? errs : 'none');
 ws.close(); br.kill(); await sleep(300); try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
 process.exit(0);
