@@ -1,4 +1,4 @@
-// Field-notebook journal (two pages landscape, one page portrait) and the "Sent" card. Both are dialogs: Esc closes, Tab stays inside, focus returns to the opener,
+// Field-notebook journal and the "Sent" card. The journal opens on the Map page (ui/map.js); a place opens its problem list (two pages landscape, one page portrait). Both are dialogs: Esc closes, Tab stays inside, focus returns to the opener,
 // walking input is blocked while one is open (modes.uiOpen). Rows read ticks/attempts from core/save.js; the topo is drawn from the real hold data (climb/problems.js).
 import { C } from '../config.js';
 import { modes } from '../core/modes.js';
@@ -7,6 +7,7 @@ import { PROBLEMS, HOLD_COL } from '../climb/problems.js';
 import { inkEl, INK, HI, TYPES } from './ink.js';
 import { pebble, ICONS, icon } from './buttons.js';
 import { t, lang, setLang, onLang, pname } from '../data/lang.js';
+import { drawMap, hat, placeName, problemsOf, sentIn, PLACES } from './map.js';
 import { findProblem } from '../world/gen/layout.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -23,7 +24,7 @@ const tick = on => `<svg class="box" viewBox="0 0 34 34" fill="none" stroke="${I
 const FOCUS = 'button:not([disabled])';
 
 export function createJournal({ onMusic = () => false, isMusic = () => true } = {}) {
-  const ui = document.getElementById('ui'); let sel = 0, opener = null, sentId = null;
+  const ui = document.getElementById('ui'); let place = null, sel = null, opener = null, sentId = null;   // place null = the Map page; sel = selected problem id
   const mkBack = (dim, label) => { const b = document.createElement('div'); b.className = 'jr-back'; b.style.background = `rgba(38,49,47,${dim})`; const c = document.createElement('div'); c.className = 'inked jc'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-modal', 'true'); b.appendChild(c); ui.appendChild(b); b.card = c; return b; };
   const jb = mkBack(0.45), sb = mkBack(0.25), jc = jb.card, sc = sb.card, jin = document.createElement('div'), sin = document.createElement('div'); jc.append(jin); sc.append(sin); sc.classList.add('sentc');
   const api = { open: false, sent: false, el: jb, sentEl: sb };
@@ -33,23 +34,39 @@ export function createJournal({ onMusic = () => false, isMusic = () => true } = 
   const set = (host, items) => items.forEach(([k, txt, fill, seed, fn, cls]) => { const b = document.createElement('button'); b.className = `inked ${cls || 'sm'}`; b.dataset.k = k; b.textContent = txt; host.append(b); inkEl(b, { r: 14, fill, seed }); b.addEventListener('click', fn); });
   const x = pebble(jc, 'closex', 3, () => t('close'), () => api.hide()); x.dataset.k = 'x'; x.insertAdjacentHTML('beforeend', icon(ICONS.x));
 
-  api.render = () => {
-    const tk = getTicks(), at = getAttempts(), n = C.boulders.filter(b => tk[b.id]).length, qd = load().quest?.daeng === 'done', wide = innerWidth >= 720, p = C.boulders[sel], focusK = document.activeElement?.dataset?.k;
-    const rows = C.boulders.map((b, i) => { const a = Math.max(0, Math.floor(Number(at[b.id]) || 0)); return `<button class="row${i === sel ? ' on' : ''}" data-k="r${i}" aria-current="${i === sel}">${tick(!!tk[b.id])}<span style="flex:1"><b>${esc(b.name)}</b><small>${tk[b.id] ? esc(t('sentOn', fmtDate(tk[b.id]))) + ' · ' : ''}${esc(a ? t('tries', a) : t('noTries'))}</small></span><span class="gr">${esc(b.grade)}</span></button>`; }).join('');
+  // page change: redraw from the top and put focus on `k`
+  const go = (to, k) => { place = to; api.render(); jin.scrollTop = 0; focusTo(jb, k); };
+  const settings = () => set(jin.querySelector('.set'), [['m', `${t('music')}: ${t(isMusic() ? 'on' : 'off')}`, '#e9e2cf', 51, () => { onMusic(); api.render(); focusTo(jb, 'm'); }], ['l', t('langBtn'), '#e9e2cf', 52, () => setLang(lang === 'en' ? 'th' : 'en')]]);
+  function renderMap(wide) {
+    const tk = getTicks(), all = PLACES.flatMap(problemsOf), qd = load().quest?.daeng === 'done';
+    jin.className = 'jin mapv' + (wide ? ' wide' : '');
+    jin.innerHTML = `<div class="top"><h2>${esc(t('book'))}</h2></div><div class="sub"><b>${esc(t('mapT'))}</b> · ${esc(t('tally', all.filter(b => tk[b.id]).length, all.length))} · ${esc(t('mapHint'))}</div><div class="mapbox"></div>`
+      + `<div class="key2"><span><i class="on"></i>${esc(t('keyOn'))}</span><span><i></i>${esc(t('keyOff'))}</span><span>${hat(22)}${esc(t('here'))}</span></div><div class="mfoot"><p class="qs"><b>${esc(t('questT'))}:</b> ${esc(t(qd ? 'questDone' : 'quest'))}</p><div class="set"></div></div>`;
+    settings();
+    drawMap(jin.querySelector('.mapbox'), { ticks: tk, tall: !wide, onPick: id => go(id, 'back') });
+  }
+  function renderList(wide) {
+    const tk = getTicks(), at = getAttempts(), list = problemsOf(place), p = list.find(b => b.id === sel) || list[0], from = place;
+    const rows = list.map((b, i) => { const a = Math.max(0, Math.floor(Number(at[b.id]) || 0)); return `<button class="row${b === p ? ' on' : ''}" data-k="r${i}" aria-current="${b === p}">${tick(!!tk[b.id])}<span style="flex:1"><b>${esc(pname(b))}</b><small>${tk[b.id] ? esc(t('sentOn', fmtDate(tk[b.id]))) + ' · ' : ''}${esc(a ? t('tries', a) : t('noTries'))}</small></span><span class="gr">${esc(b.grade)}</span></button>`; }).join('');
     const pic = `<div class="tp">${topo(p, 'jt')}${tk[p.id] ? `<span class="stamp" style="left:-26px;top:20px">${esc(t('stamp'))}</span>` : ''}</div><div class="leg">${TYPES.map((k, i) => `<span>${shape(i)}${esc(t('h_' + k))}</span>`).join('')}</div>`;
-    const foot = `<p class="qs"><b>${esc(t('questT'))}:</b> ${esc(t(qd ? 'questDone' : 'quest'))}</p><div class="set"></div>`;
-    jc.classList.toggle('wide', wide); jc.setAttribute('aria-label', t('book')); jin.className = 'jin' + (wide ? ' wide' : '');
-    jin.innerHTML = `<div class="pg"><h2>${esc(t('book'))}</h2><div class="sub">${esc(t('tally', n, C.boulders.length))}</div>${rows}${wide ? foot : ''}</div>${wide ? '<div class="sep"></div>' : ''}<div class="pg pic">${pic}${wide ? '' : foot}</div>`;
+    jin.className = 'jin listv' + (wide ? ' wide' : '');
+    jin.innerHTML = `<div class="pg"><div class="top"><span class="bk"></span><h2>${esc(placeName(place))}</h2></div><div class="sub">${esc(t('tally', sentIn(place, tk), list.length))}</div>${rows}</div>${wide ? '<div class="sep"></div>' : ''}<div class="pg pic">${pic}</div>`;
+    const bh = jin.querySelector('.bk'); set(bh, [['back', t('mapT'), '#e9e2cf', 53, () => go(null, 'p-' + from)]]);
+    const bk = bh.firstElementChild; bk.setAttribute('aria-label', t('mapBack')); bk.querySelector('.fr').insertAdjacentHTML('afterend', icon(ICONS.back)); inkEl(bk, { r: 14, fill: '#e9e2cf', seed: 53 });
+    jin.querySelectorAll('.row').forEach((r, i) => r.addEventListener('click', () => { sel = list[i].id; api.render(); focusTo(jb, 'r' + i); }));
+  }
+  api.render = () => {
+    const wide = innerWidth >= 720, focusK = document.activeElement?.dataset?.k;
+    jc.classList.toggle('wide', wide); jc.setAttribute('aria-label', t('book'));
+    place ? renderList(wide) : renderMap(wide);
     inkEl(jc, { r: 20, seed: 41, so: 0.35 }, true);
-    set(jin.querySelector('.set'), [['m', `${t('music')}: ${t(isMusic() ? 'on' : 'off')}`, '#e9e2cf', 51, () => { onMusic(); api.render(); focusTo(jb, 'm'); }], ['l', t('langBtn'), '#e9e2cf', 52, () => setLang(lang === 'en' ? 'th' : 'en')]]);
-    jin.querySelectorAll('.row').forEach((r, i) => r.addEventListener('click', () => { sel = i; api.render(); focusTo(jb, 'r' + i); }));
     if (focusK) focusTo(jb, focusK);
   };
-  api.show = () => { if (api.open || modes.mode !== 'walk') return; opener = document.activeElement; api.open = true; sync(); jb.style.display = 'flex'; api.render(); focusTo(jb, 'x'); };
+  api.show = () => { if (api.open || modes.mode !== 'walk') return; opener = document.activeElement; api.open = true; place = null; sync(); jb.style.display = 'flex'; api.render(); jin.scrollTop = 0; focusTo(jb, 'x'); };
   api.hide = () => { if (!api.open) return; api.open = false; jb.style.display = 'none'; done(); };
   api.toggle = () => (api.open ? api.hide() : api.show());
   api.showSent = id => {
-    if (!findProblem(id)) return; const i = C.boulders.findIndex(b => b.id === id); sentId = id; if (i >= 0) sel = i; if (!api.open) opener = opener || document.activeElement;
+    if (!findProblem(id)) return; sentId = id; sel = id; if (!api.open) opener = opener || document.activeElement;
     if (api.sent) return; api.sent = true; sync(); sb.style.display = 'flex'; renderSent(); focusTo(sb, 'k');
   };
   function renderSent() {
