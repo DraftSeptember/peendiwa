@@ -1,0 +1,38 @@
+== 390x844 easy
+{"id":"easy","size":[390,844],"samples":245,"hintShown":192,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"hintPos":1,"hintHidden":0,"ropeShown":245,"done":true,"moves":7,"stamina":100}
+errors: none
+== 390x844 mid
+{"id":"mid","size":[390,844],"samples":397,"hintShown":202,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"hintPos":1,"hintHidden":0,"ropeShown":397,"done":true,"moves":10,"stamina":68.7}
+errors: none
+== 390x844 hard
+{"id":"hard","size":[390,844],"samples":505,"hintShown":208,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"hintPos":2,"hintHidden":0,"ropeShown":505,"done":true,"moves":11,"stamina":39}
+errors: none
+== 390x844 garden-1
+{"id":"garden-1","size":[390,844],"samples":256,"hintShown":236,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"hintPos":1,"hintHidden":0,"ropeShown":256,"done":true,"moves":7,"stamina":80.6}
+errors: none
+== 390x844 shell-1
+{"id":"shell-1","size":[390,844],"samples":310,"hintShown":291,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"hintPos":1,"hintHidden":0,"ropeShown":310,"done":true,"moves":9,"stamina":92}
+errors: none
+== 390x844 drip-1
+{"id":"drip-1","size":[390,844],"samples":453,"hintShown":167,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"hintPos":1,"hintHidden":0,"ropeShown":453,"done":true,"moves":11,"stamina":42.8}
+errors: none
+done
+== 1180x820 easy
+{"id":"easy","size":[1180,820],"samples":250,"hintShown":196,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"hintPos":1,"hintHidden":0,"ropeShown":250,"done":true,"moves":7,"stamina":100}
+errors: none
+== 1180x820 mid
+{"id":"mid","size":[1180,820],"samples":411,"hintShown":209,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"hintPos":2,"hintHidden":0,"ropeShown":411,"done":true,"moves":10,"stamina":67.9}
+errors: none
+== 1180x820 hard
+{"id":"hard","size":[1180,820],"samples":540,"hintShown":223,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"hintPos":3,"hintHidden":0,"ropeShown":540,"done":true,"moves":11,"stamina":35.7}
+errors: none
+== 1180x820 garden-1
+{"id":"garden-1","size":[1180,820],"samples":263,"hintShown":243,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"hintPos":1,"hintHidden":0,"ropeShown":263,"done":true,"moves":7,"stamina":79.4}
+errors: none
+== 1180x820 shell-1
+{"id":"shell-1","size":[1180,820],"samples":315,"hintShown":296,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"hintPos":1,"hintHidden":0,"ropeShown":315,"done":true,"moves":9,"stamina":91.7}
+errors: none
+== 1180x820 drip-1
+{"id":"drip-1","size":[1180,820],"samples":470,"hintShown":174,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"hintPos":2,"hintHidden":0,"ropeShown":470,"done":true,"moves":11,"stamina":40.4}
+errors: none
+done

@@ -1,0 +1,38 @@
+== 390x844 easy
+{"id":"easy","size":[390,844],"samples":246,"minClimber":77,"minHold":91,"worstFrame":114,"ropeShown":246,"ropeAboveHead":0,"ropeOverlap":0,"ropeJumpUp":0,"lastRopeY":591.59375,"minAll":77,"done":true,"moves":7}
+errors: none
+== 390x844 mid
+{"id":"mid","size":[390,844],"samples":397,"minClimber":93,"minHold":91,"worstFrame":996,"ropeShown":397,"ropeAboveHead":0,"ropeOverlap":0,"ropeJumpUp":0,"lastRopeY":578,"minAll":91,"done":true,"moves":10}
+errors: none
+== 390x844 hard
+{"id":"hard","size":[390,844],"samples":506,"minClimber":84,"minHold":56,"worstFrame":735,"ropeShown":506,"ropeAboveHead":0,"ropeOverlap":0,"ropeJumpUp":0,"lastRopeY":572,"minAll":56,"done":true,"moves":11}
+errors: none
+== 390x844 garden-1
+{"id":"garden-1","size":[390,844],"samples":256,"minClimber":94,"minHold":99,"worstFrame":261,"ropeShown":256,"ropeAboveHead":0,"ropeOverlap":0,"ropeJumpUp":4,"lastRopeY":446,"minAll":94,"done":true,"moves":7}
+errors: none
+== 390x844 shell-1
+{"id":"shell-1","size":[390,844],"samples":311,"minClimber":96,"minHold":105,"worstFrame":114,"ropeShown":311,"ropeAboveHead":0,"ropeOverlap":0,"ropeJumpUp":0,"lastRopeY":591.59375,"minAll":96,"done":true,"moves":9}
+errors: none
+== 390x844 drip-1
+{"id":"drip-1","size":[390,844],"samples":454,"minClimber":89,"minHold":89,"worstFrame":990,"ropeShown":454,"ropeAboveHead":0,"ropeOverlap":0,"ropeJumpUp":0,"lastRopeY":572,"minAll":89,"done":true,"moves":11}
+errors: none
+done
+== 1180x820 easy
+{"id":"easy","size":[1180,820],"samples":250,"minClimber":117,"minHold":196,"worstFrame":861,"ropeShown":250,"ropeAboveHead":0,"ropeOverlap":0,"ropeJumpUp":0,"lastRopeY":691.6875,"minAll":117,"done":true,"moves":7}
+errors: none
+== 1180x820 mid
+{"id":"mid","size":[1180,820],"samples":412,"minClimber":104,"minHold":179,"worstFrame":1044,"ropeShown":412,"ropeAboveHead":0,"ropeOverlap":0,"ropeJumpUp":0,"lastRopeY":633.1875,"minAll":104,"done":true,"moves":10}
+errors: none
+== 1180x820 hard
+{"id":"hard","size":[1180,820],"samples":541,"minClimber":77,"minHold":47,"worstFrame":315,"ropeShown":541,"ropeAboveHead":0,"ropeOverlap":0,"ropeJumpUp":0,"lastRopeY":607.59375,"minAll":47,"done":true,"moves":11}
+errors: none
+== 1180x820 garden-1
+{"id":"garden-1","size":[1180,820],"samples":263,"minClimber":112,"minHold":172,"worstFrame":393,"ropeShown":263,"ropeAboveHead":0,"ropeOverlap":0,"ropeJumpUp":0,"lastRopeY":654.59375,"minAll":112,"done":true,"moves":7}
+errors: none
+== 1180x820 shell-1
+{"id":"shell-1","size":[1180,820],"samples":316,"minClimber":113,"minHold":171,"worstFrame":1059,"ropeShown":316,"ropeAboveHead":0,"ropeOverlap":0,"ropeJumpUp":0,"lastRopeY":695.09375,"minAll":113,"done":true,"moves":9}
+errors: none
+== 1180x820 drip-1
+{"id":"drip-1","size":[1180,820],"samples":471,"minClimber":158,"minHold":145,"worstFrame":1026,"ropeShown":471,"ropeAboveHead":0,"ropeOverlap":0,"ropeJumpUp":0,"lastRopeY":629,"minAll":145,"done":true,"moves":11}
+errors: none
+done

@@ -77,7 +77,7 @@ export function createClimbUI({ onBack }) {
   }
   // ---- keep the HUD off the rock you can reach. Boxes = screen rects of every hold within reach (+12 cm), padded 6 px; the rope and the hint card pick a free spot.
   const hr = [], hh = [0, 0], c4 = V(), g4 = V(), PADB = 6;
-  const hit = r => { for (const b of hr) if (r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1]) return true; return false; };
+  const hit = (r, pd = 0) => { for (const b of hr) if (r[0] < b[2] - pd && r[2] > b[0] + pd && r[1] < b[3] - pd && r[3] > b[1] + pd) return true; return false; };   // pd = how much of the 6 px padding to take back
   const cross = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
   function holdBoxes() {
     hr.length = 0; const w = d.S.wall, R = d.reach + 0.12, sh = SIDES.map(k => d.shoulder(k));
@@ -108,21 +108,40 @@ export function createClimbUI({ onBack }) {
     hint.style.left = pick[2].toFixed(0) + 'px'; hint.style.top = pick[3].toFixed(0) + 'px'; hint.style.transform = 'none'; hint.style.visibility = 'visible';
     if (hint.dataset.v !== hslot) { hint.dataset.v = hslot; inkEl(hint, { seed: 27 }); }
   }
-  let ropeR = null;
+  // name chip: stays at top centre; when a hold within reach is under it, it slides sideways to the nearest free spot (right of the exit pebble), and keeps that spot while it stays free
+  let cdx = 0;
+  function placeChip() {
+    if (chip.style.display === 'none') return;
+    const W = lens.size.w, r = chip.getBoundingClientRect(), w = r.width, x0 = r.left - cdx, bk = back.getBoundingClientRect(), lo = bk.right + 8 - x0, hi = W - 16 - w - x0;
+    const free = dx => !hit([x0 + dx - 4, r.top - 4, x0 + dx + w + 4, r.bottom + 4]);
+    let pick = cdx >= lo && cdx <= hi && free(cdx) ? cdx : null;
+    if (pick === null) for (let k = 0; k <= 40 && pick === null; k++) for (const dx of k ? [k * 24, -k * 24] : [0]) if (dx >= lo && dx <= hi && free(dx)) { pick = dx; break; }
+    if (pick === null) pick = 0;
+    if (pick !== cdx) { cdx = pick; chip.style.transform = cdx ? `translateX(calc(-50% + ${cdx}px))` : ''; }
+  }
+  let ropeR = null, rsc = 1;
+  const RSZ = [1, 0.6];   // rope scale: full size first, a small one when no full-size spot is free (the rope is 190 px wide, two holds can leave no gap)
   function placeRope(dt) {
     const W = lens.size.w, H = lens.size.h, [zw, zh] = zone(), pz = d.pose; let fy = -1e9;
-    for (const j of [pz.lFoot, pz.rFoot]) { worldToScreen(j, cam, P); fy = Math.max(fy, P.y); } worldToScreen(pz.hips, cam, P);
-    const rect = (x, y) => [x - 95, y, x + 95, y + 34], inZone = (x, y) => (x - 95 < zw || x + 95 > W - zw) && y + 34 > H - zh;
-    let x = Math.max(16 + 95, Math.min(W - 16 - 95, P.x)), y = fy + 14; if (y + 34 > H - 16) y = H - 16 - 34;
-    if (inZone(x, y)) y = H - zh - 34 - 8;   // stays above the thumb zones
-    if (hit(rect(x, y))) { // free spot nearest to the preferred one, searched on a grid across the screen
-      let best = null, bd = 1e12; for (let yy = H - 16 - 34; yy >= 88; yy -= 12) for (let xx = 16 + 95; xx <= W - 16 - 95; xx += 16) { if (inZone(xx, yy) || hit(rect(xx, yy))) continue; const dd = (xx - x) ** 2 + (yy - y) ** 2; if (dd < bd) { bd = dd; best = [xx, yy]; } }
-      if (best) [x, y] = best;
+    for (const j of [pz.lFoot, pz.rFoot]) { worldToScreen(j, cam, P); fy = Math.max(fy, P.y); } worldToScreen(pz.hips, cam, P); const hipX = P.x; worldToScreen(pz.head, cam, P); const headY = P.y;   // the rope never goes above the climber's head
+    const rect = (x, y, sc) => [x - 95 * sc, y, x + 95 * sc, y + 34 * sc], inZone = (x, y, sc) => (x - 95 * sc < zw || x + 95 * sc > W - zw) && y + 34 * sc > H - zh;
+    const find = (x, y, top, pd, sc) => { let best = null, bd = 1e12; for (let yy = H - 16 - 34 * sc; yy >= top; yy -= 12) for (let xx = 16 + 95 * sc; xx <= W - 16 - 95 * sc; xx += 16) { if (inZone(xx, yy, sc) || hit(rect(xx, yy, sc), pd)) continue; const dd = (xx - x) ** 2 + (yy - y) ** 2; if (dd < bd) { bd = dd; best = [xx, yy]; } } return best; };
+    let pick = null, pref = null;
+    for (const sc of RSZ) {
+      let x = Math.max(16 + 95 * sc, Math.min(W - 16 - 95 * sc, hipX)), y = fy + 14; if (y + 34 * sc > H - 16) y = H - 16 - 34 * sc;
+      if (inZone(x, y, sc)) y = H - zh - 34 * sc - 8;   // stays above the thumb zones
+      pref ||= [x, y, sc];
+      if (!hit(rect(x, y, sc))) { pick = [x, y, sc]; break; }
+      // free spot nearest to the preferred one: sideways or lower first, then up as far as the head; padded hold boxes first, the bare boxes if nothing else is free
+      const top = Math.max(88, headY + 6), b = find(x, y, y - 4, 0, sc) || find(x, y, y - 4, PADB, sc) || find(x, y, top, 0, sc) || find(x, y, top, PADB, sc);
+      if (b) { pick = [b[0], b[1], sc]; break; }
     }
-    const kk2 = Math.min(1, dt * 12); let nx = rope.dataset.on ? rx + (x - rx) * kk2 : x, ny = rope.dataset.on ? ry + (y - ry) * kk2 : y;
-    if (hit(rect(nx, ny))) { nx = x; ny = y; }   // the eased step must not sweep over a hold either
+    pick ||= pref; const [x, y, sc] = pick;
+    const kk2 = Math.min(1, dt * 12), same = rope.dataset.on && sc === rsc; let nx = same ? rx + (x - rx) * kk2 : x, ny = same ? ry + (y - ry) * kk2 : y;
+    if (hit(rect(nx, ny, sc))) { nx = x; ny = y; }   // the eased step must not sweep over a hold either
     rx = nx; ry = ny; rope.dataset.on = 1;
-    rope.style.left = rx.toFixed(1) + 'px'; rope.style.top = ry.toFixed(1) + 'px'; ropeR = rect(rx, ry);
+    if (sc !== rsc) { rsc = sc; rope.style.width = 190 * sc + 'px'; const sv = rope.firstElementChild; sv.style.width = 190 * sc + 'px'; sv.style.height = 34 * sc + 'px'; }
+    rope.style.left = rx.toFixed(1) + 'px'; rope.style.top = ry.toFixed(1) + 'px'; ropeR = rect(rx, ry, sc);
   }
   const doneStep = () => (step === 0 ? SIDES.some(k => d.hands[k].state === 'drag' && d.hands[k].moved > 14) : step === 1 ? d.moves >= 1 : d.rest && d.stamina < 99);   // rest = both hands on big holds while recovering
   const api = {
@@ -130,7 +149,7 @@ export function createClimbUI({ onBack }) {
     show(v) {
       shown = v; document.querySelectorAll('.wpeb').forEach(b => { b.style.display = v ? 'none' : ''; });   // walk pebbles would swallow right-thumb drags
       if (v) { entered = true; const s = load(); step = Math.min(3, s.hints | 0); active = !s.hintsOver && step < 3; onChip(); }
-      else { if (entered) store({ hintsOver: true }); entered = active = false; for (const e of [back, chip, hint, fall, rope, ov]) e.style.display = 'none'; rope.dataset.on = ''; }
+      else { if (entered) store({ hintsOver: true }); entered = active = false; cdx = 0; chip.style.transform = ''; for (const e of [back, chip, hint, fall, rope, ov]) e.style.display = 'none'; rope.dataset.on = ''; }
     },
     set(v, gl, gr, label) { if (label) setBack(label === 'Back' ? 'back' : 'drop'); },   // labels come from data/strings.js; the English words climb.js passes are only keys
     fade(to, ms = 250) { fade.style.transition = `opacity ${ms}ms`; fade.style.opacity = to ? '1' : '0'; },
@@ -143,7 +162,7 @@ export function createClimbUI({ onBack }) {
       rope.style.display = ov.style.display = cl ? '' : 'none';
       if (!cl) { if (hint.style.display !== 'none') hint.style.display = 'none'; rope.dataset.on = ''; return; }
       if (active) { let ch = false; while (step < 3 && doneStep()) { step++; ch = true; } if (ch) { store({ hints: step, hintsOver: step >= 3 }); active = step < 3; renderHint(); } else if (hint.style.display === 'none') renderHint(); }
-      cam.updateMatrixWorld(); holdBoxes(); setRope(d.stamina); placeRope(dt); placeHint(ropeR); overlay();
+      cam.updateMatrixWorld(); holdBoxes(); placeChip(); setRope(d.stamina); placeRope(dt); placeHint(ropeR); overlay();
     },
   };
   return api;
