@@ -97,6 +97,10 @@ Phases (each phase is a card; a later card builds on the earlier ones):
 - Inspect: at the climb marker a second pill "Look" orbits the camera round the face (drag), 0.6-2.5 m off the face; the topo page in the journal shows only the route's general line.
 - Tick marks: in Inspect, tap a hold or a foot spot to draw a chalk tick under it (max 4 per problem, saved); a ticked hold is Dialed-in; tap again to wipe it.
 - Wheel on desktop while a hand grips: rotate the wrist through the hold's grip slots.
+- **Reveal by learning (owner 2026-12-03, card G13b; replaces G11 "type read by shape from the start"):** a hold's look follows its tier. Unknown = every type looks the same: a low rounded knob in the rock's colour with a plain soft chalk smear, no slot, hole, line or ribs. Familiar = the type's shape half grown (shallow jug slot, faint crimp line, shallow pocket dent, low tufa ribs, chalk starts taking the type's form). Dialed-in = the full G11 shape and chalk. One geometry per hold morphs between the plain knob and the full shape (reveal 0 / 0.5 / 1), so no extra meshes or triangles. A hold that changed tier eases to its new look over 1.2 s when the player is next at the wall.
+- Learning: +1 for each attempt in which the hold was gripped; +1 more in that attempt if a hand popped or slipped off it, or the climber fell while holding it (max +2 per attempt). Tick mark = Dialed-in.
+- Touch teaches before the eye: the feel on any hold gives a vibrate pattern and rub by type (jug one 40 ms thud; crimp two 8 ms taps; sloper one soft 25 ms; pinch 15+15 ms; pocket one 10 ms; tufa 20, 10, 20 ms).
+- Topo in the journal: the route line and plain pencil dots; a hold's type glyph appears faint at Familiar and full at Dialed-in.
 
 ### G14 Feet and COG
 - Auto-feet stay the default. A "Feet" pebble button (and F) toggles foot mode: the camera tilts 20 deg down, drags move the feet (left half = left foot), the hands stay put. A foot snaps to a foothold within 0.15 m (0.10 m if the spot is Unknown and not ticked); elsewhere it smears.
