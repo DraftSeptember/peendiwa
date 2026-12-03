@@ -1,0 +1,38 @@
+== 1180x820 easy
+{"id":"easy","size":[1180,820],"samples":249,"hintShown":195,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"hintPos":1,"hintHidden":0,"ropeShown":249,"done":true,"moves":7,"stamina":100}
+errors: none
+== 1180x820 mid
+{"id":"mid","size":[1180,820],"samples":413,"hintShown":210,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"hintPos":2,"hintHidden":0,"ropeShown":413,"done":true,"moves":10,"stamina":67.8}
+errors: none
+== 1180x820 hard
+{"id":"hard","size":[1180,820],"samples":537,"hintShown":222,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"hintPos":3,"hintHidden":0,"ropeShown":537,"done":true,"moves":11,"stamina":35.9}
+errors: none
+== 1180x820 garden-1
+EVAL ERROR "TypeError: Cannot read properties of undefined (reading 'run')\n    at Object.run (http://localhost:5205/scripts/g7Overlap.js:36:35)\n    at async <anonymous>:3:8"
+errors: none
+== 1180x820 shell-1
+{"id":"shell-1","size":[1180,820],"samples":315,"hintShown":295,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"hintPos":1,"hintHidden":0,"ropeShown":315,"done":true,"moves":9,"stamina":92.1}
+errors: none
+== 1180x820 drip-1
+{"id":"drip-1","size":[1180,820],"samples":454,"hintShown":174,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"hintPos":3,"hintHidden":0,"ropeShown":454,"done":true,"moves":11,"stamina":40.5}
+errors: none
+== 390x844 easy
+{"id":"easy","size":[390,844],"samples":245,"hintShown":192,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"hintPos":1,"hintHidden":0,"ropeShown":245,"done":true,"moves":7,"stamina":100}
+errors: none
+== 390x844 mid
+{"id":"mid","size":[390,844],"samples":398,"hintShown":203,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"hintPos":1,"hintHidden":0,"ropeShown":398,"done":true,"moves":10,"stamina":68.7}
+errors: none
+== 390x844 hard
+EVAL ERROR "TypeError: Cannot read properties of undefined (reading 'run')\n    at Object.run (http://localhost:5205/scripts/g7Overlap.js:36:35)\n    at <anonymous>:3:19"
+errors: none
+== 390x844 garden-1
+{"id":"garden-1","size":[390,844],"samples":255,"hintShown":235,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"hintPos":1,"hintHidden":0,"ropeShown":255,"done":true,"moves":7,"stamina":80.8}
+errors: none
+== 390x844 shell-1
+{"id":"shell-1","size":[390,844],"samples":310,"hintShown":290,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"hintPos":1,"hintHidden":0,"ropeShown":310,"done":true,"moves":9,"stamina":92.4}
+errors: none
+== 390x844 drip-1
+{"id":"drip-1","size":[390,844],"samples":435,"hintShown":167,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"hintPos":1,"hintHidden":0,"ropeShown":435,"done":true,"moves":11,"stamina":42.5}
+errors: none
+done
+note: 1180x820 garden-1 and 390x844 hard errored in the batch above (page reloaded by a dev-server hot update while it ran); re-run alone: both 0 overlaps (garden-1 1180: 263 samples; hard 390: 504 samples).

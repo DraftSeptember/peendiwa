@@ -27,7 +27,7 @@ for (const h of w.holds) {
     const d = x2.getImageData(X0, Y0, X1 - X0 + 1, Y1 - Y0 + 1).data, W2 = X1 - X0 + 1; let sc = 0, nc = 0, sr = 0, nr = 0;
     // the pixel set is fixed in state A (ink outline pixels, luminance < 0.35, are left out) and read again in state B
     for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) { const e = Math.hypot((x - mx) / ax, (y - my) / ay), q = ((y - Y0) * W2 + (x - X0)) * 4, l = lum(d, q), key = x + ',' + y;
-      if (name === 'A' && l >= 0.35) { if (h.type === 'pocket' ? (e >= 0.65 && e <= 0.95) : e <= 0.7) rec.mc.add(key); else if (e >= 2.0 && e <= 2.8 && !rec.mc.has(key)) rec.mr.add(key); }
+      if (name === 'A' && l >= 0.35) { if (h.type === 'pocket' ? (e >= 0.87 && e <= 1.0) : e <= 0.7) rec.mc.add(key); else if (e >= 2.0 && e <= 2.8 && !rec.mc.has(key)) rec.mr.add(key); }
       if (rec.mc.has(key)) { sc += l; nc++; } else if (rec.mr.has(key)) { sr += l; nr++; } }
     rec[name] = { chalk: +(sc / nc).toFixed(3), rock: +(sr / nr).toFixed(3) };
   }

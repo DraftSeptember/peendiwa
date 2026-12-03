@@ -1,0 +1,84 @@
+G11 round 2, item C: chalk luminance at climb distance (1180x820, camera 2.4 m on each hold, climber hidden, ink pixels < 0.35 left out, sRGB luminance).
+A = chalk core / rock around (2.0-2.8x ring), in-reach lift off. B = lift on. lift = B/A - 1. Pockets: sample = the chalk ring (e 0.87-1.0 of the chalk vertex extent = the same centre-70% rule as the other types applied to the ring band; round 1 used 0.65-0.95, which reached into the hole).
+
+== easy: 9 holds, ratioA 1.038-1.107, lift 0.064-0.082
+   0 jug     chalk A 0.9 B 0.974 | rock A 0.823 | A/rock 1.094 | lift 8.2%
+   1 jug     chalk A 0.901 B 0.975 | rock A 0.826 | A/rock 1.091 | lift 8.2%
+   2 pocket  chalk A 0.903 B 0.975 | rock A 0.816 | A/rock 1.107 | lift 8.0%
+   3 jug     chalk A 0.884 B 0.955 | rock A 0.835 | A/rock 1.059 | lift 8.0%
+   4 tufa    chalk A 0.863 B 0.934 | rock A 0.819 | A/rock 1.054 | lift 8.2%
+   5 pocket  chalk A 0.854 B 0.909 | rock A 0.823 | A/rock 1.038 | lift 6.4%
+   6 jug     chalk A 0.896 B 0.969 | rock A 0.841 | A/rock 1.065 | lift 8.1%
+   7 jug     chalk A 0.899 B 0.972 | rock A 0.822 | A/rock 1.094 | lift 8.1%
+   8 jug     chalk A 0.902 B 0.975 | rock A 0.838 | A/rock 1.076 | lift 8.1%
+== mid: 11 holds, ratioA 1.026-1.178, lift 0.08-0.083
+   0 pinch   chalk A 0.833 B 0.9 | rock A 0.779 | A/rock 1.069 | lift 8.0%
+   1 pinch   chalk A 0.905 B 0.979 | rock A 0.786 | A/rock 1.151 | lift 8.2%
+   2 crimp   chalk A 0.895 B 0.967 | rock A 0.861 | A/rock 1.039 | lift 8.0%
+   3 tufa    chalk A 0.874 B 0.945 | rock A 0.812 | A/rock 1.076 | lift 8.1%
+   4 pinch   chalk A 0.895 B 0.969 | rock A 0.762 | A/rock 1.175 | lift 8.3%
+   5 tufa    chalk A 0.917 B 0.993 | rock A 0.818 | A/rock 1.121 | lift 8.3%
+   6 jug     chalk A 0.897 B 0.97 | rock A 0.847 | A/rock 1.059 | lift 8.1%
+   7 crimp   chalk A 0.919 B 0.993 | rock A 0.85 | A/rock 1.081 | lift 8.1%
+   8 tufa    chalk A 0.855 B 0.924 | rock A 0.833 | A/rock 1.026 | lift 8.1%
+   9 pinch   chalk A 0.907 B 0.982 | rock A 0.77 | A/rock 1.178 | lift 8.3%
+  10 tufa    chalk A 0.874 B 0.946 | rock A 0.812 | A/rock 1.076 | lift 8.2%
+== hard: 12 holds, ratioA 1.044-1.37, lift 0.059-0.082
+   0 pocket  chalk A 0.781 B 0.827 | rock A 0.653 | A/rock 1.196 | lift 5.9%
+   1 pocket  chalk A 0.874 B 0.941 | rock A 0.638 | A/rock 1.37 | lift 7.7%
+   2 crimp   chalk A 0.894 B 0.967 | rock A 0.856 | A/rock 1.044 | lift 8.2%
+   3 sloper  chalk A 0.918 B 0.993 | rock A 0.831 | A/rock 1.105 | lift 8.2%
+   4 crimp   chalk A 0.92 B 0.995 | rock A 0.859 | A/rock 1.071 | lift 8.2%
+   5 pocket  chalk A 0.896 B 0.968 | rock A 0.764 | A/rock 1.173 | lift 8.0%
+   6 jug     chalk A 0.897 B 0.97 | rock A 0.833 | A/rock 1.077 | lift 8.1%
+   7 sloper  chalk A 0.91 B 0.984 | rock A 0.842 | A/rock 1.081 | lift 8.1%
+   8 crimp   chalk A 0.919 B 0.994 | rock A 0.853 | A/rock 1.077 | lift 8.2%
+   9 pocket  chalk A 0.885 B 0.956 | rock A 0.84 | A/rock 1.054 | lift 8.0%
+  10 sloper  chalk A 0.919 B 0.994 | rock A 0.836 | A/rock 1.099 | lift 8.2%
+  11 crimp   chalk A 0.919 B 0.994 | rock A 0.86 | A/rock 1.069 | lift 8.2%
+== garden-1: 9 holds, ratioA 1.048-1.109, lift 0.073-0.082
+   0 pinch   chalk A 0.832 B 0.9 | rock A 0.761 | A/rock 1.093 | lift 8.2%
+   1 jug     chalk A 0.901 B 0.975 | rock A 0.834 | A/rock 1.08 | lift 8.2%
+   2 crimp   chalk A 0.894 B 0.967 | rock A 0.853 | A/rock 1.048 | lift 8.2%
+   3 tufa    chalk A 0.874 B 0.946 | rock A 0.788 | A/rock 1.109 | lift 8.2%
+   4 jug     chalk A 0.905 B 0.979 | rock A 0.825 | A/rock 1.097 | lift 8.2%
+   5 pocket  chalk A 0.885 B 0.95 | rock A 0.834 | A/rock 1.061 | lift 7.3%
+   6 tufa    chalk A 0.867 B 0.937 | rock A 0.798 | A/rock 1.086 | lift 8.1%
+   7 jug     chalk A 0.9 B 0.973 | rock A 0.829 | A/rock 1.086 | lift 8.1%
+   8 jug     chalk A 0.901 B 0.974 | rock A 0.835 | A/rock 1.079 | lift 8.1%
+== shell-1: 11 holds, ratioA 0.957-1.099, lift 0.057-0.082
+   0 tufa    chalk A 0.905 B 0.96 | rock A 0.869 | A/rock 1.041 | lift 6.1%
+   1 sloper  chalk A 0.919 B 0.994 | rock A 0.897 | A/rock 1.025 | lift 8.2%
+   2 tufa    chalk A 0.889 B 0.961 | rock A 0.844 | A/rock 1.053 | lift 8.1%
+   3 crimp   chalk A 0.901 B 0.974 | rock A 0.923 | A/rock 0.976 | lift 8.1%
+   4 jug     chalk A 0.905 B 0.979 | rock A 0.865 | A/rock 1.046 | lift 8.2%
+   5 tufa    chalk A 0.92 B 0.995 | rock A 0.837 | A/rock 1.099 | lift 8.2%
+   6 tufa    chalk A 0.869 B 0.94 | rock A 0.833 | A/rock 1.043 | lift 8.2%
+   7 pocket  chalk A 0.876 B 0.926 | rock A 0.915 | A/rock 0.957 | lift 5.7%
+   8 pocket  chalk A 0.891 B 0.95 | rock A 0.92 | A/rock 0.968 | lift 6.6%
+   9 jug     chalk A 0.896 B 0.968 | rock A 0.892 | A/rock 1.004 | lift 8.0%
+  10 jug     chalk A 0.883 B 0.955 | rock A 0.882 | A/rock 1.001 | lift 8.2%
+== drip-1: 12 holds, ratioA 0.986-1.19, lift 0.074-0.082
+   0 crimp   chalk A 0.919 B 0.993 | rock A 0.836 | A/rock 1.099 | lift 8.1%
+   1 crimp   chalk A 0.919 B 0.994 | rock A 0.822 | A/rock 1.118 | lift 8.2%
+   2 crimp   chalk A 0.893 B 0.966 | rock A 0.855 | A/rock 1.044 | lift 8.2%
+   3 crimp   chalk A 0.901 B 0.974 | rock A 0.852 | A/rock 1.058 | lift 8.1%
+   4 crimp   chalk A 0.919 B 0.994 | rock A 0.86 | A/rock 1.069 | lift 8.2%
+   5 jug     chalk A 0.89 B 0.963 | rock A 0.839 | A/rock 1.061 | lift 8.2%
+   6 crimp   chalk A 0.916 B 0.991 | rock A 0.853 | A/rock 1.074 | lift 8.2%
+   7 sloper  chalk A 0.909 B 0.983 | rock A 0.843 | A/rock 1.078 | lift 8.1%
+   8 pinch   chalk A 0.903 B 0.977 | rock A 0.759 | A/rock 1.19 | lift 8.2%
+   9 sloper  chalk A 0.92 B 0.994 | rock A 0.856 | A/rock 1.075 | lift 8.0%
+  10 pocket  chalk A 0.851 B 0.914 | rock A 0.863 | A/rock 0.986 | lift 7.4%
+  11 pocket  chalk A 0.89 B 0.96 | rock A 0.871 | A/rock 1.022 | lift 7.9%
+
+By type (min-max):
+  jug     n 16  A/rock 1.001-1.097  lift 8.0-8.2%
+  pocket  n 11  A/rock 0.957-1.37  lift 5.7-8.0%
+  tufa    n 11  A/rock 1.026-1.121  lift 6.1-8.3%
+  pinch   n 6  A/rock 1.069-1.19  lift 8.0-8.3%
+  crimp   n 14  A/rock 0.976-1.118  lift 8.0-8.2%
+  sloper  n 6  A/rock 1.025-1.105  lift 8.0-8.2%
+
+All 64 holds: A/rock >= 1.10: 12; >= 1.05: 47; lift 8-15%: 55; lift >= 7%: 59.
+Rock around >= 0.80 (lit cream): 42 holds, A/rock >= 1.10: 3, median 1.069. Rock around < 0.80 (shade / grey / violet): 11 holds, A/rock >= 1.20: 1.

@@ -11,5 +11,5 @@ if(g.place.id!==sec){g.goTo(sec);g.step(60);await new Promise(r=>setTimeout(r,40
 const b=g.active.find(q=>q.id===ID); g.teleport(b.marker.x,b.marker.z,Math.atan2(-b.front.x,-b.front.z)); g.step(30); g.modes.enterClimb(ID);
 for(let i=0;i<240&&c.phase!=='climb';i++)g.step(1); g.step(50); return c.phase;
 JS
-  G7URL=http://localhost:5203/?debug G7TIMEOUT=200 node scripts/g7Shot.mjs $SZ docs/cards/shots-g11/$P-$ID$S.png "$SP/g11_$ID.js"
+  G7URL=http://localhost:5205/?debug G7TIMEOUT=200 node scripts/g7Shot.mjs $SZ docs/cards/shots-g11/$P-$ID$S.png "$SP/g11_$ID.js"
 done
