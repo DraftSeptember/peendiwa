@@ -1,0 +1,22 @@
+problem  falls  onPad%  worstOff(m)  >1.5m on pad
+easy         10     100           0          6/6
+mid          10     100           0          6/6
+hard         10     100           0          4/4
+garden-1     10     100           0          4/4
+garden-2     10     100           0          6/6
+garden-3     10     100           0          6/6
+garden-4     10     100           0          6/6
+garden-5     10     100           0          2/2
+garden-6     10     100           0          6/6
+shell-1      10     100           0          6/6
+shell-2      10     100           0          6/6
+shell-3      10     100           0          4/4
+shell-4      10     100           0          4/4
+shell-5      10     100           0          6/6
+shell-6      10     100           0          6/6
+drip-1       10     100           0          4/4
+drip-2       10     100           0          4/4
+drip-3       10     100           0          4/4
+drip-4       10     100           0          6/6
+drip-5       10     100           0          4/4
+TOTAL {"falls":200,"on":200,"hi":100,"hiOn":100,"pct":100}

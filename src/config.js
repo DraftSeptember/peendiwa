@@ -21,5 +21,7 @@ export const C = {
     stamina: 100, oneHand: 1.3, rest: 10, groundDrain: 0.2,
     drain: { jug: 1, tufa: 2, pocket: 2.6, pinch: 2.9, sloper: 3.2, crimp: 3.9 },
     arm: 0.39, leg: 0.46, camDist: 2.4, camDistPortrait: 2.9, camSwing: 0.9, enterT: 0.8, padH: 0.14,
+    // G9 falls: let-go push away from the rock (m/s along the face normal), swing back under an overhang (m/s per unit sin(angle)); crash pad: max size, gap kept to the walk marker, base size
+    fallPush: 0, fallSwing: 1.5, padMax: [3.0, 2.2], padGap: 0.3, padSize: [2.4, 1.7], padHang: 0.55, padMargin: 0.45,
   },
 };

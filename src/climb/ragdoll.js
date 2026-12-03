@@ -1,7 +1,8 @@
 // Verlet ragdoll: 15 joint points, distance constraints (4 iterations, fixed 60 Hz step), ground + crash pad + boulder face collision, pad bounce.
 import * as THREE from 'three';
 import { JOINTS } from '../char/rig.js';
-import { resolve } from '../world/colliders.js';
+import { C } from '../config.js';
+import { resolve, colliders } from '../world/colliders.js';
 
 const PAIRS = [['head', 'neck'], ['neck', 'chest'], ['chest', 'hips'], ['hips', 'tail'], ['chest', 'lSh'], ['chest', 'rSh'], ['lSh', 'rSh'], ['lSh', 'lEl'], ['lEl', 'lHand'], ['rSh', 'rEl'], ['rEl', 'rHand'],
   ['hips', 'lKnee'], ['lKnee', 'lFoot'], ['hips', 'rKnee'], ['rKnee', 'rFoot'],
@@ -13,12 +14,15 @@ const H = 1 / 60, G = -9.8, o = { p: new THREE.Vector3(), n: new THREE.Vector3()
 
 // pose: joint map (written every step); prev: joint map of the previous frame (velocity seed); dt: that frame step. ctx: {wall}
 export function createRagdoll(pose, prev, dt, ctx) {
-  const wall = ctx.wall, push = new THREE.Vector3();
+  const wall = ctx.wall, push = new THREE.Vector3(), K = C.climb, swing = K.fallSwing * Math.max(0, Math.sin(wall.b.angle * Math.PI / 180));
   const pts = JOINTS.map(name => {
     const p = pose[name].clone(), v = prev ? p.clone().sub(prev[name]).divideScalar(Math.max(dt, 1e-3)) : new THREE.Vector3(); if (v.length() > 4) v.setLength(4);
-    wall.surf(wall.uy(p).u, wall.uy(p).y, o); push.copy(o.n).multiplyScalar(0.9); v.add(push);   // let go: a little push away from the rock
+    wall.surf(wall.uy(p).u, wall.uy(p).y, o); push.copy(o.n).multiplyScalar(K.fallPush); v.add(push); if (swing) v.addScaledVector(wall.front, -swing);   // let go: a little push away from the rock; on an overhang the body swings back in under it
     return { name, p, q: p.clone().addScaledVector(v, -H), r: R[name] ?? 0.08 };
   });
+  // the walk circles of this boulder (a chain along its width, radius d/2 + 0.2) reach past the rock face: a point hanging on the face is inside them and was thrown out sideways at 10+ m/s.
+  // In front of the face the rock itself is the wall (wall.clearance), so those circles are switched off there.
+  const bb = wall.b, own = colliders.filter(c => Math.abs(c.r - (bb.d / 2 + 0.2)) < 1e-6 && Math.abs((c.x - wall.base.x) * wall.front.x + (c.z - wall.base.z) * wall.front.z) < 0.02 && Math.abs((c.x - wall.base.x) * wall.right.x + (c.z - wall.base.z) * wall.right.z) <= bb.w / 2);
   const by = Object.fromEntries(pts.map(x => [x.name, x])), cons = PAIRS.map(([a, b]) => ({ a: by[a], b: by[b], d: by[a].p.distanceTo(by[b].p) }));
   const mins = MINS.map(([a, b, d]) => ({ a: by[a], b: by[b], d }));
   const rd = { age: 0, acc: 0, settled: false, quiet: 0, pts, touched: false, maxStep: 0 };
@@ -30,7 +34,10 @@ export function createRagdoll(pose, prev, dt, ctx) {
       const c = wall.clearance(p, o);
       if (c < x.r && c > -1.2) { p.addScaledVector(o.n, x.r - c); x.q.lerp(p, 0.3); }
     }
-    const [rx, rz] = resolve(p.x, p.z, x.r * 0.6); if (rx !== p.x || rz !== p.z) { p.x = rx; p.z = rz; x.q.lerp(p, 0.3); }
+    const faceSide = Math.abs(q.u) <= wall.b.w / 2 + 0.3 && (p.x - wall.base.x) * wall.front.x + (p.z - wall.base.z) * wall.front.z > 0;
+    if (faceSide) for (const c of own) { c.keep = c.r; c.r = -9; }
+    const [rx, rz] = resolve(p.x, p.z, x.r * 0.6);
+    if (faceSide) for (const c of own) c.r = c.keep; if (rx !== p.x || rz !== p.z) { p.x = rx; p.z = rz; x.q.lerp(p, 0.3); }
   }
   function step() {
     for (const x of pts) { const vx = (x.p.x - x.q.x) * 0.996, vy = (x.p.y - x.q.y) * 0.996, vz = (x.p.z - x.q.z) * 0.996; x.q.copy(x.p); x.p.x += vx; x.p.y += vy + G * H * H; x.p.z += vz; }

@@ -129,7 +129,17 @@ export function makeWall(b, groundHeight) {
   });
   wall.gripPos = (hold, slot, out) => { const si = hold.slots[slot] ? slot : 0, q = hold.slots[si]; return out.copy(hold.pos).addScaledVector(hold.side, q[0]).addScaledVector(hold.t, q[1]).addScaledVector(hold.n, hold.sd[si] + 0.03); };
   // ---- crash pad
-  wall.surf(0, 1.0, o); const cx = o.p.x + front.x * 0.9, cz = o.p.z + front.z * 0.9, PW = 2.4, PD = 1.7, gh = groundHeight(cx, cz);
+  // size and place: a body let go falls roughly straight down from where it hangs, so the pad sits under the hang line of the route (hips about 1.1 m under the hand, standing off the rock by padHang),
+  // reaches back to the foot of the rock, and stops padGap short of the walk marker. Width follows the holds' spread. Never larger than padMax.
+  const K = C.climb, ref = wall.surf(0, 1.0, o).p.clone(), outAt = y => (wall.surf(0, y, o).p.x - ref.x) * front.x + (o.p.z - ref.z) * front.z;
+  const hy = prob.holds.map(h => h.y), hu = prob.holds.map(h => h.u), yHi = Math.max(0.8, Math.max(...hy) - 1.1);
+  let lo = 9, hi = -9; for (let k = 0; k <= 8; k++) { const q = outAt(Math.max(0.3, 0.7 + (yHi - 0.7) * k / 8)) + K.padHang; lo = Math.min(lo, q); hi = Math.max(hi, q); }
+  const mk = b.marker ? (b.marker.x - ref.x) * front.x + (b.marker.z - ref.z) * front.z : 9, rock = outAt(0.25);
+  let z1 = Math.min(hi + K.padMargin, mk - K.padGap), z0 = Math.max(rock, lo - K.padMargin);
+  if (z1 - z0 < K.padSize[1]) z1 = Math.min(z0 + K.padSize[1], mk - K.padGap);
+  z0 = Math.min(z0, z1 - K.padSize[1]); z0 = Math.max(z0, z1 - K.padMax[1]); if (z0 < rock - 0.4) z0 = rock - 0.4;   // base depth when the route is short, never more than padMax
+  const uc = (Math.min(...hu) + Math.max(...hu)) / 2, PD = z1 - z0, PW = Math.min(K.padMax[0], Math.max(K.padSize[0], Math.max(...hu) - Math.min(...hu) + 1.8)), zc = (z0 + z1) / 2;
+  const cx = ref.x + front.x * zc + right.x * uc, cz = ref.z + front.z * zc + right.z * uc, gh = groundHeight(cx, cz);
   const padGeo = new THREE.BoxGeometry(PW, C.climb.padH, PD), side = toon('#2fa3a0');
   if (b.sector) { // generated pads are vertex coloured so a sector's pads merge into one draw call
     const cl = [], a = new THREE.Color('#2fa3a0'), t = new THREE.Color('#f2b441'); for (let i = 0; i < padGeo.attributes.position.count; i++) { const c = padGeo.attributes.normal.getY(i) > 0.5 ? t : a; cl.push(c.r, c.g, c.b); }
