@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { C } from '../config.js';
 import { toon } from '../render/toon.js';
 import { fbm, vnoise, smoothstep, lerp } from './noise.js';
+import { hubGates } from './gen/layout.js';
 
 const [CX, CZ] = C.world.center, [CAX, CAZ] = C.world.camp;
 let pads = [];
@@ -13,10 +14,18 @@ function raw(x, z) {
   h -= smoothstep(shore - 2, shore + 18, z) * 3;
   const d = Math.hypot(x - CX, z - CZ), mask = 1 - smoothstep(6, 26, z);
   h += smoothstep(33, 46, d) * mask * (5 + 9 * smoothstep(46, 64, d));
+  if (d > 27) for (const g of hubGates()) { // a pass through the hills behind each gate
+    const gx = g.pos[0] - CX, gz = g.pos[1] - CZ, l = Math.hypot(gx, gz), along = ((x - CX) * gx + (z - CZ) * gz) / l, off = Math.abs((x - CX) * gz - (z - CZ) * gx) / l;
+    const k = smoothstep(28, 33, along) * (1 - smoothstep(3.5, 9, off));
+    if (k > 0) h = lerp(h, Math.min(h, 1.0 + 4 * smoothstep(44, 62, along)), k);
+  }
   return h;
 }
 export function setPads(list) { pads = list.map(b => ({ x: b.pos[0], z: b.pos[1], h: raw(b.pos[0], b.pos[1]) })); }
+let other = null; // a sector's own ground function while the player is there
+export function setGround(fn) { other = fn; }
 export function groundHeight(x, z) {
+  if (other) return other(x, z);
   let h = raw(x, z);
   for (const p of pads) h = lerp(h, p.h, 1 - smoothstep(5, 9, Math.hypot(x - p.x, z - p.z)));
   return h;

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { worldToScreen, lens } from '../render/lens.js';
 import { inkEl } from './ink.js';
 import { NPCS, pageInfo } from '../data/dialogue.js';
-import { t, onLang } from '../data/lang.js';
+import { t, onLang, pname } from '../data/lang.js';
 import { getAttempts, getTicks } from '../core/save.js';
 
 const ui = () => document.getElementById('ui'), v2 = new THREE.Vector2(), MARGIN = 16;
@@ -62,7 +62,7 @@ export const kb = { on: false };
 const labels = [];
 export function makeLabel(p, onClick, seed) {
   const bub = makeBubble('', { fill: '#f2b441', onClick, seed });
-  bub.refresh = () => { const n = getAttempts()[p.id] | 0, again = n > 0 && !getTicks()[p.id], k = t(again ? 'again' : 'climb'); bub.el.setAttribute('aria-label', `${k}: ${p.name}`); bub.set(`<div class="t1">${k}${kb.on ? '<span class="key">E</span>' : ''}</div><div class="t2">${p.name} · ${p.grade} · ${n ? t('tries', n) : t('noTries')}</div>`); };
+  bub.refresh = () => { const n = getAttempts()[p.id] | 0, again = n > 0 && !getTicks()[p.id], k = t(again ? 'again' : 'climb'); bub.el.setAttribute('aria-label', `${k}: ${pname(p)}`); bub.set(`<div class="t1">${k}${kb.on ? '<span class="key">E</span>' : ''}</div><div class="t2">${pname(p)} · ${p.grade} · ${n ? t('tries', n) : t('noTries')}</div>`); };
   labels.push(bub); bub.refresh(); return bub;
 }
 onLang(() => labels.forEach(l => l.refresh()));

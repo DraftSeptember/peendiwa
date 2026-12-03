@@ -6,4 +6,5 @@ document.documentElement.lang = lang;
 const subs = [];
 export const onLang = f => subs.push(f);
 export function setLang(l) { if (l === lang || !S[l]) return; lang = l; document.documentElement.lang = l; setSavedLang(l); subs.forEach(f => f(l)); }
+export const pname = b => (lang === 'th' && b.nameTh) || b.name; // generated problems have a Thai name; the hub's three do not
 export const t = (k, ...a) => { const v = S[lang][k] ?? S.en[k] ?? k; return typeof v === 'function' ? v(...a) : v; };

@@ -9,6 +9,7 @@ export function createShoes(hero, boulders) {
   let prev = modes.mode;
   return {
     S,
+    reset() { S.mode = 'belt'; prev = modes.mode; }, // new location: the pair travels on the belt
     update() {
       const m = modes.mode;
       if (m !== 'walk') S.mode = 'feet';

@@ -43,14 +43,18 @@ function field(b, F, seed, x, y) { // outward relief (m) at face coords
   return f;
 }
 export function boulderGeo(b, seed) {
-  const g = new THREE.BoxGeometry(b.w, b.h, b.d, 26, 30, 8);
+  const lite = !!b.sector; // generated boulders: fewer segments (sector triangle budget); hub mesh unchanged
+  const g = lite ? new THREE.BoxGeometry(b.w, b.h, b.d, 21, 25, 5) : new THREE.BoxGeometry(b.w, b.h, b.d, 26, 30, 8);
+  if (lite) { const bot = g.groups[3], ix = Array.from(g.index.array); ix.splice(bot.start, bot.count); g.setIndex(ix); g.clearGroups(); } // the bottom is buried
   const p = g.attributes.position, hx = b.w / 2, hy = b.h / 2, hz = b.d / 2, F = faceFeatures(b, seed);
   const col = new Float32Array(p.count * 3), tmp = new THREE.Color(), fld = new Float32Array(p.count);
   const cl = new THREE.Color(C.pal.lime), cs = new THREE.Color(C.pal.limeShade), cst = new THREE.Color(C.pal.stain), cg = new THREE.Color(C.pal.leafDark);
   for (let i = 0; i < p.count; i++) {
     let qx = p.getX(i) / hx, qy = p.getY(i) / hy, qz = p.getZ(i) / hz;
     const inf = Math.max(Math.abs(qx), Math.abs(qy), Math.abs(qz)), l2 = Math.hypot(qx, qy, qz) || 1;
-    const k = 1 + (inf / l2 - 1) * 0.5;               // round the box towards an ellipsoid
+    let k = 1 + (inf / l2 - 1) * 0.5;                 // round the box towards an ellipsoid
+    // generated problems finish within 0.2-0.45 m of the top: keep the face standing up to there instead of curling away under the top hold
+    if (lite) k += (1 - k) * 0.85 * smoothstep(0, 0.7, qz) * smoothstep(0, 0.6, qy) * (1 - smoothstep(0.75, 1, Math.abs(qx)));
     qx *= k; qy *= k; qz *= k;
     let x = qx * hx, y = (qy * hy) + hy, z = qz * hz;  // y from 0
     const side = qz > 0.5 ? 0.18 : 1;                 // keep the climbing face calm, carved by the field instead
@@ -76,10 +80,10 @@ export function boulderGeo(b, seed) {
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return g;
 }
-export function makeBoulders(groundHeight) {
+export function makeBoulders(groundHeight, defs = C.boulders, pal = 'rock') {
   const list = [];
-  C.boulders.forEach((b, i) => {
-    const m = new THREE.Mesh(boulderGeo(b, i * 13.7), toon('vc', { pal: 'rock' }));
+  defs.forEach((b, i) => {
+    const m = new THREE.Mesh(boulderGeo(b, b.geoSeed ?? i * 13.7), toon('vc', { pal }));
     const [x, z] = b.pos; m.position.set(x, groundHeight(x, z) - 0.15, z); m.rotation.y = b.yaw;
     m.castShadow = true; m.receiveShadow = false; m.updateMatrixWorld();   // no receive: the shadow map made saw-tooth streaks on the faces
     const f = new THREE.Vector3(Math.sin(b.yaw), 0, Math.cos(b.yaw)); // world front dir
