@@ -149,3 +149,27 @@ Both hands gripping: press and hold both (two pointers, or Space on desktop) to 
 
 ### L1b Routes on every big face (owner 2026-12-04)
 Every big limestone face around the camp gets 1-3 lead routes (10-15 m, 5c-7a), made by a seeded generator from the face mesh (holds by the G13c bare-rock rules, bolts 1.5-2.0 m apart, anchor), a small route sign at the foot, and Nok walks to belay at the chosen foot. All holds and bolts of one face are one merged mesh; faces far from the player are not built until near. Hub budget now <= 100 draw calls, <= 120k tris.
+
+### G14c Grab the limb you touch (owner 2026-12-04, replaces the foot-mode toggle)
+The owner found switching hands/feet with the "Feet" pebble awkward. New rule: no mode. A drag moves the limb nearest the touch-down point.
+- Touch-down picks the limb whose on-screen point (hand, foot, or hips) is nearest, within 110 px (desktop 80 px). Then the drag is **relative** as today (the thumb never hides the limb). Nothing near: the old rule (left half = left hand, right half = right hand), so two-thumb play still works.
+- Feet: drag a foot = the G14 foot rules (snap 0.15 m, edge / smear / hook). Released feet stay where put until a hand move asks auto-feet to step; a foot the player set is kept by auto-feet for 2 hand moves.
+- Hips: drag the hips = shift COG directly (hips-in / flag are then easy to aim). Range as the G14 lean.
+- The camera does not tilt any more; while a foot is dragged it eases 8 deg down and back.
+- Show the grab points: small soft rings on both feet and the hips while climbing (fade after 3 climbs, setting to keep them). Feet pebble and F are removed; the G14 checks move to drags on the foot.
+- Dyno (G16a) still uses two still pointers on the two hands; shake (G12b) unchanged. Desktop: LMB/RMB pick the nearest limb to the cursor the same way.
+
+### Tall routes (owner 2026-12-04: "เอาหมดเลย" to all three)
+Order after L1b. All reuse L1 (rope, clip, fall, Take/Lower, onsight/flash/redpoint, French + YDS).
+- **L4 Back mountain, long single pitch:** 2-4 routes 25-30 m on the big karst behind camp (60 m rope, lower off). Near the route, only a strip of the face around the line is built at climbing detail (about 6 m wide, built when the player walks up, the rest stays the low backdrop). A mid-route no-hands rest ledge on most lines. Camera pulls further back the higher you go; the sea view opens up at the top.
+- **L5 Multi-pitch:** one 2-3 pitch route to a summit ledge on the back mountain. Each pitch ends at a two-bolt belay ledge: clip in, Nok (or the L2 NPC) climbs up after you (short animation), swap, next pitch. Top: summit view moment, then abseil in steps (simple guided descent, no hand control). Falls on pitch 2+ are caught from the ledge belay.
+- **L6 Overhang and roof lead:** routes of 30-90 deg and a horizontal roof (Drip Cave mouth and an overhung face). New: clipping while under the roof (free hand reach 0.6 m), the rope hangs out from the wall, a fall swings out into air (no wall hit), lowering off a roof leaves you hanging in space: Nok "steers" you back with the rope (short animation). Heel/toe hooks and the G14 cut loose rule matter most here; pump angle factor as now.
+- Budget: L3 per scene stands (hub 100 calls / 120k tris, lead zone 70 / 110k); JS 280 KB gzip, about 6.6 KB left after G16a, so L4-L6 may need a shared route builder and a trim first.
+
+### Multiplayer with friends (owner 2026-12-04: design talk only, not to build yet)
+The SPEC is a single-player game; this is a note for a later decision.
+- **The idea:** two players in one camp. One climbs, the friend belays: pays out slack as the climber moves up (too tight = the climber cannot clip or is pulled off balance; too loose = a longer fall), and catches a fall (soft catch on time = short stop; late = longer drop, never a hurt). Bouldering: the friend can spot (moves the pad, a hand on the back on a fall). Both can chat with emote bubbles.
+- **What it needs:** a small online server to join a room by a 4-letter code. Option A: our own Node server with a hand-written WebSocket (no new npm packages), hosted somewhere (small monthly cost). Option B: browser-to-browser (WebRTC), still needs a tiny server to meet. Either way: a host, an address, and the owner's OK to put the game online.
+- **Sync:** the climber's game is the boss of the climb (sends pose 15 times a second); the belayer's game is the boss of the rope slack; the world (holds, routes) is the same seed on both, so only moves are sent.
+- **Cheap first step without a server:** share a route's "ghost" (your best send as a replay code) so a friend can climb next to it. Async, no hosting.
+- **Open:** where to host and who pays; accounts or just room codes; iPad + phone + desktop mixed; how many players (2 first).
