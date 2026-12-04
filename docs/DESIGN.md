@@ -140,3 +140,12 @@ Cozy sport climbing on tall limestone. Reuses everything of the bouldering climb
 - **Top:** clip the anchor (same clip rule) = sent; then lowered to the ground. Onsight (first try, no falls), flash, redpoint (after falls on earlier tries) recorded in the journal.
 - **Camera:** follows the climber up a tall wall (keeps the climber in the lower-middle third), pulls back when hanging on the rope.
 - **Budget:** L3 limits stand (hub <= 80 calls, <= 120k tris; a lead zone <= 70 calls, <= 110k tris).
+
+### G12b Shake out you can find (owner 2026-12-04)
+A "Shake" pebble (and S) shows while one hand is free and the other grips; the free arm shakes visibly (swing 6 cm, 3 Hz). Pump drop by the gripping hand's hold: jug -14/s, tufa/pocket -6, pinch/sloper -3, crimp cannot (pebble greyed, short line why). Core +3/s while shaking. Replaces the hidden one-hand-on-jug rule (that still works). First time pump > 60 on a climb: a hint card "Shake out on a good hold". Micro-Shake perk (G15a) adds -4/s on any non-crimp hold. Endurance bonus as G15a.
+
+### G16a Dyno (owner 2026-12-04)
+Both hands gripping: press and hold both (two pointers, or Space on desktop) to sink and charge (0-1 over 0.8 s, a small arc meter by the hips). Drag one pointer toward the target (desktop: mouse) and release both: the body jumps along the aim up to 0.78 + 0.42 x charge m. Catch window: release-to-grab is automatic if a found hold (stage >= 1) or a feel-able hold lies within the hand's radius at the top of the flight +/- 0.15 s; the player taps (or clicks) during the window to catch with the leading hand. Miss = fall (pad or rope). Cost core 15 (needs core > 30); catch adds pump +10. Feet cut loose on catch on faces over 15 deg (G14 rule). Works on boulders and lead.
+
+### L1b Routes on every big face (owner 2026-12-04)
+Every big limestone face around the camp gets 1-3 lead routes (10-15 m, 5c-7a), made by a seeded generator from the face mesh (holds by the G13c bare-rock rules, bolts 1.5-2.0 m apart, anchor), a small route sign at the foot, and Nok walks to belay at the chosen foot. All holds and bolts of one face are one merged mesh; faces far from the player are not built until near. Hub budget now <= 100 draw calls, <= 120k tris.
