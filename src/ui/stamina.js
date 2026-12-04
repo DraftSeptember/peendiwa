@@ -71,9 +71,9 @@ export function createClimbUI({ onBack, onChalk, onFeet }) {
   const puffs = [];
   function drawPuffs(dt) {
     for (let i = puffs.length - 1; i >= 0; i--) {
-      const f = puffs[i]; f.t += dt; if (f.t >= 0.7) { f.e.remove(); puffs.splice(i, 1); continue; }
-      worldToScreen(f.p, cam, P); const k = f.t / 0.7;
-      f.e.setAttribute('transform', `translate(${P.x.toFixed(1)} ${(P.y + 14 * k).toFixed(1)}) scale(${(0.6 + k).toFixed(2)})`); f.e.setAttribute('opacity', (0.9 * (1 - k)).toFixed(2));
+      const f = puffs[i]; f.t += dt; if (f.t >= f.len) { f.e.remove(); puffs.splice(i, 1); continue; }
+      worldToScreen(f.p, cam, P); const k = f.t / f.len;
+      f.e.setAttribute('transform', `translate(${P.x.toFixed(1)} ${(P.y + 14 * k).toFixed(1)}) scale(${(0.6 + k).toFixed(2)})`); f.e.setAttribute('opacity', (f.a * (1 - k)).toFixed(2));
     }
   }
   const renderHint = () => {
@@ -104,7 +104,7 @@ export function createClimbUI({ onBack, onChalk, onFeet }) {
       const foot = k.length > 1, h = foot ? d.feet[k[1]] : d.hands[k], o = G[k], on = h.state === 'drag'; o.g.style.display = on ? '' : 'none'; if (!on) continue;
       if (!foot) { const dd = circle(h, 40); o.r1.setAttribute('d', dd); o.r2.setAttribute('d', dd); }
       worldToScreen(h.pos, cam, P); const hx = P.x, hy = P.y, felt = h.felt >= 0; for (const e of [o.h1, o.h2]) { e.style.display = felt ? 'none' : ''; /* G13: felt = the spread fingers show, the burst opens wider round them */ e.setAttribute('cx', hx.toFixed(1)); e.setAttribute('cy', hy.toFixed(1)); }
-      if (h.cand) { if (foot) d.footPt(h.cand.hold, h.cand.slot, q); else d.S.wall.gripPos(h.cand.hold, h.cand.slot, q); worldToScreen(q, cam, P); o.bu.setAttribute('transform', `translate(${P.x.toFixed(1)} ${P.y.toFixed(1)}) scale(${felt ? 1.6 : 1})`); o.bu.style.display = ''; o.gd.setAttribute('d', `M${hx.toFixed(1)} ${hy.toFixed(1)}Q${((hx + P.x) / 2 + 14).toFixed(1)} ${((hy + P.y) / 2 - 14).toFixed(1)} ${P.x.toFixed(1)} ${P.y.toFixed(1)}`); }
+      if (h.cand && (foot ? d.tierOf(h.cand.hold.i) > 0 || d.ticked(h.cand.hold) : felt || d.tierOf(h.cand.hold.i) > 0)) { if (foot) d.footPt(h.cand.hold, h.cand.slot, q); else d.S.wall.gripPos(h.cand.hold, h.cand.slot, q); worldToScreen(q, cam, P); o.bu.setAttribute('transform', `translate(${P.x.toFixed(1)} ${P.y.toFixed(1)}) scale(${felt ? 1.6 : 1})`); o.bu.style.display = ''; o.gd.setAttribute('d', `M${hx.toFixed(1)} ${hy.toFixed(1)}Q${((hx + P.x) / 2 + 14).toFixed(1)} ${((hy + P.y) / 2 - 14).toFixed(1)} ${P.x.toFixed(1)} ${P.y.toFixed(1)}`); }
       else { o.bu.style.display = 'none'; o.gd.setAttribute('d', ''); }
     }
   }
@@ -197,7 +197,7 @@ export function createClimbUI({ onBack, onChalk, onFeet }) {
     set(label) { setBack(label === 'Back' ? 'back' : 'drop'); },   // labels come from data/strings.js; the English words climb.js passes are only keys
     fade(to, ms = 250) { fade.style.transition = `opacity ${ms}ms`; fade.style.opacity = to ? '1' : '0'; },
     hint() {},
-    puff(p) { if (!shown) return; const e = document.createElementNS('http://www.w3.org/2000/svg', 'g'); e.innerHTML = [[-12, 2, 7], [0, -9, 9], [12, 1, 7], [-3, 9, 5], [9, 11, 4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fffdf2"/>`).join(''); e.setAttribute('opacity', '0'); ov.appendChild(e); puffs.push({ e, p: p.clone(), t: 0 }); },
+    puff(p, faint) { if (!shown) return; const e = document.createElementNS('http://www.w3.org/2000/svg', 'g'); e.innerHTML = [[-12, 2, 7], [0, -9, 9], [12, 1, 7], [-3, 9, 5], [9, 11, 4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fffdf2"/>`).join(''); e.setAttribute('opacity', '0'); ov.appendChild(e); puffs.push({ e, p: p.clone(), t: 0, a: faint ? 0.6 : 0.9, len: faint ? 1.3 : 0.7 }); },
     update(dt) {
       if (!shown || !d) return; const ph = d.phase, pre = ph === 'approach' || ph === 'blend', cl = ph === 'climb';
       back.style.display = pre || cl ? '' : 'none'; chip.style.display = pre || cl ? 'block' : 'none'; if ((pre || cl) && !chip.firstElementChild) inkEl(chip, { seed: 23 });

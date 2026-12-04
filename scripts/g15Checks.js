@@ -88,7 +88,7 @@
   async function popTime() {
     const out = {};
     for (const [name, mast] of [['Unknown', false], ['Dialed-in', true]]) for (const n of [1, 5]) {
-      const i = find('hard', 'crimp'); await up('hard', i + 1, { finger: n }, mast ? dial('hard') : {}); const c = C(); c.S.tier[i] = mast ? 2 : 0;
+      const i = find('hard', 'crimp'); await up('hard', i + 1, { finger: n }, mast ? dial('hard') : {}); const c = C(); c.S.tier[i] = mast ? 3 : 0;
       const k = SIDES.find(k => c.hands[k].hold?.i === i) || 'L'; delete c.S.last.pop; put(k, i, 0); c.S.pump = 0; let f = 0; for (; f < 600 && !c.last.pop; f++) { step(1); c.S.pump = 0; }
       out[`${name} L${n}`] = { popSec: r3(f / 60), cause: c.last.pop?.cause };
     }

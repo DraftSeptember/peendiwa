@@ -23,10 +23,10 @@ export const C = {
     pump: { max: 100, drop: 85, rate: { jug: 1, tufa: 2, pocket: 2.6, sloper: 3.2, pinch: 3.6, crimp: 4.5 }, oneHand: 1.3, slab: 0.6, angleDiv: 35,
       smearDeg: 20, smear: 1.25, ground: 0.2, rest: 10, shake: 14, shakeDelay: 0.5, shakeAmp: 0.04, shakeHz: 3, chalkT: 1.2, chalk: 8, chalkMul: 0.85, chalkDur: 8,
       warn: 80, breathe: 60, tremorAt: 4.5, popAt: 6, jitter: 0.003, vibMs: 15, vibEvery: 0.3, sloperHips: 0.25, sloperDeg: 70, sloperDelay: 0.4, pinchLean: 0.45 },
-    // G13 hold mastery, by tier 0 Unknown / 1 Familiar / 2 Dialed-in (tier = attempts in which the hold was gripped; a tick mark = Dialed-in)
-    mastery: { familiar: 1, dialed: 3, radius: [0.22, 0.28, 0.34], pump: [1.4, 1.15, 1], feelT: 0.3, unfelt: 8,
-      // G13b: how much of its type shape a hold shows by tier, the ease to a new look (s), and the vibrate pattern [on, off, on, ...] ms that a feel gives by type
-      reveal: [0, 0.5, 1], revealT: 1.2, vib: { jug: [40], crimp: [8, 40, 8], sloper: [25], pinch: [15, 30, 15], pocket: [10], tufa: [20, 30, 10, 30, 20] },
+    // G13 / G13c hold mastery, by stage 0 never found / 1 found / 2 Familiar / 3 Dialed-in (counts = learning of G13b; found = 1 count; a tick mark = stage 3)
+    mastery: { familiar: 2, dialed: 3, radius: [0.18, 0.22, 0.28, 0.34], pump: [1.4, 1.4, 1.15, 1], feelT: 0.3,
+      // G13b: how much of its type shape a hold shows by stage (0 and 1 are flush with the rock), the ease to a new look (s), and the vibrate pattern [on, off, on, ...] ms that a feel gives by type
+      reveal: [0, 0, 0.5, 1], revealT: 1.2, vib: { jug: [40], crimp: [8, 40, 8], sloper: [25], pinch: [15, 30, 15], pocket: [10], tufa: [20, 30, 10, 30, 20] },
       ringPx: [26, 17], ringSloper: 35,
       ticks: 4, tickPick: 0.2, tickWipe: 0.16 },
     // G14 feet: snap radius of a placed foot (m; the smaller one on an Unknown, unticked spot; a foot-spot tick within tickNear of a hold ticks it), camera tilt in foot mode (deg),
@@ -45,8 +45,10 @@ export const C = {
       fingerPump: 0.03, popAt: 0.3, coreMax: 5, shake: 1, reach: 0.01, hips: 0.01, readAt: [4, 8],
       sessions: 3, pops: 5, grips: 60, thinSkin: 0.02, callusDeg: 1, callusMax: 10,
       perks: { silentFeet: ['flex', 4], dropKnee: ['flex', 6], microShake: ['endurance', 5] }, snapBonus: 0.03, dropKnee: 0.8, microShake: 4, toastSec: 4.5 },
-    // G13b: the plain knob every Unknown hold shows (half sizes a, b; height h of its dome above the 3 cm it is buried; p = foot softness) and its chalk smear (half sizes, lift)
-    knob: { a: 0.13, b: 0.11, h: 0.11, p: 1.6, bury: 0.03, chalk: [0.085, 0.052], start: 1.2 },
+    // G13c bare rock. A hold of stage 0 or 1 lies flush: its shape is folded into a patch (half sizes a, b) on the rock surface and not drawn; chalk = the flat smear (half sizes; start holds x start).
+    // old = others' chalk by grade: [highest V grade of the band, share of the route's holds, decoys]; its strength oldChalk, decoys keep decoyClear m from every hold.
+    // slide: a release without a grip drops the hand `slide` m in slideT s. Help: helpN slides in a row within helpDist m of the topo line = one chalk puff on the next unfound hold.
+    bare: { a: 0.13, b: 0.11, chalk: [0.085, 0.052], start: 1.2, lift: [0.012, 0.012, 0.01, 0.008], oldChalk: 0.4, old: [[2, 0.7, 1], [5, 0.4, 2], [8, 0.15, 2], [99, 0, 0]], decoyClear: 0.35, slide: 0.06, slideT: 0.2, helpN: 3, helpDist: 0.6, topSteps: 3 },
     // G13 inspect camera: distance off the face (m), yaw span (rad), drag speeds, tap = a pointer that moved less than tapPx and lasted less than tapT s
     inspect: { dist: 2, distPortrait: 2.4, min: 0.6, max: 2.5, yaw: 1.1, turn: 0.006, lift: 0.006, zoom: 0.0015, tapPx: 10, tapT: 0.5 },
     core: { max: 100, cost: 1.5, rest: 3, low: 15, back: 30, lowReach: 0.62 },

@@ -2,7 +2,8 @@
 // walking input is blocked while one is open (modes.uiOpen). Rows read ticks/attempts from core/save.js; the topo is drawn from the real hold data (climb/problems.js).
 import { C } from '../config.js';
 import { modes } from '../core/modes.js';
-import { getTicks, getAttempts, holdTiers, load } from '../core/save.js';
+import { getTicks, getAttempts, holdTiers, getBeta, load } from '../core/save.js';
+import { routeLine } from '../climb/topo.js';
 import { PROBLEMS } from '../climb/problems.js';
 import { inkEl, INK, HI, TYPES } from './ink.js';
 import { pebble, ICONS, icon } from './buttons.js';
@@ -13,15 +14,29 @@ import { modifiers, levelOf, ATTRS } from '../climb/progress.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmtDate = v => { const d = typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? new Date(v.slice(0, 10) + 'T12:00:00') : null; return d && !isNaN(d) ? new Intl.DateTimeFormat(lang === 'th' ? 'th-TH' : 'en-GB', { day: 'numeric', month: 'short' }).format(d) : ''; };
-// G11: the topo is a pencil sketch: grey graphite line, no fill colours, hold glyphs by shape, chalk-white dots on the start holds
-const PEN = '#5f625c';
+// G11 / G13c: the topo is a pencil sketch: grey graphite, no fill colours. At first only the line somebody drew (start, general way up, top); a found hold gets a dot, a learned one its type glyph.
+// After the first top-out the line is redrawn through the holds you used (your beta), and each later top-out darkens it a step.
+const PEN = '#5f625c', BETA = '#a94722';
+const pt = p => p.map(v => v.toFixed(1)).join(' ');
+const smooth = p => { let d = 'M' + pt(p[0]); for (let i = 1; i < p.length - 1; i++) d += 'Q' + pt(p[i]) + ' ' + pt([(p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2]); return d + 'L' + pt(p.at(-1)); };
+function route(b, hs, P) {
+  const beta = getBeta(b.id), pencil = routeLine(b.id, hs).map(([u, y]) => P({ u, y })), used = beta.line.filter(i => hs[i]).map(i => P(hs[i])), mine = beta.n > 0 && used.length > 1;
+  const path = mine ? used : pencil, d = mine ? 'M' + used.map(pt).join('L') : smooth(pencil), step = Math.min(C.climb.bare.topSteps, beta.n - 1);
+  const line = (cls, col, wd, op, extra = '') => `<path class="${cls}" d="${d}" fill="none" stroke="${col}" stroke-width="${wd}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"${extra}/>`;
+  const [sx, sy] = path[0], [tx, ty] = path.at(-1);
+  let out = mine ? line(`rl beta s${step}`, BETA, [1.9, 2.4, 2.9, 3.5][step], [0.5, 0.67, 0.84, 1][step]) : line('rl pencil', PEN, 1.5, 0.72) + line('rl pencil2', PEN, 0.8, 0.35, ' transform="translate(1.3 .6)"');
+  // the stuck help leaned harder on the pencil there
+  if (!mine) for (const i of beta.help) if (hs[i]) { const [hx, hy] = P(hs[i]); out += `<clipPath id="hc${b.id}-${i}"><circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="19"/></clipPath>` + line('rl help', '#26312f', 3, 0.95, ` clip-path="url(#hc${b.id}-${i})"`); }
+  const ink = mine ? BETA : PEN;
+  return out + `<g class="ends" fill="none" stroke="${ink}" stroke-width="1.8" stroke-linecap="round"><path d="M${(sx - 8).toFixed(1)} ${(sy + 4).toFixed(1)}l16-1M${(sx - 6).toFixed(1)} ${(sy + 8).toFixed(1)}l12-1"/><path d="M${(tx - 5).toFixed(1)} ${(ty - 11).toFixed(1)}l10 8M${(tx + 5).toFixed(1)} ${(ty - 11).toFixed(1)}l-10 8"/></g>`;
+}
 const shape = (i, s = 20) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${PEN}" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${HI[i]}</svg>`;
 const OUT = ['M34 196 L40 110 L58 30 L112 20 L136 60 L140 196Z', 'M30 196 L32 90 L46 24 L122 22 L138 80 L136 196Z', 'M44 196 L40 150 L30 90 L46 26 L146 24 L160 70 L142 120 L132 196Z'];
 function topo(b, cls) {
   const hs = b.holds || PROBLEMS[b.id].holds, tier = holdTiers(b.id, hs.length), i = (b.sector ? Number(b.id.split('-')[1]) : C.boulders.findIndex(q => q.id === b.id)) % OUT.length, P = h => [87 + h.u * 130, 190 - h.y / b.h * 170];
   return `<svg class="${cls}" viewBox="0 0 180 214" aria-hidden="true"><g fill="none" stroke="${PEN}" stroke-linejoin="round" stroke-linecap="round"><path d="${OUT[i]}" stroke-width="1.8"/><path d="${OUT[i]}" stroke-width="1" opacity=".45" transform="translate(1.4 -.8)"/><path d="M50 150q-8-40 4-80M120 170q8-30 0-60M62 60l14 14M78 52l16 16M100 150l14 14" stroke-width="1" opacity=".4"/></g>`
-    + `<path d="M8 197q40-4 82 0t82-1" stroke="${PEN}" stroke-width="1.8" fill="none" stroke-linecap="round"/><polyline points="${hs.map(h => P(h).map(v => v.toFixed(0)).join(',')).join(' ')}" fill="none" stroke="#a94722" stroke-width="2.4" stroke-dasharray="5 5"/>`
-    + hs.map(h => { const [x, y] = P(h), k = TYPES.indexOf(h.type); /* G13b: a plain pencil dot until the hold is learned; its type glyph faint at Familiar, full at Dialed-in */ const g = tier[h.i] ? `<g class="gl t${tier[h.i]}" transform="translate(${(x - 9).toFixed(0)} ${(y - 9).toFixed(0)}) scale(.75)" opacity="${tier[h.i] === 2 ? 1 : 0.38}" fill="none" stroke="${PEN}" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round">${HI[k]}</g>` : `<circle class="gl t0" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="2.9" fill="${PEN}"/>`; return `${g}${h.i < 2 ? `<circle cx="${x.toFixed(0)}" cy="${(y - 1).toFixed(0)}" r="2.7" fill="#fff" stroke="${PEN}" stroke-width=".7"/>` : ''}`; }).join('') + '</svg>';
+    + `<path d="M8 197q40-4 82 0t82-1" stroke="${PEN}" stroke-width="1.8" fill="none" stroke-linecap="round"/>` + route(b, hs, P)
+    + hs.map(h => { const [x, y] = P(h), k = TYPES.indexOf(h.type), s = tier[h.i]; /* nothing until found, then a pencil dot; the type glyph faint at Familiar, full at Dialed-in */ if (!s) return ''; const g = s > 1 ? `<g class="gl t${s}" transform="translate(${(x - 9).toFixed(0)} ${(y - 9).toFixed(0)}) scale(.75)" opacity="${s === 3 ? 1 : 0.38}" fill="none" stroke="${PEN}" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round">${HI[k]}</g>` : `<circle class="gl t1" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="2.9" fill="${PEN}"/>`; return `${g}${h.i < 2 ? `<circle class="st" cx="${x.toFixed(0)}" cy="${(y - 1).toFixed(0)}" r="2.7" fill="#fff" stroke="${PEN}" stroke-width=".7"/>` : ''}`; }).join('') + '</svg>';
 }
 const tick = on => `<svg class="box" viewBox="0 0 34 34" fill="none" stroke="${INK}" stroke-width="2.4" aria-hidden="true"><path d="M5 6l24-1 1 24-25 1z" fill="#fff8"/>${on ? '<path d="M8 17l7 8L31 3" stroke="#a94722" stroke-width="4" stroke-linecap="round"/>' : ''}</svg>`;
 const FOCUS = 'button:not([disabled])';

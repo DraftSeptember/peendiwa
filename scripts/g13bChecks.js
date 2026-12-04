@@ -36,7 +36,7 @@
     return out;
   }
   async function tick() {
-    q().fresh(); C().walls.easy.learn(true); const w = q().openLook('easy'), g = G(), hd = w.holds[3], p = () => g.worldToScreen(w.gripPos(hd, 0, new g.THREE.Vector3()), g.camera);
+    q().fresh(); q().dial('easy', 1); C().walls.easy.learn(true); const w = q().openLook('easy'), g = G(), hd = w.holds[3], p = () => g.worldToScreen(w.gripPos(hd, 0, new g.THREE.Vector3()), g.camera);
     const out = { before: hd.rv }; g.inspect.tap(p().x, p().y); out.mark = JSON.stringify(g.inspect.S.marks); let f = 0; while (hd.rv !== 1 && f < 200) { step(1); f++; } Object.assign(out, { ticked: hd.rv, seconds: r3(f / 60), others: [...new Set(w.holds.filter(x => x !== hd).map(x => x.rv))], attr: w.holdMesh.geometry.attributes.rv.array[hd.vr[0]] });
     g.inspect.exit(); step(5); await enter('easy'); out.tierInClimb = C().tiers[3]; out.lookInClimb = hd.rv; leave(); q().openLook('easy'); g.inspect.tap(p().x, p().y); step(90); out.wiped = hd.rv; g.inspect.exit(); step(5); return out;
   }

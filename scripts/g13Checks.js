@@ -24,9 +24,9 @@
   }
   async function radius() {
     const out = [];
-    for (const [n, name] of [[0, 'Unknown'], [1, 'Familiar'], [3, 'Dialed-in']]) {
+    for (const [n, name] of [[0, 'never found'], [1, 'found'], [2, 'Familiar'], [3, 'Dialed-in']]) {
       fresh(); await enter('easy'); leave(); dial('easy', n);
-      const R = [0.22, 0.28, 0.34][n === 0 ? 0 : n === 1 ? 1 : 2], row = { tier: name };
+      const R = [0.18, 0.22, 0.28, 0.34][n], row = { tier: name };
       for (const [lab, d] of [['inside', R - 0.01], ['outside', R + 0.01]]) { fresh(); await enter('easy'); leave(); dial('easy', n); await enter('easy'); off('L'); const a = aimAt('L', 2, d); a.hover(40); const got = a.up(); row[lab] = { d: r2(d), got, tier: C().tierOf(2) }; }
       row.ok = row.inside.got === 2 && row.outside.got !== 2; out.push(row);
     }
@@ -41,7 +41,7 @@
   function measure(sec = 1) { const c = C(); c.S.pump = 20; const p = c.pump; step(60 * sec); return (c.pump - p) / sec; }
   async function pumpMul() {
     const r = {};
-    for (const [n, name] of [[0, 'Unknown'], [1, 'Familiar'], [3, 'Dialed-in']]) { fresh(); await enter('mid'); leave(); dial('mid', n); await enter('mid'); step(60); r[name] = measure(2); }
+    for (const [n, name] of [[0, 'Unknown'], [2, 'Familiar'], [3, 'Dialed-in']]) { fresh(); await enter('mid'); leave(); dial('mid', n); await enter('mid'); step(60); r[name] = measure(2); }
     return { ratePerSec: Object.fromEntries(Object.entries(r).map(([k, v]) => [k, r2(v)])), xUnknown: r2(r.Unknown / r['Dialed-in']), xFamiliar: r2(r.Familiar / r['Dialed-in']) };
   }
   async function feel() {
@@ -65,8 +65,10 @@
   function openLook(id) { leave(); const g = G(); g.journal.hideSent(); g.journal.hide(); if (g.modes.mode === 'inspect') g.inspect.exit(); const b = g.active.find(q => q.id === id); g.teleport(b.marker.x, b.marker.z, Math.atan2(-b.front.x, -b.front.z)); step(40); const pill = [...document.querySelectorAll('.lookpill')].find(e => e.style.display !== 'none'); pill.click(); step(90); return C().walls[id]; }
   function tapHold(w, i) { const v = holdPt(w, i); tapAt(v.x, v.y); return data().tickMarks?.[w.id]?.length ?? 0; }
   function footPoint(w) { for (let y = 0.5; y < 1.6; y += 0.07) for (let u = -0.6; u < 0.6; u += 0.07) { if (w.holds.some(h => Math.hypot(h.u - u, h.y - y) < 0.5)) continue; const o = { p: V(), n: V(), t: V() }; w.surf(u, y, o); const v = G().worldToScreen(o.p, G().camera); if (v.x > 20 && v.x < innerWidth - 20 && v.y > 90 && v.y < innerHeight - 110 && G().inspect.pick(v.x, v.y)?.u !== undefined) return v; } return null; }
+  // G13c: only a hold that has been found can be ticked by tapping it, so this check starts with every hold found once
+  const dial0 = () => { const s = data(); (s.mastery ||= {}).easy = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [i, 1])); localStorage.setItem(KEY, JSON.stringify(s)); };
   async function ticks() {
-    fresh(); const w = openLook('easy'), g = G(), r = { mode: g.modes.mode }; const tri = () => w.holdMesh.geometry.index.count / 3, t0 = tri(), meshes = w.group.children.length;
+    fresh(); dial0(); const w = openLook('easy'), g = G(), r = { mode: g.modes.mode }; const tri = () => w.holdMesh.geometry.index.count / 3, t0 = tri(), meshes = w.group.children.length;
     r.counts = [2, 3, 4].map(i => tapHold(w, i)); const f = footPoint(w); tapAt(f.x, f.y); r.counts.push(data().tickMarks.easy.length); r.foot = data().tickMarks.easy.at(-1);
     r.fifth = tapHold(w, 5); r.fifthText = document.getElementById('inspectchip').textContent; r.trisAdded = tri() - t0; r.meshes = [meshes, w.group.children.length];
     r.saved = JSON.stringify(data().tickMarks.easy); g.inspect.exit(); step(5); r.afterBack = g.modes.mode;

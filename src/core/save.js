@@ -26,14 +26,23 @@ export function getTickMarks(id) {
   return l.filter(isTick).slice(0, C.climb.mastery.ticks).map(t => (Number.isInteger(t.h) ? { h: t.h } : { u: t.u, y: t.y }));
 }
 export function setTickMarks(id, list) { const s = load(), m = isObj(s.tickMarks) ? s.tickMarks : {}; m[id] = list.slice(0, C.climb.mastery.ticks); s.tickMarks = m; save(s); }
-// tier of hold i: 0 Unknown, 1 Familiar, 2 Dialed-in. G15a: route reading lowers the attempts needed by `cut` (never below 1); climb/progress.js registers it.
+// stage of hold i (G13c): 0 never found, 1 found, 2 Familiar, 3 Dialed-in. G15a: route reading lowers the attempts needed by `cut` (never below 1); climb/progress.js registers it.
 let tierCut = () => 0;
 export const setTierCut = f => { tierCut = f; };
 export const tierAt = (base, cut = tierCut()) => Math.max(1, base - cut);
 export function holdTiers(id, n) {
   const M = C.climb.mastery, r = getMastery(id), ticked = new Set(getTickMarks(id).map(t => t.h)), d = tierAt(M.dialed), f = tierAt(M.familiar);
-  return Array.from({ length: n }, (_, i) => (ticked.has(i) || (r[i] || 0) >= d ? 2 : (r[i] || 0) >= f ? 1 : 0));
+  return Array.from({ length: n }, (_, i) => (ticked.has(i) || (r[i] || 0) >= d ? 3 : (r[i] || 0) >= f ? 2 : r[i] ? 1 : 0));
 }
+// G13c route knowledge: beta {id: {n: top-outs, line: [hold indices of the first top-out, in order of first use], help: [holds the stuck help pointed at]}}. Corrupt values read as none.
+const idxList = v => (Array.isArray(v) ? [...new Set(v.filter(i => Number.isInteger(i) && i >= 0 && i < 200))].slice(0, 64) : []);
+export function getBeta(id) {
+  const m = load().beta, r = isObj(m) && isObj(m[id]) ? m[id] : {}, line = idxList(r.line);
+  return { n: line.length > 1 ? count(r.n) : 0, line, help: idxList(r.help) };
+}
+function setBeta(id, f) { const s = load(), m = isObj(s.beta) ? s.beta : {}, r = getBeta(id); f(r); m[id] = r; s.beta = m; save(s); }
+export const recordTop = (id, line) => setBeta(id, r => { if (!r.n || r.line.some(i => i > Math.max(...line))) { r.line = idxList(line); r.n = 1; } else r.n = Math.min(999, r.n + 1); });   // a stored line naming holds the route lacks is replaced
+export const recordHelp = (id, i) => setBeta(id, r => { if (!r.help.includes(i)) r.help.push(i); });
 // G15a progress {xp: {finger, endurance, flex, read}, callus, day: {date, pops, grips, sessions}}. Anything missing or corrupt reads as fresh.
 export const ATTRS = ['finger', 'endurance', 'flex', 'read'];
 export { today };
