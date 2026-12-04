@@ -8,7 +8,8 @@ export const BOLT = { first: [2.75, 2.97], gap: [1.6, 1.75] };   // first bolt a
 const q = v => Math.round(v * 100) / 100;
 
 // R: stream (world/gen/rng.js); grade: index into LEAD_GRADES; bolts: draws under the anchor; restEvery: a no-hands-easy wide jug just under every n-th clip
-export function genLeadRoute(R, grade, bolts, { restEvery = grade < 4 ? 2 : 1 } = {}) {
+// L4 ledge: a no-hands rest ledge whose standing climber reaches bolt `ledge` (0-based)
+export function genLeadRoute(R, grade, bolts, { restEvery = grade < 4 ? 2 : 1, ledge } = {}) {
   const y1 = R.range(...BOLT.first), gap = R.range(...BOLT.gap), side = R() < 0.5 ? -1 : 1, anchorY = q(y1 + gap * bolts);
   const clips = Array.from({ length: bolts }, (_, k) => [q(side * (k % 2 ? R.range(0.2, 0.3) : R.range(-0.05, 0.05))), q(y1 + gap * k)]), anchor = [q(R.range(-0.04, 0.04)), anchorY];
   const w = EASY.map((e, k) => e + (HARD[k] - e) * Math.min(1, grade / 6)), sum = w.reduce((a, b) => a + b, 0), type = () => { let x = R() * sum; for (let k = 0; k < 6; k++) if ((x -= w[k]) < 0) return TYPES[k]; return 'jug'; };
@@ -27,5 +28,11 @@ export function genLeadRoute(R, grade, bolts, { restEvery = grade < 4 ? 2 : 1 } 
   });
   // never two of the worst holds in a row below the middle grades
   if (grade < 4) for (let i = 3; i < holds.length; i++) if ('crimp sloper pinch'.includes(holds[i].type) && 'crimp sloper pinch'.includes(holds[i - 1].type)) holds[i].type = 'pocket';
-  return { start: [0, 1], holds, bolts: clips, anchor, gap: q(gap) };
+  let shelf = null;
+  if (ledge !== undefined) {
+    shelf = { u: 0, y: q(clips[ledge][1] - 1.5) };
+    for (const h of holds) if (h.y > shelf.y - 0.16 && h.y < shelf.y + 0.2) h.y = q(h.y < shelf.y ? shelf.y - 0.16 : shelf.y + 0.2);   // no hold on the lip itself
+    const near = holds.reduce((a, b) => (Math.abs(b.y - shelf.y - 1.5) < Math.abs(a.y - shelf.y - 1.5) ? b : a)); Object.assign(near, { type: 'jug', u: 0, rest: true, wide: true });   // the first thing to take from the ledge
+  }
+  return { start: [0, 1], holds, bolts: clips, anchor, gap: q(gap), ledge: shelf };
 }

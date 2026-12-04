@@ -12,7 +12,7 @@ import { worldToScreen, screenToRay } from '../render/lens.js';
 import { getAttempts, getTickMarks, getLead, recordLead, recordTick, recordTop, getClipMode } from '../core/save.js';
 import { JOINTS } from '../char/rig.js';
 
-const K = C.climb.lead, P = C.climb.pump, SIDES = ['L', 'R'], V = () => new THREE.Vector3(), UP = V().set(0, 1, 0);
+const K = C.climb.lead, B = K.back, P = C.climb.pump, SIDES = ['L', 'R'], V = () => new THREE.Vector3(), UP = V().set(0, 1, 0);
 const sstep = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 
 // ---------- bolts: wall.prob.bolts [u, y] + anchor. pos = the quickdraw's lower carabiner (the clip point). All hardware is one merged vertex-coloured mesh.
@@ -52,7 +52,7 @@ export function createLeadMode(c) {
   // a quickdraw above the last clip within clipR of the free hand's shoulder: {k, i, d}. One hand must hold on; with both on, the one on the worse hold lets go for the clip.
   function clippable() {
     if (!L || S.phase !== 'climb' || L.hang || L.clip || SIDES.some(k => S.hands[k].state === 'drag' || S.feet[k].state === 'drag')) return null;
-    const g = grips(); if (!g.length) return null;
+    const g = grips(); if (!g.length && !L.stand) return null;
     let free = SIDES.filter(k => !g.includes(k));
     if (!free.length) free = [...SIDES].sort((a, b) => P.rate[S.hands[b].hold.type] - P.rate[S.hands[a].hold.type]);
     for (const k of free) { let best = null; for (const b of eligible()) { const d = c.shoulder(k).distanceTo(b.pos); if (d <= K.clipR && (!best || d < best.d)) best = { k, i: b.i, d }; } if (best) return best; }
@@ -88,16 +88,30 @@ export function createLeadMode(c) {
     S.completed++; recordTick(S.id); recordTop(S.id, [...S.gripped]);
     S.last.complete = { id: S.id, pump: S.pump, peak: S.peak, pops: S.pops, core: S.core, coreMin: S.coreMin, moves: S.moves, falls: L.falls, clips: L.clipped.length, style: L.style };
     window.dispatchEvent(new CustomEvent('climb:complete', { detail: { id: S.id, pump: S.pump, core: S.core, moves: S.moves } }));
-    say('top'); lower();
+    if (!L.wall.b.tall) { say('top'); return lower(); }
+    // L4: at the top of a long line you sit on the anchor and look out to sea before Nok lowers you
+    letGo(); L.hang = true; L.blend = 1; L.view = { t: 0 }; L.wall.look = 1; say('view');
   }
+  function letGo() { for (const k of SIDES) { const h = S.hands[k]; h.src = null; h.state = 'dangle'; h.hold = null; h.cand = null; h.rope = false; c.resetFoot(S.feet[k]); S.feet[k].src = null; } }
+
+  // ---------- L4 rest ledge: with the hips just above it, letting go of the rock is standing on it (no hands: pump and core come back)
+  const onLedge = () => { const g = L?.wall.b.ledge; if (!g) return false; const dy = pose.hips.y - L.wall.base.y - g.y; return dy > 0.4 && dy < 1.5 && Math.abs(L.wall.uy(pose.hips).u - g.u) < 0.75; };
+  function stand() {
+    if (!L || L.hang) return false; if (L.stand) return true; if (!onLedge()) return false;
+    const w = L.wall, g = w.b.ledge; L.stand = { fy: stanceFy(g.u, w.base.y + g.y + 0.86) }; w.rest = true;
+    for (const k of SIDES) { const F = S.feet[k], u = g.u + SD[k] * 0.13; c.resetFoot(F); F.src = null; F.state = 'set'; F.tech = 'edge'; F.hold = F.cur = null; F.from.copy(F.pos); F.t = 0; w.surf(u, g.y + 0.3, A); F.to.copy(A.p).addScaledVector(w.front, 0.22); F.to.y = w.base.y + g.y + 0.09; }
+    say('ledge'); return true;
+  }
+  const unstand = () => { if (L.stand) { L.stand = null; L.wall.rest = false; } };
 
   // ---------- the catch: fall 2 x (harness above the last clip) + slack, the rope gives `stretch` and comes back; pendulum under the clip
   function catchFall() {
     if (!L || !L.clipped.length) return false;
     for (const k of SIDES) { const h = S.hands[k]; if (h.state === 'grip' || h.state === 'snap') c.slipped(h.hold.i); h.src = null; h.state = 'dangle'; h.hold = null; h.cand = null; h.rope = false; S.feet[k].src = null; }
-    L.clip = null; L.hang = L.taking = false; L.falls++; S.falls++; S.shake = null; S.slideRun = 0; S.last.fall = { pump: S.pump, core: S.core, off: S.offT };
+    L.clip = null; unstand(); L.hang = L.taking = false; L.falls++; S.falls++; S.shake = null; S.slideRun = 0; S.last.fall = { pump: S.pump, core: S.core, off: S.offT };
     const b = top(), w = L.wall, y0 = pose.hips.y, fl = w.floor(pose.hips.x, pose.hips.z), above = y0 - b.pos.y, drop = 2 * Math.max(0, above) + K.slack;
-    const rest = Math.min(y0 - 0.05, Math.max(fl + K.minRest, y0 - drop)), low = Math.min(rest, Math.max(fl + K.minLow, rest - K.stretch)), u0 = w.uy(pose.hips).u;
+    u0 = w.uy(pose.hips).u, g = w.b.ledge, sill = g && y0 > w.base.y + g.y + 0.9 && Math.abs(u0 - g.u) < 1.2 ? w.base.y + g.y : -99;   // L4: from above the ledge Nok takes in: no landing on it
+    const rest = Math.min(y0 - 0.05, Math.max(fl + K.minRest, sill + 1.05, y0 - drop)), low = Math.min(rest, Math.max(fl + K.minLow, sill + 0.75, rest - K.stretch));
     L.fall = { t: 0, y0, y: y0, v: 0, rest, low, drop, above, clip: b.i, u0, u1: b.u + (u0 - b.u) * 0.15, w: Math.sqrt(9.8 / Math.max(1, Math.abs(above) + K.slack)), stage: 0, st: 0, a: 0, minY: y0, floor: fl };
     hipsAt.copy(pose.hips); S.rd = createRagdoll(pose, S.prevPose, S.lastDt, { wall: w, pin: () => hipsAt });
     S.phase = 'catch'; S.t = 0; if (S.attempted) c.fallXp(); say('fall'); c.vibrate(50); return true;
@@ -126,15 +140,15 @@ export function createLeadMode(c) {
   }
   const take = () => { if (!L || !L.hang || S.phase !== 'climb') return false; L.taking = !L.taking; if (L.taking) { L.takes++; say('take'); } return true; };
   function lower() {
-    if (!L || (S.phase !== 'climb')) return false; if (!L.sent && !L.hang) return false;
-    for (const k of SIDES) { const h = S.hands[k]; h.src = null; h.state = 'dangle'; h.hold = null; h.cand = null; h.rope = false; c.resetFoot(S.feet[k]); S.feet[k].src = null; }
+    if (!L || (S.phase !== 'climb')) return false; if (!L.sent && !L.hang && !L.stand) return false;
+    unstand(); L.view = null; L.wall.look = 0; letGo();
     if (!L.sent) say('lower');
     S.shake = null; L.clip = null; L.taking = false; L.hang = true; L.blend = 1; const b = top(); L.lowerU = b ? b.u : S.fu; L.lowerY = L.wall.surf(S.hu, S.hy, A).p.y + A.n.y * 0.27; S.phase = 'lower'; S.t = 0; return true;
   }
   // -> true while the climber is still on the way down
   function lowerStep(dt) {
     const w = L.wall; S.pump = Math.max(0, S.pump - K.take * dt);
-    L.lowerY -= K.lowerSpeed * dt * sstep(S.t / 0.5); S.fu += (L.lowerU - S.fu) * Math.min(1, dt * 2);
+    L.lowerY -= K.lowerSpeed * (w.b.tall ? 1 + Math.min(1, Math.max(0, (L.lowerY - w.base.y - 4) / 8)) : 1) * dt * sstep(S.t / 0.5);   // L4: quicker high up S.fu += (L.lowerU - S.fu) * Math.min(1, dt * 2);
     w.surf(S.fu, L.lowerY - w.base.y, A); const fl = w.floor(A.p.x + A.n.x * 0.5, A.p.z + A.n.z * 0.5), y = Math.max(fl + 0.78, L.lowerY);
     S.fy = stanceFy(S.fu, y); S.hu = S.fu; S.hy = S.fy; S.lean.u = S.lean.y = 0;
     return L.lowerY > fl + 0.78;
@@ -158,9 +172,12 @@ export function createLeadMode(c) {
   // called from the climber's gauges each climb frame
   function gauges(dt, g) {
     if (!L) return;
+    if (L.view && ((L.view.t += dt) >= B.viewT || g.length)) { lower(); return; }
     if (L.hang && g.length) { L.hang = L.taking = false; L.lean = 0; }
+    if (L.stand && g.length) unstand();
+    if (L.stand) { S.pump = Math.max(0, S.pump - B.standPump * dt); S.core = Math.min(S.mod.coreMax, S.core + B.standCore * dt); const e = Math.min(1, dt * 7); S.fu += (L.wall.b.ledge.u - S.fu) * e; S.fy += (L.stand.fy - S.fy) * e; S.lean.u *= 1 - e; S.lean.y *= 1 - e; }
     if (L.hang && L.taking) { S.pump = Math.max(0, S.pump - K.take * dt); S.core = Math.min(S.mod.coreMax, S.core + K.takeCore * dt); }
-    if (L.clip) { if (!g.length) endClip(false); else { L.clip.t += dt; if (L.clip.t >= K.clipT - 1e-6) endClip(true); } }
+    if (L.clip) { if (!g.length && !L.stand) endClip(false); else { L.clip.t += dt; if (L.clip.t >= K.clipT - 1e-6) endClip(true); } }
     if (L && getClipMode() === 'manual') for (const k of SIDES) { const h = S.hands[k]; if (h.state === 'drag' && !h.rope && eligible().length && off(h.aim, tieIn(tmp), L.wall.front) <= K.harnessR) { h.rope = true; c.vibrate(10); } }
   }
   // the rope follows whatever the climber does (every climbing frame)
@@ -169,12 +186,15 @@ export function createLeadMode(c) {
     const pulling = L.clip ? S.hands[L.clip.k] : SIDES.map(k => S.hands[k]).find(h => h.rope && h.state === 'drag');
     if (pulling) { pins.push(pose[JK[pulling.k] + 'Hand']); slack.push(0.05); }
     for (let i = L.clipped.length - 1; i >= 0; i--) pins.push(L.bolts[L.clipped[i]].pos);
+    w.focus(pose.hips.y - w.base.y);
     const n = c.belayer(bp); const free = !L.hang && S.phase !== 'catch' && S.phase !== 'lower';
     while (slack.length < pins.length - 1) slack.push(0);
     slack[slack.length ? slack.length - 1 : 0] = (slack[slack.length - 1] || 0) + (free && L.clipped.length ? K.slack / 2 : 0);
     pins.push(bp[0]); slack.push(free ? K.slack / 2 : S.phase === 'catch' && L.fall.stage === 0 ? K.slack / 2 : 0.02); if (n > 1) { pins.push(bp[1]); slack.push(0.35); }
     rope.mesh.visible = true; rope.update(dt, pins, slack, `${L.clipped.length}${pulling ? pulling.k : ''}`, w);
   }
+  // L4: metres of rope out: from the belayer's hands through the clipped draws to the tie-in
+  function ropeUsed() { if (!L) return 0; const n = c.belayer(bp); let m = n > 1 ? bp[0].distanceTo(bp[1]) : 0, at = bp[0]; for (const i of L.clipped) { m += at.distanceTo(L.bolts[i].pos); at = L.bolts[i].pos; } return m + at.distanceTo(tieIn(tmp)); }
   input.on('key', code => {
     if (!L) return;
     if (code === 'KeyK' && getClipMode() === 'easy') startClip();
@@ -185,15 +205,15 @@ export function createLeadMode(c) {
     add, rope, walls: all,
     get on() { return !!L; }, get L() { return L; },
     begin(wall, id) {
-      L = null; rope.reset(); const q = all.get(id); if (!q) return;
+      L = null; rope.reset(); const q = all.get(id); if (!q) return; q.wall.rest = false; q.wall.look = 0;
       L = { wall: q.wall, bolts: q.bolts, clipped: [], clip: null, hang: false, taking: false, sent: false, falls: 0, takes: 0, style: null, blend: 1, lean: 0, first: !getAttempts()[id], looked: getLead(id).looked || getTickMarks(id).length > 0, line: null, last: null, fall: null };
       for (const k of SIDES) S.hands[k].rope = false; say('ready');
     },
     end() { L = null; rope.reset(); },
-    clippable, startClip, release, catchFall, take, lower, lowerStep, handTarget, sit, gauges, draw,
+    stand, onLedge, ropeUsed, clippable, startClip, release, catchFall, take, lower, lowerStep, handTarget, sit, gauges, draw,
     cancel(h) { if (L?.clip && L.clip.k === h.k) L.clip = null; h.rope = false; },
     fallUpdate(dt) { fallStep(dt); S.rd.update(dt, pose); if (L.fall.t >= K.catchT) toHang(); },
     // HUD: height of the hips above the foot of the wall, clips made / draws on the route
-    get info() { if (!L) return null; const q = clippable(); return { height: Math.max(0, pose.hips.y - L.wall.floor(pose.hips.x, pose.hips.z)), clips: L.clipped.length, total: L.bolts.length, can: q, mode: getClipMode(), hang: L.hang && S.phase === 'climb' && !grips().length, taking: L.taking, lowering: S.phase === 'lower', line: L.line, clip: L.clip, clipped: L.clipped, bolts: L.bolts, falls: L.falls, sent: L.sent, style: L.style }; },
+    get info() { if (!L) return null; const q = clippable(); return { height: Math.max(0, pose.hips.y - L.wall.floor(pose.hips.x, pose.hips.z)), clips: L.clipped.length, total: L.bolts.length, can: q, mode: getClipMode(), hang: (L.hang || !!L.stand) && S.phase === 'climb' && !grips().length, stand: !!L.stand, view: !!L.view, taking: L.taking, lowering: S.phase === 'lower', line: L.line, clip: L.clip, clipped: L.clipped, bolts: L.bolts, falls: L.falls, sent: L.sent, style: L.style }; },
   };
 }

@@ -5,12 +5,12 @@ import { toon } from '../render/toon.js';
 import { vnoise, smoothstep, rng } from './noise.js';
 import { HUB_GAP_DEG } from './gen/layout.js';
 
-export function pillar(cx, cz, y0, R, H, seed, cap = true, sr = 16, sh = 12) {
+export function pillar(cx, cz, y0, R, H, seed, cap = true, sr = 16, sh = 12, amp = 1) {
   const g = new THREE.CylinderGeometry(1, 1, 1, sr, sh, false); g.deleteAttribute('uv');
   const p = g.attributes.position, col = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) {
     const a = Math.atan2(p.getZ(i), p.getX(i)), t = p.getY(i) + 0.5, cap0 = p.getY(i) > 0.499;
-    let r = R * (1 + 0.2 * Math.sin(t * 5 + seed) + 0.25 * (vnoise(Math.cos(a) * 2 + seed, Math.sin(a) * 2 + t * 2.5) - 0.5));
+    let r = R * (1 + amp * 0.2 * Math.sin(t * 5 + seed) + amp * 0.25 * (vnoise(Math.cos(a) * 2 + seed, Math.sin(a) * 2 + t * 2.5) - 0.5));
     r *= 1 + 0.07 * Math.sin(a * 7 + seed) + 0.1 * smoothstep(0.6, 0.92, t) - 0.35 * smoothstep(0.93, 1, t) + 0.25 * smoothstep(0.12, 0, t);
     if (cap0) r *= 0.0 + (Math.hypot(p.getX(i), p.getZ(i)) > 0 ? 1 : 0);
     p.setXYZ(i, cx + Math.cos(a) * r * (cap0 ? Math.hypot(p.getX(i), p.getZ(i)) : 1), y0 + t * H, cz + Math.sin(a) * r * (cap0 ? Math.hypot(p.getX(i), p.getZ(i)) : 1));
@@ -30,6 +30,12 @@ export function pillar(cx, cz, y0, R, H, seed, cap = true, sr = 16, sh = 12) {
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return g;
 }
+// L4: the back mountain, behind the camp and the Drip Cave pass (away from the sea): two front buttresses (the long lead lines climb them, world/gen/leadFaces.js) under a summit and two shoulders.
+// [x, z, radius, top (world y), shape variation]. Merged into the ring's mesh (no extra draw call); kept out of `pillars`, so the L1b faces are as before
+const BACK = [[-5.2, -54.5, 8.2, 29.6, 0.35], [3.2, -55, 8.4, 31.6, 0.35], [-1, -68, 12.5, 49, 0.8], [-14.5, -68, 9.5, 40, 1], [12.5, -69, 10, 37, 1]];
+function makeBackMassif(addCollider) {
+  return BACK.map(([x, z, rad, top, amp], i) => { const y0 = -3, g = pillar(x, z, y0, rad, top - y0, 17 + i * 7.3, true, 18, 16, amp); addCollider(x, z, rad * 0.75); return { deg: 'b' + i, x, z, rad, top, g }; });
+}
 export function makeKarst(groundHeight, addCollider) {
   const r = rng(7), geos = [], pillars = [], [CX, CZ] = C.world.center;
   for (let deg = -22; deg <= 202; deg += 9) {
@@ -40,10 +46,11 @@ export function makeKarst(groundHeight, addCollider) {
     const y0 = groundHeight(x, z) - 4, g = pillar(x, z, y0, rad, H + 4, ps); geos.push(g); pillars.push({ deg, x, z, rad, top: y0 + H + 4, g });
     addCollider(x, z, rad * 0.8);
   }
-  const m = new THREE.Mesh(mergeGeometries(geos), toon('vc', { pal: 'rock' })); m.receiveShadow = true;
+  const massif = makeBackMassif(addCollider);
+  const m = new THREE.Mesh(mergeGeometries([...geos, ...massif.map(p => p.g)]), toon('vc', { pal: 'rock' })); m.receiveShadow = true;
   const isl = [];
   [[40, 110, 7, 14], [-60, 150, 10, 26], [95, 190, 12, 22], [-120, 230, 14, 30], [10, 260, 9, 12], [150, 90, 8, 18], [-150, 80, 9, 20]].forEach(([x, z, R, H], i) => isl.push(pillar(x, z, -6, R, H + 6, i * 9 + 1)));
   const im = new THREE.Mesh(mergeGeometries(isl), toon('vc', { pal: 'rock' }));
-  m.userData.pillars = pillars;   // L1b: world/gen/leadFaces.js puts the lead routes on these
+  m.userData.massif = massif; m.userData.pillars = pillars;   // L1b: world/gen/leadFaces.js puts the lead routes on these
   return [m, im];
 }

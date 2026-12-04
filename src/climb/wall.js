@@ -290,11 +290,16 @@ export function makeWall(b, groundHeight) {
     } }
   // the smears on the rock: one per hold (its strength follows the hold), then the decoys
   const rkc = rockChalk(mesh, base, right, front, maxS), zAt = (u, y, p) => sample(u, y)?.z ?? (p.x - base.x) * front.x + (p.z - base.z) * front.z;
-  { let n = 0; const add = (u, y, p, k, wx, skew, a) => { if (n >= maxS) return; rkc.U.sA.value[n].set(u, y, zAt(u, y, p), a); rkc.U.sB.value[n].set(BR.chalk[0] * k * wx, BR.chalk[1] * k, skewOf(skew), 0); n++; };
+  const smears = [];   // one per hold (index = hold), then the decoys
+  { const add = (u, y, p, k, wx, skew, a) => smears.push({ A: new THREE.Vector4(u, y, zAt(u, y, p), a), B: new THREE.Vector4(BR.chalk[0] * k * wx, BR.chalk[1] * k, skewOf(skew), 0) });
     for (const h of wall.holds) add(h.u, h.y, h.pos, h.i < 2 ? BR.start : 1, h.wide && h.type !== 'tufa' && h.type !== 'pinch' ? 1.7 : 1, h.i, 0);
-    wall.decoys.forEach((d, i) => add(d.u, d.y, d.pos, 1, 1, wall.holds.length + i, BR.oldChalk));
-    rkc.U.sN.value = n; }
-  const smear = h => { if (h.i < maxS) rkc.U.sA.value[h.i].w = h.ca * (1 - Math.min(1, h.rv * 2)); };   // the flat smear gives way to the hold's own chalk as the shape comes out
+    wall.decoys.forEach((d, i) => add(d.u, d.y, d.pos, 1, 1, wall.holds.length + i, BR.oldChalk)); }
+  const byY = [...smears].sort((a, b) => a.A.y - b.A.y), shown = Math.min(maxS, smears.length), put = list => { for (let n = 0; n < shown; n++) { rkc.U.sA.value[n] = list[n].A; rkc.U.sB.value[n] = list[n].B; } rkc.U.sN.value = shown; };
+  put(smears);
+  // L4: a wall with more smears than its shader holds paints the ones round face height y (the climber, or the inspect camera)
+  let at0 = -1; wall.focus = y => { if (smears.length <= maxS) return; let k = 0; while (k < byY.length - shown && byY[k + shown].A.y - y < y - byY[k].A.y) k++; if (k !== at0) { at0 = k; put(byY.slice(k, k + shown)); } };
+  wall.focus(0);
+  const smear = h => { if (smears[h.i]) smears[h.i].A.w = h.ca * (1 - Math.min(1, h.rv * 2)); };   // the flat smear gives way to the hold's own chalk as the shape comes out
   wall.smears = rkc.U; wall.dispose = () => rkc.dispose();
   const baseGeo = mergeGeometries(geos), hm = new THREE.Mesh(baseGeo, holdMat()); hm.castShadow = false; hm.receiveShadow = false; hm.name = 'holds-' + b.id;
   wall.group.add(hm); wall.holdMesh = hm; hm.updateMatrixWorld(true);

@@ -76,7 +76,15 @@ export const C = {
     // stretches `stretch` more and comes back; the belayer never lets the hips under floor + minRest. Hanging: Take rests pump `take` /s and core `takeCore` /s. lowerSpeed m/s.
     // far: past this distance (m) from the wall's marker its holds, bolts and shadow are not drawn (hub budget).
     lead: { clipR: 0.7, clipT: 1.2, pullT: 0.5, drawDrop: 0.14, manualR: 0.12, harnessR: 0.2, slack: 0.5, stretch: 0.4, minRest: 1.0, minLow: 0.6, take: 10, takeCore: 3, lowerSpeed: 2, swingPush: 1.1, catchT: 2.2,
-      rope: 28, ropeW: 0.016, camDist: 2.7, camDistPortrait: 3.2, camAim: 0.75, hangDist: 4.2, hangDistPortrait: 4.8, far: 10,
+      rope: 44, ropeW: 0.016, camDist: 2.7, camDistPortrait: 3.2, camAim: 0.75, hangDist: 4.2, hangDistPortrait: 4.8, far: 10,
+      // L4 the back mountain (world/karst.js makeBackMassif): one strip (width) per line, centred at (x, z) facing the sea (+z). bolts under the anchor; gi: hold mix (world/gen/leadRoute.js);
+      // ledge: the bolt a person standing on the rest ledge clips from. ropeLen: m (lowering from the anchor reaches the ground). standPump / standCore: per second standing on a ledge; viewT: s at the anchor looking out.
+      // camera: pull m per m of height while climbing (up to pullMax), restPull / restMax the same while resting. maxS: chalk smears the rock paints at once
+      back: { width: 6, ropeLen: 60, standPump: 14, standCore: 4, viewT: 5, pull: 0.06, pullMax: 1.2, restPull: 0.12, restMax: 2.8, maxS: 64,
+        lines: [
+          { id: 'back1', x: -4, z: -54, bolts: 14, gi: 2, restEvery: 2, ledge: 7, grade: '6b (5.10c)', oldAs: 'V3', name: 'Long Lunch', nameTh: 'มื้อเที่ยงยาว', side: -1 },
+          { id: 'back2', x: 2, z: -54, bolts: 15, gi: 6, restEvery: 2, ledge: 8, grade: '7a+ (5.12a)', oldAs: 'V5', name: 'Sea Window', nameTh: 'หน้าต่างส่องทะเล', side: 1 },
+        ] },
       // L1b faces of the karst ring (world/gen/leadFaces.js): strip width with one / two routes (two from pillar radius twoRad), rock kept proud of the pillar, steepest slab / overhang (m per m up),
       // pillar height kept above the anchor, marker distance off the rock, mesh cell [across, up]
       face: { width: 4.4, width2: 6.4, twoRad: 9.4, proud: 0.2, slab: 0.32, over: 0.36, headroom: 1.4, stand: 2.3, cell: [0.32, 0.38] },
