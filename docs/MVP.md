@@ -17,3 +17,4 @@
 | 12 | โหมดเท้า · edging/smear/hook · hips-in/flag/cut loose | G14 | รวมแล้ว | docs/cards/G14.md |
 | 13 | ค่าพลัง 4 ด้าน · ฝึกที่แคมป์ · บาดเจ็บ/หนังด้าน · perk | G15 | มีแบบ | docs/DESIGN.md "Climb mechanics" |
 | 14 | เกรด V0–V10 · sit start/crux/finish 2 วิ · undercling · deadpoint · 2 beta | G16 | มีแบบ | docs/DESIGN.md "Climb mechanics" |
+| 15 | หินเปล่า หาจุดจับด้วยการคลำ · เส้นในสมุด · ค่อย ๆ เห็นจุดจับและเบต้า | G13c | รวมแล้ว | docs/cards/G13c.md |
