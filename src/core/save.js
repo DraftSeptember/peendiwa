@@ -74,4 +74,8 @@ export function recordLead(id, { clean, first, looked }) {
 }
 export const getClipMode = () => (load().clipMode === 'manual' ? 'manual' : 'easy');
 export function setClipMode(v) { const s = load(); s.clipMode = v === 'manual' ? 'manual' : 'easy'; save(s); }
+// G14c grab-point rings: shown on the first K.limbs.ringClimbs climbs; the journal setting keeps them
+export const getKeepRings = () => load().keepRings === true;
+export function setKeepRings(v) { const s = load(); s.keepRings = !!v; save(s); }
+export function ringClimb() { const s = load(), n = count(s.ringClimbs); s.ringClimbs = Math.min(999, n + 1); save(s); return s.keepRings === true || n < C.climb.limbs.ringClimbs; }
 export function recordTick(id) { const s = load(), t = isObj(s.ticks) ? s.ticks : {}; if (!t[id]) t[id] = today(); s.ticks = t; save(s); }

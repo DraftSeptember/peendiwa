@@ -17,7 +17,7 @@ export function createDyno(c) {
   const { S, pose } = c, sp = new THREE.Vector2(), sq = new THREE.Vector2(), cp = new THREE.Plane(), ch = V(), gp = V(), probe = { aim: V(), moved: 0 }, body = newPose(), reachV = V();
   let D = null, swallow = false, sinkNow = 0, notice = 0;
   const grips = () => SIDES.every(k => isG(S.hands[k]));
-  const ready = () => modes.mode === 'climb' && S.phase === 'climb' && !S.footMode;
+  const ready = () => modes.mode === 'climb' && S.phase === 'climb';
 
   // ---------- charge
   // ids = the two touch pointers by hand, or null for Space
@@ -91,7 +91,7 @@ export function createDyno(c) {
   // ---------- flight
   function launch() {
     const w = S.wall, a = w.uy(D.origin), a0 = { u: a.u, y: a.y }, b = w.uy(D.aim), k = D.k, move = V().subVectors(D.aim, D.origin);
-    S.core = Math.max(0, S.core - K.cost); c.attempt();
+    S.core = Math.max(0, S.core - K.cost); c.attempt(); c.bake();
     D = { ...D, state: 'flight', t: 0, tap: null, du: b.u - a0.u, dy: b.y - a0.y, fu: S.fu, fy: S.fy, sink: sinkNow,
       from: { L: S.hands.L.pos.clone(), R: S.hands.R.pos.clone() }, move };
     for (const q of SIDES) { const h = S.hands[q]; h.state = 'fly'; h.hold = null; h.src = h.cand = null; h.crimpT = h.slipT = h.dangT = h.slideT = 0; h.chalking = -1; c.loosen(S.feet[q]); S.feet[q].src = null; }

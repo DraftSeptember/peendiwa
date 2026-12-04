@@ -10,9 +10,13 @@
   }));
   const aimScreen = k => { const g = G(), v = g.worldToScreen(g.climb.hands[k].aim, g.camera); return [v.x, v.y]; };
 
+  // G14c: where to put a finger. grabPt = on the limb itself ('hand' | 'foot', 'L' | 'R'; 'hips', 'H'); clearPt = on side k with no limb in pick range (the old half-screen hand rule)
+  const grabPt = (kind, k) => { const g = G(), v = g.worldToScreen(g.climb.grab.point(kind, k), g.camera); return [v.x, v.y]; };
+  const clearPt = (k, mouse) => { const x = innerWidth * (k === 'L' ? 0.06 : 0.94); for (const f of [0.5, 0.25, 0.75, 0.12, 0.9, 0.04, 0.97]) if (!G().climb.grab.limbAt(x, innerHeight * f, mouse)) return [x, innerHeight * f]; throw new Error('no clear spot on side ' + k); };
+  const handPt = (k, mouse) => { const p = grabPt('hand', k), q = G().climb.grab.limbAt(p[0], p[1], mouse); return q && q.kind === 'hand' && q.k === k ? p : clearPt(k, mouse); };
   // drag hand k so that its aim reaches screen point (tx,ty); release. returns true if gripped afterwards
   async function dragTo(k, tx, ty, o) {
-    const id = nextId++, tgt = typeof tx === "function" ? tx : () => [tx, ty], sx = k === 'L' ? innerWidth * 0.25 : innerWidth * 0.75, sy = innerHeight * 0.5; let px = sx, py = sy;
+    const id = nextId++, tgt = typeof tx === "function" ? tx : () => [tx, ty], [sx, sy] = handPt(k, o.mouse); let px = sx, py = sy;
     o.btn = k === 'L' ? 0 : 2;
     send('pointerdown', id, px, py, o); step(1);
     for (let i = 0; i < 160; i++) {
@@ -64,5 +68,5 @@
     res.done = (C.last.complete?.id === id); const e = res.done ? C.last.complete : C; res.pump = e.pump; res.peak = +e.peak.toFixed(1); res.pops = e.pops; res.core = +e.core.toFixed(1); res.slides = C.slides; res.feels = C.feels; res.coreMin = +e.coreMin.toFixed(1); res.phase = C.phase; res.ms = Math.round(performance.now() - t0);
     return res;
   }
-  window.__climbDriver = { run, PRESETS, dragTo, send, step, aimScreen };
+  window.__climbDriver = { run, PRESETS, dragTo, send, step, aimScreen, grabPt, clearPt };
 })();

@@ -12,7 +12,7 @@ export function createClimbCam(camera) {
     pos.copy(st.focus).addScaledVector(w.front, D); pos.y = st.focus.y + 0.15; pos.y = Math.max(pos.y, groundHeight(pos.x, pos.z) + 0.5);
     _t.copy(st.focus); _t.y += st.aimUp;
     _m.lookAt(pos, _t, UP); quat.setFromRotationMatrix(_m);
-    if (st.tilt) quat.multiply(_r.setFromAxisAngle(RIGHT, -st.tilt * C.climb.feet.tilt * Math.PI / 180));   // G14 foot mode: look down at the feet
+    if (st.tilt) quat.multiply(_r.setFromAxisAngle(RIGHT, -st.tilt * C.climb.limbs.tilt * Math.PI / 180));   // G14c: look down a little while a foot is dragged
   }
   return {
     st,
