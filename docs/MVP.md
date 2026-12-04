@@ -13,7 +13,7 @@
 | 8 | 3 โซนนอกวงหินปูน + ประตูเปลี่ยนฉาก | G6b | รวมแล้ว | docs/cards/G6b.md |
 | 9 | หน้าแผนที่ในสมุด + รายการเส้นทางตามโซน | G6c | รวมแล้ว | docs/cards/G6c.md |
 | 10 | Core stamina + forearm pump + พฤติกรรมตามชนิดจุดจับ | G12 | รวมแล้ว | docs/DESIGN.md "Climb mechanics", docs/cards/G12.md |
-| 11 | ระดับความคุ้นจุดจับ · คลำแล้วจับ · ขีด tick · โหมดดูหิน | G13 | มีแบบ | docs/DESIGN.md "Climb mechanics", docs/cards/G13.md |
-| 12 | โหมดเท้า · edging/smear/hook · hips-in/flag/cut loose | G14 | มีแบบ | docs/DESIGN.md "Climb mechanics" |
+| 11 | ระดับความคุ้นจุดจับ · คลำแล้วจับ · ขีด tick · โหมดดูหิน | G13, G13b | รวมแล้ว | docs/cards/G13.md, G13b.md |
+| 12 | โหมดเท้า · edging/smear/hook · hips-in/flag/cut loose | G14 | มีแบบ | docs/DESIGN.md "Climb mechanics", docs/cards/G14.md |
 | 13 | ค่าพลัง 4 ด้าน · ฝึกที่แคมป์ · บาดเจ็บ/หนังด้าน · perk | G15 | มีแบบ | docs/DESIGN.md "Climb mechanics" |
 | 14 | เกรด V0–V10 · sit start/crux/finish 2 วิ · undercling · deadpoint · 2 beta | G16 | มีแบบ | docs/DESIGN.md "Climb mechanics" |
