@@ -82,7 +82,7 @@ export function createClimbUI({ onBack, onChalk, onFeet }) {
     hint.style.display = 'flex'; measureHint(); inkEl(hint, { seed: 27 });
   };
   input.on('down', p => { const tc = p.type !== 'mouse'; if (tc !== touch) { touch = tc; renderHint(); } });
-  onLang(() => { onChip(); renderHint(); if (fall.style.display !== 'none') { fall.textContent = t('oof'); inkEl(fall, { seed: 31 }); } lv = ''; setRope(d?.pump ?? 0, d?.core ?? 100, !!d?.lowCore); });
+  onLang(() => { onChip(); renderHint(); if (fall.style.display !== 'none') { fall.textContent = t('oof'); inkEl(fall, { seed: 31 }); } lv = ''; setRope(d?.pump ?? 0, d ? d.core * 100 / d.coreMax : 100, !!d?.lowCore); });
   const setBack = k => { if (k === kk) return; kk = k; back.querySelector('.ic')?.remove(); back.insertAdjacentHTML('beforeend', icon(k === 'back' ? ICONS.back : ICONS.down)); back.relabel(); };
   back.insertAdjacentHTML('beforeend', icon(ICONS.back));
   const store = o => { const s = load(); Object.assign(s, o); save(s); };
@@ -208,7 +208,7 @@ export function createClimbUI({ onBack, onChalk, onFeet }) {
       feet.style.display = cl ? '' : 'none'; if (cl) { setFeet(d.footMode); setWord(d.tech.map(k => t('tech')[k]).join(' · ')); }
       if (!cl) { grip.hide(); if (hint.style.display !== 'none') hint.style.display = 'none'; rope.dataset.on = ''; return; }
       if (active) { let ch = false; while (step < 3 && doneStep()) { step++; ch = true; } if (ch) { store({ hints: step, hintsOver: step >= 3 }); active = step < 3; renderHint(); } else if (hint.style.display === 'none') renderHint(); }
-      cam.updateMatrixWorld(); holdBoxes(); hr.push(...grip.update(d, cam)); placeChip(); placeFeet(); hr.push(fR); setRope(d.pump, d.core, d.lowCore); placeRope(dt); placeHint(ropeR); overlay(); drawPuffs(dt);
+      cam.updateMatrixWorld(); holdBoxes(); hr.push(...grip.update(d, cam)); placeChip(); placeFeet(); hr.push(fR); setRope(d.pump, d.core * 100 / d.coreMax, d.lowCore); placeRope(dt); placeHint(ropeR); overlay(); drawPuffs(dt);
     },
   };
   return api;
