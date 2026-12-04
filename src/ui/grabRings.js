@@ -9,7 +9,7 @@ const P = new THREE.Vector2(), IDS = [['foot', 'L'], ['foot', 'R'], ['hips', 'H'
 
 export function createGrabRings(ui) {
   const ov = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); ov.id = 'grabrings'; ov.setAttribute('class', 'ov'); ov.setAttribute('fill', 'none'); ov.style.display = 'none';
-  ov.innerHTML = IDS.map(([, k]) => `<g id="gp${k}"><circle r="13" stroke="${INK}" stroke-opacity=".35" stroke-width="5"/><circle r="13" fill="#fffdf2" fill-opacity=".14" stroke="#fffdf2" stroke-opacity=".85" stroke-width="2.500"/></g>`).join(''); ui.prepend(ov);   // under every other overlay and pebble
+  ov.innerHTML = IDS.map(([, k]) => `<g id="gp${k}"><circle r="13" stroke="${INK}" stroke-opacity=".35" stroke-width="5"/><circle r="13" fill="#fff" fill-opacity=".14" stroke="#fff" stroke-opacity=".85" stroke-width="2.500"/></g>`).join(''); ui.prepend(ov);   // under every other overlay and pebble
   const G = IDS.map(([, k]) => ov.querySelector('#gp' + k));
   let on = false;
   return {

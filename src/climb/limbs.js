@@ -6,14 +6,15 @@ import { C } from '../config.js';
 import { input } from '../core/input.js';
 import { modes } from '../core/modes.js';
 import { screenToRay, worldToScreen } from '../render/lens.js';
-import { JK } from './ik.js';
+import { JK, bodyJoints } from './ik.js';
+import { newPose } from '../char/rig.js';
 
 const K = C.climb.limbs, FT = C.climb.feet, SIDES = ['L', 'R'], isG = h => h.state === 'grip' || h.state === 'snap', V = () => new THREE.Vector3();
 const ALL = [['hand', 'L'], ['hand', 'R'], ['foot', 'L'], ['foot', 'R'], ['hips', 'H']];
 
 // c: the climber's insides {S, pose, camera, begin(h, src), beginFoot(F, src), release(h), releaseFoot(F), dragBy, hipOf, resetFoot, toAuto, eats(e)}
 export function createLimbs(c) {
-  const { S, pose } = c, hips = { src: null }, pend = new Map(), sp = new THREE.Vector2(), plane = new THREE.Plane(), hit = V(), n = V(), A = { p: V(), n: V(), t: V() }, root = V();
+  const { S, pose } = c, hips = { src: null }, pend = new Map(), sp = new THREE.Vector2(), plane = new THREE.Plane(), hit = V(), was = V(), n = V(), A = { p: V(), n: V(), t: V() }, root = V(), body = newPose(), want = new THREE.Vector2();
   S.shift = { u: 0, y: 0 };   // the hips drag: an offset from the stance, at most K.climb.lean long
 
   const point = (kind, k) => (kind === 'hips' ? pose.hips : pose[JK[k] + (kind === 'hand' ? 'Hand' : 'Foot')]);
@@ -31,12 +32,17 @@ export function createLimbs(c) {
   }
   const dragFoot = (F, dx, dy) => c.dragBy(F, dx, dy, c.hipOf(F.k, root), FT.reach);
   function clampShift() { const s = S.shift, l = Math.hypot(s.u, s.y); if (l > C.climb.lean) { s.u *= C.climb.lean / l; s.y *= C.climb.lean / l; } }
-  // pointer delta -> hips on the plane of the wall through them, 1:1 on screen
+  // pointer delta -> hips shift, 1:1 on screen: find the stance whose hips appear where they did plus the delta. The step is measured on the plane of the wall through the hips and
+  // corrected against the solved body (the hips stand off a curved face, so one step alone runs short or long).
+  const hipsAt = () => { bodyJoints(S.wall, S.fu + S.lean.u + S.shift.u, S.fy + S.lean.y + S.shift.y, body); return body.hips; };
+  function onPlane(x, y, out) { return screenToRay(x, y, c.camera).intersectPlane(plane, out); }
   function shiftBy(dx, dy) {
-    const w = S.wall, q = w.uy(pose.hips); w.surf(q.u, q.y, A); n.copy(A.n); if (n.y > 0.3) { n.y = 0.3; n.normalize(); }
-    plane.setFromNormalAndCoplanarPoint(n, pose.hips); worldToScreen(pose.hips, c.camera, sp);
-    if (!screenToRay(sp.x + dx, sp.y + dy, c.camera).intersectPlane(plane, hit)) return;
-    hit.sub(pose.hips); S.shift.u += hit.dot(w.right); S.shift.y += hit.y; clampShift();
+    const w = S.wall, p = hipsAt(), q = w.uy(p); w.surf(q.u, q.y, A); n.copy(A.n); if (n.y > 0.3) { n.y = 0.3; n.normalize(); }
+    plane.setFromNormalAndCoplanarPoint(n, p); worldToScreen(p, c.camera, want); want.x += dx; want.y += dy;
+    for (let it = 0; it < 4; it++) {
+      worldToScreen(hipsAt(), c.camera, sp); if (!onPlane(sp.x, sp.y, was) || !onPlane(want.x, want.y, hit)) return;
+      hit.sub(was); S.shift.u += hit.dot(w.right); S.shift.y += hit.y; clampShift();
+    }
   }
   const held = src => hips.src === src || pend.has(src) || SIDES.some(k => S.hands[k].src === src || S.feet[k].src === src);
   function move(src, dx, dy) {

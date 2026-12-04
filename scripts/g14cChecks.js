@@ -21,13 +21,12 @@
     for (const [kind, k] of LIMBS) {
       const others = [...SIDES.map(q => c.hands[q]), ...SIDES.map(q => c.feet[q])].filter(o => o !== (kind === 'hand' ? c.hands[k] : kind === 'foot' ? c.feet[k] : null));
       for (const o of others) o.src = 'aside';
-      const [x, y] = pt(kind, k), q = (d, m) => { const r = c.grab.limbAt(x + d * 0.6, y - d * 0.8, m); return r ? r.kind + ' ' + r.k : null; };
-      // with the hips as the only other free limb the answer must still be this limb when it is the nearer one
+      // the hips cannot be set aside this way, so the probe goes straight away from them
+      const [x, y] = pt(kind, k), h = pt('hips', 'H'), l = Math.hypot(x - h[0], y - h[1]), ux = l ? (x - h[0]) / l : 0.6, uy = l ? (y - h[1]) / l : -0.8, q = (d, m) => { const r = c.grab.limbAt(x + d * ux, y + d * uy, m); return r ? r.kind + ' ' + r.k : null; };
       const row = { limb: kind + ' ' + k, touch109: q(109, false), touch111: q(111, false), mouse79: q(79, true), mouse81: q(81, true) };
       for (const o of others) o.src = null;
       out.push(row);
     }
-    // hips out of the way for the limbs' own rows: measured again with the hips excluded by distance
     return out.map(r => { const me = r.limb; return { ...r, ok: r.touch109 === me && r.mouse79 === me && r.touch111 !== me && r.mouse81 !== me }; });
   }
   // a real touch on / near each limb takes that limb: at its own point and 20 px off it away from the nearest other limb
@@ -106,13 +105,15 @@
     const hands = () => SIDES.map(k => [c.hands[k].state, c.hands[k].hold?.i].join()).join('|'), h0 = hands();
     const a = hipsS(); const id = dragHips(18, 6, { hold: true }); const b = hipsS(); out.oneToOne = { pointer: [18, 6], hipsMoved: [r3(b.x - a.x), r3(b.y - a.y)], shift: [r3(c.S.shift.u), r3(c.S.shift.y)] }; send('pointerup', id, 0, 0); step(60); const d = hipsS(); out.staysAfterRelease = [r3(d.x - b.x), r3(d.y - b.y)];
     c = await ready('mid', 5); const far = []; for (const [dx, dy] of [[400, 0], [-800, 0], [0, 600], [0, -900]]) { const i2 = dragHips(dx, dy, { hold: true }); const arms = SIDES.map(k => r3(c.shoulder(k).distanceTo(c.hands[k].grip))); far.push({ dx, dy, shift: r3(Math.hypot(c.S.shift.u, c.S.shift.y)), arms }); send('pointerup', i2, 0, 0); step(4); } out.farDrags = far; out.handsStay = hands() === h0;
+    c = await ready('mid', 5); out.tracking = []; for (const [dx, dy] of [[10, 0], [-10, 0], [0, 6], [0, -12]]) { const c1 = await ready('mid', 7), s0 = hipsS(), i3 = dragHips(dx, dy, { hold: true }), s1 = hipsS(); out.tracking.push({ pointer: [dx, dy], hips: [r3(s1.x - s0.x), r3(s1.y - s0.y)] }); send('pointerup', i3, 0, 0); step(4); void c1; }
     // hips-in: left foot placed by a drag, hips dragged until they are over the feet, then well beside them
-    c = await ready('mid', 5); const t = F14().beside('L', 0); F14().dragFoot('L', () => c.footPt(c.walls.mid.holds[t.i], 0, V())); step(40);
+    c = await ready('mid', 7); const t = F14().beside('L', 0); F14().dragFoot('L', () => c.footPt(c.walls.mid.holds[t.i], 0, V())); step(40);
     const span = () => { const u = SIDES.map(k => w.uy(c.feet[k].pos).u); return [Math.min(...u), Math.max(...u)]; };
     const pxPerM = () => { const g = G(), p = c.pose.hips.clone(), q = p.clone().addScaledVector(w.right, 0.1); return (g.worldToScreen(q, g.camera).x - g.worldToScreen(p, g.camera).x) * 10; };
-    const to = u => { const s = pxPerM(); dragHips((u - c.S.hu) * s, 0, { settle: 30 }); step(30); };
-    const [lo, hi] = span(); to((lo + hi) / 2); const inR = rate(); const inside = { hips: c.cog.hips, hu: r3(c.S.hu), feet: span().map(r3), f: { ...c.cog.f }, word: c.tech.join('+') };
-    const [l2, h2] = span(); to(h2 + 0.32); if (c.cog.hips) to(l2 - 0.32); const outR = rate(); const beside = { hips: c.cog.hips, hu: r3(c.S.hu), feet: span().map(r3), f: { ...c.cog.f } };
+    const to = u => { for (let n = 0; n < 2; n++) { dragHips((u - c.S.hu) * pxPerM(), 0, { settle: 20 }); step(20); } };
+    for (const k of SIDES) c.hands[k].hold = { ...c.hands[k].hold, type: 'tufa' };   // the pump rate is read off a hold that does not rest or shake
+    const [lo, hi] = span(); to((lo + hi) / 2); const inR = rate(); const inside = { hips: c.cog.hips, hu: r3(c.S.hu), feet: span().map(r3), states: SIDES.map(k => [c.feet[k].state, r3(w.uy(c.feet[k].pos).u)].join(' ')), phase: c.phase, f: { ...c.cog.f }, word: c.tech.join('+') };
+    const [l2] = span(); to(l2 - 0.24); /* past the 0.15 window, not so far that the placed leg lets go */ const outR = rate(); const beside = { hips: c.cog.hips, hu: r3(c.S.hu), feet: span().map(r3), states: SIDES.map(k => [c.feet[k].state, r3(w.uy(c.feet[k].pos).u)].join(' ')), phase: c.phase, f: { ...c.cog.f } };
     out.hipsIn = { inside, beside, ratePerSec: [r3(outR), r3(inR)], ratio: r3(inR / outR) };
     // the next hand move
     c = await ready('mid', 5); dragHips(-30, 0, { settle: 30 }); const shifted = r3(Math.hypot(c.S.shift.u, c.S.shift.y)); const here = c.hands.R.hold.i, sh = c.shoulder('R'), alt = c.walls.mid.holds.filter(o => o.i !== here && o.i !== c.hands.L.hold.i && c.walls.mid.gripPos(o, 0, V()).distanceTo(sh) < 0.7)[0];
