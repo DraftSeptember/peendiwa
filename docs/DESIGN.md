@@ -129,3 +129,14 @@ Phases (each phase is a card; a later card builds on the earlier ones):
 - **Route progress:** first top-out = the topo line redraws through every hold you used, in order (your beta). Each later top-out darkens the line one step (3 steps).
 - **Help when stuck:** 3 slides in a row (release with no grip) within 0.6 m of the topo line = the next unfound hold on the line gives off a faint chalk puff once (no marker that stays) and the topo line near it darkens. Resets after a grip.
 - **In-reach chalk lift (G11)** applies only to holds at stage 1 or more.
+
+## Lead climbing (owner 2026-12-04, cards L1-L3)
+Cozy sport climbing on tall limestone. Reuses everything of the bouldering climb (bare rock + feel, pump/core, feet, progress). Grades: French with YDS in brackets, e.g. "6a (5.10a)".
+- **Walls:** L1 = one or two long routes (10-12 m) on a big wall at the camp's edge; L2 = a new "Lead Cliff" zone by the sea (gate like G6b), 4-6 routes 10-15 m, made by the generator, with a new belayer NPC. Bolts every 1.5-2.0 m (first at 2.5-3 m), a two-bolt anchor at the top.
+- **Rope:** Verlet rope (about 24 points) from the harness through every clipped quickdraw down to the belayer; drawn as one thin tube or line, one draw call. Slack 0.5 m.
+- **Clipping:** a bolt within 0.7 m of a free hand can be clipped. Easy mode (default): a "Clip" pebble (and K) while one hand grips: the free hand pulls rope and clips in 1.2 s. Manual mode (setting): drag the free hand from the harness to the quickdraw and release within 0.12 m. While clipping the climber hangs on one hand (G12 one-hand pump). Missing a bolt is allowed.
+- **Falls:** before the first clip = boulder fall onto the pad. After it: fall length = 2 x (height above the last clip) + slack + 0.4 m rope stretch, then the rope catches (soft stop, pendulum swing, ragdoll held at the harness). The climber hangs on the rope: "Take" rests (pump -10/s, core +3/s), then grab the rock again (feel rules) or "Lower" to the ground. A fall never ends the attempt; lowering does.
+- **Belayer:** Nok at the camp wall (L1); a new NPC at the Lead Cliff (L2). The belayer pays out as the climber climbs; a short line on a fall and on the top.
+- **Top:** clip the anchor (same clip rule) = sent; then lowered to the ground. Onsight (first try, no falls), flash, redpoint (after falls on earlier tries) recorded in the journal.
+- **Camera:** follows the climber up a tall wall (keeps the climber in the lower-middle third), pulls back when hanging on the rope.
+- **Budget:** L3 limits stand (hub <= 80 calls, <= 120k tris; a lead zone <= 70 calls, <= 110k tris).
