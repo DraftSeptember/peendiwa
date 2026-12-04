@@ -26,7 +26,7 @@ function faceFeatures(b, seed) {
     else if (h.type === 'crimp') F.push({ x: h.u, y: h.y, sx: 0.3, sy: 0.05, a: 0.06 });
   }
   const far = (x, y, m) => holds.every(h => Math.hypot(h.u - x, (h.y - y) * 0.8) > m);
-  const hw = b.w / 2 * 0.78, nR = b.kind === 'overhang' || b.kind === 'tufaWall' ? 5 : 3, nP = b.kind === 'roof' || b.kind === 'caveLip' ? 9 : 6;
+  const hw = b.w / 2 * 0.78, nR = b.lead ? 9 : b.kind === 'overhang' || b.kind === 'tufaWall' ? 5 : 3, nP = b.lead ? 18 : b.kind === 'roof' || b.kind === 'caveLip' ? 9 : 6;
   for (let t = 0, n = 0; n < nR && t < 60; t++) { const x = (R() * 2 - 1) * hw, y = 0.8 + R() * (b.h - 1.8); if (far(x, y, 0.45)) { F.push({ x, y, sx: 0.09 + R() * 0.06, sy: 0.35 + R() * 0.35, a: 0.07 + R() * 0.05, wob: 1 }); n++; } }
   for (let t = 0, n = 0; n < nP && t < 80; t++) { const x = (R() * 2 - 1) * hw, y = 0.6 + R() * (b.h - 1.2); if (far(x, y, 0.5)) { F.push({ x, y, sx: 0.09 + R() * 0.06, sy: 0.07 + R() * 0.05, a: -(0.05 + R() * 0.05) }); n++; } }
   return F;
@@ -74,8 +74,8 @@ function weather(b, seed, hx, hz, p, Wt, q, QZ, RB) {
 }
 export function boulderGeo(b, seed) {
   const lite = !!b.sector; // generated boulders: fewer segments (sector triangle budget); hub mesh unchanged
-  const g = lite ? new THREE.BoxGeometry(b.w, b.h, b.d, 21, 25, 5) : new THREE.BoxGeometry(b.w, b.h, b.d, 26, 30, 8);
-  if (lite) { const bot = g.groups[3], ix = Array.from(g.index.array); ix.splice(bot.start, bot.count); g.setIndex(ix); g.clearGroups(); } // the bottom is buried
+  const g = b.seg ? new THREE.BoxGeometry(b.w, b.h, b.d, ...b.seg) : lite ? new THREE.BoxGeometry(b.w, b.h, b.d, 21, 25, 5) : new THREE.BoxGeometry(b.w, b.h, b.d, 26, 30, 8);
+  if (lite || b.lead) { const bot = g.groups[3], ix = Array.from(g.index.array); ix.splice(bot.start, bot.count); g.setIndex(ix); g.clearGroups(); } // the bottom is buried
   const p = g.attributes.position, hx = b.w / 2, hy = b.h / 2, hz = b.d / 2, F = faceFeatures(b, seed);
   const col = new Float32Array(p.count * 3), tmp = new THREE.Color(), fld = new Float32Array(p.count), Wt = new Float32Array(p.count), QZ = new Float32Array(p.count), RB = new Float32Array(p.count), Mf = new Float32Array(p.count), Mn = new Float32Array(p.count), gro = new Float32Array(p.count);
   const cl = new THREE.Color(C.pal.lime), cs = new THREE.Color(C.pal.limeShade), cst = new THREE.Color(C.pal.stain), cg = new THREE.Color(C.pal.leafDark);
@@ -85,7 +85,7 @@ export function boulderGeo(b, seed) {
     const inf = Math.max(Math.abs(qx), Math.abs(qy), Math.abs(qz)), l2 = Math.hypot(qx, qy, qz) || 1;
     let k = 1 + (inf / l2 - 1) * 0.5;                 // round the box towards an ellipsoid
     // generated problems finish within 0.2-0.45 m of the top: keep the face standing up to there instead of curling away under the top hold
-    if (lite) k += (1 - k) * 0.85 * smoothstep(0, 0.7, qz) * smoothstep(0, 0.6, qy) * (1 - smoothstep(0.75, 1, Math.abs(qx)));
+    if (lite || b.lead) k += (1 - k) * 0.85 * smoothstep(0, 0.7, qz) * smoothstep(0, 0.6, qy) * (1 - smoothstep(0.75, 1, Math.abs(qx)));
     // M = 1 on the climbing face (front 90% of the depth, inside 0.84 of the half width): that part is shaped exactly as before
     const bx = qx * k * hx, by = qy * k * hy + hy, dd = Math.hypot(Math.max(0, ub[0] - bx, bx - ub[1]), Math.max(0, yb[0] - by, by - yb[1]));
     const Mz = smoothstep(-0.85, -0.55, qz), M = (1 - (1 - Mz) * (1 - smoothstep(yb[1] - 1.0, yb[1] - 0.4, by))) * (1 - smoothstep(0.02, 0.7, dd)), W = 1 - M;   // on roofs the top of the back sits in front of the top holds: keep it QZ[i] = qz;   // lid: only its front part is kept

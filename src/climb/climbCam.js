@@ -8,7 +8,7 @@ const sstep = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x)
 export function createClimbCam(camera) {
   const st = { t: 1, from: { p: new THREE.Vector3(), q: new THREE.Quaternion() }, focus: new THREE.Vector3(), wall: null, aimUp: 0.5, tilt: 0 };
   function desired(pos, quat) {
-    const w = st.wall, D = camera.aspect < 1 ? C.climb.camDistPortrait : C.climb.camDist;
+    const w = st.wall, D = st.dist || (camera.aspect < 1 ? C.climb.camDistPortrait : C.climb.camDist);
     pos.copy(st.focus).addScaledVector(w.front, D); pos.y = st.focus.y + 0.15; pos.y = Math.max(pos.y, groundHeight(pos.x, pos.z) + 0.5);
     _t.copy(st.focus); _t.y += st.aimUp;
     _m.lookAt(pos, _t, UP); quat.setFromRotationMatrix(_m);
@@ -16,9 +16,11 @@ export function createClimbCam(camera) {
   }
   return {
     st,
-    begin(wall, focus) { st.wall = wall; st.focus.copy(focus); st.t = 0; st.tilt = 0; st.from.p.copy(camera.position); st.from.q.copy(camera.quaternion); },
+    begin(wall, focus) { st.wall = wall; st.focus.copy(focus); st.t = 0; st.tilt = 0; st.dist = 0; st.aimUp = wall.b.lead ? C.climb.lead.camAim : 0.5; st.from.p.copy(camera.position); st.from.q.copy(camera.quaternion); },
     // focus: world point to frame (hips on the wall). snap = jump instead of smoothing
-    update(dt, focus, snap, feet) {
+    // L1 pull: a tall wall frames the climber lower (more rock above), and pulls back when hanging on the rope
+    update(dt, focus, snap, feet, hang) {
+      if (st.wall.b.lead) { const L = C.climb.lead, p = camera.aspect < 1, want = hang ? (p ? L.hangDistPortrait : L.hangDist) : (p ? L.camDistPortrait : L.camDist); st.dist = st.dist ? st.dist + (want - st.dist) * Math.min(1, dt * 2.5) : want; }
       st.tilt += ((feet ? 1 : 0) - st.tilt) * Math.min(1, dt * 8); if (!feet && st.tilt < 1e-3) st.tilt = 0;
       st.focus.lerp(focus, snap ? 1 : Math.min(1, dt * 4)); st.t = Math.min(st.t + dt, C.climb.camSwing);
       desired(_p, _q); const e = sstep(st.t / C.climb.camSwing);

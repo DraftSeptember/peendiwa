@@ -12,7 +12,8 @@ const MINS = [['hips', 'lFoot', 0.55], ['hips', 'rFoot', 0.55], ['lSh', 'lHand',
 const R = { head: 0.15, hips: 0.14, chest: 0.12, neck: 0.08, tail: 0.1, lFoot: 0.07, rFoot: 0.07 };
 const H = 1 / 60, G = -9.8, o = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() };
 
-// pose: joint map (written every step); prev: joint map of the previous frame (velocity seed); dt: that frame step. ctx: {wall}
+// pose: joint map (written every step); prev: joint map of the previous frame (velocity seed); dt: that frame step. ctx: {wall, pin?}
+// L1: pin() = where the harness is held (a rope catch): the hips follow it, and the torso is buoyed so the climber sits up under the rope instead of hanging head down
 export function createRagdoll(pose, prev, dt, ctx) {
   const wall = ctx.wall, push = new THREE.Vector3(), K = C.climb, swing = K.fallSwing * Math.max(0, Math.sin(wall.b.angle * Math.PI / 180));
   const pts = JOINTS.map(name => {
@@ -40,13 +41,17 @@ export function createRagdoll(pose, prev, dt, ctx) {
     if (faceSide) for (const c of own) c.r = c.keep; if (rx !== p.x || rz !== p.z) { p.x = rx; p.z = rz; x.q.lerp(p, 0.3); }
   }
   function step() {
+    const pin = ctx.pin?.(), hips = pin && by.hips;
     for (const x of pts) { const vx = (x.p.x - x.q.x) * 0.996, vy = (x.p.y - x.q.y) * 0.996, vz = (x.p.z - x.q.z) * 0.996; x.q.copy(x.p); x.p.x += vx; x.p.y += vy + G * H * H; x.p.z += vz; }
+    if (pin) { hips.p.copy(pin); for (const [j, k] of [['chest', 1.5], ['neck', 1.7], ['head', 1.8]]) by[j].p.y -= G * H * H * k; }
     for (let it = 0; it < 4; it++) {
       for (const c of mins) { const dx = c.b.p.x - c.a.p.x, dy = c.b.p.y - c.a.p.y, dz = c.b.p.z - c.a.p.z, l = Math.hypot(dx, dy, dz) || 1e-6; if (l >= c.d) continue; const k = (l - c.d) / l * 0.5; c.a.p.x += dx * k; c.a.p.y += dy * k; c.a.p.z += dz * k; c.b.p.x -= dx * k; c.b.p.y -= dy * k; c.b.p.z -= dz * k; }
       for (const c of cons) { const dx = c.b.p.x - c.a.p.x, dy = c.b.p.y - c.a.p.y, dz = c.b.p.z - c.a.p.z, l = Math.hypot(dx, dy, dz) || 1e-6, k = (l - c.d) / l * 0.5; c.a.p.x += dx * k; c.a.p.y += dy * k; c.a.p.z += dz * k; c.b.p.x -= dx * k; c.b.p.y -= dy * k; c.b.p.z -= dz * k; }
-      for (const x of pts) collide(x);
+      for (const x of pts) if (x !== hips) collide(x);
+      if (pin) hips.p.copy(pin);
     }
     for (const c of cons) { const dx = c.b.p.x - c.a.p.x, dy = c.b.p.y - c.a.p.y, dz = c.b.p.z - c.a.p.z, l = Math.hypot(dx, dy, dz) || 1e-6, k = (l - c.d) / l * 0.5; c.a.p.x += dx * k; c.a.p.y += dy * k; c.a.p.z += dz * k; c.b.p.x -= dx * k; c.b.p.y -= dy * k; c.b.p.z -= dz * k; }
+    if (pin) hips.p.copy(pin);
     // last pass: bone lengths win over the contact pushes
     let mv = 0; for (const x of pts) { if (!Number.isFinite(x.p.x + x.p.y + x.p.z)) { x.p.copy(x.q); } mv = Math.max(mv, x.p.distanceTo(x.q) / H); }
     rd.age += H; rd.maxStep = Math.max(rd.maxStep, mv * H); rd.quiet = (rd.touched && mv < 0.45) ? rd.quiet + H : 0; if (rd.age > 0.7 && rd.quiet > 0.35) rd.settled = true;

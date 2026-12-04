@@ -5,6 +5,11 @@ import { lang } from './lang.js';
 
 const L = {
   nok: {
+    // L1: what Nok says from the foot of the wall while belaying
+    belay: {
+      en: { ready: 'On belay! Climb when you like.', fall: 'Got you! Nice catch, if I say so.', take: 'Taking in. Sit and shake those arms.', top: 'You clipped the anchor! Lowering you.', lower: 'Lowering. Feet on the wall!' },
+      th: { ready: 'ดูเชือกให้อยู่ ปีนได้เลย!', fall: 'รับได้แล้ว! รับนุ่มด้วยนะ', take: 'ดึงเชือกให้แล้ว นั่งพักสะบัดแขนได้', top: 'คลิปแองเคอร์แล้ว! เดี๋ยวหย่อนลงนะ', lower: 'กำลังหย่อนลง ยันเท้าไว้นะ' },
+    },
     en: {
       none: [
         'Ah-choo! Sorry. Chalk. It is in my tea now.',
@@ -108,3 +113,4 @@ export function pageInfo(id, text) {
   return { i: 0, n: 1 };
 }
 
+export const belayLine = k => L.nok.belay[lang]?.[k] ?? L.nok.belay.en[k] ?? '';

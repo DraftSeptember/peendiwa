@@ -27,7 +27,7 @@ export function palmGeo() {
   const frond = a => { const g = new THREE.ConeGeometry(0.35, 2.4, 4); g.translate(0, 1.2, 0); paint(g, '#5f9b4c'); const c = g.attributes.color; for (let i = 0; i < c.count; i++) if (g.attributes.position.getY(i) > 1.5) c.setXYZ(i, 0.2, 0.5, 0.22); T(g, 0, 0, 0, 1, 1, 0.35); g.applyMatrix4(new THREE.Matrix4().makeRotationZ(-1.25)); g.applyMatrix4(new THREE.Matrix4().makeRotationY(a)); return g; };
   return mk([cyl(0.1, 0.18, 4.6, 5, '#8a6f55').translate(0, 2.3, 0), ...[0, 1, 2, 3, 4, 5, 6].map(i => frond(i * 0.9).translate(0, 4.5, 0))]);
 }
-export function makeProps(groundHeight, trails, boulders, addCollider) {
+export function makeProps(groundHeight, trails, boulders, addCollider, leads = []) {
   const R = rng(42), out = [], [CX, CZ] = C.world.center, camp = C.world.camp;
   const tree = treeGeo(), gates = hubGates(), paths = gates.map(g => g.path);
   const spots = [];
@@ -52,10 +52,13 @@ export function makeProps(groundHeight, trails, boulders, addCollider) {
     for (let k = 1; k < 900; k++) { const a = k * 2.4, d = 0.6 * Math.sqrt(k) + 1, x = s[0] + Math.cos(a) * d, z = s[1] + Math.sin(a) * d; if (legal(x, z, i)) { s[0] = x; s[1] = z; moved++; return; } }
     s[2] = 0; // no room: not drawn
   });
-  const im = new THREE.InstancedMesh(tree, toon('vc'), spots.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color();
-  spots.forEach(([x, z, s], i) => {
-    m4.compose(new THREE.Vector3(x, groundHeight(x, z) - 0.1, z), q.setFromEuler(new THREE.Euler(0, R() * 6.28, 0)), new THREE.Vector3(s, s * (0.9 + R() * 0.4), s));
-    im.setMatrixAt(i, m4); im.setColorAt(i, col.setRGB(1, 1, 1)); if (s) addCollider(x, z, 0.28 * s, 3);
+  // L1: trees on a lead wall's site or between it and the camp are not planted (after the placing above, so the rest of the jungle stays as it was)
+  const cleared = ([x, z]) => leads.some(b => Math.hypot(x - b.pos[0], z - b.pos[1]) < 8.5 || distSeg(x, z, camp[0], camp[1], b.marker.x, b.marker.z) < 5);
+  const planted = spots.filter(s => !cleared(s)).length;
+  const im = new THREE.InstancedMesh(tree, toon('vc'), planted), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color();
+  let drawn = 0; spots.forEach(sp => {
+    const [x, z, s] = sp; m4.compose(new THREE.Vector3(x, groundHeight(x, z) - 0.1, z), q.setFromEuler(new THREE.Euler(0, R() * 6.28, 0)), new THREE.Vector3(s, s * (0.9 + R() * 0.4), s));
+    if (cleared(sp)) return; im.setMatrixAt(drawn, m4); im.setColorAt(drawn++, col.setRGB(1, 1, 1)); if (s) addCollider(x, z, 0.28 * s, 3);
   });
   im.castShadow = im.receiveShadow = true; out.push(im);
   // palms on the beach

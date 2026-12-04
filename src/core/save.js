@@ -59,4 +59,19 @@ export function setSector(id) { const s = load(); s.sector = id; s.genVersion = 
 // G4 language: 'en' | 'th' | null (not chosen yet)
 export const getLang = () => { const l = load().lang; return l === 'en' || l === 'th' ? l : null; };
 export function setSavedLang(l) { const s = load(); s.lang = l; save(s); }
+// L1 lead ticks: lead {id: {style: 'onsight' | 'flash' | 'redpoint', date, looked}}. A clean ascent (no fall, no take) on the first try is an onsight, or a flash with beta (looked at it, chalk ticks);
+// a clean one after earlier tries is a redpoint. A send with rests on the rope gets no style yet. The first style earned is kept. Corrupt values read as none.
+export const LEAD_STYLES = ['onsight', 'flash', 'redpoint'];
+export function getLead(id) {
+  const m = load().lead, r = isObj(m) && isObj(m[id]) ? m[id] : {};
+  return { style: LEAD_STYLES.includes(r.style) ? r.style : null, date: typeof r.date === 'string' ? r.date : '', looked: r.looked === true };
+}
+function setLead(id, r) { const s = load(), m = isObj(s.lead) ? s.lead : {}; m[id] = r; s.lead = m; save(s); }
+export function recordLook(id) { setLead(id, { ...getLead(id), looked: true }); }
+export function recordLead(id, { clean, first, looked }) {
+  const r = getLead(id); if (!clean) return null;
+  const style = first ? (looked ? 'flash' : 'onsight') : 'redpoint'; if (!r.style) setLead(id, { ...r, style, date: today() }); return style;
+}
+export const getClipMode = () => (load().clipMode === 'manual' ? 'manual' : 'easy');
+export function setClipMode(v) { const s = load(); s.clipMode = v === 'manual' ? 'manual' : 'easy'; save(s); }
 export function recordTick(id) { const s = load(), t = isObj(s.ticks) ? s.ticks : {}; if (!t[id]) t[id] = today(); s.ticks = t; save(s); }
