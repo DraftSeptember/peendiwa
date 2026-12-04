@@ -5,7 +5,7 @@ import { C } from '../config.js';
 import { newPose, ik2 } from '../char/rig.js';
 import { walkPose } from '../char/walk.js';
 import { groundHeight } from './terrain.js';
-import { addCollider } from './colliders.js';
+import { addCollider, colliders, resolve } from './colliders.js';
 import { toon } from '../render/toon.js';
 import { makeBubble } from '../ui/bubble.js';
 import { modes } from '../core/modes.js';
@@ -20,6 +20,13 @@ const OUT = {
 };
 // L1: Nok belays at the foot of the first lead wall: out from the face and to one side, clear of the pad, her talk range not reaching the wall's marker
 const NOK = (() => { const b = C.leadWalls[0], f = [Math.sin(b.yaw), Math.cos(b.yaw)], r = [f[1], -f[0]], out = b.d / 2 + 1.5, side = -2.35; const x = b.pos[0] + f[0] * out + r[0] * side, z = b.pos[1] + f[1] * out + r[1] * side; return { x, z, yaw: Math.atan2(b.pos[0] - x, b.pos[1] - z), wall: b.id }; })();
+// L1b: she walks to belay at other routes. A way between two spots: out to the open ring of the valley (radius 29), round it, and in again
+function way(from, to) {
+  if (Math.hypot(to.x - from.x, to.z - from.z) < 9) return [[to.x, to.z]];
+  const [cx, cz] = C.world.center, ang = p => Math.atan2(p.z - cz, p.x - cx), rad = p => Math.min(29, Math.hypot(p.x - cx, p.z - cz)), a = ang(from), d = Math.atan2(Math.sin(ang(to) - a), Math.cos(ang(to) - a)), n = Math.ceil(Math.abs(d) / 0.3), out = [];
+  for (let i = 0; i <= n; i++) { const k = n ? i / n : 0, q = a + d * k, r = rad(from) + (rad(to) - rad(from)) * k; out.push([cx + Math.cos(q) * r, cz + Math.sin(q) * r]); }
+  out.push([to.x, to.z]); return out;
+}
 const DAENG = { x: 3.2, z: 18 }; // open sand, no tree or palm within 3.6 m
 
 export const ticksDone = () => Object.keys(getTicks()).filter(id => C.boulders.some(b => b.id === id)).length;
@@ -55,8 +62,29 @@ export function createNpcs(camera, hero) {
     o.bubble.el.classList.add('npcb'); o.bubble.el.dataset.npc = id; addCollider(x, z, 0.35);
     return o;
   };
-  const list = [mk('nok', NOK.x, NOK.z, NOK.yaw, 21, 0.92), mk('daeng', DAENG.x, DAENG.z, Math.PI, 33, 1.12)];
+  const nok = mk('nok', NOK.x, NOK.z, NOK.yaw, 21, 0.92), nokCol = colliders.at(-1);
+  const list = [nok, mk('daeng', DAENG.x, DAENG.z, Math.PI, 33, 1.12)];
   const byId = Object.fromEntries(list.map(n => [n.id, n]));
+  // L1b: where she belays: her own spot at the Camp Pillar (null) or a spot {wall, x, z, yaw} at another route; she walks there
+  let spot = NOK, path = [], phase = 0, stuck = 0, speed = 0;
+  const put = (x, z) => { nok.x = x; nok.z = z; nok.y = groundHeight(x, z); nokCol.x = x; nokCol.z = z; };
+  const remaining = () => path.reduce((s, p, i) => s + Math.hypot(p[0] - (path[i - 1]?.[0] ?? nok.x), p[1] - (path[i - 1]?.[1] ?? nok.z)), 0);
+  function belayAt(to) { to ||= NOK; if (to.wall === spot.wall) return; spot = to; if (nok.talking) close(nok); path = way(nok, spot); stuck = 0; }
+  // bring her to within `left` m of the spot (a climb starting while she is far off)
+  function hurry(left) {
+    if (remaining() <= left) return;
+    const dx = nok.x - spot.x, dz = nok.z - spot.z, k = Math.min(1, left / Math.hypot(dx, dz)); put(spot.x + dx * k, spot.z + dz * k); path = [[spot.x, spot.z]];
+  }
+  function walk(dt) {
+    speed = 0; if (!path.length) return;
+    const v = C.climb.lead.near.nokSpeed, [tx, tz] = path[0], dx = tx - nok.x, dz = tz - nok.z, d = Math.hypot(dx, dz), m = Math.min(d, v * dt), last = path.length === 1;
+    if (d < (last ? 0.05 : 0.8)) { path.shift(); if (last) put(tx, tz); return; }
+    nokCol.x = nokCol.z = 999;   // she does not push against herself
+    const [x, z] = last && d < 0.6 ? [nok.x + dx / d * m, nok.z + dz / d * m] : resolve(nok.x + dx / d * m, nok.z + dz / d * m, 0.3), made = d - Math.hypot(tx - x, tz - z);
+    stuck = made < m * 0.3 ? stuck + dt : 0; put(x, z); if (stuck > 0.5) { const k = Math.min(1, 1.5 / d); put(nok.x + dx * k, nok.z + dz * k); stuck = 0; }   // caught on something: a step past it
+    const want = Math.atan2(dx, dz), turn = Math.atan2(Math.sin(want - nok.yaw), Math.cos(want - nok.yaw)); nok.yaw += turn * Math.min(1, dt * 10);
+    speed = v; phase += m / 2.4 * Math.PI * 2;
+  }
 
   function lines(n) { return NPCS[n.id].lines[tickState()].map(l => l.replace('{next}', nextProblem())); }
   function close(n) { n.talking = false; n.line = 0; n.cool = 1.2; n.bubble.show(false); }
@@ -70,7 +98,7 @@ export function createNpcs(camera, hero) {
   function key(code) { if (code === 'KeyE') { const n = nearest(); if (n) advance(n); } }
 
   function poseNok(n, tm) {
-    walkPose({ x: n.x, y: n.y, z: n.z, yaw: n.yaw, phase: 0, speed: 0, t: tm }, n.pose);
+    walkPose({ x: n.x, y: n.y, z: n.z, yaw: n.yaw, phase, speed, t: tm }, n.pose); if (speed) return;
     // right hand dips into the chalk bag now and then
     const p = n.pose; f.set(Math.sin(n.yaw), 0, Math.cos(n.yaw)); r.set(-f.z, 0, f.x);
     const k = Math.max(0, Math.sin(tm * 0.9)) ** 3; if (belay) {   // L1: both hands on the rope, watching the climber
@@ -106,12 +134,12 @@ export function createNpcs(camera, hero) {
     for (const n of list) {
       n.dist = Math.hypot(hero.s.x - n.x, hero.s.z - n.z);
       if (n.id === 'nok') { // turns to look at you when you are near
-        belay = modes.mode !== 'walk' && modes.lastProblem === NOK.wall;
-        const want = !belay && n.dist < 6 ? Math.atan2(hero.s.x - n.x, hero.s.z - n.z) : NOK.yaw; let d = want - n.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); n.yaw += d * Math.min(1, dt * 4);
+        walk(dt); belay = modes.mode !== 'walk' && modes.lastProblem === spot.wall && !speed;
+        if (!speed) { const want = !belay && n.dist < 6 ? Math.atan2(hero.s.x - n.x, hero.s.z - n.z) : spot.yaw; let d = want - n.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); n.yaw += d * Math.min(1, dt * 4); }
       }
       (n.id === 'nok' ? poseNok : poseDaeng)(n, tm);
       n.cool = Math.max(0, n.cool - dt);
-      const near = walking && n.dist <= n.range;
+      const near = walking && n.dist <= n.range && !(n === nok && speed);
       if (!near) { if (n.talking) close(n); n.cool = 0; n.bubble.show(false); continue; }
       if (!n.talking) { if (n.cool > 0) { n.bubble.show(false); continue; } n.bubble.set(NPCS[n.id].idle); }
       n.bubble.show(true); n.bubble.tick(dt);
@@ -122,5 +150,5 @@ export function createNpcs(camera, hero) {
   function hide() { for (const n of list) { if (n.talking) close(n); n.cool = 0; n.dist = 99; n.bubble.show(false); } } // the player left the hub
   // the rope's far end: her upper hand, then down to the belay device at her hip
   function ropeEnd(out) { const p = byId.nok.pose; out[0].copy(p.lHand); out[1].copy(p.hips).addScaledVector(UP, 0.05).addScaledVector(t.set(Math.sin(byId.nok.yaw), 0, Math.cos(byId.nok.yaw)), 0.14); return 2; }
-  return { group, list, byId, ropeEnd, update, draw, key, advance, nearest, hide };
+  return { group, list, byId, ropeEnd, update, draw, key, advance, nearest, hide, belayAt, hurry, get nokSpot() { return { wall: spot.wall, x: spot.x, z: spot.z, left: remaining() }; } };
 }

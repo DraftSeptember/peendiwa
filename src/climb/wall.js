@@ -6,6 +6,7 @@ import { C } from '../config.js';
 import { PROBLEMS } from './problems.js';
 import { holdTiers } from '../core/save.js';
 import { stream } from '../world/gen/rng.js';
+import { frontZ } from '../world/gen/raster.js';
 
 const STEP = 0.14;
 const FACEC = ['#e9e2cf', '#a9aca0', '#8a6f55', '#3f7a45', '#5f9b4c'];   // the boulder's base vertex colours (render/toon.js ROCK): light, shade, stain, foliage
@@ -185,18 +186,7 @@ const DEPTH = { jug: 0.15, tufa: 0.125, pocket: 0.075, pinch: 0.13, sloper: 0.09
 
 // front-most surface under every grid point, by rasterising the front-facing triangles in boulder space (x = u, z = depth)
 function faceGrid(geo, P, { nu, ny, hw, y0, du, dy, base, right, front }) {
-  const p = geo.attributes.position, ix = geo.index.array, Z = new Float32Array(nu * ny).fill(-Infinity);
-  for (let t = 0; t < ix.length; t += 3) {
-    const a = ix[t], b = ix[t + 1], c = ix[t + 2], ax = p.getX(a), ay = p.getY(a), bx = p.getX(b), by = p.getY(b), cx = p.getX(c), cy = p.getY(c), area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
-    if (area <= 1e-10) continue;
-    const i0 = Math.max(0, Math.ceil((Math.min(ax, bx, cx) + hw) / du - 1e-6)), i1 = Math.min(nu - 1, Math.floor((Math.max(ax, bx, cx) + hw) / du + 1e-6));
-    const j0 = Math.max(0, Math.ceil((Math.min(ay, by, cy) - y0) / dy - 1e-6)), j1 = Math.min(ny - 1, Math.floor((Math.max(ay, by, cy) - y0) / dy + 1e-6));
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const x = -hw + i * du, y = y0 + j * dy, wa = ((bx - x) * (cy - y) - (cx - x) * (by - y)) / area, wb = ((cx - x) * (ay - y) - (ax - x) * (cy - y)) / area, wc = 1 - wa - wb;
-      if (wa < -1e-5 || wb < -1e-5 || wc < -1e-5) continue;
-      const z = wa * p.getZ(a) + wb * p.getZ(b) + wc * p.getZ(c); if (z > Z[j * nu + i]) Z[j * nu + i] = z;
-    }
-  }
+  const Z = frontZ(geo, nu, ny, hw, y0, du, dy);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nu; i++) {
     const u = -hw + i * du, z = Z[j * nu + i] === -Infinity ? 0 : Z[j * nu + i], k = (j * nu + i) * 3;
     P[k] = base.x + right.x * u + front.x * z; P[k + 1] = base.y + y0 + j * dy; P[k + 2] = base.z + right.z * u + front.z * z;
@@ -269,7 +259,7 @@ export function makeWall(b, groundHeight) {
   // ---- holds
   const prob = b.holds ? b : PROBLEMS[b.id], o = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, to = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, geos = [], rockC = ROCKC[b.id.split('-')[0]] || HUBC;
   let vc = 0;
-  const maxS = b.lead ? MAXS_LEAD : MAXS, old = oldChalk(b.id, b.oldAs ?? b.grade, prob.holds.length), sample = rockSampler(mesh.geometry);
+  const maxS = b.maxS || (b.lead ? MAXS_LEAD : MAXS), old = oldChalk(b.id, b.oldAs ?? b.grade, prob.holds.length), sample = rockSampler(mesh.geometry);
   // the rock under a point of a hold frame (basis m at `at`), found along the face's front direction
   const surfIn = (m, at) => { const bx = new THREE.Vector3(), by = new THREE.Vector3(), bz = new THREE.Vector3(); m.extractBasis(bx, by, bz); const w = new THREE.Vector3(), nn = new THREE.Vector3(), q = {};
     return (x, y) => { w.copy(at).addScaledVector(bx, x).addScaledVector(by, y); wall.uy(w, q); const s = sample(q.u, q.y);

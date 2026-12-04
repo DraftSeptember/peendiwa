@@ -18,6 +18,7 @@ export const C = {
   leadWalls: [
     { id:'lead1', lead:true, kind:'vertical', name:'Camp Pillar', nameTh:'เสาหินแคมป์', grade:'6a (5.10a)', oldAs:'V2', pos:[17.5,8.5], yaw:-1.97, w:5.4, h:12.4, d:3.6, angle:3, geoSeed:5.3, seg:[16,40,3] },
   ],
+  karstWalls: [],   // L1b: the generated lead routes of the karst ring (world/gen/leadFaces.js fills it at start-up; same format as leadWalls, with holds, bolts, anchor)
   shoes: { upper: '#2f6f6a', climbScale: 1.3, rubber: '#4a4440', pickupDist: 4, sideOff: 1.1 },
   debug: typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug'),
   // climb (G2)
@@ -75,7 +76,13 @@ export const C = {
     // stretches `stretch` more and comes back; the belayer never lets the hips under floor + minRest. Hanging: Take rests pump `take` /s and core `takeCore` /s. lowerSpeed m/s.
     // far: past this distance (m) from the wall's marker its holds, bolts and shadow are not drawn (hub budget).
     lead: { clipR: 0.7, clipT: 1.2, pullT: 0.5, drawDrop: 0.14, manualR: 0.12, harnessR: 0.2, slack: 0.5, stretch: 0.4, minRest: 1.0, minLow: 0.6, take: 10, takeCore: 3, lowerSpeed: 2, swingPush: 1.1, catchT: 2.2,
-      rope: 28, ropeW: 0.016, camDist: 2.7, camDistPortrait: 3.2, camAim: 0.75, hangDist: 4.2, hangDistPortrait: 4.8, far: 10 },
+      rope: 28, ropeW: 0.016, camDist: 2.7, camDistPortrait: 3.2, camAim: 0.75, hangDist: 4.2, hangDistPortrait: 4.8, far: 10,
+      // L1b faces of the karst ring (world/gen/leadFaces.js): strip width with one / two routes (two from pillar radius twoRad), rock kept proud of the pillar, steepest slab / overhang (m per m up),
+      // pillar height kept above the anchor, marker distance off the rock, mesh cell [across, up]
+      face: { width: 4.4, width2: 6.4, twoRad: 9.4, proud: 0.2, slab: 0.32, over: 0.36, headroom: 1.4, stand: 2.3, cell: [0.32, 0.38] },
+      // runtime (climb/leadRoutes.js), metres from a route's marker: a face is built within `build`, its rock drawn within `rock`, holds and bolts within `far`, pads within `pad`, marker ring within `mark`,
+      // the sign's paper label between markerRange and `sign`; Nok walks to belay at a lead marker within `nok`, at nokSpeed m/s, and if a climb starts while she is further than nokSnap she is brought that close
+      near: { build: 25, holdTris: 9000, rock: 30, pad: 12, mark: 14, sign: 9, nok: 12, nokSpeed: 5.5, nokSnap: 3 } },
     // G9 falls: let-go push away from the rock (m/s along the face normal), swing back under an overhang (m/s per unit sin(angle)); crash pad: max size, gap kept to the walk marker, base size
     fallPush: 0, fallSwing: 1.5, padMax: [3.0, 2.2], padGap: 0.3, padSize: [2.4, 1.7], padHang: 0.55, padMargin: 0.45,
   },

@@ -11,6 +11,7 @@ import { buildSector, ENV } from './world/sector.js';
 import { hubGates, SECTOR_IDS, GATE_R } from './world/gen/layout.js';
 import { updateGateLabels, hideGateLabels } from './world/gates.js';
 import { makeKarst } from './world/karst.js';
+import { planKarstRoutes, createKarstRoutes } from './climb/leadRoutes.js';
 import { makeProps } from './world/props.js';
 import { makeSky, makeSea } from './world/sky.js';
 import { createRig } from './char/rig.js';
@@ -44,10 +45,12 @@ const campWalls = [...boulders, ...leads];
 const trails = boulders.map((b, i) => { const c = C.world.camp, m = [(c[0] + b.marker.x) / 2 + (i - 1) * 2.5, (c[1] + b.marker.z) / 2 + (i === 1 ? -3 : 2)]; return [c, m, [b.marker.x, b.marker.z], [b.marker.x + b.front.x * 0.8, b.marker.z + b.front.z * 0.8]]; });
 for (const b of leads) { const c = C.world.camp, m = [(c[0] + b.marker.x) / 2, (c[1] + b.marker.z) / 2 + 1.6]; trails.push([c, m, [b.marker.x, b.marker.z], [b.marker.x + b.front.x * 0.8, b.marker.z + b.front.z * 0.8]]); }
 const hubGroup = new THREE.Group(); scene.add(hubGroup); // everything that belongs to Camp Bay
-const terrain = makeTerrain(trails.concat(hubGates().map(g => g.path))); hubGroup.add(terrain);
-campWalls.forEach(b => hubGroup.add(b.mesh)); boulderColliders(campWalls).forEach(c => addCollider(c.x, c.z, c.r, c.h));
+boulderColliders(campWalls).forEach(c => addCollider(c.x, c.z, c.r, c.h));
 const [walls, islets] = makeKarst(groundHeight, addCollider); hubGroup.add(walls); scene.add(islets);
-makeProps(groundHeight, trails.slice(0, boulders.length), boulders, addCollider, leads).forEach(o => hubGroup.add(o));
+const karst = planKarstRoutes(walls.userData.pillars, groundHeight, [...C.boulders, ...C.leadWalls]);   // L1b: lead routes on the ring's faces (flattens their foot, widens the walk area)
+const terrain = makeTerrain(trails.concat(hubGates().map(g => g.path), karst.trails)); hubGroup.add(terrain);
+campWalls.forEach(b => hubGroup.add(b.mesh));
+makeProps(groundHeight, trails.slice(0, boulders.length), boulders, addCollider, leads, karst.trails).forEach(o => hubGroup.add(o));
 const sky = makeSky(); scene.add(sky); const sea = makeSea(); scene.add(sea);
 
 // light
@@ -75,11 +78,13 @@ const pills = new Map();
 const pillFor = b => { let p = pills.get(b.id); if (!p) { p = makeLabel(b, () => modes.enterClimb(b.id), 11 + pills.size, () => { if (inspect.enter(b.id) && b.lead) recordLook(b.id); }); pills.set(b.id, p); } return p; };
 campWalls.forEach(b => { b.pill = pillFor(b); });
 const active = [...boulders]; // boulders of the location you stand in
-const spots = [...campWalls]; // everything you can climb where you stand (shared with shoes): the boulders, plus the lead walls in the camp
+const hubSpots = [...campWalls, ...karst.routes];
+const spots = [...hubSpots]; // everything you can climb where you stand (shared with shoes): the boulders, plus the lead walls in the camp and on the karst ring
 const shoes = createShoes(hero, spots);
 let npcs = null;
 const climb = createClimb({ boulders: campWalls, groundHeight, hero, cam, belayer: out => npcs.ropeEnd(out) }); scene.add(climb.group);
 const inspect = createInspect({ climb, cam });   // G13: look at a face from its marker
+const crag = createKarstRoutes({ faces: karst.faces, climb, group: hubGroup, camera, ringMat, arrowMat, onBuilt: f => f.routes.forEach(r => { r.pill = pillFor(r); }) });
 let near = null;
 function nearestMarker() { let best = null, bd = C.world.markerRange; for (const b of spots) { const d = Math.hypot(hero.s.x - b.marker.x, hero.s.z - b.marker.z); if (d < bd) { bd = d; best = b; } } return best; }
 input.on('key', c => { if (c === 'KeyE' && near && modes.mode === 'walk') modes.enterClimb(near.id); });
@@ -101,11 +106,12 @@ function look(env) {
 function goTo(id) {
   const from = place.id, t0 = performance.now();
   hideGateLabels(from);
-  for (const b of spots) b.pill.show(false);
+  for (const b of spots) b.pill?.show(false);
+  crag.hideSign();
   if (from !== 'hub') { place.walls.dispose(); place.sector.dispose(); }
   if (id === 'hub') {
     setGround(null); setBounds(null); setColliders(hubColliders); hubGroup.visible = true; climb.firstWalls.group.visible = true;
-    place = { id, gates: hubGates() }; active.splice(0, active.length, ...boulders); spots.splice(0, spots.length, ...campWalls);
+    place = { id, gates: hubGates() }; active.splice(0, active.length, ...boulders); spots.splice(0, spots.length, ...hubSpots);
   } else {
     hubGroup.visible = false; climb.firstWalls.group.visible = false; npcs.hide();
     const sector = buildSector(id);
@@ -159,8 +165,18 @@ addEventListener('resize', size); size();
 const stats = { calls: 0, tris: 0, fps: 0 }; const dbg = document.getElementById('dbg');
 if (C.debug) {
   dbg.style.display = 'block';
-  window.__game = { leads, spots, shoes: shoes.S, climb: climb.debug, inspect, trails, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, boulders, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
+  window.__game = { leads, crag, spots, shoes: shoes.S, climb: climb.debug, inspect, trails, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, boulders, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
     npcs, journal, buttons, audioInfo, goTo, trip, buildMs, active, hubGates, get place() { return place; }, trainSession, progress: modifiers, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null };
+}
+
+// L1b: Nok belays where you are about to climb: the lead marker you come near (or the route you are on); at the start of a climb she is never far behind
+let nokAt = null, climbing = null;
+function callNok(onWall) {
+  const N = C.climb.lead.near, list = [...leads, ...karst.routes]; let to = list.find(b => b.id === onWall);
+  if (!to && modes.mode === 'walk') { let bd = N.nok; for (const b of list) { const d = Math.hypot(hero.s.x - b.marker.x, hero.s.z - b.marker.z) - (b.id === nokAt ? 1 : 0); if (d < bd) { bd = d; to = b; } } }
+  if (to && to.id !== nokAt) { nokAt = to.id; npcs.belayAt(to.belay || null); }
+  if (onWall && onWall !== climbing && to) npcs.hurry(N.nokSnap);
+  climbing = onWall;
 }
 
 const NOMOVE = { x: 0, y: 0, mag: 0, run: false };
@@ -175,19 +191,22 @@ function logic(dt, t) {
   sky.position.set(camera.position.x, 0, camera.position.z); sea.update(camera.position, t);
   // sun/shadow follows the hero
   const c = new THREE.Vector3(Math.round(hero.s.x), hero.s.y, Math.round(hero.s.z)); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 55); sun.target.updateMatrixWorld();
+  // L1b: build the karst faces the player comes near (before the markers are read), and send Nok to the lead route being chosen
+  const onWall = home && modes.mode !== 'walk' ? modes.lastProblem : null, atCrag = home && crag.update(hero.s, modes.mode === 'walk', onWall, t);
+  if (home) callNok(onWall);
   // markers
   near = modes.mode === 'walk' && !modes.uiOpen ? nearestMarker() : null;
   place.sector?.markers(near, t, modes.mode === 'walk');
   // L1 hub budget: from further than `far` a lead wall's holds and hardware are not drawn and it casts no shadow; standing that close to it, the (flush) holds of boulders further than `far` are skipped instead
   if (home) {
-    const far = C.climb.lead.far, walk = modes.mode === 'walk', away = b => Math.hypot(hero.s.x - b.marker.x, hero.s.z - b.marker.z) > far; let atLead = false;
+    const far = C.climb.lead.far, walk = modes.mode === 'walk', away = b => Math.hypot(hero.s.x - b.marker.x, hero.s.z - b.marker.z) > far; let atLead = atCrag;
     for (const b of leads) { const w = climb.walls[b.id], close = (!walk && modes.lastProblem === b.id) || !away(b); if (walk && close) atLead = true; w.holdMesh.visible = w.hardware.visible = b.mesh.castShadow = close; }
-    for (const b of boulders) climb.walls[b.id].holdMesh.visible = !(atLead && away(b));
+    for (const b of boulders) { climb.walls[b.id].holdMesh.visible = !(atLead && away(b)); b.mesh.castShadow = !(atCrag && away(b)); }   // L1b: out at the cliff foot the far boulders cast no shadow either
   }
   for (const b of spots) {
     const isN = b === near;
     if (b.arrow) { b.arrow.position.set(b.marker.x, b.marker.y + 2.35 + Math.sin(t * 3 + b.pos[0]) * 0.12, b.marker.z); b.arrow.rotation.y = t * 1.5; b.ring.scale.setScalar(isN ? 1.15 + Math.sin(t * 6) * 0.05 : 1); b.arrow.visible = b.ring.visible = modes.mode === 'walk'; }
-    const show = isN; if (show && !b.pill.visible) b.pill.refresh(); b.pill.show(show); if (show) b.pill.place(new THREE.Vector3(b.marker.x, b.marker.y + 2.75, b.marker.z), camera);
+    const show = isN; if (!b.pill) continue; if (show && !b.pill.visible) b.pill.refresh(); b.pill.show(show); if (show) b.pill.place(new THREE.Vector3(b.marker.x, b.marker.y + 2.75, b.marker.z), camera);
   }
   updateGateLabels(place.id, place.gates, hero, camera, groundHeight);
   if (modes.mode === 'climb' || modes.mode === 'fall') climb.ui.update(dt);

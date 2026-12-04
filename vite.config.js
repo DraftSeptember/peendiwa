@@ -1,9 +1,9 @@
 // Dead-code cut (G12 item 0): the game only draws with MeshBasic, MeshToon, custom ShaderMaterial and the shadow depth pass.
 // three keeps every built-in shader and the PBR lookup table in the bundle anyway, so the build empties the unused ones.
-// Adding a Standard / Physical / Phong / Lambert / Matcap / Normal / Points / Sprite / Shadow material or an env-map background means removing it here.
+// Adding a Standard / Physical / Phong / Lambert / Matcap / Normal / Points / Sprite / Shadow material, a texture or env-map background, or point-light shadows means removing it here.
 const CHUNKS = ['lights_physical_pars_fragment', 'lights_physical_fragment', 'transmission_pars_fragment', 'transmission_fragment', 'iridescence_fragment', 'iridescence_pars_fragment',
   'envmap_physical_pars_fragment', 'clearcoat_pars_fragment', 'clearcoat_normal_fragment_begin', 'clearcoat_normal_fragment_maps', 'lights_phong_pars_fragment', 'lights_phong_fragment', 'lights_lambert_pars_fragment', 'lights_lambert_fragment'];
-const PROGRAMS = ['meshphysical', 'meshphong', 'meshlambert', 'meshmatcap', 'meshnormal', 'linedashed', 'points', 'sprite', 'shadow', 'cube', 'backgroundCube', 'equirect'];
+const PROGRAMS = ['meshphysical', 'meshphong', 'meshlambert', 'meshmatcap', 'meshnormal', 'linedashed', 'points', 'sprite', 'shadow', 'cube', 'backgroundCube', 'equirect', 'background', 'distance'];
 const slimThree = {
   name: 'slim-three', apply: 'build',
   transform(code, id) {
@@ -16,4 +16,4 @@ const slimThree = {
     return { code, map: null };
   },
 };
-export default { server: { port: 5188, strictPort: true }, build: { chunkSizeWarningLimit: 900 }, plugins: [slimThree] };
+export default { server: { port: 5188, strictPort: true }, build: { modulePreload: { polyfill: false }, chunkSizeWarningLimit: 900 }, plugins: [slimThree] };

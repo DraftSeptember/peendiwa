@@ -21,13 +21,13 @@ function raw(x, z) {
   }
   return h;
 }
-export function setPads(list) { pads = list.map(b => ({ x: b.pos[0], z: b.pos[1], h: raw(b.pos[0], b.pos[1]) })); }
+export function setPads(list) { pads = list.map(b => ({ x: b.pos[0], z: b.pos[1], h: raw(b.pos[0], b.pos[1]), r: b.r || [5, 9] })); }   // r: [flat, blended out] radius
 let other = null; // a sector's own ground function while the player is there
 export function setGround(fn) { other = fn; }
 export function groundHeight(x, z) {
   if (other) return other(x, z);
   let h = raw(x, z);
-  for (const p of pads) h = lerp(h, p.h, 1 - smoothstep(5, 9, Math.hypot(x - p.x, z - p.z)));
+  for (const p of pads) h = lerp(h, p.h, 1 - smoothstep(p.r[0], p.r[1], Math.hypot(x - p.x, z - p.z)));
   return h;
 }
 export function distToPolys(x, z, polys) {

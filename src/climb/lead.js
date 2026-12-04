@@ -95,7 +95,7 @@ export function createLeadMode(c) {
   function catchFall() {
     if (!L || !L.clipped.length) return false;
     for (const k of SIDES) { const h = S.hands[k]; if (h.state === 'grip' || h.state === 'snap') c.slipped(h.hold.i); h.src = null; h.state = 'dangle'; h.hold = null; h.cand = null; h.rope = false; S.feet[k].src = null; }
-    L.clip = null; L.hang = L.taking = false; L.falls++; S.falls++; S.footMode = false; S.shake = null; S.slideRun = 0; S.last.fall = { pump: S.pump, core: S.core, off: S.offT };
+    L.clip = null; L.hang = L.taking = false; L.falls++; S.falls++; S.shake = null; S.slideRun = 0; S.last.fall = { pump: S.pump, core: S.core, off: S.offT };
     const b = top(), w = L.wall, y0 = pose.hips.y, fl = w.floor(pose.hips.x, pose.hips.z), above = y0 - b.pos.y, drop = 2 * Math.max(0, above) + K.slack;
     const rest = Math.min(y0 - 0.05, Math.max(fl + K.minRest, y0 - drop)), low = Math.min(rest, Math.max(fl + K.minLow, rest - K.stretch)), u0 = w.uy(pose.hips).u;
     L.fall = { t: 0, y0, y: y0, v: 0, rest, low, drop, above, clip: b.i, u0, u1: b.u + (u0 - b.u) * 0.15, w: Math.sqrt(9.8 / Math.max(1, Math.abs(above) + K.slack)), stage: 0, st: 0, a: 0, minY: y0, floor: fl };
@@ -129,7 +129,7 @@ export function createLeadMode(c) {
     if (!L || (S.phase !== 'climb')) return false; if (!L.sent && !L.hang) return false;
     for (const k of SIDES) { const h = S.hands[k]; h.src = null; h.state = 'dangle'; h.hold = null; h.cand = null; h.rope = false; c.resetFoot(S.feet[k]); S.feet[k].src = null; }
     if (!L.sent) say('lower');
-    S.footMode = false; S.shake = null; L.clip = null; L.taking = false; L.hang = true; L.blend = 1; const b = top(); L.lowerU = b ? b.u : S.fu; L.lowerY = L.wall.surf(S.hu, S.hy, A).p.y + A.n.y * 0.27; S.phase = 'lower'; S.t = 0; return true;
+    S.shake = null; L.clip = null; L.taking = false; L.hang = true; L.blend = 1; const b = top(); L.lowerU = b ? b.u : S.fu; L.lowerY = L.wall.surf(S.hu, S.hy, A).p.y + A.n.y * 0.27; S.phase = 'lower'; S.t = 0; return true;
   }
   // -> true while the climber is still on the way down
   function lowerStep(dt) {
