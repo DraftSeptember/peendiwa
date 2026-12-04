@@ -64,7 +64,7 @@ export const C = {
     // stretches `stretch` more and comes back; the belayer never lets the hips under floor + minRest. Hanging: Take rests pump `take` /s and core `takeCore` /s. lowerSpeed m/s.
     // far: past this distance (m) from the wall's marker its holds, bolts and shadow are not drawn (hub budget).
     lead: { clipR: 0.7, clipT: 1.2, pullT: 0.5, drawDrop: 0.14, manualR: 0.12, harnessR: 0.2, slack: 0.5, stretch: 0.4, minRest: 1.0, minLow: 0.6, take: 10, takeCore: 3, lowerSpeed: 2, swingPush: 1.1, catchT: 2.2,
-      rope: 28, ropeW: 0.016, camDist: 2.7, camDistPortrait: 3.2, camAim: 0.75, hangDist: 4.2, hangDistPortrait: 4.8, far: 17 },
+      rope: 28, ropeW: 0.016, camDist: 2.7, camDistPortrait: 3.2, camAim: 0.75, hangDist: 4.2, hangDistPortrait: 4.8, far: 10 },
     // G9 falls: let-go push away from the rock (m/s along the face normal), swing back under an overhang (m/s per unit sin(angle)); crash pad: max size, gap kept to the walk marker, base size
     fallPush: 0, fallSwing: 1.5, padMax: [3.0, 2.2], padGap: 0.3, padSize: [2.4, 1.7], padHang: 0.55, padMargin: 0.45,
   },

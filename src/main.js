@@ -178,8 +178,12 @@ function logic(dt, t) {
   // markers
   near = modes.mode === 'walk' && !modes.uiOpen ? nearestMarker() : null;
   place.sector?.markers(near, t, modes.mode === 'walk');
-  // L1 hub budget: from further than `far` a lead wall's holds and hardware are not drawn and it casts no shadow
-  if (home) for (const b of leads) { const w = climb.walls[b.id], close = (modes.mode !== 'walk' && modes.lastProblem === b.id) || Math.hypot(hero.s.x - b.marker.x, hero.s.z - b.marker.z) < C.climb.lead.far; w.holdMesh.visible = w.hardware.visible = b.mesh.castShadow = close; }
+  // L1 hub budget: from further than `far` a lead wall's holds and hardware are not drawn and it casts no shadow; standing that close to it, the (flush) holds of boulders further than `far` are skipped instead
+  if (home) {
+    const far = C.climb.lead.far, walk = modes.mode === 'walk', away = b => Math.hypot(hero.s.x - b.marker.x, hero.s.z - b.marker.z) > far; let atLead = false;
+    for (const b of leads) { const w = climb.walls[b.id], close = (!walk && modes.lastProblem === b.id) || !away(b); if (walk && close) atLead = true; w.holdMesh.visible = w.hardware.visible = b.mesh.castShadow = close; }
+    for (const b of boulders) climb.walls[b.id].holdMesh.visible = !(atLead && away(b));
+  }
   for (const b of spots) {
     const isN = b === near;
     if (b.arrow) { b.arrow.position.set(b.marker.x, b.marker.y + 2.35 + Math.sin(t * 3 + b.pos[0]) * 0.12, b.marker.z); b.arrow.rotation.y = t * 1.5; b.ring.scale.setScalar(isN ? 1.15 + Math.sin(t * 6) * 0.05 : 1); b.arrow.visible = b.ring.visible = modes.mode === 'walk'; }
