@@ -26,8 +26,11 @@ export const C = {
     // G12: two gauges. stamina / rest / drain below are only the route generator's grade model (world/gen/problem.js), not the live climb.
     stamina: 100, rest: 10,
     pump: { max: 100, drop: 85, rate: { jug: 1, tufa: 2, pocket: 2.6, sloper: 3.2, pinch: 3.6, crimp: 4.5 }, oneHand: 1.3, slab: 0.6, angleDiv: 35,
-      smearDeg: 20, smear: 1.25, ground: 0.2, rest: 10, shake: 14, shakeDelay: 0.5, shakeAmp: 0.04, shakeHz: 3, chalkT: 1.2, chalk: 8, chalkMul: 0.85, chalkDur: 8,
+      smearDeg: 20, smear: 1.25, ground: 0.2, rest: 10, shake: 14, chalkT: 1.2, chalk: 8, chalkMul: 0.85, chalkDur: 8,
       warn: 80, breathe: 60, tremorAt: 4.5, popAt: 6, jitter: 0.003, vibMs: 15, vibEvery: 0.3, sloperHips: 0.25, sloperDeg: 70, sloperDelay: 0.4, pinchLean: 0.45 },
+    // G12b shake out (climb/shake.js). rate: pump drop /s by the gripping hold's type, 0 = cannot (jug = pump.shake, the base that endurance raises); the free arm swings amp m at hz;
+    // delay: s a hand must hang before a jug shakes by itself. hint: pump at which the one-time card shows, for hintSec; whySec: the "cannot here" line.
+    shake: { rate: { jug: 14, tufa: 6, pocket: 6, pinch: 3, sloper: 3, crimp: 0 }, amp: 0.06, hz: 3, delay: 0.5, hint: 60, hintSec: 7, whySec: 3 },
     // G13 / G13c hold mastery, by stage 0 never found / 1 found / 2 Familiar / 3 Dialed-in (counts = learning of G13b; found = 1 count; a tick mark = stage 3)
     mastery: { familiar: 2, dialed: 3, radius: [0.18, 0.22, 0.28, 0.34], pump: [1.4, 1.4, 1.15, 1], feelT: 0.3,
       // G13b: how much of its type shape a hold shows by stage (0 and 1 are flush with the rock), the ease to a new look (s), and the vibrate pattern [on, off, on, ...] ms that a feel gives by type
