@@ -82,7 +82,7 @@
       const viaStamina = t % 2 === 1, id = viaStamina ? ['mid', 'hard'][(t >> 1) % 2] : ['easy', 'mid', 'hard'][(t >> 1) % 3], g = G(), c = C(), stopAt = viaStamina ? 4 + (t >> 1) % 2 : 2 + (t % 4) * 2;   // pump falls start from stances with no jug (one hand on a jug = shake out, never a fall)
       await enter(id); if (stopAt > 2) await D().run(id, { stop: Math.min(stopAt, c.holds.length - 1) });
       const w = c.walls[id], hold = { easy: 0, mid: 0, hard: 0 };
-      if (!viaStamina) { send('pointerdown', { pointerId: 501, pointerType: 'touch', clientX: 300, clientY: 400, button: 0, buttons: 1 }); send('pointerdown', { pointerId: 502, pointerType: 'touch', clientX: 880, clientY: 400, button: 0, buttons: 1 }); }
+      if (!viaStamina) { send('pointerdown', { pointerId: 501, pointerType: 'touch', clientX: 300, clientY: 400, button: 0, buttons: 1 }); send('pointerdown', { pointerId: 502, pointerType: 'touch', clientX: 880, clientY: 400, button: 0, buttons: 1 }); for (const [pointerId, clientX] of [[501, 276], [502, 904]]) send('pointermove', { pointerId, pointerType: 'touch', clientX, clientY: 400, button: -1, buttons: 1 }); }   // G16a: the thumbs pull the hands off (two thumbs held still are a dyno charge)
       let f = 0, started = null, minAbove = 9, minClear = 9, finite = true, tEnd = null, maxJump = 0;
       const o = { p: new (TH().Vector3)(), n: new (TH().Vector3)(), t: new (TH().Vector3)() };
       for (f = 0; f < 4000 && tEnd === null; f++) {
