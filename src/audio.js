@@ -33,7 +33,21 @@ export function breathe(pump, dt) {
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05 + 0.07 * over, t + len * 0.3); g.gain.linearRampToValueAtTime(0, t + len * 0.8);
   s.connect(f).connect(g).connect(master); s.start(t, Math.random() * 2); s.stop(t + len);
 }
+// G13 feel: a short rock-rub under the fingertips. Pale rock is sandy (bright, grainy), grey polished rock is smoother (dull)
+let white = null, rubs = 0, rubKind = null, rubType = null;
+// G13b: by type: [pitch factor, strokes [start s, length s, loudness]] in the rhythm of that type's vibrate pattern
+const RUB = { jug: [0.4, [[0, 0.18, 1.5]]], crimp: [1.35, [[0, 0.05, 1], [0.09, 0.05, 1]]], sloper: [0.7, [[0, 0.34, 0.65]]], pinch: [1, [[0, 0.09, 1], [0.12, 0.09, 1]]], pocket: [0.85, [[0, 0.07, 0.9]]], tufa: [1.15, [[0, 0.09, 1], [0.12, 0.05, 0.75], [0.2, 0.09, 1]]] };
+export function rub(polished, type = 'sloper') {
+  rubs++; rubKind = polished ? 'polished' : 'sandy'; rubType = type;
+  if (!ctx || !on) return;
+  if (!white) { white = ctx.createBuffer(1, ctx.sampleRate / 2, ctx.sampleRate); const d = white.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < 0.15 ? 1 : 0.35); }
+  const t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), [fm, strokes] = RUB[type] || RUB.sloper; s.buffer = white;
+  const end = Math.max(...strokes.map(q => q[0] + q[1])), top = polished ? 0.09 : 0.13;
+  f.type = 'bandpass'; f.Q.value = polished ? 0.9 : 0.6; f.frequency.setValueAtTime((polished ? 900 : 3200) * fm, t); f.frequency.linearRampToValueAtTime((polished ? 700 : 2200) * fm, t + end);
+  g.gain.setValueAtTime(0, t); for (const [at, len, v] of strokes) { g.gain.setValueAtTime(0.001, t + at); g.gain.linearRampToValueAtTime(top * v, t + at + len * 0.25); g.gain.linearRampToValueAtTime(0, t + at + len); }
+  s.connect(f).connect(g).connect(master); s.start(t, Math.random() * 0.12); s.stop(t + end + 0.02);
+}
 // the saved setting is applied before the first tap (music saved off: no sound until the player turns it on, one tap does it)
 export function setAudio(v) { on = v; if (master) master.gain.value = on ? 0.5 : 0; }
-export const audioInfo = () => ({ on, breaths, ctx: ctx ? ctx.state : null, gain: master ? master.gain.value : null });
+export const audioInfo = () => ({ on, breaths, rubs, rubKind, rubType, ctx: ctx ? ctx.state : null, gain: master ? master.gain.value : null });
 export function toggleAudio() { on = !on; if (!ctx) startAudio(); if (master) master.gain.value = on ? 0.5 : 0; return on; }

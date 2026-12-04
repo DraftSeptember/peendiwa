@@ -26,10 +26,10 @@
       if (!P) { res.skipIn = (res.skipIn || 0) + 1; continue; }
       const ok = await dragToWorld(k, P); res.nIn++; if (ok && c.hands[k].hold.i === hi) res.inside++; else (res.missIn ||= []).push({t, k, hi, type: w.holds[hi].type, r: +r.toFixed(3), shP: +P.distanceTo(c.shoulder(k)).toFixed(3), st: c.hands[k].state, hold: c.hands[k].hold?.i, handToP: +c.hands[k].pos.distanceTo(P).toFixed(3), phase: c.phase, other: c.hands[k === 'L' ? 'R' : 'L'].hold?.i});
     }
-    for (let t = 0; t < n; t++) {          // outside: release >= 0.4 m from every hold (empty wall at shoulder height, within reach)
+    for (let t = 0; t < n; t++) {          // outside: release >= 0.4 m from every hold, in 3D and in the game's own on-screen metric (past the largest grip radius, G13 0.34)
       await enter(id); { const stop = 2 + (t % 7); if (stop > 2) await D().run(id, { stop }); }
       const k = t % 2 ? 'R' : 'L', sh = c.shoulder(k), q = w.uy(sh), o = { p: new TH_.Vector3(), n: new TH_.Vector3(), t: new TH_.Vector3() };
-      let P = null; for (let tr = 0; tr < 80 && !P; tr++) { const u = q.u + rnd(-0.6, 0.6), y = q.y + rnd(-0.1, 0.6); w.surf(u, y, o); const cand = o.p.clone().addScaledVector(o.n, 0.05); if (w.holds.every(hd => { const g = new TH_.Vector3(); for (let s = 0; s < hd.slots.length; s++) { w.gripPos(hd, s, g); if (g.distanceTo(cand) < 0.4) return false; } return true; }) && cand.distanceTo(sh) < 0.7) P = cand; }
+      let P = null; for (let tr = 0; tr < 80 && !P; tr++) { const u = q.u + rnd(-0.6, 0.6), y = q.y + rnd(-0.1, 0.6); w.surf(u, y, o); const cand = o.p.clone().addScaledVector(o.n, 0.05); if (w.holds.every(hd => { const g = new TH_.Vector3(); for (let s = 0; s < hd.slots.length; s++) { w.gripPos(hd, s, g); if (g.distanceTo(cand) < 0.4 || lat(g, cand, hd.n) < 0.4) return false; } return true; }) && cand.distanceTo(sh) < 0.7) P = cand; }
       if (!P) { res.skipOut = (res.skipOut || 0) + 1; continue; }
       const ok = await dragToWorld(k, P); res.nOut++; if (ok) { res.outside++; res.outInfo.push(c.hands[k].hold.i); }
       await regrip(k, k === 'L' ? 0 : 1);

@@ -57,12 +57,34 @@ export function makeBubble(html, { fill = '#f8f0da', onClick = null, seed = 7 } 
   b.set(html); return b;
 }
 
+// G13: a second pebble, "Look", that rides beside the Climb label (right, else left, else above or below it), clear of the walk pebbles
+const cross = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+function addLook(bub, p, onLook, seed) {
+  const b = document.createElement('button'); b.className = 'inked lookpill'; b.style.display = 'none'; const txt = document.createElement('span'); b.appendChild(txt);
+  b.addEventListener('pointerdown', e => e.stopPropagation()); b.addEventListener('click', () => onLook()); ui().appendChild(b);
+  let drawn = '';
+  const draw = () => { const key = `${b.offsetWidth}x${b.offsetHeight} ${txt.innerHTML}`; if (b.offsetWidth && key !== drawn) { drawn = key; inkEl(b, { r: 16, fill: '#e9e2cf', seed }); } };
+  bub.relook = () => { txt.innerHTML = `${t('look')}${kb.on ? '<span class="key">L</span>' : ''}`; b.setAttribute('aria-label', `${t('look')}: ${pname(p)}`); draw(); };
+  const show = bub.show, place = bub.place;
+  bub.show = function (v) { if (v !== this.visible) b.style.display = v ? 'block' : 'none'; show.call(this, v); if (v) draw(); };
+  bub.place = function (world, camera, dy) {
+    place.call(this, world, camera, dy); draw();
+    const el = this.el, x = el.offsetLeft, W = lens.size.w, H = lens.size.h, w = el.offsetWidth, h = el.offsetHeight - 14, y = parseFloat(el.style.top) - el.offsetHeight, bw = b.offsetWidth, bh = b.offsetHeight;
+    const pebs = [...document.querySelectorAll('.wpeb')].map(e => { const r = e.getBoundingClientRect(); return [r.left - 6, r.top - 6, r.right + 6, r.bottom + 6]; }), cx = Math.max(16, Math.min(W - 16 - bw, x + (w - bw) / 2));
+    const spots = [[x + w + 10, y + (h - bh) / 2], [x - 10 - bw, y + (h - bh) / 2], [cx, y - bh - 8], [cx, y + el.offsetHeight + 8], [x, y + el.offsetHeight + 8]];
+    const ok = ([sx, sy]) => sx >= 16 && sx + bw <= W - 16 && sy >= 16 && sy + bh <= H - 16 && !pebs.some(r => cross([sx, sy, sx + bw, sy + bh], r));
+    const s = spots.find(ok) || spots[2]; b.style.left = s[0].toFixed(1) + 'px'; b.style.top = Math.max(16, s[1]).toFixed(1) + 'px';
+  };
+  bub.lookEl = b;
+}
+
 // "Climb" / "Climb again" label above a boulder marker: action, then name, grade and tries. The E key shows only after the first key press.
 export const kb = { on: false };
 const labels = [];
-export function makeLabel(p, onClick, seed) {
+export function makeLabel(p, onClick, seed, onLook) {
   const bub = makeBubble('', { fill: '#f2b441', onClick, seed });
-  bub.refresh = () => { const n = getAttempts()[p.id] | 0, again = n > 0 && !getTicks()[p.id], k = t(again ? 'again' : 'climb'); bub.el.setAttribute('aria-label', `${k}: ${pname(p)}`); bub.set(`<div class="t1">${k}${kb.on ? '<span class="key">E</span>' : ''}</div><div class="t2">${pname(p)} · ${p.grade} · ${n ? t('tries', n) : t('noTries')}</div>`); };
+  if (onLook) addLook(bub, p, onLook, seed + 4);
+  bub.refresh = () => { const n = getAttempts()[p.id] | 0, again = n > 0 && !getTicks()[p.id], k = t(again ? 'again' : 'climb'); bub.el.setAttribute('aria-label', `${k}: ${pname(p)}`); bub.set(`<div class="t1">${k}${kb.on ? '<span class="key">E</span>' : ''}</div><div class="t2">${pname(p)} · ${p.grade} · ${n ? t('tries', n) : t('noTries')}</div>`); bub.relook?.(); };
   labels.push(bub); bub.refresh(); return bub;
 }
 onLang(() => labels.forEach(l => l.refresh()));

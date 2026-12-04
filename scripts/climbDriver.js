@@ -21,11 +21,12 @@
       const m = Math.min(d, o.pxPerFrame), dx = ex / d * m, dy = ey / d * m; px += dx; py += dy; send('pointermove', id, px, py, o); step(1);
     }
     step(o.settle);   // let the hand catch the aim
+    if (o.feel) for (let i = 0; i < 40; i++) { const h = G().climb.hands[k]; if (!h.cand || h.felt === h.cand.hold.i) break; step(1); }   // G13: a player waits for the feel (buzz + rub) before letting go
     send('pointerup', id, px, py, o); step(o.settle);
     const h = G().climb.hands[k]; return h.state === 'grip' || h.state === 'snap';
   }
   // pace presets: wait = frames with both hands on before each move, pxPerFrame = drag speed, settle = frames before release / after it
-  const PRESETS = { default: { wait: 0, pxPerFrame: 14, settle: 8 }, fast: { wait: 24, pxPerFrame: 14, settle: 4 }, practised: { wait: 36, pxPerFrame: 8, settle: 8 }, average: { wait: 60, pxPerFrame: 5, settle: 12 }, new: { wait: 90, pxPerFrame: 3, settle: 18 } };
+  const PRESETS = { default: { wait: 0, pxPerFrame: 14, settle: 8 }, fast: { wait: 24, pxPerFrame: 14, settle: 4 }, practised: { wait: 36, pxPerFrame: 8, settle: 8 }, average: { wait: 60, pxPerFrame: 5, settle: 12, feel: true }, new: { wait: 90, pxPerFrame: 3, settle: 18 } };
   async function run(id, opts = {}) {
     const o = { mouse: false, pxPerFrame: 14, settle: 8, restPump: 15, wait: 0, log: false, ...PRESETS[opts.preset], ...opts }, g = G(), C = g.climb;
     if (C.phase !== 'idle' && C.phase !== 'climb') throw new Error('climb phase ' + C.phase);
@@ -58,7 +59,7 @@
     }
     for (let f = 0; f < 200 && C.phase === 'climb'; f++) step(2);   // top hold: second hand / 1 s hold
     for (let f = 0; f < 120 && C.phase !== 'idle'; f++) step(2);
-    res.done = (C.last.complete?.id === id); const e = res.done ? C.last.complete : C; res.pump = e.pump; res.peak = +e.peak.toFixed(1); res.pops = e.pops; res.core = +e.core.toFixed(1); res.coreMin = +e.coreMin.toFixed(1); res.phase = C.phase; res.ms = Math.round(performance.now() - t0);
+    res.done = (C.last.complete?.id === id); const e = res.done ? C.last.complete : C; res.pump = e.pump; res.peak = +e.peak.toFixed(1); res.pops = e.pops; res.core = +e.core.toFixed(1); res.unfelt = C.unfelt; res.feels = C.feels; res.coreMin = +e.coreMin.toFixed(1); res.phase = C.phase; res.ms = Math.round(performance.now() - t0);
     return res;
   }
   window.__climbDriver = { run, PRESETS, dragTo, send, step, aimScreen };
