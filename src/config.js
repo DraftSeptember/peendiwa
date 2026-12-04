@@ -39,7 +39,7 @@ export const C = {
     // smear slips after slipT on a face over smearDeg overhang or on rock turned more than smearOff off the face normal; a foot let go on blank rock flagOut or more to its own side of the hips is a free (flagging) leg;
     // arm pump factors (they do not stack: an arm takes the best one); cut loose = no foot on a face over cutDeg; a loose foot swings and comes back by itself after looseT outside foot mode
     feet: { snap: 0.15, snapUnknown: 0.1, tickNear: 0.3, tilt: 20, reach: 0.88, release: 0.94, hookTol: 0.02, hookDrop: 0.3, smearDeg: 10, smearOff: 25, slipT: 0.4, flagOut: 0.45, hipsIn: 0.15,
-      hipsPump: 0.5, flagPump: 0.6, hookPump: 0.5, cutDeg: 15, cutPump: 30, cutCore: 10, looseT: 1.2, swing: 0.25, swingHz: 1.1, snapT: 0.14 },
+      hipsPump: 0.5, flagPump: 0.6, hookPump: 0.5, cutDeg: 15, cutHigh: 0.95, cutPump: 30, cutCore: 10, looseT: 1.2, swing: 0.25, swingHz: 1.1, snapT: 0.14 },
     // G15a: attributes 1..max, going from level n-1 to n costs xpPer * n XP. XP: finger per grip (double on crimp / pinch / pocket), endurance 1 per wallSec on the wall,
     // flexibility 1 per techSec in a hook / flag / hips-in and highXp for a foot put on a hold no lower than hips - highTol (once a hold per attempt), route reading fallXp per fall and dialXp per hold newly Dialed-in.
     // Effects per level above 1: crimp/pinch pump -fingerPump, Unknown crimp pop +popAt s, core max +coreMax, shake-out +shake /s, reach +reach m, hips-in window +hips m;
@@ -59,6 +59,11 @@ export const C = {
     core: { max: 100, cost: 1.5, rest: 3, low: 15, back: 30, lowReach: 0.62 },
     drain: { jug: 1, tufa: 2, pocket: 2.6, pinch: 2.9, sloper: 3.2, crimp: 3.9 },
     arm: 0.39, leg: 0.46, camDist: 2.4, camDistPortrait: 2.9, camSwing: 0.9, enterT: 0.8, padH: 0.14,
+    // G16a dyno. Two thumbs still (under still px) for armT, or Space: charge 0-1 in chargeT, hips sink `sink`. Aim: a thumb's drag x aimGain from its hold (desktop: the mouse), at least minAim;
+    // the jump goes up to base + extra x charge m. Flight: at the top after apex s, then drops at fallG; a tap within +/- window of the top catches a hold within the hand's radius of the aim (grip no farther than
+    // the jump + slack, no nearer than minGap). The other hand trails `trail` of the way. Costs cost core (needs more than need); a catch adds pump. The second thumb may leave liftT after the first.
+    dyno: { chargeT: 0.8, base: 0.78, extra: 0.42, apex: 0.4, window: 0.15, cost: 15, need: 30, pump: 10, armT: 0.15, still: 12, liftT: 0.3, minAim: 0.3, aimGain: 1.5, side: 0.05, sink: 0.16,
+      slack: 0.02, minGap: 0.15, hover: 0.13, armMax: 0.775, fallG: 5, trail: 0.65, noticeT: 1.8 },
     // L1 lead climbing. A quickdraw within clipR of the free hand's shoulder can be clipped: easy = clipT s, the hand pulling rope first for pullT of it; manual = drag the free hand over the harness
     // (within harnessR of the tie-in, on screen in its depth plane), then let go within manualR of the draw. A fall after the first clip drops 2 x (harness above the last clip) + slack, the rope
     // stretches `stretch` more and comes back; the belayer never lets the hips under floor + minRest. Hanging: Take rests pump `take` /s and core `takeCore` /s. lowerSpeed m/s.

@@ -13,6 +13,7 @@ import { load, save } from '../core/save.js';
 import { NPCS, belayLine } from '../data/dialogue.js';
 import { holdHalf } from '../climb/wall.js';
 import { createGripRing } from './gripRing.js';
+import { createDynoUI } from './dynoUI.js';
 
 const V = () => new THREE.Vector3(), P = new THREE.Vector2(), A = { p: V(), n: V(), t: V() }, q = V(), SIDES = ['L', 'R'], W2 = '#fffdf2';
 const RAYS = Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4 + 0.2, x = Math.cos(a), y = Math.sin(a); return `M${(x * 31).toFixed(1)} ${(y * 31).toFixed(1)}L${(x * 39).toFixed(1)} ${(y * 39).toFixed(1)}`; }).join('');
@@ -85,6 +86,7 @@ export function createClimbUI({ onBack, onChalk, onFeet, onClip = () => 0, onTak
   const ov = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); ov.id = 'climbov'; ov.setAttribute('class', 'ov'); ov.setAttribute('fill', 'none'); ov.setAttribute('stroke-linecap', 'round'); ov.style.display = 'none';
   ov.innerHTML = SIDES.map(handG).join('') + SIDES.map(k => handG('f' + k)).join(''); ui.appendChild(ov);
   const grip = createGripRing(ui);
+  const dynoUI = createDynoUI(ov);
   const fade = document.createElement('div'); fade.id = 'climbfade'; document.body.appendChild(fade);
   const G = Object.fromEntries([...SIDES, 'fL', 'fR'].map(k => { const g = ov.querySelector('#oh' + k), s = x => g.querySelector(x); return [k, { g, r1: s('.r1'), r2: s('.r2'), gd: s('.gd'), h1: s('.h1'), h2: s('.h2'), bu: s('.bu') }]; }));
 
@@ -229,16 +231,17 @@ export function createClimbUI({ onBack, onChalk, onFeet, onClip = () => 0, onTak
     hint() {},
     puff(p, faint) { if (!shown) return; const e = document.createElementNS('http://www.w3.org/2000/svg', 'g'); e.innerHTML = [[-12, 2, 7], [0, -9, 9], [12, 1, 7], [-3, 9, 5], [9, 11, 4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fffdf2"/>`).join(''); e.setAttribute('opacity', '0'); ov.appendChild(e); puffs.push({ e, p: p.clone(), t: 0, a: faint ? 0.6 : 0.9, len: faint ? 1.3 : 0.7 }); },
     update(dt) {
-      if (!shown || !d) return; const ph = d.phase, pre = ph === 'approach' || ph === 'blend', cl = ph === 'climb';
+      if (!shown || !d) return; const ph = d.phase, pre = ph === 'approach' || ph === 'blend', air = ph === 'dyno', cl = ph === 'climb' || air;   // G16a: in a dyno flight the gauges stay, the pebbles go (a tap is the catch)
       const onRope = ph === 'catch' || ph === 'lower', hanging = cl && !!d.lead?.hang; back.style.display = (pre || cl) && !hanging ? '' : 'none'; chip.style.display = pre || cl || onRope ? 'block' : 'none'; if ((pre || cl) && !chip.firstElementChild) inkEl(chip, { seed: 23 });
       if (ph === 'fall') { if (prevPh !== 'fall') { fallT = 0; fall.textContent = t('oof'); } fallT += dt; const on = fallT < 2.4; if (on && fall.style.display === 'none') { fall.style.display = 'block'; inkEl(fall, { seed: 31 }); } fall.style.display = on ? 'block' : 'none'; } else fall.style.display = 'none';
       prevPh = ph;
       rope.style.display = ov.style.display = cl ? '' : 'none';
+      if (!cl) dynoUI.hide();
       chalk.style.display = cl && d.chalkable ? '' : 'none';
       feet.style.display = cl ? '' : 'none'; if (cl) { setFeet(d.footMode); setWord(d.tech.map(k => t('tech')[k]).join(' · ')); }
       if (!cl) { if (onRope) { cam.updateMatrixWorld(); hr.length = 0; } leadHud(dt); clip.style.display = 'none'; grip.hide(); if (hint.style.display !== 'none') hint.style.display = 'none'; rope.dataset.on = ''; return; }
       if (active) { let ch = false; while (step < 3 && doneStep()) { step++; ch = true; } if (ch) { store({ hints: step, hintsOver: step >= 3 }); active = step < 3; renderHint(); } else if (hint.style.display === 'none') renderHint(); }
-      cam.updateMatrixWorld(); holdBoxes(); hr.push(...grip.update(d, cam)); placeChip(); placeFeet(); hr.push(fR); placeClip(); leadHud(dt); setRope(d.pump, d.core * 100 / d.coreMax, d.lowCore); placeRope(dt); placeHint(ropeR); overlay(); drawPuffs(dt);
+      cam.updateMatrixWorld(); if (air) { for (const e of [back, chalk, feet, clip, takeB, lowerB, said, hint]) e.style.display = 'none'; grip.hide(); setRope(d.pump, d.core * 100 / d.coreMax, d.lowCore); overlay(); dynoUI.update(d, cam); drawPuffs(dt); return; } holdBoxes(); hr.push(...grip.update(d, cam)); placeChip(); placeFeet(); hr.push(fR); placeClip(); leadHud(dt); setRope(d.pump, d.core * 100 / d.coreMax, d.lowCore); placeRope(dt); placeHint(ropeR); overlay(); dynoUI.update(d, cam); drawPuffs(dt);
     },
   };
   return api;

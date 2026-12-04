@@ -3,7 +3,7 @@
 import { modes } from './modes.js';
 
 export const input = {
-  keys: new Set(), pointers: new Map(), stick: { active: false, id: -1, ox: 0, oy: 0, x: 0, y: 0, mag: 0 }, orbit: { dx: 0, dy: 0 },
+  keys: new Set(), pointers: new Map(), mouse: null /* last mouse position over the canvas, pressed or not */, stick: { active: false, id: -1, ox: 0, oy: 0, x: 0, y: 0, mag: 0 }, orbit: { dx: 0, dy: 0 },
   hooks: { down: [], move: [], up: [], key: [] }, lastOrbitT: -99,
   on(ev, fn) { this.hooks[ev].push(fn); },
   move() { // -> {x,y,mag,run}: unit direction + magnitude 0..1
@@ -27,6 +27,7 @@ export function initInput(canvas) {
     input.hooks.down.forEach(f => f(p, e)); e.preventDefault();
   });
   canvas.addEventListener('pointermove', e => {
+    if (e.pointerType === 'mouse') input.mouse = { x: e.clientX, y: e.clientY };
     const p = P.get(e.pointerId); if (!p) return;
     const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; p.dx = dx; p.dy = dy;
     if (p.role === 'stick') { const s = input.stick, vx = p.x - s.ox, vy = p.y - s.oy, l = Math.hypot(vx, vy), m = Math.min(1, l / STICK_R); s.mag = m; s.x = l ? vx / l * m : 0; s.y = l ? -vy / l * m : 0; }
