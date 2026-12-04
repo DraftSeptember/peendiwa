@@ -96,7 +96,7 @@
   // every stance of the camp walls, either hand hanging: the Shake pebble (and its crimp line) against holds in reach and every other piece of HUD
   async function overlap(walls = WALLS) {
     const res = { size: [innerWidth, innerHeight], stances: 0, pebbleShown: 0, clipShown: 0, whyShown: 0, tipShown: 0, overlaps: {}, first: {}, offScreen: 0 };
-    const others = ['climbfeet', 'climbclip', 'climbchalk', 'climbback', 'climbchip', 'rope', 'climbhint'];
+    const others = ['climbclip', 'climbchalk', 'climbback', 'climbchip', 'rope', 'climbhint'];
     for (const id of walls) {
       profile(1, { shakeHint: false }); await enter(id); const w = C().walls[id], lead = id === 'lead1';
       for (let i = 3; i < w.holds.length; i++) for (const keep of SIDES) {

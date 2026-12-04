@@ -24,10 +24,10 @@
     const sec = /^(easy|mid|hard)$/.test(id) ? 'hub' : id.split('-')[0];
     if (g.place.id !== sec) { g.goTo(sec); g.step(60); await new Promise(r => setTimeout(r, 400)); }
     const b = g.active.find(q => q.id === id); g.teleport(b.marker.x, b.marker.z, Math.atan2(-b.front.x, -b.front.z)); g.step(30); g.modes.enterClimb(id); for (let i = 0; i < 240 && c.phase !== 'climb'; i++) g.step(1);
-    const res = { id, size: [innerWidth, innerHeight], samples: 0, hintShown: 0, overlaps: { hint: 0, rope: 0, chip: 0, feet: 0 }, worst: { hint: 0, rope: 0, chip: 0, feet: 0 }, wordShown: 0, first: {}, hintPos: new Set(), hintHidden: 0, ropeShown: 0 };
+    const res = { id, size: [innerWidth, innerHeight], samples: 0, hintShown: 0, overlaps: { hint: 0, rope: 0, chip: 0 }, worst: { hint: 0, rope: 0, chip: 0 }, wordShown: 0, first: {}, hintPos: new Set(), hintHidden: 0, ropeShown: 0 };
     const orig = g.step; let n = 0;
     g.step = (k = 1, dt = 1 / 60) => { for (let i = 0; i < k; i++) { orig(1, dt); if (++n % 3 === 0 && c.phase === 'climb') {
-      const hr = holdRects(), E = { hint: el('climbhint'), rope: el('rope'), chip: el('climbchip'), feet: el('climbfeet') }; if (document.querySelector('#rope .tw')?.textContent) res.wordShown++; res.samples++;
+      const hr = holdRects(), E = { hint: el('climbhint'), rope: el('rope'), chip: el('climbchip') }; if (document.querySelector('#rope .tw')?.textContent) res.wordShown++; res.samples++;
       if (E.hint) { res.hintShown++; res.hintPos.add(Math.round(E.hint[0] / 40) + ',' + Math.round(E.hint[1] / 40)); } else if (document.getElementById('climbhint')?.style.display !== 'none') res.hintHidden++;
       if (E.rope) res.ropeShown++;
       for (const k2 of Object.keys(E)) { if (!E[k2]) continue; let a = 0; for (const h of hr) a = Math.max(a, ov(E[k2], h.r)); if (a > 0) { res.overlaps[k2]++; res.worst[k2] = Math.max(res.worst[k2], Math.round(a)); res.first[k2] ??= { sample: res.samples, frame: n, rect: E[k2].map(Math.round), hold: hr.find(h => ov(E[k2], h.r) > 0).type }; } }

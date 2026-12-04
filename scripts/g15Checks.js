@@ -45,7 +45,7 @@
     // a high foot: a real drag of a foot onto a hold at hip height; once per hold per attempt
     const h = await q14().hook('hard'); out.highFoot = { drag: h.drag, flexAfter: null };
     {
-      leave(); profile(); await q14().stance('hard', h.stop); const c = C(), wl = c.walls.hard; const hold = wl.holds[h.footHold]; q14().mode(true); step(60); const before = xpOf('flex'), tt = c.S.techT;
+      leave(); profile(); await q14().stance('hard', h.stop); const c = C(), wl = c.walls.hard; const hold = wl.holds[h.footHold]; step(60); const before = xpOf('flex'), tt = c.S.techT;
       const slot = h.drag.hold === hold.i ? 0 : 0; const a = q14().dragFoot(h.side, () => c.footPt(hold, slot, V()), { after: 20 }); const one = xpOf('flex'); c.feet[h.side].state = 'auto'; c.feet[h.side].tech = null; step(20);
       const b = q14().dragFoot(h.side, () => c.footPt(hold, slot, V()), { after: 20 }); out.highFoot = { first: a, second: b, xpFirst: r3(one - before), xpSecond: r3(xpOf('flex') - one), note: 'second may include seconds/5 only if 5 s passed in the hook' }; leave();
     }
@@ -200,7 +200,7 @@
     out.microShake = ms; leave(); profile(); return out;
   }
   async function q14snap(flexLv, d) {
-    leave(); profile({ flex: flexLv }); await enter('easy'); const s = data(); s.mastery = { easy: Object.fromEntries(C().walls.easy.holds.map(h => [h.i, 1])) }; write(s); await q14().stance('easy', 7); q14().mode(true); step(60);
+    leave(); profile({ flex: flexLv }); await enter('easy'); const s = data(); s.mastery = { easy: Object.fromEntries(C().walls.easy.holds.map(h => [h.i, 1])) }; write(s); await q14().stance('easy', 7); step(60);
     const c = C(), w = c.walls.easy, k = 'L', pts = q14().footPts(), root = c.pose.hips.clone().addScaledVector(w.right, -0.1); let best = null, bc = -1;
     for (const t of pts) { if (t.used || t.h.slots.length > 1 || t.p.distanceTo(root) > 0.8 || t.p.y > c.pose.hips.y - 0.2) continue; for (let a = 0; a < 16; a++) { const Pt = t.p.clone().addScaledVector(t.h.side, Math.cos(a / 8 * Math.PI) * d).addScaledVector(t.h.t, Math.sin(a / 8 * Math.PI) * d); const clear = Math.min(...pts.filter(o => o.h !== t.h).map(o => o.p.distanceTo(Pt))); if (clear > bc) { bc = clear; best = { i: t.h.i, P: Pt }; } } }
     const res = q14().placeAt(k, best.P); const out = { d, radius: r3(c.footRadius(w.holds[best.i])), want: best.i, got: res.hold, tech: res.tech }; leave(); return out;
@@ -208,10 +208,10 @@
   // pump/s with the left foot held at hip height as a hook ('hook') or as a plain edge, right foot off
   async function hookRate(id, flexLv) {
     const s = id === 'hard' ? 6 : 5; await up(id, s, { flex: flexLv }, dial(id)); const c = C();
-    const O = c.feet.R; O.state = 'loose'; O.hold = null; O.t = 1; O.looseT = 0; c.S.cut = true; q14().mode(true); step(30);
+    const O = c.feet.R; O.state = 'loose'; O.hold = null; O.t = 1; O.looseT = -100; c.S.cut = true; step(30);
     const set = tech => { const F = c.feet.L; F.state = 'set'; F.tech = tech; F.t = 1; F.pos.y = c.pose.hips.y; };
     const m = tech => { set(tech); step(1); c.S.pump = 20; for (const k of SIDES) c.hands[k].crimpT = 0; const p = c.pump; let f = 0; for (; f < 30; f++) { set(tech); step(1); } return { rate: r3((c.pump - p) * 2), f: { ...c.cog.f }, hips: c.cog.hips, still: c.feet.L.tech }; };
-    const hooked = m('hook'), plain = m('edge'); q14().mode(false); leave(); return { hooked, plain, angle: c.walls[id].b.angle };
+    const hooked = m('hook'), plain = m('edge'); leave(); return { hooked, plain, angle: c.walls[id].b.angle };
   }
 
   // ---------- saves

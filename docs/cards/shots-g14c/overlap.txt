@@ -1,0 +1,48 @@
+== g12b.overlap 1180x820
+{"size":[1180,820],"stances":110,"pebbleShown":104,"clipShown":22,"whyShown":12,"tipShown":20,"overlaps":{},"first":{},"offScreen":0}
+errors: none
+== g12b.overlap 390x844
+{"size":[390,844],"stances":110,"pebbleShown":104,"clipShown":22,"whyShown":12,"tipShown":20,"overlaps":{},"first":{},"offScreen":0}
+errors: none
+== 1180x820 easy
+{"id":"easy","size":[1180,820],"samples":268,"wordShown":73,"done":true,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"foot":[2,2]}
+errors: none
+== 1180x820 mid
+{"id":"mid","size":[1180,820],"samples":517,"wordShown":194,"done":true,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"foot":[5,5]}
+errors: none
+== 1180x820 hard
+{"id":"hard","size":[1180,820],"samples":177,"wordShown":0,"done":false,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"foot":[0,0]}
+errors: none
+== 1180x820 hard!
+{"id":"hard!","size":[1180,820],"samples":610,"wordShown":79,"done":true,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"foot":[3,3]}
+errors: none
+== 1180x820 garden-1
+{"id":"garden-1","size":[1180,820],"samples":282,"wordShown":109,"done":true,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"foot":[2,2]}
+errors: none
+== 1180x820 shell-1
+{"id":"shell-1","size":[1180,820],"samples":352,"wordShown":141,"done":true,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"foot":[4,4]}
+errors: none
+== 1180x820 drip-1
+{"id":"drip-1","size":[1180,820],"samples":574,"wordShown":126,"done":true,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"foot":[5,5]}
+errors: none
+== 390x844 easy
+{"id":"easy","size":[390,844],"samples":264,"wordShown":72,"done":true,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"foot":[2,2]}
+errors: none
+== 390x844 mid
+{"id":"mid","size":[390,844],"samples":450,"wordShown":140,"done":true,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"foot":[5,5]}
+errors: none
+== 390x844 hard
+{"id":"hard","size":[390,844],"samples":181,"wordShown":0,"done":false,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"foot":[0,0]}
+errors: none
+== 390x844 hard!
+{"id":"hard!","size":[390,844],"samples":573,"wordShown":80,"done":true,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"foot":[3,3]}
+errors: none
+== 390x844 garden-1
+{"id":"garden-1","size":[390,844],"samples":274,"wordShown":105,"done":true,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"foot":[2,2]}
+errors: none
+== 390x844 shell-1
+{"id":"shell-1","size":[390,844],"samples":347,"wordShown":139,"done":true,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"foot":[4,4]}
+errors: none
+== 390x844 drip-1
+{"id":"drip-1","size":[390,844],"samples":550,"wordShown":125,"done":true,"overlaps":{"hint":0,"rope":0,"chip":0},"worst":{"hint":0,"rope":0,"chip":0},"first":{},"foot":[5,5]}
+errors: none
