@@ -22,7 +22,7 @@ await send('Page.enable'); await send('Runtime.enable'); await send('Emulation.s
 if (mobile) await send('Emulation.setTouchEmulationEnabled', { enabled: true });
 await send('Page.navigate', { url: URL });
 await ev(`new Promise(r=>{let n=0;const f=()=>window.__game?r(1):++n>250?r(0):setTimeout(f,100);f()})`);
-for (const s of ['climbDriver', 'climbChecks', 'climbShots', 'uiMeasure', 'sectorChecks', 'climbBudget', 'g12Checks', 'g13Checks', 'g13bChecks', 'g14Checks', 'g9Falls', 'g15Checks', 'g13cChecks', 'l1Checks', 'g7Overlap', 'g12bChecks', 'g16aChecks']) await ev(`import('/scripts/${s}.js')`);
+for (const s of ['climbDriver', 'climbChecks', 'climbShots', 'uiMeasure', 'sectorChecks', 'climbBudget', 'g12Checks', 'g13Checks', 'g13bChecks', 'g14Checks', 'g9Falls', 'g15Checks', 'g13cChecks', 'l1Checks', 'g7Overlap', 'g12bChecks', 'g16aChecks', 'l1bChecks']) await ev(`import('/scripts/${s}.js')`);
 await sleep(400);
 const code = fs.readFileSync(jsFile, 'utf8');
 let res; try { res = await ev(`(async()=>{const g=__game;${code}\n})().then(v=>JSON.stringify(v))`); } catch (e) { console.log('EVAL ERROR', e.message); }

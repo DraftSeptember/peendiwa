@@ -16,11 +16,13 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vect
 // G11: holds wear the colours of the rock they sit on (body = the rock's shade colour, like a worn polished hold; details lighter; hollows dark); type is told by shape and shadow; chalk marks the grip.
 // flare: the part of a form near the wall grows outwards, so a hold meets the rock at a shallow angle (no depth step and no hard crease at its foot: the ink pass draws no ring round it)
 function flare(g, cx, cy, z0 = 0.05, k = 1.3) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i); if (z < z0) { const f = 1 + k * (z0 - z) / (z0 + 0.1); p.setX(i, cx + (p.getX(i) - cx) * f); p.setY(i, cy + (p.getY(i) - cy) * f); } } return g; }
-const ell = (sx, sy, sz, x, y, z, col, w = 10, h = 6, fl = true) => { const g = new THREE.SphereGeometry(1, w, h); g.scale(sx, sy, sz); g.translate(x, y, z); if (fl) flare(g, x, y); return tint(g, col); };
+let LITE = false;   // L1b: generated lead routes (long, many holds) use coarser forms
+const ell = (sx, sy, sz, x, y, z, col, w = 10, h = 6, fl = true) => { if (LITE && w >= 10) { w = 8; h = 5; } const g = new THREE.SphereGeometry(1, w, h); g.scale(sx, sy, sz); g.translate(x, y, z); if (fl) flare(g, x, y); return tint(g, col); };
 const box = (sx, sy, sz, x, y, z, col) => { const g = new THREE.BoxGeometry(sx, sy, sz); g.translate(x, y, z); return tint(g, col); };
 function tint(g, hex) { const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.setAttribute('ch', new THREE.BufferAttribute(new Float32Array(n), 1)); g.setAttribute('br', new THREE.BufferAttribute(new Float32Array(n), 1)); return g; }
 // a smooth bump on a grid: height f(u, v) (u, v in -1..1 over wx x hy), buried 3 cm at its edge (so it grows out of the rock with no step); colour fades to `low` towards the bottom (soft shadow under it)
 function bump(wx, hy, x, y, col, low, f, nx = 12, ny = 8) {
+  if (LITE) { nx = Math.round(nx * 0.66); ny = Math.max(5, Math.round(ny * 0.75)); }
   const g = new THREE.PlaneGeometry(2, 2, nx, ny), p = g.attributes.position, c = new THREE.Color(col), l = new THREE.Color(low), a = new Float32Array(p.count * 3), t = new THREE.Color();
   for (let i = 0; i < p.count; i++) { const u = p.getX(i), v = p.getY(i), z = f(u, v); p.setXYZ(i, x + u * wx, y + v * hy, Math.max(-0.03, z)); t.copy(c).lerp(l, Math.max(0, Math.min(1, 0.45 - v * 0.55)) * 0.8 * Math.min(1, Math.max(0, z) / 0.03)); a.set([t.r, t.g, t.b], i * 3); }
   g.deleteAttribute('normal'); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.setAttribute('ch', new THREE.BufferAttribute(new Float32Array(p.count), 1)); g.setAttribute('br', new THREE.BufferAttribute(new Float32Array(p.count), 1)); g.computeVertexNormals(); return g;
@@ -148,7 +150,7 @@ const CCACHE = {}, MB = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
 // a soft-edged chalk disc (or ring round a pocket) laid on the hold's surface (rays along -z hit the drawn form), smeared a little down and sideways. Start holds and jugs/rests: a bigger patch.
 function chalk(h, shape) {
   const [cx, cy, rx0, ry0, rin] = CHALK[h.type], big = h.i < 2 || h.rest || h.type === 'jug', k = big ? 1.3 : 1, rx = rx0 * k * (h.rest && h.type === 'jug' ? 1.75 : 1), ry = ry0 * (h.type === 'crimp' ? 1 : k), skew = (((h.i * 37) % 7) - 3) / 12;
-  const key = h.type + (h.rest ? 1 : 0) + (big ? 1 : 0) + (h.i * 37) % 7, hit0 = CCACHE[key]; if (hit0) return patch(hit0[0], hit0[1], hit0[2], shape[0].attributes.color.array);   // the patch only depends on type, rest, size and skew: built once
+  const key = h.type + (h.rest ? 1 : 0) + (big ? 1 : 0) + (h.i * 37) % 7 + (LITE ? 'l' : ''), hit0 = CCACHE[key]; if (hit0) return patch(hit0[0], hit0[1], hit0[2], shape[0].attributes.color.array);   // the patch only depends on type, rest, size and skew: built once
   const tm = new THREE.Mesh(mergeGeometries(shape), MB), R = 3, ring = rin > 0, S = ring ? 14 : 9, prof = ring ? [0, 1, 1, 0] : [1, 1, 0.6, 0], pos = [], chv = [], idx = [];
   for (let i = 0; i <= R; i++) for (let j = 0; j < (!ring && i === 0 ? 1 : S); j++) {   // solid: centre vertex then 3 rings; ring: 4 rings
     const t = ring ? rin + (1 - rin) * i / R : i / R, a = j / S * Math.PI * 2, v = Math.sin(a) * ry * t - 0.28 * ry * t * t, u = Math.cos(a) * rx * t + skew * rx * v / ry;
@@ -269,7 +271,7 @@ export function makeWall(b, groundHeight) {
   // ---- holds
   const prob = b.holds ? b : PROBLEMS[b.id], o = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, to = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, geos = [], rockC = ROCKC[b.id.split('-')[0]] || HUBC;
   let vc = 0;
-  const maxS = b.lead ? MAXS_LEAD : MAXS, old = oldChalk(b.id, b.oldAs ?? b.grade, prob.holds.length), sample = rockSampler(mesh.geometry);
+  const maxS = b.maxS || (b.lead ? MAXS_LEAD : MAXS), old = oldChalk(b.id, b.oldAs ?? b.grade, prob.holds.length), sample = rockSampler(mesh.geometry);
   // the rock under a point of a hold frame (basis m at `at`), found along the face's front direction
   const surfIn = (m, at) => { const bx = new THREE.Vector3(), by = new THREE.Vector3(), bz = new THREE.Vector3(); m.extractBasis(bx, by, bz); const w = new THREE.Vector3(), nn = new THREE.Vector3(), q = {};
     return (x, y) => { w.copy(at).addScaledVector(bx, x).addScaledVector(by, y); wall.uy(w, q); const s = sample(q.u, q.y);
@@ -285,7 +287,7 @@ export function makeWall(b, groundHeight) {
     const hold = { i: h.i, shade, type: h.type, rest: h.rest, wide: h.wide, u: h.u, y: h.y, pos: o.p.clone(), n: o.n.clone(), t: o.t.clone(), side: new THREE.Vector3().crossVectors(o.t, o.n).negate(), slots: !h.wide ? [[0, 0]] : (h.type === 'tufa' || h.type === 'pinch') ? [[0, -0.13], [0, 0.13]] : [[-0.13, 0], [0.13, 0]], depth: DEPTH[h.type] };
     wall.holds.push(hold);
     frame(hold);
-    const gs = holdGeos({ ...h, shade }, rockC, surfIn(_m, hold.pos)), v0 = vc; for (const g of gs) { place(g, _m); geos.push(g); vc += g.attributes.position.count; }
+    LITE = !!b.lite; const gs = holdGeos({ ...h, shade }, rockC, surfIn(_m, hold.pos)), v0 = vc; LITE = false; for (const g of gs) { place(g, _m); geos.push(g); vc += g.attributes.position.count; }
     hold.vr = [v0, vc]; hold.rv = 1; hold.ca = 1; hold.stage = 0; hold.old = old.holds.has(h.i); hold.br = 0; hold.cr = [vc - gs.at(-1).attributes.position.count, vc];   // the chalk patch's vertex range (in-reach lift)
     hold.tr = null; if (h.i < 2) { const tk = tick(wall, h.u, h.y - HALF[h.type][1] - 0.12, to, rockC); geos.push(tk); hold.tr = [vc, vc + tk.attributes.position.count]; hold.cr[1] = vc += tk.attributes.position.count; }   // start holds: a short chalk tick under them (own chalk: from stage 1)
   }

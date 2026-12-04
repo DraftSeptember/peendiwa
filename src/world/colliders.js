@@ -4,6 +4,8 @@ export function addCollider(x, z, r, h = 99) { colliders.push({ x, z, r, h }); }
 const [CX, CZ] = C.world.center;
 let bound = null; // a sector's own walk-area clamp (x, z, radius) -> [x, z]; null = the hub valley
 export function setBounds(fn) { bound = fn; }
+let apron = null; // L1b: the hub reaches further out along the cliff foot: angle (rad, east = 0, north = pi/2) -> walk radius
+export function setApron(fn) { apron = fn; }
 export function setColliders(list) { colliders.length = 0; for (const c of list) colliders.push(c); }
 // push (x,z,radius) out of circles and inside the valley; returns [x,z]
 export function resolve(x, z, rad) {
@@ -12,7 +14,7 @@ export function resolve(x, z, rad) {
     if (d < m) { const k = d > 1e-6 ? (m - d) / d : 0; if (d > 1e-6) { x += dx * k; z += dz * k; } else x += m; }
   }
   if (bound) return bound(x, z, rad);
-  const dx = x - CX, dz = z - CZ, d = Math.hypot(dx, dz), B = C.world.bound - rad;
+  const dx = x - CX, dz = z - CZ, d = Math.hypot(dx, dz), B = Math.max(C.world.bound, apron ? apron(Math.atan2(-dz, dx)) : 0) - rad;
   if (d > B) { x = CX + dx / d * B; z = CZ + dz / d * B; }
   if (z > C.world.maxZ) z = C.world.maxZ;
   return [x, z];

@@ -15,7 +15,7 @@ function profile(b, y) { // forward shear of the face at height y (m): slab lean
 }
 const gauss = (dx, dy, sx, sy) => Math.exp(-(dx * dx) / (sx * sx) - (dy * dy) / (sy * sy));
 // list of relief features in face coords (x from centre, y from base): {k:'bump'|'ridge', x, y, sx, sy, a}
-function faceFeatures(b, seed) {
+export function faceFeatures(b, seed) {
   const F = [], holds = (b.holds || PROBLEMS[b.id].holds), R = rng(Math.floor(seed * 100) + 7);
   for (const h of holds) {
     if (h.type === 'jug') F.push({ x: h.u, y: h.y, sx: h.rest ? 0.34 : 0.22, sy: 0.2, a: 0.07 });
@@ -31,7 +31,7 @@ function faceFeatures(b, seed) {
   for (let t = 0, n = 0; n < nP && t < 80; t++) { const x = (R() * 2 - 1) * hw, y = 0.6 + R() * (b.h - 1.2); if (far(x, y, 0.5)) { F.push({ x, y, sx: 0.09 + R() * 0.06, sy: 0.07 + R() * 0.05, a: -(0.05 + R() * 0.05) }); n++; } }
   return F;
 }
-function field(b, F, seed, x, y) { // outward relief (m) at face coords
+export function field(b, F, seed, x, y) { // outward relief (m) at face coords
   let f = 0; const t = vnoise(x * 0.6 + seed, y * 0.55 + seed * 0.3) * 3.0, fl = Math.floor(t);
   f += (fl + smoothstep(0.62, 1.0, t - fl)) * (b.kind === 'slab' ? 0.04 : 0.012);   // facet terraces
   for (const q of F) {
