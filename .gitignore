@@ -4,3 +4,4 @@ ArtRef.mp4
 .claude/settings.local.json
 .env*
 .claude/worktrees/
+.cache/

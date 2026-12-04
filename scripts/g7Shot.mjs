@@ -1,15 +1,13 @@
 // G7 helper: node scripts/g7Shot.mjs <WxH> <out.png|-> <jsFile>  runs jsFile (async body, has `g=__game`) in headless Edge at the size, then screenshots.
 // The body may return a value (printed as JSON). Needs dev server on port 5195. Page errors are printed.
-import { spawn, execFileSync } from 'node:child_process';
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import fs from 'node:fs';
+import { launchEdge } from './edgeProfile.mjs';
 const [size, out, jsFile] = process.argv.slice(2), [W, H] = size.split('x').map(Number), mobile = W < 600;
 const EXE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', URL = process.env.G7URL || 'http://localhost:5195/?debug', sleep = ms => new Promise(r => setTimeout(r, ms));
-const port = 9500 + Math.floor(Math.random() * 400), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'g7-'));
-const br = spawn(EXE, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, '--use-angle=d3d11', '--ignore-gpu-blocklist', '--hide-scrollbars', '--mute-audio', `--window-size=${W},${H}`, 'about:blank'], { stdio: 'ignore' });
-// cleanup: kill the whole Edge tree (br.kill() only ended the parent and left GPU/renderer children holding the profile), then remove this run's profile folder. Runs on every exit path.
-let cleaned = false; const cleanup = () => { if (cleaned) return; cleaned = true; try { ws?.close(); } catch { /* ignore */ }
-  try { execFileSync('taskkill', ['/PID', String(br.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* already gone */ }
-  for (let i = 0; i < 20; i++) { try { fs.rmSync(dir, { recursive: true, force: true }); break; } catch { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250); } } };
+const port = 9500 + Math.floor(Math.random() * 400);
+// reusable profile on this drive (scripts/edgeProfile.mjs); edge.close() ends the whole Edge tree and frees the slot, and also runs on any exit
+const edge = launchEdge(EXE, ['--headless=new', `--remote-debugging-port=${port}`, '--use-angle=d3d11', '--ignore-gpu-blocklist', '--hide-scrollbars', '--mute-audio', `--window-size=${W},${H}`]);
+let cleaned = false; const cleanup = () => { if (cleaned) return; cleaned = true; try { ws?.close(); } catch { /* ignore */ } edge.close(); };
 let ws; const bail = (msg, code = 1) => { console.log(msg); cleanup(); process.exit(code); };
 process.on('SIGINT', () => bail('interrupted', 130)); process.on('SIGTERM', () => bail('terminated', 143));
 process.on('uncaughtException', e => bail('ERROR ' + (e?.stack || e))); process.on('unhandledRejection', e => bail('ERROR ' + (e?.stack || e)));
@@ -31,5 +29,5 @@ let res; try { res = await ev(`(async()=>{const g=__game;${code}\n})().then(v=>J
 if (res !== undefined) console.log(res);
 if (out !== '-') { await sleep(300); const cl = process.env.CLIP?.split(',').map(Number); const r = await send('Page.captureScreenshot', { format: 'png', ...(cl ? { clip: { x: cl[0], y: cl[1], width: cl[2], height: cl[3], scale: cl[4] || 1 } } : {}) }); fs.writeFileSync(out, Buffer.from(r.result.data, 'base64')); }
 console.log('errors:', errs.length ? errs : 'none');
-ws.close(); br.kill(); await sleep(300); try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
+cleanup();
 process.exit(0);

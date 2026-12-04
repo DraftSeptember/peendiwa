@@ -1,15 +1,15 @@
 // G4b screenshots: 8 screens x 2 sizes x 2 languages of the real game, via headless Edge/Chrome + CDP. Dev server must run (npx vite --port 5193 --strictPort).
 // node scripts/uiShots.mjs [outDir] [browserPath]  -> outDir/{ipad|phone}-{en|th}-{screen}.jpg. Only dispatched pointer events and __game.step are used (needs ?debug).
-import { spawn } from 'node:child_process';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import { launchEdge } from './edgeProfile.mjs';
 
 const OUT = process.argv[2] || 'docs/ui/shots-g4b', EXE = process.argv[3] || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', URL = 'http://localhost:5193/?debug';
 const SIZES = { ipad: [1180, 820, false], phone: [390, 844, true] }, sleep = ms => new Promise(r => setTimeout(r, ms));
 fs.mkdirSync(OUT, { recursive: true });
 
 async function run(sz, lang, port) {
-  const [W, H, mobile] = SIZES[sz], dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pdw-'));
-  const br = spawn(EXE, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--hide-scrollbars', '--mute-audio', `--window-size=${W},${H}`, 'about:blank'], { stdio: 'ignore' });
+  const [W, H, mobile] = SIZES[sz];
+  const edge = launchEdge(EXE, ['--headless=new', `--remote-debugging-port=${port}`, '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--hide-scrollbars', '--mute-audio', `--window-size=${W},${H}`]);
   let tabs; for (let i = 0; i < 50; i++) { try { tabs = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (tabs.find(t => t.type === 'page')) break; } catch { /* wait */ } await sleep(200); }
   const ws = new WebSocket(tabs.find(t => t.type === 'page').webSocketDebuggerUrl); await new Promise(r => (ws.onopen = r));
   let n = 0; const pend = new Map(); ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } };
@@ -42,7 +42,7 @@ async function run(sz, lang, port) {
   await ev(`(()=>{__game.journal.hideSent();__game.journal.show()})()`); await shot('journal');
   const row = Object.entries(A).map(([k, a]) => `${k}:b${a.buttons}/t${a.texts} small${a.btnSmall.length + a.textSmall.length} edge${a.edge.length} clip${a.clip.length} zone${a.zone.length}`).join(" | ");
   console.log(sz, lang, row); fs.writeFileSync(path.join(process.env.AUDIT_DIR || os.tmpdir(), `uiaudit-${sz}-${lang}.json`), JSON.stringify(A, null, 1));
-  ws.close(); br.kill(); await sleep(400); try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
+  ws.close(); edge.close();
 }
 let port = 9340; for (const sz of Object.keys(SIZES)) for (const lang of ['en', 'th']) await run(sz, lang, port++);
 console.log('done');

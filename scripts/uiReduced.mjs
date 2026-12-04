@@ -1,10 +1,9 @@
 // G4b item 10 (reduced motion): headless Edge with prefers-reduced-motion emulated both ways. Lists every element that still runs a CSS animation or transition, and whether dialogue types on.
 // Dev server must run on 5193. node scripts/uiReduced.mjs [browserPath]
-import { spawn } from 'node:child_process';
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import { launchEdge } from './edgeProfile.mjs';
 const EXE = process.argv[2] || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', sleep = ms => new Promise(r => setTimeout(r, ms));
 async function run(reduce, port) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pdw-')), br = spawn(EXE, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio', 'about:blank'], { stdio: 'ignore' });
+  const edge = launchEdge(EXE, ['--headless=new', `--remote-debugging-port=${port}`, '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio']);
   let tabs; for (let i = 0; i < 50; i++) { try { tabs = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); if (tabs.find(t => t.type === 'page')) break; } catch { /* wait */ } await sleep(200); }
   const ws = new WebSocket(tabs.find(t => t.type === 'page').webSocketDebuggerUrl); await new Promise(r => (ws.onopen = r));
   let n = 0; const pend = new Map(); ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } };
@@ -22,7 +21,7 @@ async function run(reduce, port) {
     C.S.stamina=10; g.step(3); const og=document.querySelector('#ohL');
     res.climbAnimating=anim(); res.burstVisible=og.querySelector('.bu').style.display!=='none'; res.ropeLow=document.getElementById('rope').classList.contains('low'); res.fillWidth=document.querySelector('#rope .rf').getAttribute('stroke-width'); res.fray=!!document.querySelector('#rope .rr').getAttribute('d');
     return res})()`);
-  ws.close(); br.kill(); await sleep(400); try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ } return out;
+  ws.close(); edge.close(); return out;
 }
 console.log('no-preference', JSON.stringify(await run(false, 9360)));
 console.log('reduce', JSON.stringify(await run(true, 9361)));
