@@ -35,6 +35,16 @@ export const C = {
     // arm pump factors (they do not stack: an arm takes the best one); cut loose = no foot on a face over cutDeg; a loose foot swings and comes back by itself after looseT outside foot mode
     feet: { snap: 0.15, snapUnknown: 0.1, tickNear: 0.3, tilt: 20, reach: 0.88, release: 0.94, hookTol: 0.02, hookDrop: 0.3, smearDeg: 10, smearOff: 25, slipT: 0.4, flagOut: 0.45, hipsIn: 0.15,
       hipsPump: 0.5, flagPump: 0.6, hookPump: 0.5, cutDeg: 15, cutPump: 30, cutCore: 10, looseT: 1.2, swing: 0.25, swingHz: 1.1, snapT: 0.14 },
+    // G15a: attributes 1..max, going from level n-1 to n costs xpPer * n XP. XP: finger per grip (double on crimp / pinch / pocket), endurance 1 per wallSec on the wall,
+    // flexibility 1 per techSec in a hook / flag / hips-in and highXp for a foot put on a hold no lower than hips - highTol (once a hold per attempt), route reading fallXp per fall and dialXp per hold newly Dialed-in.
+    // Effects per level above 1: crimp/pinch pump -fingerPump, Unknown crimp pop +popAt s, core max +coreMax, shake-out +shake /s, reach +reach m, hips-in window +hips m;
+    // route reading: Dialed-in / Familiar need one attempt less at each level in readAt (never below 1).
+    // A day: more than `sessions` training sessions or `pops` pump pops = tired tendons (finger -1 effective, not below 1); more than `grips` crimp/pocket grips = thin skin (grip radius -thinSkin),
+    // and the next day callus +1 (1 % friction = sloper slip angle +callusDeg), up to callusMax. Perks: [attribute, level] and their effect.
+    train: { max: 10, xpPer: 40, gripXp: 1, hardGripXp: 2, wallSec: 10, techSec: 5, highXp: 1, highTol: 0.25, fallXp: 3, dialXp: 2,
+      fingerPump: 0.03, popAt: 0.3, coreMax: 5, shake: 1, reach: 0.01, hips: 0.01, readAt: [4, 8],
+      sessions: 3, pops: 5, grips: 60, thinSkin: 0.02, callusDeg: 1, callusMax: 10,
+      perks: { silentFeet: ['flex', 4], dropKnee: ['flex', 6], microShake: ['endurance', 5] }, snapBonus: 0.03, dropKnee: 0.8, microShake: 4, toastSec: 4.5 },
     // G13b: the plain knob every Unknown hold shows (half sizes a, b; height h of its dome above the 3 cm it is buried; p = foot softness) and its chalk smear (half sizes, lift)
     knob: { a: 0.13, b: 0.11, h: 0.11, p: 1.6, bury: 0.03, chalk: [0.085, 0.052], start: 1.2 },
     // G13 inspect camera: distance off the face (m), yaw span (rad), drag speeds, tap = a pointer that moved less than tapPx and lasted less than tapT s

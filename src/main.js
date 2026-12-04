@@ -28,6 +28,7 @@ import { createNpcs } from './world/npcs.js';
 import { createJournal } from './ui/journal.js';
 import { createClimb } from './climb/climber.js';
 import { createInspect } from './climb/inspect.js';
+import { trainSession, modifiers } from './climb/progress.js';
 
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -154,7 +155,7 @@ const stats = { calls: 0, tris: 0, fps: 0 }; const dbg = document.getElementById
 if (C.debug) {
   dbg.style.display = 'block';
   window.__game = { shoes: shoes.S, climb: climb.debug, inspect, trails, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, boulders, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
-    npcs, journal, buttons, audioInfo, goTo, trip, buildMs, active, hubGates, get place() { return place; }, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null };
+    npcs, journal, buttons, audioInfo, goTo, trip, buildMs, active, hubGates, get place() { return place; }, trainSession, progress: modifiers, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null };
 }
 
 const NOMOVE = { x: 0, y: 0, mag: 0, run: false };
