@@ -388,7 +388,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
   }
   // the one or two words by the gauges
   function techWords() {
-    if (!S.wall || S.phase !== 'climb') return [];
+    if (!S.wall || S.phase !== 'climb' || (lead.on && lead.L.stand)) return [];
     const d = SIDES.map(k => S.feet[k]).find(F => F.state === 'drag');
     if (d) { if (d.cand) return [isHook(footPt(d.cand.hold, d.cand.slot, fp).y) ? 'hook' : 'edge']; const t = blank(d).tech; return t === 'ground' ? [] : [t]; }
     const out = [], set = SIDES.map(k => S.feet[k]).filter(F => F.state === 'set' && F.tech !== 'ground');

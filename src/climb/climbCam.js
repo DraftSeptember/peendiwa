@@ -12,8 +12,8 @@ export function createClimbCam(camera) {
     pos.copy(st.focus).addScaledVector(w.front, D); pos.y = st.focus.y + 0.15; pos.y = Math.max(pos.y, groundHeight(pos.x, pos.z) + 0.5);
     _t.copy(st.focus); _t.y += st.aimUp;
     _m.lookAt(pos, _t, UP); quat.setFromRotationMatrix(_m);
-    if (st.look > 1e-3) {   // L4: at the anchor of a long line the camera comes up over the top and looks out past the climber to the sea
-      const e = sstep(st.look); _p2.copy(st.focus).addScaledVector(w.front, -1.7).addScaledVector(w.right, 1.5); _p2.y += 2.5; _t.copy(st.focus).addScaledVector(w.front, 16).addScaledVector(w.right, -2.5); _t.y -= 6;
+    if (st.look > 1e-3) {   // L4: at the anchor of a long line the camera swings out beside the climber and looks out past them to the sea
+      const e = sstep(st.look), B = C.climb.lead.back, V = camera.aspect < 1 ? B.viewPortrait : B.view, s = w.b.side; _p2.copy(st.focus).addScaledVector(w.right, s * V[0]).addScaledVector(w.front, V[1]); _p2.y += V[2]; _t.copy(st.focus).addScaledVector(w.right, -s * V[3]).addScaledVector(w.front, V[4]); _t.y -= V[5];
       _m.lookAt(_p2, _t, UP); pos.lerp(_p2, e); quat.slerp(_r.setFromRotationMatrix(_m), e);
     }
     if (st.tilt) quat.multiply(_r.setFromAxisAngle(RIGHT, -st.tilt * C.climb.limbs.tilt * Math.PI / 180));   // G14c: look down a little while a foot is dragged

@@ -123,7 +123,7 @@ export function layoutBack(pillars, ground) {
     const P = raster(p, pillars, 0, 1, y0, Math.ceil((h + 14 - y0) / DY) + 2), W = B.width; let z = 10, base = 0, E = null;
     for (let it = 0; it < 4; it++) { base = ground(p.x, p.z + z + K.stand) - 0.15; E = envelope(P, W, base, h + 1); z = E(1); }
     const face = { id: 'face' + l.id, tall: true, deg: 'back' + i, x: p.x, z: p.z, fx: 0, fz: 1, yaw: 0, W, base, P, E, seed: q(7 + i * 11.3), side: l.side, routes: [] };
-    const r = { id: l.id, lead: true, tall: true, karst: face.id, kind: 'vertical', u0: 0, w: W, h, d: 3, bolts: gen.bolts, anchor: gen.anchor, holds: gen.holds, ledge: gen.ledge, nBolts: l.bolts, maxS: B.maxS, yaw: 0, name: l.name, nameTh: l.nameTh, grade: l.grade, oldAs: l.oldAs };
+    const r = { id: l.id, lead: true, tall: true, karst: face.id, kind: 'vertical', u0: 0, w: W, h, d: 3, bolts: gen.bolts, anchor: gen.anchor, holds: gen.holds, ledge: gen.ledge, nBolts: l.bolts, maxS: B.maxS, yaw: 0, name: l.name, nameTh: l.nameTh, grade: l.grade, oldAs: l.oldAs, side: l.side };
     r.angle = q(Math.atan2(E(r.anchor[1]) - E(1.2), r.anchor[1] - 1.2) * 180 / Math.PI);
     face.routes.push(r); return face;
   });

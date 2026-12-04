@@ -98,10 +98,10 @@ export function createLeadMode(c) {
   const onLedge = () => { const g = L?.wall.b.ledge; if (!g) return false; const dy = pose.hips.y - L.wall.base.y - g.y; return dy > 0.4 && dy < 1.5 && Math.abs(L.wall.uy(pose.hips).u - g.u) < 0.75; };
   function stand() {
     if (!L || L.hang) return false; if (L.stand) return true; if (!onLedge()) return false;
-    const w = L.wall, g = w.b.ledge; L.stand = { fy: stanceFy(g.u, w.base.y + g.y + 0.86) }; w.rest = true;
-    for (const k of SIDES) { const F = S.feet[k], u = g.u + SD[k] * 0.13; c.resetFoot(F); F.src = null; F.state = 'set'; F.tech = 'edge'; F.hold = F.cur = null; F.from.copy(F.pos); F.t = 0; w.surf(u, g.y + 0.3, A); F.to.copy(A.p).addScaledVector(w.front, 0.22); F.to.y = w.base.y + g.y + 0.09; }
-    say('ledge'); return true;
+    const w = L.wall, g = w.b.ledge; L.stand = { fy: stanceFy(g.u, w.base.y + g.y + 0.92) }; w.rest = true;
+    SIDES.forEach(onShelf); say('ledge'); return true;
   }
+  function onShelf(k) { const w = L.wall, g = w.b.ledge, F = S.feet[k]; c.resetFoot(F); F.src = null; F.state = 'set'; F.tech = 'edge'; F.hold = F.cur = null; F.from.copy(F.pos); F.t = 0; w.surf(g.u + SD[k] * 0.13, g.y + 0.3, A); F.to.copy(A.p).addScaledVector(w.front, 0.22); F.to.y = w.base.y + g.y + 0.09; }
   const unstand = () => { if (L.stand) { L.stand = null; L.wall.rest = false; } };
 
   // ---------- the catch: fall 2 x (harness above the last clip) + slack, the rope gives `stretch` and comes back; pendulum under the clip
@@ -175,7 +175,7 @@ export function createLeadMode(c) {
     if (L.view && ((L.view.t += dt) >= B.viewT || g.length)) { lower(); return; }
     if (L.hang && g.length) { L.hang = L.taking = false; L.lean = 0; }
     if (L.stand && g.length) unstand();
-    if (L.stand) { S.pump = Math.max(0, S.pump - B.standPump * dt); S.core = Math.min(S.mod.coreMax, S.core + B.standCore * dt); const e = Math.min(1, dt * 7); S.fu += (L.wall.b.ledge.u - S.fu) * e; S.fy += (L.stand.fy - S.fy) * e; S.lean.u *= 1 - e; S.lean.y *= 1 - e; }
+    if (L.stand) { S.pump = Math.max(0, S.pump - B.standPump * dt); S.core = Math.min(S.mod.coreMax, S.core + B.standCore * dt); const e = Math.min(1, dt * 7); S.fu += (L.wall.b.ledge.u - S.fu) * e; S.fy += (L.stand.fy - S.fy) * e; S.lean.u *= 1 - e; S.lean.y *= 1 - e; if (Math.abs(S.fy - L.stand.fy) < 0.06) for (const k of SIDES) if (S.feet[k].state !== 'set' && S.feet[k].state !== 'drag') onShelf(k); }   // stepping up from high on the holds the legs can't reach the shelf yet
     if (L.hang && L.taking) { S.pump = Math.max(0, S.pump - K.take * dt); S.core = Math.min(S.mod.coreMax, S.core + K.takeCore * dt); }
     if (L.clip) { if (!g.length && !L.stand) endClip(false); else { L.clip.t += dt; if (L.clip.t >= K.clipT - 1e-6) endClip(true); } }
     if (L && getClipMode() === 'manual') for (const k of SIDES) { const h = S.hands[k]; if (h.state === 'drag' && !h.rope && eligible().length && off(h.aim, tieIn(tmp), L.wall.front) <= K.harnessR) { h.rope = true; c.vibrate(10); } }

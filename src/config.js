@@ -79,8 +79,9 @@ export const C = {
       rope: 44, ropeW: 0.016, camDist: 2.7, camDistPortrait: 3.2, camAim: 0.75, hangDist: 4.2, hangDistPortrait: 4.8, far: 10,
       // L4 the back mountain (world/karst.js makeBackMassif): one strip (width) per line, centred at (x, z) facing the sea (+z). bolts under the anchor; gi: hold mix (world/gen/leadRoute.js);
       // ledge: the bolt a person standing on the rest ledge clips from. ropeLen: m (lowering from the anchor reaches the ground). standPump / standCore: per second standing on a ledge; viewT: s at the anchor looking out.
+      // view: that camera [out to the side (the line's `side`), off the rock, up] from the hips, looking [back across, out to sea, down] m
       // camera: pull m per m of height while climbing (up to pullMax), restPull / restMax the same while resting. maxS: chalk smears the rock paints at once
-      back: { width: 6, ropeLen: 60, standPump: 14, standCore: 4, viewT: 5, pull: 0.06, pullMax: 1.2, restPull: 0.12, restMax: 2.8, maxS: 64,
+      back: { width: 6, ropeLen: 60, standPump: 14, standCore: 4, viewT: 5, view: [2.6, 0.7, 1.1, 8, 8, 4], viewPortrait: [0.8, -0.3, 2.6, 4, 5, 7], pull: 0.06, pullMax: 1.2, restPull: 0.12, restMax: 2.8, maxS: 64,
         lines: [
           { id: 'back1', x: -4, z: -54, bolts: 14, gi: 5, restEvery: 2, ledge: 7, grade: '7a (5.11d)', oldAs: 'V4', name: 'Long Lunch', nameTh: 'มื้อเที่ยงยาว', side: -1 },
           { id: 'back2', x: 2, z: -54, bolts: 15, gi: 3, restEvery: 2, ledge: 8, grade: '6b (5.10c)', oldAs: 'V3', name: 'Sea Window', nameTh: 'หน้าต่างส่องทะเล', side: 1 },

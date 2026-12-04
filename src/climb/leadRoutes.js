@@ -62,9 +62,9 @@ export function planBackRoutes(pillars, ground) {
 // the rest ledge: a lumpy flat shelf on the swell of the rock, a tuft of leaves at each end
 function ledgeGeos(f, r) {
   const g = r.ledge, z = ledgeZ(f, r), m = new THREE.Matrix4().makeRotationY(f.yaw).setPosition(r.pos[0], f.base, r.pos[1]);
-  const slab = new THREE.CylinderGeometry(1, 0.7, 0.14, 11, 1); slab.scale(0.82, 1, LEDGE * 0.8); slab.translate(g.u, g.y - 0.05, z + LEDGE * 0.45);
-  const tuft = s => { const t = new THREE.IcosahedronGeometry(0.13, 0); t.scale(1.2, 0.7, 1); t.translate(g.u + s * 0.82, g.y + 0.02, z + 0.12); t.setIndex([...Array(t.attributes.position.count).keys()]); return t; };
-  return [painted(slab, '#cfc8b2'), painted(tuft(-1), C.pal.leaf), painted(tuft(1), C.pal.leafDark)].map(q => q.applyMatrix4(m));
+  const slab = new THREE.CylinderGeometry(1, 0.7, 0.14, 11, 1); slab.scale(1.12, 1, LEDGE * 0.8); slab.translate(g.u, g.y - 0.05, z + LEDGE * 0.45);
+  const tuft = s => { const t = new THREE.IcosahedronGeometry(0.13, 0); t.scale(1.2, 0.7, 1); t.translate(g.u + s * 1.12, g.y + 0.04, z + LEDGE * 0.6); t.setIndex([...Array(t.attributes.position.count).keys()]); return t; };
+  return [painted(slab, '#b9ae8e'), painted(tuft(-1), C.pal.leaf), painted(tuft(1), C.pal.leafDark)].map(q => q.applyMatrix4(m));
 }
 
 // vertex data of plain painted geometry in the form of the holds' mesh (climb/wall.js): never morphs, no chalk, always shown
