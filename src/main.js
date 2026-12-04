@@ -194,7 +194,8 @@ function logic(dt, t) {
   // sun/shadow follows the hero
   const c = new THREE.Vector3(Math.round(hero.s.x), hero.s.y, Math.round(hero.s.z)); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 55); sun.target.updateMatrixWorld();
   // L1b: build the karst faces the player comes near (before the markers are read), and send Nok to the lead route being chosen
-  const onWall = home && modes.mode !== 'walk' ? modes.lastProblem : null, atRing = home && crag.update(hero.s, modes.mode === 'walk', onWall, t), atMount = home && mount.update(hero.s, modes.mode === 'walk', onWall, t), atCrag = atRing || atMount;
+  const onWall = home && modes.mode !== 'walk' ? modes.lastProblem : null, back1st = home && mount.near(hero.s, onWall) < crag.near(hero.s, onWall), holdPool = { left: (back1st ? C.climb.lead.near.tallTris : C.climb.lead.near.holdTris) * 3, first: true };
+    let atCrag = false; if (home) for (const set of back1st ? [mount, crag] : [crag, mount]) atCrag = set.update(hero.s, modes.mode === 'walk', onWall, t, holdPool) || atCrag;
   if (home) callNok(onWall);
   // markers
   near = modes.mode === 'walk' && !modes.uiOpen ? nearestMarker() : null;

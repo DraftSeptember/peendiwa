@@ -106,23 +106,38 @@ export function createKarstRoutes({ faces, climb, group, camera, ringMat, arrowM
     f.src = f.walls.map(w => w.holdMesh.geometry); f.ver = f.src.map(g => Object.fromEntries(LOOK.map(k => [k, g.attributes[k].version])));
     f.mesh.geometry.dispose(); const g = f.mesh.geometry = mergeGeometries([...f.src, ...f.extra]); g.computeBoundingSphere();
     let at = 0; for (const s of f.src) { const n = s.attributes.position.count; for (const k of LOOK) s.attributes[k].array = g.attributes[k].array.subarray(at, at + n); at += n; }   // the walls write their holds' looks straight into this mesh
-    f.full = g.index.array.slice(); let i = 0; f.ix = f.src.map(s => [i, i += s.index.count]); f.keep = f.src.map(() => []); culled = '';
+    f.full = g.index.array.slice(); if (f.tall) heights(f); let i = 0; f.ix = f.src.map(s => [i, i += s.index.count]); f.keep = f.src.map(() => []); culled = '';
   }
-  // flush holds are not drawn by the shader, so they are left out of the index; shown (learned) ones are drawn route by route, nearest first, up to N.holdTris (the nearest always)
+  // flush holds are not drawn by the shader, so they are left out of the index; shown (learned) ones are drawn route by route, nearest first, out of one pool
+  // shared by the ring and the back mountain (the nearest route of the ring always). L4: a long line over the pool draws the learned holds nearest the camera's height.
   let culled = '';
-  function cull(list) {
-    const key = list.map(({ f, i }) => f.id + i + f.ver.map(v => v.rv + v.ca)).join(); if (key === culled) return; culled = key;
-    let left = N.holdTris * 3;
-    list.forEach(({ f, i }, n) => {
+  function cull(list, pool) {
+    const py = camera.position.y - 1, key = list.map(({ f, i }) => f.id + i + f.ver.map(v => v.rv + v.ca)).join() + pool.left + pool.first + (list.some(e => e.f.tall) ? Math.round(py) : ''); if (key === culled) { pool.left = rest.left; pool.first = rest.first; return; } culled = key;
+    list.forEach(({ f, i }) => {
       const a = f.mesh.geometry.attributes, from = f.full, out = [];
       for (let k = f.ix[i][0]; k < f.ix[i][1]; k += 3) { const v = from[k]; if (a.bd.array[v] ? a.rv.array[v] > 0.001 : a.ca.array[v] > 0.001) out.push(v, from[k + 1], from[k + 2]); }
-      const fits = !n || out.length <= left; f.keep[i] = fits ? out : out.filter(v => !a.bd.array[v]); if (fits) left -= out.length;   // over the cap: its ticks only
+      if (f.tall && out.length > pool.left) { f.keep[i] = window3(f, out, a.bd.array, py, pool); pool.first = false; return; }
+      const fits = (pool.first && !f.tall) || out.length <= pool.left; pool.first = false; f.keep[i] = fits ? out : out.filter(v => !a.bd.array[v]); if (fits) pool.left = Math.max(0, pool.left - out.length);   // over the cap: its ticks only
     });
+    rest.left = pool.left; rest.first = pool.first;
     for (const f of new Set(list.map(e => e.f))) {
       const ix = f.mesh.geometry.index, tail = f.full.subarray(f.ix.at(-1)[1]); let n = 0;
       for (const l of [...f.keep, tail]) { ix.array.set(l, n); n += l.length; }
       f.mesh.geometry.setDrawRange(0, n); ix.needsUpdate = true;
     }
+  }
+  const rest = { left: 0, first: false };   // what the last cull left in the pool
+  // whole holds (every vertex of a hold carries its height) nearest height y, as many as the pool holds; ticks always
+  function window3(f, out, bd, y, pool) {
+    const d = [], keep = [];
+    for (let k = 0; k < out.length; k += 3) if (bd[out[k]]) d.push(Math.abs(f.hy[out[k]] - y)); else keep.push(out[k], out[k + 1], out[k + 2]);
+    d.sort((a, b) => a - b); const cut = d[Math.floor(Math.max(0, pool.left - keep.length) / 3)] ?? Infinity;
+    for (let k = 0; k < out.length; k += 3) if (bd[out[k]] && Math.abs(f.hy[out[k]] - y) < cut) keep.push(out[k], out[k + 1], out[k + 2]);
+    pool.left = Math.max(0, pool.left - keep.length); return keep;
+  }
+  function heights(f) {
+    const P = f.mesh.geometry.attributes.position; f.hy = Float32Array.from({ length: P.count }, (_, v) => P.getY(v)); let at = 0;
+    f.walls.forEach((w, i) => { for (const h of w.holds) f.hy.fill(f.hy[at + h.vr[0]], at + h.vr[0], at + h.vr[1]); at += f.src[i].attributes.position.count; });
   }
   function sync(f) {
     if (f.walls.some((w, i) => w.holdMesh.geometry !== f.src[i])) return merge(f);
@@ -131,17 +146,19 @@ export function createKarstRoutes({ faces, climb, group, camera, ringMat, arrowM
 
   const dist = (r, p) => Math.hypot(p.x - r.marker.x, p.z - r.marker.z);
   // p: the hero; climbing: the problem id on the wall or null; -> true while the player is at a route (main.js then skips far boulder holds)
-  function update(p, walking, climbing, t) {
+  // how close the hero is to these routes (-1: on one of them): the nearer set is first in the hold pool
+  const near = (p, climbing) => (routes.some(r => r.id === climbing) ? -1 : Math.min(...routes.map(r => dist(r, p))));
+  function update(p, walking, climbing, t, pool) {
     let next = null, nd = N.build, at = false, signAt = null, sd = N.sign, n = 0; const shownList = [];
     for (const f of faces) {
       const on = f.routes.some(r => r.id === climbing), d = Math.min(...f.routes.map(r => dist(r, p)));
       if (!f.mesh) { if (d < 3 || on) build(f); else { if (d < nd) { nd = d; next = f; } continue; } }
       if (on || (walking && d < K.far)) at = true;
-      f.rock.forEach(m => { m.visible = f.tall || d < N.rock || on; }); f.mesh.visible = d < K.far || on; f.walls.forEach(w => { w.pad.mesh.visible = d < N.pad || on; });
+      f.rock.forEach(m => { m.visible = d < (f.tall && !pool.first ? N.tallAside : N.rock) || on; }); f.mesh.visible = d < K.far || on; f.walls.forEach(w => { w.pad.mesh.visible = d < N.pad || on; });
       if (f.mesh.visible) { sync(f); f.routes.forEach((r, i) => shownList.push({ f, i, d: r.id === climbing ? -1 : dist(r, p) })); }
     }
     if (next) build(next);   // at most one face a frame on the way in
-    cull(shownList.sort((a, b) => a.d - b.d));
+    cull(shownList.sort((a, b) => a.d - b.d), pool);
     for (const f of faces) {
       for (const r of f.routes) {
         const d = dist(r, p); if (!walking || d > N.mark) continue;
@@ -156,5 +173,5 @@ export function createKarstRoutes({ faces, climb, group, camera, ringMat, arrowM
     sign(signAt);
     return at;
   }
-  return { faces, routes, update, build, hideSign: () => sign(null) };
+  return { faces, routes, near, update, build, hideSign: () => sign(null) };
 }

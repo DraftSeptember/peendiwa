@@ -40,7 +40,9 @@
   // a whole route by real drags, clipping every draw from a good stance, resting on the ledge (both hands off, stand, wait for the pump, take the same holds again), then through the look-out and the lower
   async function climbOnce(id, preset = 'average') {
     await enter(id); const c = C(), log = new Set(), w = wall(id), r = route(id), info = { rested: false, ropeAtAnchorM: 0, ropeMaxM: 0, viewS: 0, camMaxDist: 0 };
-    const clipNow = () => { for (let t = 0; t < 2; t++) { const q = c.lead?.can; if (!q || c.phase !== 'climb') return; const keep = c.hands[q.k === 'L' ? 'R' : 'L'].hold?.type; if (!c.lead.stand && !['jug', 'tufa', 'pocket'].includes(keep) && !L().bolts[q.i].anchor) return; log.add(q.i); M().startClip(); for (let f = 0; f < 120 && L()?.clip; f++) step(1); step(20); } };
+    const clipNow = () => { for (let t = 0; t < 2; t++) { const q = c.lead?.can; if (!q || c.phase !== 'climb') return; const keep = c.hands[q.k === 'L' ? 'R' : 'L'].hold?.type; if (!c.lead.stand && !['jug', 'tufa', 'pocket'].includes(keep) && !L().bolts[q.i].anchor) return; log.add(q.i); M().startClip(); for (let f = 0; f < 120 && L()?.clip; f++) step(1); if (c.last.complete) return lookOut(); step(20); } };
+    // the anchor has just gone in: rope out there, then the look-out until the lower starts
+    const lookOut = () => { info.ropeAtAnchorM = r2(M().ropeUsed()); let f = 0; while (c.lead?.view && f < 900) { step(1); f++; info.camMaxDist = r2(Math.max(info.camMaxDist, G().camera.position.distanceTo(c.pose.hips))); } info.viewS = r2(f / 60); };
     const cvDrag = async (k, i, slot) => { const o = { mouse: false, pxPerFrame: 8, settle: 10 }; return window.__climbDriver.dragTo(k, () => { const v = C().holdScreen(i, slot); return [v.x, v.y]; }, 0, o); };
     async function rest() {
       if (info.rested || !r.ledge || !M().onLedge() || hipsOn(id) < r.ledge.y + 0.6 || grips().length < 1) return;
@@ -53,7 +55,7 @@
     let n = 0, busy = null;
     // the driver's before() hook is not awaited: rest between runs, by stopping the run at the first hold above the ledge's standing height
     const stopAt = r.ledge ? w.holds.findIndex((h, i) => i > 3 && h.y > r.ledge.y + 1.75) : -1;
-    const opts = { preset, before: i => { n = i; clipNow(); }, atTop: () => { step(20); clipNow(); info.ropeAtAnchorM = r2(M().ropeUsed()); let f = 0; while (c.lead?.view && f < 900) { step(1); f++; info.camMaxDist = Math.max(info.camMaxDist, G().camera.position.distanceTo(c.pose.hips)); } info.viewS = r2(f / 60); } };
+    const opts = { preset, before: i => { n = i; clipNow(); }, atTop: () => { step(20); clipNow(); } };
     let res = await window.__climbDriver.run(id, stopAt > 0 ? { ...opts, stop: stopAt } : opts);
     if (res.stopped) { clipNow(); await rest(); res = await resume(id, preset, stopAt, opts); }
     const done = !!c.last.complete, total = r.bolts.length + 1;
@@ -67,13 +69,13 @@
     const hy = k => (c.hands[k].hold ? c.hands[k].hold.y : -1), slotOf = (i, k) => { const sl = holds[i].slots; if (sl.length < 2) return 0; if (sl[0][0] !== sl[1][0]) return k === 'L' ? 0 : 1; const q = c.hands[k === 'L' ? 'R' : 'L']; return q.hold && q.hold.i === i && q.slot === 0 ? 1 : 0; };
     const go = async (k, i) => { if (o.wait) step(o.wait); for (let t = 0; t < 4; t++) { if (c.phase !== 'climb') return false; const s = slotOf(i, k), ok = await D.dragTo(k, () => { const v = c.holdScreen(i, s); return [v.x, v.y]; }, 0, { ...o }); if (ok && c.hands[k].hold.i === i) return true; } return false; };
     for (let i = from; i < N && c.phase === 'climb'; i++) {
-      opts.before(i);
+      opts.before(i); if (c.last.complete) break;
       const k = hy('L') < hy('R') - 0.01 ? 'L' : hy('R') < hy('L') - 0.01 ? 'R' : (holds[i].u < ((c.hands.L.hold?.u ?? holds[i].u) + (c.hands.R.hold?.u ?? holds[i].u)) / 2 ? 'L' : 'R');
       if (!await go(k, i)) { res.fail = 'move ' + i; break; }
       if (holds[i].rest) { if (!await go(k === 'L' ? 'R' : 'L', i)) { res.fail = 'rest ' + i; break; } for (let f = 0; f < 600 && c.pump > o.restPump && c.phase === 'climb'; f++) step(2); }
       if (i === N - 1 && c.phase === 'climb') await go(k === 'L' ? 'R' : 'L', i);
     }
-    if (!res.fail && c.phase === 'climb') opts.atTop();
+    if (!res.fail && !c.last.complete && c.phase === 'climb') opts.atTop();
     for (let f = 0; f < 60; f++) step(2);
     const e = c.last.complete || c; res.peak = +e.peak.toFixed(1); res.pops = e.pops; res.core = +e.core.toFixed(1); return res;
   }
