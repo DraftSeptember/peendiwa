@@ -56,7 +56,7 @@
   }
   const pumpRate = i => { const c = C(), k = grips()[0], h = c.hands[k].hold; return { type: h.type }; };
   async function clipEasy() {
-    fresh(); await enter(); stance(5); const c = C(), can = c.lead.can, btn = document.getElementById('climbclip'); step(2);
+    fresh(); await enter(); stance(6); const c = C(), can = c.lead.can, btn = document.getElementById('climbclip'); step(2);
     const shown = btn.style.display !== 'none'; c.S.pump = 10; dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyK' })); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyK' }));
     const started = !!L().clip, k = L().clip?.k, other = k === 'L' ? 'R' : 'L', hold = c.hands[other].hold, p0 = c.pump; let f = 0; while (!L().clipped.length && f < 200) { step(1); f++; }
     const rate = (c.pump - p0) / (f / 60), P = { jug: 1, tufa: 2, pocket: 2.6, sloper: 3.2, pinch: 3.6, crimp: 4.5 }, angle = 1 + 3 / 35, tier = c.tierOf(hold.i), want = P[hold.type] * [1.4, 1.4, 1.15, 1][tier] * angle * 1.3;
@@ -66,9 +66,9 @@
   // a hand dragged by its aim: over the tie-in (rope in hand), then to `d` m beside draw `bolt`, release
   let pid = 5000;
   async function manualTry(d, viaHarness = true) {
-    fresh({ clipMode: 'manual' }); await enter(); stance(5); const c = C(), k = 'R', h = c.hands[k], id = ++pid, w = wall(), b = bolts()[0];
+    fresh({ clipMode: 'manual' }); await enter(); stance(6); const c = C(), k = 'L', h = c.hands[k], id = ++pid, w = wall(), b = bolts()[0];
     const send = (type, x, y) => document.getElementById('c').dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id, pointerType: 'touch', clientX: x, clientY: y, button: 0, buttons: type === 'pointerup' ? 0 : 1 }));
-    const x = innerWidth * 0.75; send('pointerdown', x, 400); step(1);
+    const x = innerWidth * 0.25; send('pointerdown', x, 400); step(1);
     const tie = () => c.pose.hips.clone().lerp(c.pose.chest, 0.12).addScaledVector(w.front, -0.06);
     if (viaHarness) for (let f = 0; f < 30; f++) { h.aim.copy(tie()); step(1); }
     const rope = !!h.rope, pump0 = c.pump; const P = b.pos.clone().addScaledVector(w.right, d); for (let f = 0; f < 45; f++) { h.aim.copy(P); step(1); } h.aim.copy(P);
