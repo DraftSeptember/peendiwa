@@ -34,7 +34,7 @@ export function pillar(cx, cz, y0, R, H, seed, cap = true, sr = 16, sh = 12, amp
 // [x, z, radius, top (world y), shape variation]. Merged into the ring's mesh (no extra draw call); kept out of `pillars`, so the L1b faces are as before
 const BACK = [[-5.2, -54.5, 8.2, 29.6, 0.35], [3.2, -55, 8.4, 31.6, 0.35], [-1, -68, 12.5, 49, 0.8], [-14.5, -68, 9.5, 40, 1], [12.5, -69, 10, 37, 1]];
 function makeBackMassif(addCollider) {
-  return BACK.map(([x, z, rad, top, amp], i) => { const y0 = -3, g = pillar(x, z, y0, rad, top - y0, 17 + i * 7.3, true, 14, 12, amp); addCollider(x, z, rad * 0.75); return { deg: 'b' + i, x, z, rad, top, g }; });
+  return BACK.map(([x, z, rad, top, amp], i) => { const y0 = -3, g = pillar(x, z, y0, rad, top - y0, 17 + i * 7.3, true, i < 2 ? 18 : 14, i < 2 ? 16 : 12, amp); addCollider(x, z, rad * 0.75); return { deg: 'b' + i, x, z, rad, top, g }; });
 }
 export function makeKarst(groundHeight, addCollider) {
   const r = rng(7), geos = [], pillars = [], [CX, CZ] = C.world.center;

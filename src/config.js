@@ -82,7 +82,7 @@ export const C = {
       // camera: pull m per m of height while climbing (up to pullMax), restPull / restMax the same while resting. maxS: chalk smears the rock paints at once
       back: { width: 6, ropeLen: 60, standPump: 14, standCore: 4, viewT: 5, pull: 0.06, pullMax: 1.2, restPull: 0.12, restMax: 2.8, maxS: 64,
         lines: [
-          { id: 'back1', x: -4, z: -54, bolts: 14, gi: 6, restEvery: 2, ledge: 7, grade: '7a+ (5.12a)', oldAs: 'V5', name: 'Long Lunch', nameTh: 'มื้อเที่ยงยาว', side: -1 },
+          { id: 'back1', x: -4, z: -54, bolts: 14, gi: 5, restEvery: 2, ledge: 7, grade: '7a (5.11d)', oldAs: 'V4', name: 'Long Lunch', nameTh: 'มื้อเที่ยงยาว', side: -1 },
           { id: 'back2', x: 2, z: -54, bolts: 15, gi: 3, restEvery: 2, ledge: 8, grade: '6b (5.10c)', oldAs: 'V3', name: 'Sea Window', nameTh: 'หน้าต่างส่องทะเล', side: 1 },
         ] },
       // L1b faces of the karst ring (world/gen/leadFaces.js): strip width with one / two routes (two from pillar radius twoRad), rock kept proud of the pillar, steepest slab / overhang (m per m up),
