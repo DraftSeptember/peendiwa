@@ -2,7 +2,7 @@
 // walking input is blocked while one is open (modes.uiOpen). Rows read ticks/attempts from core/save.js; the topo is drawn from the real hold data (climb/problems.js).
 import { C } from '../config.js';
 import { modes } from '../core/modes.js';
-import { getTicks, getAttempts, holdTiers, getBeta, load } from '../core/save.js';
+import { getTicks, getAttempts, holdTiers, getBeta, load, getLead, getClipMode, setClipMode } from '../core/save.js';
 import { routeLine } from '../climb/topo.js';
 import { PROBLEMS } from '../climb/problems.js';
 import { inkEl, INK, HI, TYPES } from './ink.js';
@@ -33,11 +33,13 @@ function route(b, hs, P) {
 const shape = (i, s = 20) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${PEN}" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${HI[i]}</svg>`;
 const OUT = ['M34 196 L40 110 L58 30 L112 20 L136 60 L140 196Z', 'M30 196 L32 90 L46 24 L122 22 L138 80 L136 196Z', 'M44 196 L40 150 L30 90 L46 26 L146 24 L160 70 L142 120 L132 196Z'];
 function topo(b, cls) {
-  const hs = b.holds || PROBLEMS[b.id].holds, tier = holdTiers(b.id, hs.length), i = (b.sector ? Number(b.id.split('-')[1]) : C.boulders.findIndex(q => q.id === b.id)) % OUT.length, P = h => [87 + h.u * 130, 190 - h.y / b.h * 170];
+  const hs = b.holds || PROBLEMS[b.id].holds, tier = holdTiers(b.id, hs.length), i = (b.lead ? 1 : b.sector ? Number(b.id.split('-')[1]) : C.boulders.findIndex(q => q.id === b.id)) % OUT.length, P = h => [87 + h.u * 130, 190 - h.y / b.h * 170];
   return `<svg class="${cls}" viewBox="0 0 180 214" aria-hidden="true"><g fill="none" stroke="${PEN}" stroke-linejoin="round" stroke-linecap="round"><path d="${OUT[i]}" stroke-width="1.8"/><path d="${OUT[i]}" stroke-width="1" opacity=".45" transform="translate(1.4 -.8)"/><path d="M50 150q-8-40 4-80M120 170q8-30 0-60M62 60l14 14M78 52l16 16M100 150l14 14" stroke-width="1" opacity=".4"/></g>`
     + `<path d="M8 197q40-4 82 0t82-1" stroke="${PEN}" stroke-width="1.8" fill="none" stroke-linecap="round"/>` + route(b, hs, P)
     + hs.map(h => { const [x, y] = P(h), k = TYPES.indexOf(h.type), s = tier[h.i]; /* nothing until found, then a pencil dot; the type glyph faint at Familiar, full at Dialed-in */ if (!s) return ''; const g = s > 1 ? `<g class="gl t${s}" transform="translate(${(x - 9).toFixed(0)} ${(y - 9).toFixed(0)}) scale(.75)" opacity="${s === 3 ? 1 : 0.38}" fill="none" stroke="${PEN}" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round">${HI[k]}</g>` : `<circle class="gl t1" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="2.9" fill="${PEN}"/>`; return `${g}${h.i < 2 ? `<circle class="st" cx="${x.toFixed(0)}" cy="${(y - 1).toFixed(0)}" r="2.7" fill="#fff" stroke="${PEN}" stroke-width=".7"/>` : ''}`; }).join('') + '</svg>';
 }
+// L1: how a lead route was sent
+const styleOf = (b, tk) => { if (!b.lead || !tk[b.id]) return ''; const s = getLead(b.id).style; return s ? t('style')[s] : t('rested'); };
 const tick = on => `<svg class="box" viewBox="0 0 34 34" fill="none" stroke="${INK}" stroke-width="2.4" aria-hidden="true"><path d="M5 6l24-1 1 24-25 1z" fill="#fff8"/>${on ? '<path d="M8 17l7 8L31 3" stroke="#a94722" stroke-width="4" stroke-linecap="round"/>' : ''}</svg>`;
 const FOCUS = 'button:not([disabled])';
 const ME = '@me';   // G15a: the Climber page, beside the places of the map
@@ -86,7 +88,7 @@ export function createJournal({ onMusic = () => false, isMusic = () => true } = 
 
   // page change: redraw from the top and put focus on `k`
   const go = (to, k) => { place = to; api.render(); jin.scrollTop = 0; focusTo(jb, k); };
-  const settings = () => set(jin.querySelector('.set'), [['me', t('cl'), '#f2b441', 54, () => go(ME, 'back')], ['m', `${t('music')}: ${t(isMusic() ? 'on' : 'off')}`, '#e9e2cf', 51, () => { onMusic(); api.render(); focusTo(jb, 'm'); }], ['l', t('langBtn'), '#e9e2cf', 52, () => setLang(lang === 'en' ? 'th' : 'en')]]);
+  const settings = () => set(jin.querySelector('.set'), [['me', t('cl'), '#f2b441', 54, () => go(ME, 'back')], ['m', `${t('music')}: ${t(isMusic() ? 'on' : 'off')}`, '#e9e2cf', 51, () => { onMusic(); api.render(); focusTo(jb, 'm'); }], ['c', `${t('clipSet')}: ${t(getClipMode() === 'manual' ? 'clipDrag' : 'clipEasy')}`, '#e9e2cf', 55, () => { setClipMode(getClipMode() === 'manual' ? 'easy' : 'manual'); api.render(); focusTo(jb, 'c'); }], ['l', t('langBtn'), '#e9e2cf', 52, () => setLang(lang === 'en' ? 'th' : 'en')]]);
   function renderMap(wide) {
     const tk = getTicks(), all = PLACES.flatMap(problemsOf), qd = load().quest?.daeng === 'done';
     jin.className = 'jin mapv' + (wide ? ' wide' : '');
@@ -96,11 +98,11 @@ export function createJournal({ onMusic = () => false, isMusic = () => true } = 
     drawMap(jin.querySelector('.mapbox'), { ticks: tk, tall: !wide, onPick: id => go(id, 'back') });
   }
   function renderList(wide) {
-    const tk = getTicks(), at = getAttempts(), list = problemsOf(place), p = list.find(b => b.id === sel) || list[0], from = place;
-    const rows = list.map((b, i) => { const a = Math.max(0, Math.floor(Number(at[b.id]) || 0)); return `<button class="row${b === p ? ' on' : ''}" data-k="r${i}" aria-current="${b === p}">${tick(!!tk[b.id])}<span style="flex:1"><b>${esc(pname(b))}</b><small>${tk[b.id] ? esc(t('sentOn', fmtDate(tk[b.id]))) + ' · ' : ''}${esc(a ? t('tries', a) : t('noTries'))}</small></span><span class="gr">${esc(b.grade)}</span></button>`; }).join('');
+    const tk = getTicks(), at = getAttempts(), list = place === 'hub' ? [...problemsOf(place), ...C.leadWalls] : problemsOf(place), p = list.find(b => b.id === sel) || list[0], from = place;
+    const rows = list.map((b, i) => { const a = Math.max(0, Math.floor(Number(at[b.id]) || 0)); return `<button class="row${b === p ? ' on' : ''}" data-k="r${i}" aria-current="${b === p}">${tick(!!tk[b.id])}<span style="flex:1"><b>${esc(pname(b))}</b><small>${tk[b.id] ? esc(t('sentOn', fmtDate(tk[b.id]))) + ' · ' : ''}${styleOf(b, tk) ? `<em class="sty">${esc(styleOf(b, tk))}</em> · ` : ''}${esc(a ? t('tries', a) : t('noTries'))}</small></span><span class="gr">${esc(b.grade)}</span></button>`; }).join('');
     const pic = `<div class="tp">${topo(p, 'jt')}${tk[p.id] ? `<span class="stamp" style="left:-26px;top:20px">${esc(t('stamp'))}</span>` : ''}</div><div class="leg">${TYPES.map((k, i) => `<span>${shape(i)}${esc(t('h_' + k))}</span>`).join('')}</div>`;
     jin.className = 'jin listv' + (wide ? ' wide' : '');
-    jin.innerHTML = `<div class="pg"><div class="top"><span class="bk"></span><h2>${esc(placeName(place))}</h2></div><div class="sub">${esc(t('tally', sentIn(place, tk), list.length))}</div>${rows}</div>${wide ? '<div class="sep"></div>' : ''}<div class="pg pic">${pic}</div>`;
+    jin.innerHTML = `<div class="pg"><div class="top"><span class="bk"></span><h2>${esc(placeName(place))}</h2></div><div class="sub">${esc(t('tally', list.filter(b => tk[b.id]).length, list.length))}</div>${rows}</div>${wide ? '<div class="sep"></div>' : ''}<div class="pg pic">${pic}</div>`;
     backTo('p-' + from);
     jin.querySelectorAll('.row').forEach((r, i) => r.addEventListener('click', () => { sel = list[i].id; api.render(); focusTo(jb, 'r' + i); }));
   }
@@ -131,7 +133,7 @@ export function createJournal({ onMusic = () => false, isMusic = () => true } = 
   function renderSent() {
     const b = findProblem(sentId), a = Math.max(0, Math.floor(Number(getAttempts()[b.id]) || 0));
     sc.setAttribute('aria-label', t('sentT'));
-    sin.className = 'sin'; sin.innerHTML = `<div class="big">${esc(t('sentT'))}</div><div class="nm"><b>${esc(pname(b))}</b> <span class="gr">${esc(b.grade)}</span></div><div class="tp s">${topo(b, 'jt s')}<span class="stamp big2" style="left:50px;top:96px">${esc(t('stamp'))}</span></div><div class="tr">${esc(t('tries', a))}</div><div class="set c"></div>`;
+    sin.className = 'sin'; sin.innerHTML = `<div class="big">${esc(t('sentT'))}</div><div class="nm"><b>${esc(pname(b))}</b> <span class="gr">${esc(b.grade)}</span></div><div class="tp s">${topo(b, 'jt s')}<span class="stamp big2" style="left:50px;top:96px">${esc(t('stamp'))}</span></div><div class="tr">${styleOf(b, getTicks()) ? `<b class="sty">${esc(styleOf(b, getTicks()))}</b> · ` : ''}${esc(t('tries', a))}</div><div class="set c"></div>`;
     inkEl(sc, { r: 22, seed: 61 }, true);
     set(sin.querySelector('.set'), [['k', t('keep'), '#f2b441', 71, () => api.hideSent(), 'cta'], ['j', t('openBook'), '#e9e2cf', 72, () => { api.hideSent(true); api.show(); }, 'cta']]);
   }

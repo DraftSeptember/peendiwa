@@ -13,6 +13,11 @@ export const C = {
     { id:'mid',  kind:'overhang', name:'Tufa Noodle',    grade:'V2', pos:[15,-16], yaw:-0.75, w:4.4, h:4.35, d:3.4, angle:15 },
     { id:'hard', kind:'roof', name:'Long Tail',      grade:'V4', pos:[-3,-28], yaw:0.1,  w:5.0, h:4.5, d:3.6, angle:35 },
   ],
+  // L1 lead walls: a problem like a boulder (holds and bolts by hand in climb/problems.js). Kept apart from `boulders`, so the bouldering quest, map pebbles and tallies are as before.
+  // oldAs: the V band that picks how much of other people's chalk it carries; seg: mesh segments (budget)
+  leadWalls: [
+    { id:'lead1', lead:true, kind:'vertical', name:'Camp Pillar', nameTh:'เสาหินแคมป์', grade:'6a (5.10a)', oldAs:'V2', pos:[17.5,8.5], yaw:-1.97, w:5.4, h:12.4, d:3.6, angle:3, geoSeed:5.3, seg:[16,40,3] },
+  ],
   shoes: { upper: '#2f6f6a', climbScale: 1.3, rubber: '#4a4440', pickupDist: 4, sideOff: 1.1 },
   debug: typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug'),
   // climb (G2)
@@ -54,6 +59,12 @@ export const C = {
     core: { max: 100, cost: 1.5, rest: 3, low: 15, back: 30, lowReach: 0.62 },
     drain: { jug: 1, tufa: 2, pocket: 2.6, pinch: 2.9, sloper: 3.2, crimp: 3.9 },
     arm: 0.39, leg: 0.46, camDist: 2.4, camDistPortrait: 2.9, camSwing: 0.9, enterT: 0.8, padH: 0.14,
+    // L1 lead climbing. A quickdraw within clipR of the free hand's shoulder can be clipped: easy = clipT s, the hand pulling rope first for pullT of it; manual = drag the free hand over the harness
+    // (within harnessR of the tie-in, on screen in its depth plane), then let go within manualR of the draw. A fall after the first clip drops 2 x (harness above the last clip) + slack, the rope
+    // stretches `stretch` more and comes back; the belayer never lets the hips under floor + minRest. Hanging: Take rests pump `take` /s and core `takeCore` /s. lowerSpeed m/s.
+    // far: past this distance (m) from the wall's marker its holds, bolts and shadow are not drawn (hub budget).
+    lead: { clipR: 0.7, clipT: 1.2, pullT: 0.5, drawDrop: 0.14, manualR: 0.12, harnessR: 0.2, slack: 0.5, stretch: 0.4, minRest: 1.0, minLow: 0.6, take: 10, takeCore: 3, lowerSpeed: 2, swingPush: 1.1, catchT: 2.2,
+      rope: 28, ropeW: 0.016, camDist: 2.7, camDistPortrait: 3.2, camAim: 0.75, hangDist: 4.2, hangDistPortrait: 4.8, far: 10 },
     // G9 falls: let-go push away from the rock (m/s along the face normal), swing back under an overhang (m/s per unit sin(angle)); crash pad: max size, gap kept to the walk marker, base size
     fallPush: 0, fallSwing: 1.5, padMax: [3.0, 2.2], padGap: 0.3, padSize: [2.4, 1.7], padHang: 0.55, padMargin: 0.45,
   },

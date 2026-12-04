@@ -66,8 +66,8 @@ function flushChalk(g, h, c, surf) {
 const NOISE = `float h3(vec3 p){ p=fract(p*0.3183099+vec3(.1,.2,.3)); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float n3(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }`;
 // G13c: flat smears painted by the boulder's own material (same mesh, same draw call). Per smear A = [u, y, depth on the face, strength 0..1], B = [half width, half height, skew, 0].
-const MAXS = 20;
-function rockChalk(mesh, base, right, front) {
+const MAXS = 20, MAXS_LEAD = 40;   // smears per wall: a lead route has more holds
+function rockChalk(mesh, base, right, front, MAXS) {
   const was = mesh.material, m = was.clone(), U = { sA: { value: Array.from({ length: MAXS }, () => new THREE.Vector4()) }, sB: { value: Array.from({ length: MAXS }, () => new THREE.Vector4(1, 1, 0, 0)) }, sN: { value: 0 }, sO: { value: base.clone() }, sR: { value: right.clone() }, sF: { value: front.clone() } };
   m.onBeforeCompile = (sh, r) => {
     was.onBeforeCompile(sh, r); Object.assign(sh.uniforms, U);
@@ -86,7 +86,7 @@ ${NOISE}`).replace('#include <dithering_fragment>', `#include <dithering_fragmen
    }
    gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.855, 0.825, 0.76), a); }`);
   };
-  m.customProgramCacheKey = () => was.customProgramCacheKey() + '-g13c';
+  m.customProgramCacheKey = () => was.customProgramCacheKey() + '-g13c' + MAXS;
   mesh.material = m; return { U, dispose() { mesh.material = was; m.dispose(); } };
 }
 // move a hold geometry into the world: the deltas turn with it
@@ -235,7 +235,7 @@ export function makeWall(b, groundHeight) {
   const hw = b.w / 2 * 0.8, y0 = 0.15, y1 = b.h - 0.2, nu = Math.round(2 * hw / STEP) + 1, ny = Math.round((y1 - y0) / STEP) + 1;
   const du = 2 * hw / (nu - 1), dy = (y1 - y0) / (ny - 1);
   const P = new Float32Array(nu * ny * 3), N = new Float32Array(nu * ny * 3), rc = new THREE.Raycaster(), org = new THREE.Vector3(), dir = front.clone().negate();
-  if (b.sector) faceGrid(mesh.geometry, P, { nu, ny, hw, y0, du, dy, base, right, front }); // generated boulders: same surface, no per-ray pass over every triangle
+  if (b.sector || b.lead) faceGrid(mesh.geometry, P, { nu, ny, hw, y0, du, dy, base, right, front }); // generated boulders: same surface, no per-ray pass over every triangle
   else for (let j = 0; j < ny; j++) for (let i = 0; i < nu; i++) {
     const u = -hw + i * du, y = y0 + j * dy;
     org.copy(base).addScaledVector(right, u).addScaledVector(front, 9); org.y = base.y + y;
@@ -269,7 +269,7 @@ export function makeWall(b, groundHeight) {
   // ---- holds
   const prob = b.holds ? b : PROBLEMS[b.id], o = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, to = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, geos = [], rockC = ROCKC[b.id.split('-')[0]] || HUBC;
   let vc = 0;
-  const old = oldChalk(b.id, b.grade, prob.holds.length), sample = rockSampler(mesh.geometry);
+  const maxS = b.lead ? MAXS_LEAD : MAXS, old = oldChalk(b.id, b.oldAs ?? b.grade, prob.holds.length), sample = rockSampler(mesh.geometry);
   // the rock under a point of a hold frame (basis m at `at`), found along the face's front direction
   const surfIn = (m, at) => { const bx = new THREE.Vector3(), by = new THREE.Vector3(), bz = new THREE.Vector3(); m.extractBasis(bx, by, bz); const w = new THREE.Vector3(), nn = new THREE.Vector3(), q = {};
     return (x, y) => { w.copy(at).addScaledVector(bx, x).addScaledVector(by, y); wall.uy(w, q); const s = sample(q.u, q.y);
@@ -299,12 +299,12 @@ export function makeWall(b, groundHeight) {
       wall.decoys.push({ u, y, pos: spot.pos, n: spot.n });
     } }
   // the smears on the rock: one per hold (its strength follows the hold), then the decoys
-  const rkc = rockChalk(mesh, base, right, front), zAt = (u, y, p) => sample(u, y)?.z ?? (p.x - base.x) * front.x + (p.z - base.z) * front.z;
-  { let n = 0; const add = (u, y, p, k, wx, skew, a) => { if (n >= MAXS) return; rkc.U.sA.value[n].set(u, y, zAt(u, y, p), a); rkc.U.sB.value[n].set(BR.chalk[0] * k * wx, BR.chalk[1] * k, skewOf(skew), 0); n++; };
+  const rkc = rockChalk(mesh, base, right, front, maxS), zAt = (u, y, p) => sample(u, y)?.z ?? (p.x - base.x) * front.x + (p.z - base.z) * front.z;
+  { let n = 0; const add = (u, y, p, k, wx, skew, a) => { if (n >= maxS) return; rkc.U.sA.value[n].set(u, y, zAt(u, y, p), a); rkc.U.sB.value[n].set(BR.chalk[0] * k * wx, BR.chalk[1] * k, skewOf(skew), 0); n++; };
     for (const h of wall.holds) add(h.u, h.y, h.pos, h.i < 2 ? BR.start : 1, h.wide && h.type !== 'tufa' && h.type !== 'pinch' ? 1.7 : 1, h.i, 0);
     wall.decoys.forEach((d, i) => add(d.u, d.y, d.pos, 1, 1, wall.holds.length + i, BR.oldChalk));
     rkc.U.sN.value = n; }
-  const smear = h => { if (h.i < MAXS) rkc.U.sA.value[h.i].w = h.ca * (1 - Math.min(1, h.rv * 2)); };   // the flat smear gives way to the hold's own chalk as the shape comes out
+  const smear = h => { if (h.i < maxS) rkc.U.sA.value[h.i].w = h.ca * (1 - Math.min(1, h.rv * 2)); };   // the flat smear gives way to the hold's own chalk as the shape comes out
   wall.smears = rkc.U; wall.dispose = () => rkc.dispose();
   const baseGeo = mergeGeometries(geos), hm = new THREE.Mesh(baseGeo, holdMat()); hm.castShadow = false; hm.receiveShadow = false; hm.name = 'holds-' + b.id;
   wall.group.add(hm); wall.holdMesh = hm; hm.updateMatrixWorld(true);
@@ -332,6 +332,7 @@ export function makeWall(b, groundHeight) {
     if (dirty) flag(); return dirty;
   };
   wall.learn(true);
+  wall.prob = prob;
   // G13 player tick marks [{h} | {u, y}]: merged into the holds' own mesh (no new material, no new draw call). A tick sits under its hold (below the start tick on start holds) or at its foot spot.
   let tickKey = '[]';
   wall.tickSpot = m => (m.h === undefined ? [m.u, m.y] : (hd => hd && [hd.u, hd.y - HALF[hd.type][1] - (hd.i < 2 ? 0.25 : 0.1)])(wall.holds[m.h]));
@@ -356,7 +357,8 @@ export function makeWall(b, groundHeight) {
   // size and place: a body let go falls roughly straight down from where it hangs, so the pad sits under the hang line of the route (hips about 1.1 m under the hand, standing off the rock by padHang),
   // reaches back to the foot of the rock, and stops padGap short of the walk marker. Width follows the holds' spread. Never larger than padMax.
   const K = C.climb, ref = wall.surf(0, 1.0, o).p.clone(), outAt = y => (wall.surf(0, y, o).p.x - ref.x) * front.x + (o.p.z - ref.z) * front.z;
-  const hy = prob.holds.map(h => h.y), hu = prob.holds.map(h => h.u), yHi = Math.max(0.8, Math.max(...hy) - 1.1);
+  const low = prob.bolts ? prob.holds.filter(h => h.y < prob.bolts[0][1] + 0.6) : prob.holds, hy = low.map(h => h.y), hu = low.map(h => h.u);   // L1: a lead pad only has to catch falls from below the first clip
+  const yHi = Math.max(0.8, Math.max(...hy) - 1.1);
   let lo = 9, hi = -9; for (let k = 0; k <= 8; k++) { const q = outAt(Math.max(0.3, 0.7 + (yHi - 0.7) * k / 8)) + K.padHang; lo = Math.min(lo, q); hi = Math.max(hi, q); }
   const mk = b.marker ? (b.marker.x - ref.x) * front.x + (b.marker.z - ref.z) * front.z : 9, rock = outAt(0.25);
   let z1 = Math.min(hi + K.padMargin, mk - K.padGap), z0 = Math.max(rock, lo - K.padMargin);
@@ -365,11 +367,11 @@ export function makeWall(b, groundHeight) {
   const uc = (Math.min(...hu) + Math.max(...hu)) / 2, PD = z1 - z0, PW = Math.min(K.padMax[0], Math.max(K.padSize[0], Math.max(...hu) - Math.min(...hu) + 1.8)), zc = (z0 + z1) / 2;
   const cx = ref.x + front.x * zc + right.x * uc, cz = ref.z + front.z * zc + right.z * uc, gh = groundHeight(cx, cz);
   const padGeo = new THREE.BoxGeometry(PW, C.climb.padH, PD), side = toon('#2fa3a0');
-  if (b.sector) { // generated pads are vertex coloured so a sector's pads merge into one draw call
+  const vcPad = b.sector || b.lead; if (vcPad) { // generated pads are vertex coloured so a sector's pads merge into one draw call
     const cl = [], a = new THREE.Color('#2fa3a0'), t = new THREE.Color('#f2b441'); for (let i = 0; i < padGeo.attributes.position.count; i++) { const c = padGeo.attributes.normal.getY(i) > 0.5 ? t : a; cl.push(c.r, c.g, c.b); }
     padGeo.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); padGeo.deleteAttribute('uv'); padGeo.clearGroups();
   }
-  const pad = new THREE.Mesh(padGeo, b.sector ? toon('vc') : [side, side, toon('#f2b441'), side, side, side]);
+  const pad = new THREE.Mesh(padGeo, vcPad ? toon('vc') : [side, side, toon('#f2b441'), side, side, side]);
   pad.position.set(cx, gh + C.climb.padH / 2 - 0.01, cz); pad.rotation.y = b.yaw; pad.castShadow = true; pad.receiveShadow = false; wall.group.add(pad);
   wall.pad = { x: cx, z: cz, hw: PW / 2, hd: PD / 2, top: gh + C.climb.padH - 0.01, mesh: pad };
   // floor under (x,z): pad top inside the pad, else terrain

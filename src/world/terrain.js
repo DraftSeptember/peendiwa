@@ -62,6 +62,8 @@ export function makeTerrain(trails) {
     col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  // L1 budget: faces that lie wholly under the opaque sea are never seen
+  const ix = g.index.array, keep = []; for (let i = 0; i < ix.length; i += 3) if (Math.max(p.getY(ix[i]), p.getY(ix[i + 1]), p.getY(ix[i + 2])) > -0.6) keep.push(ix[i], ix[i + 1], ix[i + 2]); g.setIndex(keep);
   const m = new THREE.Mesh(g, toon('vc')); m.receiveShadow = true;
   return m;
 }

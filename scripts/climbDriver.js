@@ -58,6 +58,7 @@
       }
       if (i === N - 1 && C.phase === 'climb') { const k2 = k === 'L' ? 'R' : 'L'; await go(k2, i); }
     }
+    if (!res.fail && C.phase === 'climb') o.atTop?.();   // L1: a lead route ends at its anchor
     for (let f = 0; f < 200 && C.phase === 'climb'; f++) step(2);   // top hold: second hand / 1 s hold
     for (let f = 0; f < 120 && C.phase !== 'idle'; f++) step(2);
     res.done = (C.last.complete?.id === id); const e = res.done ? C.last.complete : C; res.pump = e.pump; res.peak = +e.peak.toFixed(1); res.pops = e.pops; res.core = +e.core.toFixed(1); res.slides = C.slides; res.feels = C.feels; res.coreMin = +e.coreMin.toFixed(1); res.phase = C.phase; res.ms = Math.round(performance.now() - t0);

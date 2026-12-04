@@ -18,6 +18,8 @@ const OUT = {
   nok: { skin: '#8d5a3b', top: '#f4ecd8', pants: '#3b4f86', hat: '#d9683c', bag: '#f2b441', hair: '#26312f', noHat: true },
   daeng: { skin: '#a56f4a', top: '#e8d9a8', pants: '#2d6a78', hat: '#d8b86a', bag: '#8a6f55', hair: '#d8d8d0', brim: 1.7, beard: '#e4e4dc' },
 };
+// L1: Nok belays at the foot of the first lead wall: out from the face and to one side, clear of the pad, her talk range not reaching the wall's marker
+const NOK = (() => { const b = C.leadWalls[0], f = [Math.sin(b.yaw), Math.cos(b.yaw)], r = [f[1], -f[0]], out = b.d / 2 + 1.5, side = -2.35; const x = b.pos[0] + f[0] * out + r[0] * side, z = b.pos[1] + f[1] * out + r[1] * side; return { x, z, yaw: Math.atan2(b.pos[0] - x, b.pos[1] - z), wall: b.id }; })();
 const DAENG = { x: 3.2, z: 18 }; // open sand, no tree or palm within 3.6 m
 
 export const ticksDone = () => Object.keys(getTicks()).filter(id => C.boulders.some(b => b.id === id)).length;
@@ -45,6 +47,7 @@ function hammock() {
 }
 
 export function createNpcs(camera, hero) {
+  let belay = false;
   const group = new THREE.Group(); group.add(hammock());
   const mk = (id, x, z, yaw, seed, s) => {
     const o = { id, x, z, yaw, s, outfit: OUT[id], pose: newPose(), range: NPC_RANGE, talking: false, line: 0, lines: [], cool: 0, dist: 99, y: groundHeight(x, z), t: Math.random() * 6 };
@@ -52,7 +55,7 @@ export function createNpcs(camera, hero) {
     o.bubble.el.classList.add('npcb'); o.bubble.el.dataset.npc = id; addCollider(x, z, 0.35);
     return o;
   };
-  const list = [mk('nok', -3.4, 4.2, 0.9, 21, 0.92), mk('daeng', DAENG.x, DAENG.z, Math.PI, 33, 1.12)];
+  const list = [mk('nok', NOK.x, NOK.z, NOK.yaw, 21, 0.92), mk('daeng', DAENG.x, DAENG.z, Math.PI, 33, 1.12)];
   const byId = Object.fromEntries(list.map(n => [n.id, n]));
 
   function lines(n) { return NPCS[n.id].lines[tickState()].map(l => l.replace('{next}', nextProblem())); }
@@ -70,7 +73,10 @@ export function createNpcs(camera, hero) {
     walkPose({ x: n.x, y: n.y, z: n.z, yaw: n.yaw, phase: 0, speed: 0, t: tm }, n.pose);
     // right hand dips into the chalk bag now and then
     const p = n.pose; f.set(Math.sin(n.yaw), 0, Math.cos(n.yaw)); r.set(-f.z, 0, f.x);
-    const k = Math.max(0, Math.sin(tm * 0.9)) ** 3; if (k > 0.02) {
+    const k = Math.max(0, Math.sin(tm * 0.9)) ** 3; if (belay) {   // L1: both hands on the rope, watching the climber
+      for (const [h, el, sh, up, fw] of [['lHand', 'lEl', 'lSh', 0.02, 0.28], ['rHand', 'rEl', 'rSh', -0.3, 0.2]]) { t.copy(p.hips).addScaledVector(UP, 0.22 + up).addScaledVector(f, fw); p[h].copy(t); pole.copy(f).multiplyScalar(-0.4).addScaledVector(r, h === 'rHand' ? -0.6 : 0.6); ik2(p[sh], t, 0.28, 0.26, pole, p[el]); }
+      p.head.addScaledVector(f, -0.05).addScaledVector(UP, 0.015);
+    } else if (k > 0.02) {
       t.copy(p.rSh).addScaledVector(UP, -0.5 + 0.38 * k).addScaledVector(f, 0.1 + 0.2 * k).addScaledVector(r, -0.08 * k); p.rHand.copy(t);
       pole.copy(f).multiplyScalar(-0.4).addScaledVector(r, -0.6); ik2(p.rSh, t, 0.28, 0.26, pole, p.rEl);
     }
@@ -100,7 +106,8 @@ export function createNpcs(camera, hero) {
     for (const n of list) {
       n.dist = Math.hypot(hero.s.x - n.x, hero.s.z - n.z);
       if (n.id === 'nok') { // turns to look at you when you are near
-        const want = n.dist < 6 ? Math.atan2(hero.s.x - n.x, hero.s.z - n.z) : 0.9; let d = want - n.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); n.yaw += d * Math.min(1, dt * 4);
+        belay = modes.mode !== 'walk' && modes.lastProblem === NOK.wall;
+        const want = !belay && n.dist < 6 ? Math.atan2(hero.s.x - n.x, hero.s.z - n.z) : NOK.yaw; let d = want - n.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); n.yaw += d * Math.min(1, dt * 4);
       }
       (n.id === 'nok' ? poseNok : poseDaeng)(n, tm);
       n.cool = Math.max(0, n.cool - dt);
@@ -113,5 +120,7 @@ export function createNpcs(camera, hero) {
   }
   function draw(rig) { for (const n of list) rig.draw(n.pose, n.outfit, n.s); }
   function hide() { for (const n of list) { if (n.talking) close(n); n.cool = 0; n.dist = 99; n.bubble.show(false); } } // the player left the hub
-  return { group, list, byId, update, draw, key, advance, nearest, hide };
+  // the rope's far end: her upper hand, then down to the belay device at her hip
+  function ropeEnd(out) { const p = byId.nok.pose; out[0].copy(p.lHand); out[1].copy(p.hips).addScaledVector(UP, 0.05).addScaledVector(t.set(Math.sin(byId.nok.yaw), 0, Math.cos(byId.nok.yaw)), 0.14); return 2; }
+  return { group, list, byId, ropeEnd, update, draw, key, advance, nearest, hide };
 }

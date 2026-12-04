@@ -155,7 +155,7 @@ export function sectorLayout(id) {
 
 // any problem by id (hub or generated): {id, name, nameTh?, grade, h, holds}
 export function findProblem(id) {
-  const hb = C.boulders.find(b => b.id === id); if (hb) return { ...hb, holds: PROBLEMS[id].holds };
+  const hb = [...C.boulders, ...C.leadWalls].find(b => b.id === id); if (hb) return { ...hb, holds: PROBLEMS[id].holds };
   const sid = SECTOR_IDS.find(s => String(id).startsWith(s + '-'));
   return sid ? sectorLayout(sid).boulders.find(b => b.id === id) ?? null : null;
 }
