@@ -29,6 +29,12 @@ export const C = {
       reveal: [0, 0.5, 1], revealT: 1.2, vib: { jug: [40], crimp: [8, 40, 8], sloper: [25], pinch: [15, 30, 15], pocket: [10], tufa: [20, 30, 10, 30, 20] },
       ringPx: [26, 17], ringSloper: 35,
       ticks: 4, tickPick: 0.2, tickWipe: 0.16 },
+    // G14 feet: snap radius of a placed foot (m; the smaller one on an Unknown, unticked spot; a foot-spot tick within tickNear of a hold ticks it), camera tilt in foot mode (deg),
+    // leg reach from the hip joint (drag limit; a placed foot comes back to auto-feet past `release`), hook = foot no lower than hips - hookTol (it turns into an edge once the hips are hookDrop above it),
+    // smear slips after slipT on a face over smearDeg overhang or on rock turned more than smearOff off the face normal; a foot let go on blank rock flagOut or more to its own side of the hips is a free (flagging) leg;
+    // arm pump factors (they do not stack: an arm takes the best one); cut loose = no foot on a face over cutDeg; a loose foot swings and comes back by itself after looseT outside foot mode
+    feet: { snap: 0.15, snapUnknown: 0.1, tickNear: 0.3, tilt: 20, reach: 0.88, release: 0.94, hookTol: 0.02, hookDrop: 0.3, smearDeg: 10, smearOff: 25, slipT: 0.4, flagOut: 0.45, hipsIn: 0.15,
+      hipsPump: 0.5, flagPump: 0.6, hookPump: 0.5, cutDeg: 15, cutPump: 30, cutCore: 10, looseT: 1.2, swing: 0.25, swingHz: 1.1, snapT: 0.14 },
     // G13b: the plain knob every Unknown hold shows (half sizes a, b; height h of its dome above the 3 cm it is buried; p = foot softness) and its chalk smear (half sizes, lift)
     knob: { a: 0.13, b: 0.11, h: 0.11, p: 1.6, bury: 0.03, chalk: [0.085, 0.052], start: 1.2 },
     // G13 inspect camera: distance off the face (m), yaw span (rad), drag speeds, tap = a pointer that moved less than tapPx and lasted less than tapT s

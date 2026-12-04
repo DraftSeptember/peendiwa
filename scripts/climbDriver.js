@@ -48,6 +48,7 @@
     };
     for (let i = 2; i < N && C.phase === 'climb'; i++) {
       if (o.stop === i) { res.stopped = i; return res; }
+      o.before?.(i);   // G14: a check may work the feet before the next hand move
       // lower hand moves (tie: hand on the side the next hold is on)
       let k = hy('L') < hy('R') - 0.01 ? 'L' : hy('R') < hy('L') - 0.01 ? 'R' : (holds[i].u < ((C.hands.L.hold ? holds[C.hands.L.hold.i].u : holds[i].u) + (C.hands.R.hold ? holds[C.hands.R.hold.i].u : holds[i].u)) / 2 ? 'L' : 'R');
       if (!await go(k, i)) { res.fail = 'move ' + i; break; }
