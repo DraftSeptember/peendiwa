@@ -17,8 +17,8 @@ export const S = {
     perkT: 'Perks', perkHas: 'Yours', perkAt: (a, n) => `${a} level ${n}`, perkNew: 'New perk',
     perk: { silentFeet: ['Silent Feet', 'Feet snap to holds from 3 cm further out'], dropKnee: ['Drop Knee', 'Overhang with a foot hooked: pump 20% slower'], microShake: ['Micro-Shake', 'Shake out on any hold, gently'] },
     look: 'Look', ticks: (n, m) => `Chalk ticks ${n} of ${m}`, lookT: 'Drag to look round · tap to tick', lookM: 'Drag to look round · click to tick · wheel to move in', tickFull: 'All used. Tap a tick to wipe it',
-    hT: ['Hold and drag: each thumb moves one hand', 'Let go on a hold to grip it', 'Rest both hands on big holds to recover'],
-    hM: ['Hold left or right mouse button to move one hand', 'Release on a hold to grip it', 'Rest both hands on big holds to recover'],
+    hT: ['Hold and drag: each thumb moves one hand', 'Slide over the rock. Let go once your hand feels a hold', 'Rest both hands on big holds to recover'],
+    hM: ['Hold left or right mouse button to move one hand', 'Slide over the rock. Release once your hand feels a hold', 'Rest both hands on big holds to recover'],
   },
   th: {
     ...ty('จั๊ก', 'ทูฟา', 'พ็อกเก็ต', 'พินช์', 'สโลเปอร์', 'คริมป์'),
@@ -36,7 +36,7 @@ export const S = {
     perkT: 'ความสามารถพิเศษ', perkHas: 'ได้แล้ว', perkAt: (a, n) => `${a} ระดับ ${n}`, perkNew: 'ได้ความสามารถใหม่',
     perk: { silentFeet: ['เท้าเงียบ', 'เท้าเข้าหินได้จากไกลขึ้น 3 ซม.'], dropKnee: ['ดรอปนี', 'บนผาเอียงขณะเกี่ยวส้น แขนล้าช้าลง 20%'], microShake: ['สะบัดสั้น', 'สะบัดแขนพักได้บนหินทุกแบบ แต่ฟื้นเบา ๆ'] },
     look: 'ส่องเส้น', ticks: (n, m) => `ขีดชอล์ก ${n} จาก ${m}`, lookT: 'ลากเพื่อมองรอบ ๆ · แตะเพื่อขีดชอล์ก', lookM: 'ลากเพื่อมองรอบ ๆ · คลิกเพื่อขีดชอล์ก · หมุนล้อเพื่อเข้าใกล้', tickFull: 'ครบแล้ว แตะขีดเดิมเพื่อลบ',
-    hT: ['กดค้างแล้วลาก นิ้วโป้งละหนึ่งมือ', 'ปล่อยนิ้วตรงหินเพื่อจับ', 'จับหินใหญ่สองมือเพื่อพัก'],
-    hM: ['คลิกซ้ายหรือขวาค้าง เพื่อขยับทีละมือ', 'ปล่อยเมาส์ตรงหินเพื่อจับ', 'จับหินใหญ่สองมือเพื่อพัก'],
+    hT: ['กดค้างแล้วลาก นิ้วโป้งละหนึ่งมือ', 'ลูบไปบนผา พอมือสัมผัสเจอปุ่มหินแล้วค่อยปล่อยนิ้ว', 'จับหินใหญ่สองมือเพื่อพัก'],
+    hM: ['คลิกซ้ายหรือขวาค้าง เพื่อขยับทีละมือ', 'ลูบไปบนผา พอมือสัมผัสเจอปุ่มหินแล้วค่อยปล่อยเมาส์', 'จับหินใหญ่สองมือเพื่อพัก'],
   },
 };

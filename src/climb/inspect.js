@@ -38,7 +38,7 @@ export function createInspect({ climb, cam }) {
   // what is under the finger: the hold whose grip point the view ray passes closest to (in that hold's depth plane), else the spot of bare rock it hits
   function pick(x, y) {
     const w = S.wall, ray = screenToRay(x, y, camera); let hold = null, bd = M.tickPick;
-    for (const h of w.holds) for (let s = 0; s < h.slots.length; s++) { w.gripPos(h, s, gp); plane.setFromNormalAndCoplanarPoint(h.n, gp); const d = ray.intersectPlane(plane, at) ? at.distanceTo(gp) : 9; if (d < bd) { bd = d; hold = h; } }
+    for (const h of w.holds) for (let s = 0; h.stage && s < h.slots.length; s++) { /* G13c: a hold never found is bare rock to the eye, a tap there ticks the spot */ w.gripPos(h, s, gp); plane.setFromNormalAndCoplanarPoint(h.n, gp); const d = ray.intersectPlane(plane, at) ? at.distanceTo(gp) : 9; if (d < bd) { bd = d; hold = h; } }
     if (hold) return { hold };
     rc.ray.copy(ray); const hit = rc.intersectObject(w.b.mesh, false)[0]; if (!hit) return null;
     const q = w.uy(hit.point); return Math.abs(q.u) <= w.hw + 0.1 && q.y > 0.1 && q.y < w.h ? { u: +q.u.toFixed(3), y: +q.y.toFixed(3), p: hit.point.clone() } : null;
