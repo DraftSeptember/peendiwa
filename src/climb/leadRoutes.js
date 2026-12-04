@@ -10,9 +10,10 @@ import { addCollider, resolve, setApron } from '../world/colliders.js';
 import { setPads } from '../world/terrain.js';
 import { hubGates } from '../world/gen/layout.js';
 import { makeBubble } from '../ui/bubble.js';
-import { pname, onLang } from '../data/lang.js';
+import { pname } from '../data/lang.js';
 
 const K = C.climb.lead, N = K.near, [CX, CZ] = C.world.center;
+const LOOK = ['rv', 'ca', 'br'];
 const polar = v => [Math.atan2(CZ - v.z, v.x - CX), Math.hypot(v.x - CX, v.z - CZ)];
 
 // call after the karst colliders exist and before the terrain is built; pads: the hub's other flat sites. -> {faces, routes, trails}
@@ -30,15 +31,11 @@ export function planKarstRoutes(pillars, ground, pads) {
   });
   setPads([...pads, ...routes.map(r => ({ pos: [r.marker.x, r.marker.z], r: [2.2, 4.5] }))]);
   const trails = routes.map(r => { const [a, d] = polar(r.marker); return [[CX + Math.cos(a) * 29, CZ - Math.sin(a) * 29], [CX + Math.cos(a) * (29 + d) / 2, CZ - Math.sin(a) * (29 + d) / 2], [r.marker.x, r.marker.z]]; });
-  // Nok's belay spot beside each route: clear ground, not on any route's marker
-  const clear = (x, z) => { const [px, pz] = resolve(x, z, 0.35); return Math.hypot(px - x, pz - z) < 0.02 && routes.every(q => Math.hypot(q.marker.x - x, q.marker.z - z) > 1.9); };
+  // Nok's belay spot: beside each route, on the side away from its neighbour on the same face
   for (const f of faces) {
     for (const r of f.routes) {
-      const rx = f.fz, rz = -f.fx, s0 = f.routes.length > 1 ? Math.sign(r.u0) : 1;
-      let spot = null;
-      for (const [s, fw] of [[2.5, -0.35], [2.8, 0.3], [-2.5, -0.35], [-2.8, 0.4], [2.2, 1.2], [-2.2, 1.2], [1.4, 2.2], [-1.4, 2.2]]) { const x = r.marker.x + rx * s * s0 + f.fx * fw, z = r.marker.z + rz * s * s0 + f.fz * fw; if (clear(x, z)) { spot = [x, z]; break; } }
-      spot ||= resolve(r.marker.x + f.fx * 2.6, r.marker.z + f.fz * 2.6, 0.35);
-      r.belay = { wall: r.id, x: spot[0], z: spot[1], yaw: Math.atan2(r.pos[0] + f.fx * (r.marker.x - r.pos[0] - f.fx * 2) - spot[0], r.marker.z - f.fz * 2 - spot[1]) };
+      const s = 2.5 * (Math.sign(r.u0) || 1), [x, z] = resolve(r.marker.x + f.fz * s - f.fx * 0.3, r.marker.z - f.fx * s - f.fz * 0.3, 0.35);
+      r.belay = { wall: r.id, x, z, yaw: Math.atan2(r.marker.x - f.fx * 2 - x, r.marker.z - f.fz * 2 - z) };
     }
     addCollider(f.sign.x, f.sign.z, 0.12, 2);
   }
@@ -59,55 +56,69 @@ function signGeos(f) {
 }
 
 export function createKarstRoutes({ faces, climb, group, camera, ringMat, arrowMat, onBuilt }) {
-  const routes = faces.flatMap(f => f.routes), ms = {};
+  const routes = faces.flatMap(f => f.routes);
   const rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.55, 0.78, 20).rotateX(-Math.PI / 2), ringMat, routes.length), arrows = new THREE.InstancedMesh(new THREE.ConeGeometry(0.22, 0.5, 4).rotateX(Math.PI), arrowMat, routes.length);
   for (const m of [rings, arrows]) { m.frustumCulled = false; m.count = 0; group.add(m); } rings.renderOrder = 2;
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0);
   // the paper label over a face's signpost: each route and its grade
-  let label = null, shown = null;
-  const text = f => f.routes.map(r => `<div class="t1">${pname(r)} · ${r.grade}</div>`).join('');
-  onLang(() => { if (shown) label.set(text(shown)); });
+  let label = null, html = '';
   function sign(f) {
     if (!label) { if (!f) return; label = makeBubble('', { seed: 97 }); label.el.classList.add('gatelb', 'routesign'); }
-    if (f !== shown) { shown = f; if (f) { label.set(text(f)); label.el.dataset.face = f.id; } }
-    label.show(!!f); if (f) label.place(P.set(f.sign.x, f.sign.y + 1.42, f.sign.z), camera);
+    label.show(!!f); if (!f) return;
+    const now = f.routes.map(r => `<div class="t1">${pname(r)} · ${r.grade}</div>`).join(''); if (now !== html) label.set(html = now);
+    label.place(P.set(f.sign.x, f.sign.y + 1.42, f.sign.z), camera);
   }
 
   function build(f) {
-    const t0 = performance.now();
     f.rock = f.routes.map(r => { const m = new THREE.Mesh(stripGeo(f, r), toon('vc', { pal: 'rock' })); m.position.set(r.pos[0], f.base, r.pos[1]); m.rotation.y = r.yaw; m.updateMatrixWorld(); m.name = 'rock-' + r.id; r.mesh = m; group.add(m); return m; });
     const g = climb.addWalls(f.routes).group; group.add(g);
     f.walls = f.routes.map(r => climb.walls[r.id]);
     f.extra = [...f.walls.map(w => { const h = w.hardware; h.removeFromParent(); return asHold(h.geometry); }), ...signGeos(f)];
     for (const w of f.walls) { w.holdMesh.visible = false; w.hardware = null; w.pad.mesh.castShadow = false; }   // each wall's own holds stay as data (rays, ticks, learning); the face draws them
     f.mesh = new THREE.Mesh(new THREE.BufferGeometry(), holdMat()); f.mesh.name = 'karst-' + f.id; group.add(f.mesh); merge(f);
-    ms[f.id] = Math.round(performance.now() - t0);
     onBuilt(f);
   }
   // one mesh for the face: rebuilt when a wall swaps its geometry (tick marks), patched when its holds change look (learning, in-reach chalk)
   function merge(f) {
-    f.src = f.walls.map(w => w.holdMesh.geometry); let at = 0;
-    f.at = f.src.map(g => { const o = at; at += g.attributes.position.count; return o; });
-    f.ver = f.src.map(g => ({ rv: g.attributes.rv.version, ca: g.attributes.ca.version, br: g.attributes.br.version }));
-    f.mesh.geometry.dispose(); f.mesh.geometry = mergeGeometries([...f.src, ...f.extra]); f.mesh.geometry.computeBoundingSphere();
+    f.src = f.walls.map(w => w.holdMesh.geometry); f.ver = f.src.map(g => Object.fromEntries(LOOK.map(k => [k, g.attributes[k].version])));
+    f.mesh.geometry.dispose(); const g = f.mesh.geometry = mergeGeometries([...f.src, ...f.extra]); g.computeBoundingSphere();
+    let at = 0; for (const s of f.src) { const n = s.attributes.position.count; for (const k of LOOK) s.attributes[k].array = g.attributes[k].array.subarray(at, at + n); at += n; }   // the walls write their holds' looks straight into this mesh
+    f.full = g.index.array.slice(); let i = 0; f.ix = f.src.map(s => [i, i += s.index.count]); f.keep = f.src.map(() => []); culled = '';
+  }
+  // flush holds are not drawn by the shader, so they are left out of the index; shown (learned) ones are drawn route by route, nearest first, up to N.holdTris (the nearest always)
+  let culled = '';
+  function cull(list) {
+    const key = list.map(({ f, i }) => f.id + i + f.ver.map(v => v.rv + v.ca)).join(); if (key === culled) return; culled = key;
+    let left = N.holdTris * 3;
+    list.forEach(({ f, i }, n) => {
+      const a = f.mesh.geometry.attributes, from = f.full, out = [];
+      for (let k = f.ix[i][0]; k < f.ix[i][1]; k += 3) { const v = from[k]; if (a.bd.array[v] ? a.rv.array[v] > 0.001 : a.ca.array[v] > 0.001) out.push(v, from[k + 1], from[k + 2]); }
+      const fits = !n || out.length <= left; f.keep[i] = fits ? out : out.filter(v => !a.bd.array[v]); if (fits) left -= out.length;   // over the cap: its ticks only
+    });
+    for (const f of new Set(list.map(e => e.f))) {
+      const ix = f.mesh.geometry.index, tail = f.full.subarray(f.ix.at(-1)[1]); let n = 0;
+      for (const l of [...f.keep, tail]) { ix.array.set(l, n); n += l.length; }
+      f.mesh.geometry.setDrawRange(0, n); ix.needsUpdate = true;
+    }
   }
   function sync(f) {
     if (f.walls.some((w, i) => w.holdMesh.geometry !== f.src[i])) return merge(f);
-    f.src.forEach((g, i) => { for (const k of ['rv', 'ca', 'br']) { const a = g.attributes[k]; if (a.version === f.ver[i][k]) continue; f.ver[i][k] = a.version; const to = f.mesh.geometry.attributes[k]; to.array.set(a.array, f.at[i]); to.needsUpdate = true; } });
+    f.src.forEach((g, i) => { for (const k of LOOK) { const v = g.attributes[k].version; if (v === f.ver[i][k]) continue; f.ver[i][k] = v; f.mesh.geometry.attributes[k].needsUpdate = true; } });
   }
 
   const dist = (r, p) => Math.hypot(p.x - r.marker.x, p.z - r.marker.z);
   // p: the hero; climbing: the problem id on the wall or null; -> true while the player is at a route (main.js then skips far boulder holds)
   function update(p, walking, climbing, t) {
-    let next = null, nd = N.build, at = false, signAt = null, sd = N.sign, n = 0;
+    let next = null, nd = N.build, at = false, signAt = null, sd = N.sign, n = 0; const shownList = [];
     for (const f of faces) {
       const on = f.routes.some(r => r.id === climbing), d = Math.min(...f.routes.map(r => dist(r, p)));
       if (!f.mesh) { if (d < 3 || on) build(f); else { if (d < nd) { nd = d; next = f; } continue; } }
       if (on || (walking && d < K.far)) at = true;
       f.rock.forEach(m => { m.visible = d < N.rock || on; }); f.mesh.visible = d < K.far || on; f.walls.forEach(w => { w.pad.mesh.visible = d < N.pad || on; });
-      if (f.mesh.visible) sync(f);
+      if (f.mesh.visible) { sync(f); f.routes.forEach((r, i) => shownList.push({ f, i, d: r.id === climbing ? -1 : dist(r, p) })); }
     }
     if (next) build(next);   // at most one face a frame on the way in
+    cull(shownList.sort((a, b) => a.d - b.d));
     for (const f of faces) {
       for (const r of f.routes) {
         const d = dist(r, p); if (!walking || d > N.mark) continue;
@@ -122,5 +133,5 @@ export function createKarstRoutes({ faces, climb, group, camera, ringMat, arrowM
     sign(signAt);
     return at;
   }
-  return { faces, routes, update, build, hideSign: () => sign(null), ms };
+  return { faces, routes, update, build, hideSign: () => sign(null) };
 }

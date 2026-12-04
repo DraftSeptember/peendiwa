@@ -1,0 +1,34 @@
+Regression: this branch against an untouched copy of main 00f8cc8, same run files (seeded Math.random).
+g2 DIFF
+3
+.grips.skipOut | main None | branch 1
+.grips.nOut | main 20 | branch 19
+.falls.runs.0.backToWalkSec | main 1.95 | branch 2.12
+g9 IDENTICAL
+g12 IDENTICAL
+g12b IDENTICAL
+g13c IDENTICAL
+g14 IDENTICAL
+g15a IDENTICAL
+g15b DIFF
+1
+.overlap.samples | main 24 | branch 23
+g16a IDENTICAL
+l1 IDENTICAL
+l1budget DIFF
+12
+.budget.camp.0.max | main 112704 | branch 102784
+.budget.camp.1.max | main 117636 | branch 107716
+.budget.camp.2.max | main 117816 | branch 107896
+.budget.camp.3.max | main 117624 | branch 107704
+.budget.camp.3.calls | main 77 | branch 78
+.budget.camp.4.yaw | main 4.4 | branch 3.14
+.budget.camp.4.max | main 113950 | branch 105038
+
+== L1 budget main
+{"budget":{"camp":[{"label":"camp","max":112704,"calls":70,"yaw":2.83},{"label":"marker-easy","max":117636,"calls":78,"yaw":1.57},{"label":"marker-mid","max":117816,"calls":80,"yaw":5.34},{"label":"marker-hard","max":117624,"calls":77,"yaw":0},{"label":"npc-nok","max":113950,"calls":66,"yaw":4.4},{"label":"npc-daeng","max":107960,"calls":65,"yaw":2.51}],"aroundLead":{"max":118874,"calls":73},"climbingLead":{"max":99392,"calls":35,"samples":636.2}}}
+== L1 budget branch
+{"budget":{"camp":[{"label":"camp","max":102784,"calls":70,"yaw":2.83},{"label":"marker-easy","max":107716,"calls":78,"yaw":1.57},{"label":"marker-mid","max":107896,"calls":80,"yaw":5.34},{"label":"marker-hard","max":107704,"calls":78,"yaw":0},{"label":"npc-nok","max":105038,"calls":66,"yaw":3.14},{"label":"npc-daeng","max":99480,"calls":67,"yaw":2.51}],"aroundLead":{"max":111258,"calls":73},"climbingLead":{"max":92116,"calls":37,"samples":636.2}}}
+== G2 branch
+{"grips":{"inside":20,"outside":0,"nIn":20,"nOut":19,"outInfo":[],"skipOut":1},"disp":{"n":20,"reachLimited":0,"freeTrials":20,"freeMax":0,"freeMedian":0,"freeWithin12":20,"allWithin12":20,"worst":[]},"two":{"touch":{"states":["drag","drag"],"dL":[-48,-24],"dR":[42,48],"pointerDelta":{"L":[-48,-24],"R":[42,48]},"afterLeftUp":["dangle","drag"]},"contextmenuPrevented":true,"mouseBoth":["drag","drag"],"mouseMove":{"expect":[42,-42],"dL":[42,-42],"dR":[42,-42]},"afterReleaseLMB":["dangle","drag"],"afterAllUp":["dangle","dangle"]},"falls":{"runs":[{"id":"easy","via":"hands-off","fell":true,"finite":true,"minAboveFloor":0.069,"minClearRock":0.063,"backToWalkSec":2.12,"cause":{"pump":0,"core":100,"off":0.36666666666666664},"ok":true},{"id":"mid","via":"pump","fell":true,"finite":true,"minAboveFloor":0.067,"minClearRock":0.07,"backToWalkSec":2.78,"cause":{"pump":85,"core":95.71428571428572,"off":0.36666666666666664},"ok":true},{"id":"mid","via":"hands-off","fell":true,"finite":true,"minAboveFloor":0.057,"minClearRock":0.069,"backToWalkSec":2.52,"cause":{"pump":13.95097499999999,"core":91.42857142857144,"off":0.36666666666666664},"ok":true},{"id":"hard","via":"pump","fell":true,"finite":true,"minAboveFloor":0.069,"minClearRock":0.069,"backToWalkSec":1.68,"cause":{"pump":85,"core":91,"off":0.36666666666666664},"ok":true},{"id":"hard","via":"hands-off","fell":true,"finite":true,"minAboveFloor":0.07,"minClearRock":0.069,"backToWalkSec":1.73,"cause":{"pump":0,"core":100,"off":0.36666666666666664},"ok":true},{"id":"mid","via":"pump","fell":true,"finite":true,"minAboveFloor":0.067,"minClearRock":0.07,"backToWalkSec":2.78,"cause":{"pump":85,"core":95.71428571428572,"off":0.36666666666666664},"ok":true},{"id":"easy","via":"hands-off","fell":true,"finite":true,"minAboveFloor":0.067,"minClearRock":0.071,"backToWalkSec":2.78,"cause":{"pump":2.2039999999999993,"core":96.39999999999998,"off":0.36666666666666664},"ok":true},{"id":"hard","via":"pump","fell":true,"finite":true,"minAboveFloor":0.069,"minClearRock":0.07,"backToWalkSec":2.02,"cause":{"pump":85,"core":91,"off":0.36666666666666664},"ok":true},{"id":"mid","via":"hands-off","fell":true,"finite":true,"minAboveFloor":0.069,"minClearRock":0.078,"backToWalkSec":1.18,"cause":{"pump":0,"core":100,"off":0.36666666666666664},"ok":true},{"id":"mid","via":"pump","fell":true,"finite":true,"minAboveFloor":0.067,"minClearRock":0.07,"backToWalkSec":2.78,"cause":{"pump":85,"core":95.71428571428572,"off":0.36666666666666664},"ok":true}],"ok":10}}
+errors: none

@@ -2,11 +2,13 @@
 // its depth is an upper envelope of the pillar surfaces in front of it (slab / overhang limited), with relief under the holds; its edges and top sink into the rock behind.
 // layoutFaces() is cheap plain data at start-up (same seed = same routes); stripGeo() builds a route's rock mesh only when the player walks near.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { frontZ } from './raster.js';
 import { C } from '../../config.js';
 import { vnoise, smoothstep, lerp } from '../noise.js';
 import { stream } from './rng.js';
 import { genLeadRoute, LEAD_GRADES, BOLT } from './leadRoute.js';
-import { LEAD_NAMES } from './names.js';
+import { ADJ, NOUN } from './names.js';
 import { faceFeatures, field } from '../boulders.js';
 
 const K = C.climb.lead.face, U0 = -5, DU = 0.4, DY = 0.4;
@@ -14,22 +16,7 @@ const q = v => Math.round(v * 100) / 100;
 
 // front-most pillar surface in a face frame (origin at pillar p, depth along (fx, fz)), rasterised on a (u, world y) grid
 function raster(p, pillars, fx, fz, y0, ny) {
-  const nu = Math.round(-2 * U0 / DU) + 1, Z = new Float32Array(nu * ny).fill(-99);
-  for (const o of pillars) {
-    if (Math.hypot(o.x - p.x, o.z - p.z) > 24) continue;
-    const a = o.g.attributes.position, ix = o.g.index.array, v = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
-    for (let t = 0; t < ix.length; t += 3) {
-      for (let k = 0; k < 3; k++) { const i = ix[t + k], dx = a.getX(i) - p.x, dz = a.getZ(i) - p.z; v[k][0] = dx * fz - dz * fx; v[k][1] = a.getY(i); v[k][2] = dx * fx + dz * fz; }
-      const [A, B, D] = v, area = (B[0] - A[0]) * (D[1] - A[1]) - (D[0] - A[0]) * (B[1] - A[1]); if (area <= 1e-8) continue;
-      const i0 = Math.max(0, Math.ceil((Math.min(A[0], B[0], D[0]) - U0) / DU)), i1 = Math.min(nu - 1, Math.floor((Math.max(A[0], B[0], D[0]) - U0) / DU));
-      const j0 = Math.max(0, Math.ceil((Math.min(A[1], B[1], D[1]) - y0) / DY)), j1 = Math.min(ny - 1, Math.floor((Math.max(A[1], B[1], D[1]) - y0) / DY));
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-        const x = U0 + i * DU, y = y0 + j * DY, wa = ((B[0] - x) * (D[1] - y) - (D[0] - x) * (B[1] - y)) / area, wb = ((D[0] - x) * (A[1] - y) - (A[0] - x) * (D[1] - y)) / area, wc = 1 - wa - wb;
-        if (wa < -1e-5 || wb < -1e-5 || wc < -1e-5) continue;
-        const z = wa * A[2] + wb * B[2] + wc * D[2]; if (z > Z[j * nu + i]) Z[j * nu + i] = z;
-      }
-    }
-  }
+  const nu = Math.round(-2 * U0 / DU) + 1, yaw = Math.atan2(fx, fz), geo = mergeGeometries(pillars.filter(o => Math.hypot(o.x - p.x, o.z - p.z) <= 24).map(o => o.g.clone().translate(-p.x, -y0, -p.z).rotateY(-yaw))), Z = frontZ(geo, nu, ny, -U0, 0, DU, DY);
   // bilinear sample at (u, world y); -99 = no rock
   return (u, y) => {
     const fu = Math.min(nu - 1.001, Math.max(0, (u - U0) / DU)), fv = Math.min(ny - 1.001, Math.max(0, (y - y0) / DY)), i = Math.floor(fu), j = Math.floor(fv), tu = fu - i, tv = fv - j;
@@ -89,18 +76,18 @@ export function layoutFaces(pillars, ground) {
     const face = { id: 'face' + (p.deg < 0 ? 'm' + -p.deg : p.deg), deg: p.deg, x: p.x, z: p.z, fx, fz, yaw: Math.atan2(fx, fz), W, base, P, E, seed: q(R.range(0, 40)), routes: [] };
     offs.forEach((u0, k) => {
       const bolts = R.int(5, most), gen = genLeadRoute(stream(seed, 'lead', p.deg, k, 'holds'), 0, bolts);
-      const r = { id: 'k' + (p.deg < 0 ? 'm' + -p.deg : p.deg) + (two ? 'ab'[k] : ''), lead: true, karst: face.id, kind: 'vertical', u0, w: W / offs.length, h: q(gen.anchor[1] + 1.1), d: 3, bolts: gen.bolts, anchor: gen.anchor, holds: gen.holds, nBolts: bolts, maxS: 60, lite: true, yaw: face.yaw, deg: p.deg, key: [p.deg, k] };
+      const r = { id: 'k' + (p.deg < 0 ? 'm' + -p.deg : p.deg) + (two ? 'ab'[k] : ''), lead: true, karst: face.id, kind: 'vertical', u0, w: W / offs.length, h: q(gen.anchor[1] + 1.1), d: 3, bolts: gen.bolts, anchor: gen.anchor, holds: gen.holds, nBolts: bolts, maxS: 60, yaw: face.yaw, deg: p.deg, key: [p.deg, k] };
       r.angle = q(Math.atan2(E(r.anchor[1]) - E(1.2), r.anchor[1] - 1.2) * 180 / Math.PI);
       face.routes.push(r);
     });
     faces.push(face);
   }
-  // grades: the steeper the face, the harder (with a seeded nudge), spread evenly over 5c .. 7a; names: a seeded shuffle
-  const all = faces.flatMap(f => f.routes), G = stream(seed, 'lead', 'grades'), N = LEAD_NAMES.slice();
-  for (let i = N.length - 1; i > 0; i--) { const j = G.int(0, i); [N[i], N[j]] = [N[j], N[i]]; }
+  // grades: the steeper the face, the harder (with a seeded nudge), spread evenly over 5c .. 7a; names: a seeded walk through the game's word pairs (names.js; none repeats under 80)
+  const all = faces.flatMap(f => f.routes), G = stream(seed, 'lead', 'grades'), na = G.int(0, 15), nn = G.int(0, 19);
   const order = all.map(r => [r.angle + G.range(-5, 5) + r.nBolts * 0.6, r]).sort((a, b) => a[0] - b[0]);
   order.forEach(([, r], i) => { r.gi = Math.min(LEAD_GRADES.length - 1, Math.floor(i / order.length * LEAD_GRADES.length)); });
-  all.forEach((r, i) => { const gen = genLeadRoute(stream(seed, 'lead', ...r.key, 'holds'), r.gi, r.nBolts); r.holds = gen.holds; r.bolts = gen.bolts; r.anchor = gen.anchor; r.grade = LEAD_GRADES[r.gi][0]; r.oldAs = LEAD_GRADES[r.gi][1]; [r.name, r.nameTh] = N[i % N.length]; });
+  all.forEach((r, i) => { const gen = genLeadRoute(stream(seed, 'lead', ...r.key, 'holds'), r.gi, r.nBolts); r.holds = gen.holds; r.bolts = gen.bolts; r.anchor = gen.anchor; r.grade = LEAD_GRADES[r.gi]; r.oldAs = 'V' + (2 + Math.floor(r.gi / 3));   // others' chalk (config climb.bare.old)
+    const a = ADJ[(na + i * 5) % ADJ.length], n = NOUN[(nn + i * 3) % NOUN.length]; r.name = a[0] + ' ' + n[0]; r.nameTh = n[1] + a[1]; });
   // surfaces and places
   for (const face of faces) {
     const rx = face.fz, rz = -face.fx;

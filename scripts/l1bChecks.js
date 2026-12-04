@@ -72,7 +72,7 @@
   async function nok(id = 'k41') {
     fresh(); leave(); const g = G(), npc = g.npcs.byId.nok, r = route(id), home = [r2(npc.x), r2(npc.z)];
     g.teleport(0, 6, 0); step(10); const before = g.npcs.nokSpot.wall;
-    g.teleport(r.marker.x + r.front.x * 6, r.marker.z + r.front.z * 6, 0); step(2); const target = g.npcs.nokSpot.wall, left = r2(g.npcs.nokSpot.left); let n = 0, maxStep = 0, jumps = 0, lx = npc.x, lz = npc.z;
+    g.teleport(r.marker.x + r.front.x * 2, r.marker.z + r.front.z * 2, 0); step(2); const target = g.npcs.nokSpot.wall, left = r2(g.npcs.nokSpot.left); let n = 0, maxStep = 0, jumps = 0, lx = npc.x, lz = npc.z;
     while (g.npcs.nokSpot.left > 0.01 && n < 3600) { step(1); n++; const s = Math.hypot(npc.x - lx, npc.z - lz); maxStep = Math.max(maxStep, s); if (s > 0.2) jumps++; lx = npc.x; lz = npc.z; }
     const walkS = r2(n / 60), offSpot = r2(Math.hypot(npc.x - r.belay.x, npc.z - r.belay.z)), fromMarker = r2(Math.hypot(npc.x - r.marker.x, npc.z - r.marker.z));
     await enter(id); stance(id, 12, [0, 1]); step(30); const w = wall(id), rope = M().rope.pts.at(-1).p, ropeToNok = r2(Math.hypot(rope.x - npc.x, rope.z - npc.z)), facing = r2(Math.cos(npc.yaw - Math.atan2(w.surf(0, 2, { p: V(), n: V(), t: V() }).p.x - npc.x, r.pos[1] - npc.z)));

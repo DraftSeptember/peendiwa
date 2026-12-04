@@ -68,12 +68,12 @@ export function createNpcs(camera, hero) {
   // L1b: where she belays: her own spot at the Camp Pillar (null) or a spot {wall, x, z, yaw} at another route; she walks there
   let spot = NOK, path = [], phase = 0, stuck = 0, speed = 0;
   const put = (x, z) => { nok.x = x; nok.z = z; nok.y = groundHeight(x, z); nokCol.x = x; nokCol.z = z; };
-  const remaining = () => path.reduce((s, p, i) => s + Math.hypot(p[0] - (i ? path[i - 1][0] : nok.x), p[1] - (i ? path[i - 1][1] : nok.z)), 0);
+  const remaining = () => path.reduce((s, p, i) => s + Math.hypot(p[0] - (path[i - 1]?.[0] ?? nok.x), p[1] - (path[i - 1]?.[1] ?? nok.z)), 0);
   function belayAt(to) { to ||= NOK; if (to.wall === spot.wall) return; spot = to; if (nok.talking) close(nok); path = way(nok, spot); stuck = 0; }
-  // skip ahead along the way until at most `left` m remain
+  // bring her to within `left` m of the spot (a climb starting while she is far off)
   function hurry(left) {
-    let cut = remaining() - left;
-    while (cut > 0 && path.length) { const [x, z] = path[0], d = Math.hypot(x - nok.x, z - nok.z); if (d <= cut) { put(x, z); path.shift(); cut -= d; } else { put(nok.x + (x - nok.x) * cut / d, nok.z + (z - nok.z) * cut / d); cut = 0; } }
+    if (remaining() <= left) return;
+    const dx = nok.x - spot.x, dz = nok.z - spot.z, k = Math.min(1, left / Math.hypot(dx, dz)); put(spot.x + dx * k, spot.z + dz * k); path = [[spot.x, spot.z]];
   }
   function walk(dt) {
     speed = 0; if (!path.length) return;
@@ -81,7 +81,7 @@ export function createNpcs(camera, hero) {
     if (d < (last ? 0.05 : 0.8)) { path.shift(); if (last) put(tx, tz); return; }
     nokCol.x = nokCol.z = 999;   // she does not push against herself
     const [x, z] = last && d < 0.6 ? [nok.x + dx / d * m, nok.z + dz / d * m] : resolve(nok.x + dx / d * m, nok.z + dz / d * m, 0.3), made = d - Math.hypot(tx - x, tz - z);
-    stuck = made < m * 0.3 ? stuck + dt : 0; put(x, z); if (stuck > 0.5) { hurry(Math.max(0, remaining() - 1.5)); stuck = 0; }
+    stuck = made < m * 0.3 ? stuck + dt : 0; put(x, z); if (stuck > 0.5) { const k = Math.min(1, 1.5 / d); put(nok.x + dx * k, nok.z + dz * k); stuck = 0; }   // caught on something: a step past it
     const want = Math.atan2(dx, dz), turn = Math.atan2(Math.sin(want - nok.yaw), Math.cos(want - nok.yaw)); nok.yaw += turn * Math.min(1, dt * 10);
     speed = v; phase += m / 2.4 * Math.PI * 2;
   }

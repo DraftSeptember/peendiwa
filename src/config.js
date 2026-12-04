@@ -79,7 +79,7 @@ export const C = {
       face: { width: 4.4, width2: 6.4, twoRad: 9.4, proud: 0.2, slab: 0.32, over: 0.36, headroom: 1.4, stand: 2.3, cell: [0.32, 0.38] },
       // runtime (climb/leadRoutes.js), metres from a route's marker: a face is built within `build`, its rock drawn within `rock`, holds and bolts within `far`, pads within `pad`, marker ring within `mark`,
       // the sign's paper label between markerRange and `sign`; Nok walks to belay at a lead marker within `nok`, at nokSpeed m/s, and if a climb starts while she is further than nokSnap she is brought that close
-      near: { build: 25, rock: 30, pad: 12, mark: 14, sign: 9, nok: 12, nokSpeed: 5.5, nokSnap: 3 } },
+      near: { build: 25, holdTris: 9000, rock: 30, pad: 12, mark: 14, sign: 9, nok: 12, nokSpeed: 5.5, nokSnap: 3 } },
     // G9 falls: let-go push away from the rock (m/s along the face normal), swing back under an overhang (m/s per unit sin(angle)); crash pad: max size, gap kept to the walk marker, base size
     fallPush: 0, fallSwing: 1.5, padMax: [3.0, 2.2], padGap: 0.3, padSize: [2.4, 1.7], padHang: 0.55, padMargin: 0.45,
   },

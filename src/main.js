@@ -201,7 +201,7 @@ function logic(dt, t) {
   if (home) {
     const far = C.climb.lead.far, walk = modes.mode === 'walk', away = b => Math.hypot(hero.s.x - b.marker.x, hero.s.z - b.marker.z) > far; let atLead = atCrag;
     for (const b of leads) { const w = climb.walls[b.id], close = (!walk && modes.lastProblem === b.id) || !away(b); if (walk && close) atLead = true; w.holdMesh.visible = w.hardware.visible = b.mesh.castShadow = close; }
-    for (const b of boulders) climb.walls[b.id].holdMesh.visible = !(atLead && away(b));
+    for (const b of boulders) { climb.walls[b.id].holdMesh.visible = !(atLead && away(b)); b.mesh.castShadow = !(atCrag && away(b)); }   // L1b: out at the cliff foot the far boulders cast no shadow either
   }
   for (const b of spots) {
     const isN = b === near;
