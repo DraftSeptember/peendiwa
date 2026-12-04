@@ -79,7 +79,7 @@ export function createClimbUI({ onBack, onChalk, onShake = () => 0, onClip = () 
     if (!L) { for (const e of [clip, takeB, lowerB, said]) e.style.display = 'none'; return; }
     const key = `${L.height.toFixed(1)} ${L.clips}`; if (key !== chipKey) { chipKey = key; onChip(); }
     const hang = ph === 'climb' && L.hang;
-    if (hang) { if (L.stand) takeB.style.display = 'none'; else label(takeB, t(L.taking ? 'resting' : 'take'), L.taking ? '#f2b441' : '#e9e2cf'); label(lowerB, t('lower'), '#e9e2cf'); const wa = L.stand ? -12 : takeB.offsetWidth, wb = lowerB.offsetWidth, x = (W - wa - wb - 12) / 2, y = H - 16 - 54; for (const [b, bx] of L.stand ? [[lowerB, x]] : [[takeB, x], [lowerB, x + wa + 12]]) { b.style.left = bx.toFixed(0) + 'px'; b.style.top = y.toFixed(0) + 'px'; hr.push([bx, y, bx + b.offsetWidth, y + 54]); } }
+    if (hang) { if (L.stand || L.view) takeB.style.display = 'none'; else label(takeB, t(L.taking ? 'resting' : 'take'), L.taking ? '#f2b441' : '#e9e2cf'); label(lowerB, t('lower'), '#e9e2cf'); const wa = L.stand || L.view ? -12 : takeB.offsetWidth, wb = lowerB.offsetWidth, x = (W - wa - wb - 12) / 2, y = H - 16 - 54; for (const [b, bx] of L.stand ? [[lowerB, x]] : [[takeB, x], [lowerB, x + wa + 12]]) { b.style.left = bx.toFixed(0) + 'px'; b.style.top = y.toFixed(0) + 'px'; hr.push([bx, y, bx + b.offsetWidth, y + 54]); } }
     else { takeB.style.display = lowerB.style.display = 'none'; }
     if (L.line && L.line.n !== sayN) { sayN = L.line.n; sayT = 3.5; said.dataset.k = L.line.key; said.textContent = ''; } sayT -= dt;
     if (sayT > 0) { const txt = `${NPCS.nok.name}: ${belayLine(said.dataset.k)}`; said.style.display = 'block'; if (said.textContent !== txt) { said.textContent = txt; inkEl(said, { seed: 61 }); }
