@@ -119,3 +119,13 @@ Phases (each phase is a card; a later card builds on the earlier ones):
 - Route anatomy: sit start (start pose sitting on the pad), crux (the move pair with the highest required pump, marked only in the topo), finish = top hold held 2 s with both hands (today 1 s).
 - New hold type undercling (pump 2.4; peels at once if no foot is set). Deadpoint: a release past reach (up to 0.95 m) costs core 15 and needs core > 30.
 - Every generated route keeps two sequences that differ by 2+ holds: a power one (deadpoints) and a technical one (hooks/feet).
+
+### G13c Bare rock: find the route yourself (owner 2026-12-04, replaces the Unknown knob of G13b)
+- **Start:** the face is bare rock. Every hold of a route is flush with the rock and invisible (no knob, no slot, no ink line). The journal topo shows a hand-drawn pencil line of the route (start, general way up, top) and no hold dots.
+- **Old chalk by grade (others' chalk):** faint smudges (40% of today's chalk strength, no in-reach lift) on some of the route's holds plus decoys off the route: easy / V0-V2 70% of holds + 1 decoy; mid / V3-V5 40% + 2 decoys; hard / V6+ 15% + 2 decoys; the generator's hardest band (V9+) none. Decoys are flush spots that feel like nothing.
+- **Finding a hold:** drag a hand over the rock. Within the hold's radius for 0.3 s the hand feels it (G13 feel: fingers spread, vibrate by type, rub). Release after the feel = grip. Release on bare rock or without a feel = no grip: the hand slides 6 cm down, dust, and dangles; drag again. Radius by stage below. Auto-feet unchanged (they find footholds by themselves).
+- **Stages per hold (learning counts of G13b: +1 gripped in an attempt, +1 more on pop/slip/fall from it, max +2; tick mark = stage 3):**
+  0 = never found: invisible, radius 0.18 m, pump x1.4. 1 = found once: your own chalk smudge where your hand was, a pencil dot on the topo, radius 0.22. 2 = Familiar (2 counts): the shape grows out half (G13b reveal 0.5), radius 0.28, x1.15. 3 = Dialed-in (3+): full shape and chalk, type glyph on the topo, radius 0.34, x1.0. Each change eases 1.2 s at the next climb start.
+- **Route progress:** first top-out = the topo line redraws through every hold you used, in order (your beta). Each later top-out darkens the line one step (3 steps).
+- **Help when stuck:** 3 slides in a row (release with no grip) within 0.6 m of the topo line = the next unfound hold on the line gives off a faint chalk puff once (no marker that stays) and the topo line near it darkens. Resets after a grip.
+- **In-reach chalk lift (G11)** applies only to holds at stage 1 or more.
