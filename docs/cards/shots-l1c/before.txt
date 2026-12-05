@@ -1,0 +1,18 @@
+L1c "before" numbers. Code: e44030a + this commit's scripts (src unchanged). Headless Edge (d3d11), 1180x820, ?debug&f=1, dev server 5244. 2026-12-05.
+
+## walk on main as it is (window.__l1.fresh(); await __l1c.walk()), faces built on approach
+{"samples":499,"frames":1255,"ms":{"p50":5.2,"p95":6.4,"p99":84.8,"max":502.6,"over33":23,"over50":22},"slowest":[[502.6,24.36,-31.82,-2],[297.5,6.37,1.27,1.53],[293.3,20,-37,-2.69],[183.1,29.79,-7.86,2.25],[171.2,-11.37,-41.91,-1.55],[131.4,31.13,-27.16,-2.32]],"maxTris":133548,"trisAt":[6.37,1.27,1.53],"maxCalls":92,"callsAt":[32.52,-25.77,0.13]}
+
+## every lead face built and forced visible, fresh save (await __l1c.everything(false))
+{"learned":false,"buildAllMs":2584,"frames":1255,"framesOver120k":613,"framesOver100calls":438,"maxTris":174427,"maxCalls":151,"at":[7.84,1.33]}
+
+## same, every hold of the 25 routes learned, full detail (await __l1c.everything(true))
+{"learned":true,"buildAllMs":2626,"frames":1255,"framesOver120k":1209,"framesOver100calls":438,"maxTris":531216,"maxCalls":151,"at":[-38.13,-14.8]}
+
+## scene without any lead face (boulder shadows and holds always on) + what lead parts would add, per walk frame by frustum test (floor-scenarios.run.js)
+{"over":{"floorAlone":0,"asIs_rockBolts":566,"noBoulderFlush_rockBolts":537,"slim_rock45_bolts20":20,"slim_plus_holds12":244,"slim_plus_holds24":463,"fullEverything":1190},"peak":{"floorAlone":118463,"asIs_rockBolts":172127,"noBoulderFlush_rockBolts":163821,"slim_rock45_bolts20":125892,"slim_plus_holds12":137460,"slim_plus_holds24":150810,"fullEverything":530840},
+ "parts_at_worst_floor_frame":{"frame":118463,"mainPass":90424,"shadowPass":28039},"floorMax":118463,"boulderHoldsMax":8306,"callsMax":84,"rockMax":29504,"stripsMax":25,"facesMax":21,"extraMax":32460,"holdsFullMax":358713,"holdNMax":1216}
+The "slim" rows are arithmetic (rock x0.45, bolts/signs x0.2, N triangles a hold): no slim mesh was built.
+
+## load to first frame, built main (node scripts/l1cLoad.mjs .cache/l1c-main 5)
+{"firstFrameMs":[1150,1089,1065,1101,1063],"median":1089,"errors":[]}
