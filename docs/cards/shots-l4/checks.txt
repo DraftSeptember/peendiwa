@@ -27,3 +27,10 @@ errors: none
 == HUD against holds in reach, fresh save 390x844
 {"size":[390,844],"back1":{"samples":2359,"stand":31,"view":50,"seen":{"rope":1,"climbchip":1,"climbback":1,"climbclip":1,"climbshake":1,"climblower":1},"overlaps":{},"max":{},"where":{},"done":true},"back2":{"samples":2205,"stand":31,"view":51,"seen":{"rope":1,"climbchip":1,"climbback":1,"climbclip":1,"climblower":1,"climbshake":1},"overlaps":{},"max":{},"where":{},"done":true}}
 errors: none
+== gauges off the climber (scripts/gaugeChecks.js). rows: climb, done, samples, hidden, over climber, over hold, jumps, small, view, stand, hang
+-- 390x844
+{"over":0,"holdOver":0,"viewShown":0,"rows":[["back1",true,4617,0,0,0,0,0,100,62,0],["back2",true,4308,0,0,0,2,8,101,63,0],["back2fall",null,98,0,0,0,1,82,0,0,61],["k50a",true,1800,0,0,0,2,0,0,0,0],["lead1",true,1225,0,0,0,6,170,0,0,0],["easy",true,247,0,0,0,1,0,0,0,0],["mid",true,441,0,0,0,2,0,0,0,0]]}
+errors: none
+-- 1180x820
+{"over":0,"holdOver":0,"viewShown":0,"rows":[["back1",true,4682,0,0,0,0,0,100,62,0],["back2",true,4361,0,0,0,0,0,100,63,0],["back2fall",null,98,0,0,0,1,0,0,0,61],["k50a",true,1825,0,0,0,0,0,0,0,0],["lead1",true,1243,0,0,0,0,0,0,0,0],["easy",true,250,0,0,0,0,0,0,0,0],["mid",true,457,0,0,0,0,0,0,0,0]]}
+errors: none
