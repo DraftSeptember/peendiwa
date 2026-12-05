@@ -107,13 +107,13 @@ export const C = {
       // L6 the Drip Cave roof lines (world/gen/roof.js): both strips (width) stand side by side round x, u0 from there. The profile: `low` deg past vertical at the foot, `mid` by s = bend[0] (metres along the line),
       // flat roof (90) from bend[1] to the lip. over: rock past the anchor; lipPast: the cave's lip beyond the line's end; stand: marker out from the rock; spread: markers apart (x u0); belay: Nok [outward, further out] from the marker;
       // lit: how far the strips' normals turn to the sky. roofDeg: a quickdraw on rock at least this far past vertical is clipped within roofClipR of the shoulder.
-      cave: { x: -6.5, width: 3, low: 31, mid: 45, bend: [8.4, 10.6], over: 0.65, lipPast: 0.2, cell: [0.38, 0.42], stand: 2.2, spread: 1.15, belay: [1.7, 0.7], lit: 0.28, roofDeg: 75, roofClipR: 0.6,
+      cave: { x: -6.5, width: 3, low: 31, mid: 45, bend: [8.4, 10.6], over: 0.65, lipPast: 0.2, cell: [0.38, 0.42], stand: 2.2, spread: 1.15, belay: [1.7, 0.7], lit: 0.28, roofDeg: 75, roofClipR: 0.6, boltOut: 0.42,
         // the rope in the air: push off the rock (m/s), rope spring /s2 and its damping /s, swing damping /s, harness below the last quickdraw at least `tie` + the slack; the harness is never held nearer the rock than guard,
         // nor its lowest point nearer the floor than minHang. catchT: s of ragdoll; pullT: Take hauls you back up to the last quickdraw. Lowering: settle under the top draw (settleT, `drop` below it),
         // pay out to steerAt over the floor, then Nok steers you to the ground spot (steerT)
-        air: { push: 1.5, k: 42, damp: 7, swing: 0.5, tie: 0.35, guard: 0.55, minHang: 1.15, catchT: 3.2, pullT: 1.6, pullBelow: 0.35, settleT: 1.5, drop: 1.7, steerAt: 3.6, steerT: 2.8 },
+        air: { push: 1.5, k: 42, damp: 7, swing: 0.5, tie: 0.35, guard: 0.55, minHang: 1.15, catchT: 3.2, upright: [0.3, 0.9], pullT: 1.6, pullBelow: 0.35, settleT: 1.5, drop: 1.7, steerAt: 3.6, steerT: 2.8 },
         // camera: it looks up at the rock by (angle - tiltFrom) deg, at most tiltMax; distance, aim up the line; in the air: distance, and the look-up. margin: head, hands, hips and the next quickdraw are kept this far inside the picture
-        cam: { tiltFrom: 30, tiltMax: 58, dist: 2.9, distPortrait: 3.3, aim: 0.5, air: 4.4, airPortrait: 5.4, airTilt: 6, margin: [0.09, 0.14] },
+        cam: { side: 24, tiltFrom: 30, tiltMax: 58, dist: 2.9, distPortrait: 3.3, aim: 0.5, air: 4.4, airPortrait: 5.4, airTilt: 6, margin: [0.09, 0.14] },
         lines: [
           { id: 'drip-r1', u0: -1.5, bolts: 7, gi: 5, restEvery: 1, grade: '6c+ (5.11b)', oldAs: 'V3', name: 'Rain Gutter', nameTh: 'รางน้ำฝน' },
           { id: 'drip-r2', u0: 1.5, bolts: 7, gi: 7, restEvery: 2, grade: '7b (5.12b)', oldAs: 'V4', name: 'Bat Hour', nameTh: 'ชั่วโมงค้างคาว' },

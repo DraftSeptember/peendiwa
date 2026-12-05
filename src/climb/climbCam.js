@@ -14,6 +14,8 @@ export function createClimbCam(camera) {
     const w = st.wall, K = C.climb.lead.cave.cam, p = camera.aspect < 1, air = st.lead.air, D = (air ? (p ? K.airPortrait : K.air) : p ? K.distPortrait : K.dist) * st.fit, a = st.up * Math.PI / 180;
     pos.copy(st.focus).addScaledVector(w.front, D * Math.cos(a)); pos.y = Math.max(st.focus.y + 0.15 - D * Math.sin(a), groundHeight(pos.x, pos.z) + 0.4);
     if (air) _t.copy(st.focus).setY(st.focus.y + 0.6); else { const y = w.uy(st.focus); w.surf(y.u, y.y, _a); _t.copy(st.focus).addScaledVector(_a.t, K.aim); const n = st.lead.next(); if (n) _t.lerp(_p2.copy(n).add(st.focus).multiplyScalar(0.5), 0.35); }
+    // a little from the side (towards the middle of the cave): the draws under the roof show past the climber's body
+    const yaw = -Math.sign(w.b.u0) * K.side * Math.PI / 180; pos.sub(st.focus).applyAxisAngle(UP, yaw).add(st.focus); _t.sub(st.focus).applyAxisAngle(UP, yaw).add(st.focus);
     _m.lookAt(pos, _t, UP); quat.setFromRotationMatrix(_m);
     if (st.tilt) quat.multiply(_r.setFromAxisAngle(RIGHT, -st.tilt * C.climb.limbs.tilt * Math.PI / 180));
   }

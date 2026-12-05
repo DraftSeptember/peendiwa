@@ -132,7 +132,9 @@
     const g = G(), pts = M().frame(), names = ['head', 'hips', 'handL', 'handR', 'nextBolt']; let worst = 9, who = null;
     pts.forEach((p, i) => { const s = g.worldToScreen(p, g.camera), d = Math.min(s.x / innerWidth, 1 - s.x / innerWidth, s.y / innerHeight, 1 - s.y / innerHeight); if (d < worst) { worst = d; who = names[i]; } });
     const cam = g.camera.position, o = { p: V(), n: V(), t: V() }, camRock = wall(id).clearance(cam, o), bolt = pts[4] ? (() => { const d = pts[4].clone().sub(cam), len = d.length(), ray = new g.THREE.Raycaster(cam.clone(), d.normalize(), 0.05, len - 0.12); const hit = ray.intersectObject(route(id).mesh, false)[0]; return hit ? 'behind rock' : 'seen'; })() : null;
-    return { margin: r2(worst), worst: who, camRockM: r2(camRock), camOverFloorM: r2(cam.y - g.groundHeight(cam.x, cam.z)), nextBolt: bolt, distM: r2(cam.distanceTo(C().pose.hips)) };
+    // the next draw against the climber's body on screen (px from the nearest of head / chest / hips and the middle of the back)
+    let past = null; if (pts[4]) { const q = g.worldToScreen(pts[4], g.camera).clone(), P = C().pose, mid = P.chest.clone().lerp(P.hips, 0.5); past = Math.round(Math.min(...[P.head, P.chest, P.hips, mid].map(p => g.worldToScreen(p, g.camera).distanceTo(q)))); }
+    return { boltPastBodyPx: past, margin: r2(worst), worst: who, camRockM: r2(camRock), camOverFloorM: r2(cam.y - g.groundHeight(cam.x, cam.z)), nextBolt: bolt, distM: r2(cam.distanceTo(C().pose.hips)) };
   }
   async function camera(list = IDS) {
     const out = [];
@@ -142,7 +144,7 @@
       await enter(id); const i = roof[Math.floor(roof.length / 2)]; stance(id, i, clipsBelow(id, i), 60); fallNow(id); step(60); out.push({ id, hold: i, angle: 'air', ...framed(id) }); runOut();
     }
     const bad = out.filter(r => r.margin < 0.02);
-    return { size: [innerWidth, innerHeight], n: out.length, outOfFrame: bad.length, minMargin: Math.min(...out.map(r => r.margin)), boltHidden: out.filter(r => r.nextBolt === 'behind rock').length, rows: out };
+    return { size: [innerWidth, innerHeight], n: out.length, outOfFrame: bad.length, minMargin: Math.min(...out.map(r => r.margin)), boltHidden: out.filter(r => r.nextBolt === 'behind rock').length, boltOnBody: out.filter(r => r.boltPastBodyPx !== null && r.boltPastBodyPx !== undefined && r.boltPastBodyPx < Math.min(innerWidth, innerHeight) * 0.05).length, rows: out };
   }
   // L1c: walking all round the cave, none of its fixed meshes is shown, hidden, rebuilt or uploaded again
   function fixed() {
@@ -187,8 +189,8 @@
     if (what === 'cave') { g.teleport(-0.5, -6.5, 0); g.cam.st.yaw = Math.PI - 0.0; const yaw = Math.atan2(-6.5 + 0.5, -12 + 6.5); g.teleport(-0.5, -6.5, yaw); g.cam.st.yaw = yaw; g.cam.st.pitch = 0.25; step(90); return { what }; }
     if (what === 'look') { toFoot(id); g.inspect.enter(id); step(90); return { what }; }
     await enter(id); const b = bolts(id);
-    if (what === 'clip') { const q = b.find(q => angleOf(id, q.y) >= 85 && !q.anchor); for (const h of w.holds) { if (h.i < 3 || Math.abs(h.y - q.y) > 0.9) continue; await enter(id); stance(id, h.i, b.filter(x => x.i < q.i).map(x => x.i), 150); if (C().lead.can?.i === q.i) { M().startClip(); step(22); return { what, hold: h.i, bolt: q.i }; } } }
-    if (what === 'swing') { const i = roof[Math.floor(roof.length / 2)]; stance(id, i, clipsBelow(id, i), 90); dropHands(); step(75); return { what, hold: i, air: M().air }; }
+    if (what === 'clip') { const q = b.find(q => angleOf(id, q.y) >= 85 && !q.anchor); for (const h of w.holds) { if (h.i < 3 || Math.abs(h.y - q.y) > 0.9) continue; await enter(id); stance(id, h.i, b.filter(x => x.i < q.i).map(x => x.i), 150); if (C().lead.can?.i === q.i) { M().startClip(); step(44); return { what, hold: h.i, bolt: q.i }; } } }
+    if (what === 'swing') { const i = roof[Math.floor(roof.length / 2)]; stance(id, i, clipsBelow(id, i), 90); dropHands(); step(150); return { what, hold: i, air: M().air }; }
     if (what === 'lip') { const n = w.holds.length; stance(id, n - 1, b.filter(q => !q.anchor).map(q => q.i), 150); return { what }; }
     if (what === 'lower') { const i = roof.at(-3); stance(id, i, clipsBelow(id, i), 60); dropHands(); step(300); M().lower(); for (let f = 0; f < 900 && !(L()?.steer > 0.9); f++) step(1); return { what, steer: L()?.steer }; }
     return { what };

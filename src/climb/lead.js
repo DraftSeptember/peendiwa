@@ -202,6 +202,9 @@ export function createLeadMode(c) {
       hipRoot(pose, w, k, ch); pole.copy(f).addScaledVector(UP, 1).addScaledVector(r, sd * 0.4); ik2(ch, foot, C.climb.leg, C.climb.leg, pole, pose[j + 'Knee']);
     }
   }
+  // the harness brings you upright: the loose body of the catch settles into the sitting hang while it still swings
+  const loose = Object.fromEntries(JOINTS.map(j => [j, V()]));
+  function upright() { const e = sstep((L.fall.t - AIR.upright[0]) / AIR.upright[1]); if (!e) return; for (const j of JOINTS) loose[j].copy(pose[j]); airPose(); for (const j of JOINTS) pose[j].lerpVectors(loose[j], pose[j], e); }
   // Take in the air: haul up the rope, back to the rock under the last quickdraw
   function pullStep(dt) {
     const a = L.air, q = L.pull, b = top(); q.t += dt; const e = sstep(q.t / AIR.pullT);
@@ -331,7 +334,7 @@ export function createLeadMode(c) {
     frame() { const n = this.next(), out = [pose.head, pose.hips, pose.lHand, pose.rHand]; if (n) out.push(n); return out; },
     startAt, stand, onLedge, ropeUsed, clippable, startClip, release, catchFall, take, lower, lowerStep, handTarget, sit, gauges, draw,
     cancel(h) { if (L?.clip && L.clip.k === h.k) L.clip = null; h.rope = false; },
-    fallUpdate(dt) { fallStep(dt); S.rd.update(dt, pose); if (L.fall.t >= (L.fall.air ? AIR.catchT : K.catchT)) toHang(); },
+    fallUpdate(dt) { fallStep(dt); S.rd.update(dt, pose); if (L.fall.air) upright(); if (L.fall.t >= (L.fall.air ? AIR.catchT : K.catchT)) toHang(); },
     // HUD: height of the hips above the foot of the wall, clips made / draws on the route
     get info() { if (!L) return null; const q = clippable(); return { height: Math.max(0, pose.hips.y - L.wall.floor(pose.hips.x, pose.hips.z)), clips: L.clipped.length, total: L.bolts.length, can: q, mode: getClipMode(), hang: (L.hang || !!L.stand) && S.phase === 'climb' && !grips().length, stand: !!L.stand, view: !!L.view, taking: L.taking, lowering: S.phase === 'lower', line: L.line, clip: L.clip, clipped: L.clipped, bolts: L.bolts, falls: L.falls, sent: L.sent, style: L.style }; },
   };
