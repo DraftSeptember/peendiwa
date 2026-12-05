@@ -115,7 +115,7 @@ export function createClimbUI({ onBack, onChalk, onShake = () => 0, onClip = () 
   const fade = document.createElement('div'); fade.id = 'climbfade'; document.body.appendChild(fade);
   const G = Object.fromEntries([...SIDES, 'fL', 'fR'].map(k => { const g = ov.querySelector('#oh' + k), s = x => g.querySelector(x); return [k, { g, r1: s('.r1'), r2: s('.r2'), gd: s('.gd'), h1: s('.h1'), h2: s('.h2'), bu: s('.bu') }]; }));
 
-  const onChip = () => { const b = d?.id && findProblem(d.id); if (b) { chip.textContent = `${pname(b)} · ${b.grade}`; const L = b.lead && d.lead; if (L) { const s = document.createElement('small'); s.style.cssText = 'display:block;font-size:14px;line-height:1.3'; s.textContent = t('leadInfo', L.height.toFixed(1), L.clips, L.total); chip.appendChild(s); } if (shown) inkEl(chip, { seed: 23 }); } };
+  const onChip = () => { const b = d?.id && findProblem(d.id); if (b) { chip.textContent = `${pname(b)} · ${b.grade}`; const L = b.lead && d.lead; if (L) { const s = document.createElement('small'); s.style.cssText = 'display:block;font-size:14px;line-height:1.3'; s.textContent = t('leadInfo', L.height.toFixed(1), L.clips, L.total); chip.appendChild(s); } if (d.section !== null) { const s = document.createElement('small'); s.style.cssText = 'display:block;font-size:14px;line-height:1.3'; s.textContent = t('section'); chip.appendChild(s); } if (shown) inkEl(chip, { seed: 23 }); } };
   const setRope = (pump, core, low) => {
     const key = `${Math.round(pump * 10)} ${Math.round(core * 5)} ${low}`; if (key === lv) return; lv = key;
     const f = Math.max(0, Math.min(1, pump / 100)), len = 146 * f, x = 34 + len, hot = pump > C.climb.pump.warn, c = Math.max(0, Math.min(1, core / 100));

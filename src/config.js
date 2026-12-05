@@ -93,6 +93,10 @@ export const C = {
       // L4: holdTris / tallTris = the pool of learned-hold triangles at a ring / back-mountain route; a back strip's rock is drawn only within `tallAside` while the hero is nearer the ring,
       // the sign's paper label between markerRange and `sign`; Nok walks to belay at a lead marker within `nok`, at nokSpeed m/s, and if a climb starts while she is further than nokSnap she is brought that close
       near: { build: 25, holdTris: 9000, tallTris: 7000, tallAside: 6, rock: 30, pad: 12, mark: 14, sign: 9, nok: 12, nokSpeed: 5.5, nokSnap: 3 } },
+    // P1 projects (climb/project.js). A project: boulder grade >= V`vGrade`, lead grade >= `french` (6c+ = 65), or `tries` tries without a send. The high point counts as new when it beats the best by `newBest` m.
+    // Sections: minSecs..maxSecs per route, each at least minLen holds; the crux = the 1/cruxShare of the route (cruxLen holds, clamped) that drains most in the force sim (world/gen/problem.js).
+    // Lead section start: the hips hang hangDrop under the nearest clipped bolt below the hold (never under floor + lead.minRest, nor under a rest ledge's sill). days: day records kept. stampSec: the stamp stays.
+    proj: { vGrade: 5, french: 65, tries: 3, minSecs: 2, maxSecs: 5, minLen: 2, cruxShare: 6, cruxLen: [3, 8], newBest: 0.05, hangDrop: 0.15, sill: 1.05, days: 40, stampSec: 4.5 },
     // G9 falls: let-go push away from the rock (m/s along the face normal), swing back under an overhang (m/s per unit sin(angle)); crash pad: max size, gap kept to the walk marker, base size
     fallPush: 0, fallSwing: 1.5, padMax: [3.0, 2.2], padGap: 0.3, padSize: [2.4, 1.7], padHang: 0.55, padMargin: 0.45,
   },

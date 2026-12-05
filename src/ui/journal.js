@@ -2,24 +2,25 @@
 // walking input is blocked while one is open (modes.uiOpen). Rows read ticks/attempts from core/save.js; the topo is drawn from the real hold data (climb/problems.js).
 import { C } from '../config.js';
 import { modes } from '../core/modes.js';
-import { getTicks, getAttempts, holdTiers, getBeta, load, getLead, getClipMode, setClipMode, getKeepRings, setKeepRings } from '../core/save.js';
+import { getTicks, getAttempts, holdTiers, getBeta, getProj, load, getLead, getClipMode, setClipMode, getKeepRings, setKeepRings } from '../core/save.js';
 import { routeLine } from '../climb/topo.js';
 import { PROBLEMS } from '../climb/problems.js';
 import { inkEl, INK, HI, TYPES } from './ink.js';
 import { pebble, ICONS, icon } from './buttons.js';
-import { t, lang, setLang, onLang, pname } from '../data/lang.js';
+import { t, lang, setLang, onLang, pname, fmtDate } from '../data/lang.js';
+import { isProject } from '../climb/project.js';
+import { topoMarks, star, projLine, seenHp, createProjStamp } from './projUI.js';
 import { drawMap, hat, placeName, problemsOf, sentIn, PLACES } from './map.js';
 import { findProblem } from '../world/gen/layout.js';
 import { modifiers, levelOf, ATTRS } from '../climb/progress.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const fmtDate = v => { const d = typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? new Date(v.slice(0, 10) + 'T12:00:00') : null; return d && !isNaN(d) ? new Intl.DateTimeFormat(lang === 'th' ? 'th-TH' : 'en-GB', { day: 'numeric', month: 'short' }).format(d) : ''; };
 // G11 / G13c: the topo is a pencil sketch: grey graphite, no fill colours. At first only the line somebody drew (start, general way up, top); a found hold gets a dot, a learned one its type glyph.
 // After the first top-out the line is redrawn through the holds you used (your beta), and each later top-out darkens it a step.
 const PEN = '#5f625c', BETA = '#a94722';
 const pt = p => p.map(v => v.toFixed(1)).join(' ');
 const smooth = p => { let d = 'M' + pt(p[0]); for (let i = 1; i < p.length - 1; i++) d += 'Q' + pt(p[i]) + ' ' + pt([(p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2]); return d + 'L' + pt(p.at(-1)); };
-function route(b, hs, P) {
+function route(b, hs, P, cls) {
   const beta = getBeta(b.id), pencil = routeLine(b.id, hs).map(([u, y]) => P({ u, y })), used = beta.line.filter(i => hs[i]).map(i => P(hs[i])), mine = beta.n > 0 && used.length > 1;
   const path = mine ? used : pencil, d = mine ? 'M' + used.map(pt).join('L') : smooth(pencil), step = Math.min(C.climb.bare.topSteps, beta.n - 1);
   const line = (cls, col, wd, op, extra = '') => `<path class="${cls}" d="${d}" fill="none" stroke="${col}" stroke-width="${wd}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"${extra}/>`;
@@ -28,6 +29,7 @@ function route(b, hs, P) {
   // the stuck help leaned harder on the pencil there
   if (!mine) for (const i of beta.help) if (hs[i]) { const [hx, hy] = P(hs[i]); out += `<clipPath id="hc${b.id}-${i}"><circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="19"/></clipPath>` + line('rl help', '#26312f', 3, 0.95, ` clip-path="url(#hc${b.id}-${i})"`); }
   const ink = mine ? BETA : PEN;
+  out += topoMarks(b, hs, P, mine ? 'M' + used.map(pt).join('L') : d, mine ? used : pencil, cls.replace(/\W/g, ''));
   return out + `<g class="ends" fill="none" stroke="${ink}" stroke-width="1.8" stroke-linecap="round"><path d="M${(sx - 8).toFixed(1)} ${(sy + 4).toFixed(1)}l16-1M${(sx - 6).toFixed(1)} ${(sy + 8).toFixed(1)}l12-1"/><path d="M${(tx - 5).toFixed(1)} ${(ty - 11).toFixed(1)}l10 8M${(tx + 5).toFixed(1)} ${(ty - 11).toFixed(1)}l-10 8"/></g>`;
 }
 const shape = (i, s = 20) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${PEN}" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${HI[i]}</svg>`;
@@ -35,7 +37,7 @@ const OUT = ['M34 196 L40 110 L58 30 L112 20 L136 60 L140 196Z', 'M30 196 L32 90
 function topo(b, cls) {
   const hs = b.holds || PROBLEMS[b.id].holds, tier = holdTiers(b.id, hs.length), i = (b.lead ? 1 : b.sector ? Number(b.id.split('-')[1]) : C.boulders.findIndex(q => q.id === b.id)) % OUT.length, P = h => [87 + h.u * 130, 190 - h.y / b.h * 170];
   return `<svg class="${cls}" viewBox="0 0 180 214" aria-hidden="true"><g fill="none" stroke="${PEN}" stroke-linejoin="round" stroke-linecap="round"><path d="${OUT[i]}" stroke-width="1.8"/><path d="${OUT[i]}" stroke-width="1" opacity=".45" transform="translate(1.4 -.8)"/><path d="M50 150q-8-40 4-80M120 170q8-30 0-60M62 60l14 14M78 52l16 16M100 150l14 14" stroke-width="1" opacity=".4"/></g>`
-    + `<path d="M8 197q40-4 82 0t82-1" stroke="${PEN}" stroke-width="1.8" fill="none" stroke-linecap="round"/>` + route(b, hs, P)
+    + `<path d="M8 197q40-4 82 0t82-1" stroke="${PEN}" stroke-width="1.8" fill="none" stroke-linecap="round"/>` + route(b, hs, P, cls)
     + hs.map(h => { const [x, y] = P(h), k = TYPES.indexOf(h.type), s = tier[h.i]; /* nothing until found, then a pencil dot; the type glyph faint at Familiar, full at Dialed-in */ if (!s) return ''; const g = s > 1 ? `<g class="gl t${s}" transform="translate(${(x - 9).toFixed(0)} ${(y - 9).toFixed(0)}) scale(.75)" opacity="${s === 3 ? 1 : 0.38}" fill="none" stroke="${PEN}" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round">${HI[k]}</g>` : `<circle class="gl t1" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="2.9" fill="${PEN}"/>`; return `${g}${h.i < 2 ? `<circle class="st" cx="${x.toFixed(0)}" cy="${(y - 1).toFixed(0)}" r="2.7" fill="#fff" stroke="${PEN}" stroke-width=".7"/>` : ''}`; }).join('') + '</svg>';
 }
 // L1: how a lead route was sent
@@ -76,7 +78,7 @@ function createToast(ui) {
 export function createJournal({ onMusic = () => false, isMusic = () => true } = {}) {
   const ui = document.getElementById('ui'); let place = null, sel = null, opener = null, sentId = null;   // place null = the Map page; sel = selected problem id
   if (!document.getElementById('mecss')) { const st = document.createElement('style'); st.id = 'mecss'; st.textContent = CSS; document.head.appendChild(st); }
-  createToast(ui);
+  createToast(ui); createProjStamp(ui);
   const mkBack = (dim, label) => { const b = document.createElement('div'); b.className = 'jr-back'; b.style.background = `rgba(38,49,47,${dim})`; const c = document.createElement('div'); c.className = 'inked jc'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-modal', 'true'); b.appendChild(c); ui.appendChild(b); b.card = c; return b; };
   const jb = mkBack(0.45), sb = mkBack(0.25), jc = jb.card, sc = sb.card, jin = document.createElement('div'), sin = document.createElement('div'); jc.append(jin); sc.append(sin); sc.classList.add('sentc');
   const api = { open: false, sent: false, el: jb, sentEl: sb };
@@ -99,11 +101,11 @@ export function createJournal({ onMusic = () => false, isMusic = () => true } = 
   }
   function renderList(wide) {
     const tk = getTicks(), at = getAttempts(), list = place === 'hub' ? [...problemsOf(place), ...C.leadWalls, ...C.karstWalls] : problemsOf(place), p = list.find(b => b.id === sel) || list[0], from = place;
-    const rows = list.map((b, i) => { const a = Math.max(0, Math.floor(Number(at[b.id]) || 0)); return `<button class="row${b === p ? ' on' : ''}" data-k="r${i}" aria-current="${b === p}">${tick(!!tk[b.id])}<span style="flex:1"><b>${esc(pname(b))}</b><small>${tk[b.id] ? esc(t('sentOn', fmtDate(tk[b.id]))) + ' · ' : ''}${styleOf(b, tk) ? `<em class="sty">${esc(styleOf(b, tk))}</em> · ` : ''}${esc(a ? t('tries', a) : t('noTries'))}</small></span><span class="gr">${esc(b.grade)}</span></button>`; }).join('');
-    const pic = `<div class="tp">${topo(p, 'jt')}${tk[p.id] ? `<span class="stamp" style="left:-26px;top:20px">${esc(t('stamp'))}</span>` : ''}</div><div class="leg">${TYPES.map((k, i) => `<span>${shape(i)}${esc(t('h_' + k))}</span>`).join('')}</div>`;
+    const rows = list.map((b, i) => { const a = Math.max(0, Math.floor(Number(at[b.id]) || 0)); return `<button class="row${b === p ? ' on' : ''}" data-k="r${i}" aria-current="${b === p}">${tick(!!tk[b.id])}<span style="flex:1"><b>${esc(pname(b))}${isProject(b) ? star() : ''}</b><small>${tk[b.id] ? esc(t('sentOn', fmtDate(tk[b.id]))) + ' · ' : ''}${styleOf(b, tk) ? `<em class="sty">${esc(styleOf(b, tk))}</em> · ` : ''}${esc(a ? t('tries', a) : t('noTries'))}</small></span><span class="gr">${esc(b.grade)}</span></button>`; }).join('');
+    const pic = `<div class="tp">${topo(p, 'jt')}${tk[p.id] ? `<span class="stamp" style="left:-26px;top:20px">${esc(t('stamp'))}</span>` : isProject(p) && getProj(p.id).fresh ? `<span class="stamp hpnew" style="left:-14px;top:12px">${esc(t('hpStamp'))}</span>` : ''}</div>${projLine(p)}<div class="leg">${TYPES.map((k, i) => `<span>${shape(i)}${esc(t('h_' + k))}</span>`).join('')}</div>`;
     jin.className = 'jin listv' + (wide ? ' wide' : '');
     jin.innerHTML = `<div class="pg"><div class="top"><span class="bk"></span><h2>${esc(placeName(place))}</h2></div><div class="sub">${esc(t('tally', list.filter(b => tk[b.id]).length, list.length))}</div>${rows}</div>${wide ? '<div class="sep"></div>' : ''}<div class="pg pic">${pic}</div>`;
-    backTo('p-' + from);
+    backTo('p-' + from); if (isProject(p)) seenHp(p.id);
     jin.querySelectorAll('.row').forEach((r, i) => r.addEventListener('click', () => { sel = list[i].id; api.render(); focusTo(jb, 'r' + i); }));
   }
   const backTo = k => {
@@ -124,7 +126,7 @@ export function createJournal({ onMusic = () => false, isMusic = () => true } = 
     if (focusK) focusTo(jb, focusK);
   };
   api.show = () => { if (api.open || modes.mode !== 'walk') return; opener = document.activeElement; api.open = true; place = null; sync(); jb.style.display = 'flex'; api.render(); jin.scrollTop = 0; focusTo(jb, 'x'); };
-  api.hide = () => { if (!api.open) return; api.open = false; jb.style.display = 'none'; done(); };
+  api.hide = () => { if (!api.open) return; api.open = false; seenHp(); jb.style.display = 'none'; done(); };
   api.toggle = () => (api.open ? api.hide() : api.show());
   api.showSent = id => {
     if (!findProblem(id)) return; sentId = id; sel = id; if (!api.open) opener = opener || document.activeElement;
