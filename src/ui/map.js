@@ -127,7 +127,7 @@ css.textContent = `.jin.mapv{overflow:auto;padding:16px}.jin.mapv.wide{flex-dire
 .mp-hub .mlb{left:50%;top:67%;transform:translateX(-50%)}.mp-garden .mlb{right:0;bottom:100%}.mp-shell .mlb{left:0;bottom:100%}.mp-drip .mlb{left:calc(100% - 2px);top:8%}
 .tall .mp-garden .mlb,.tall .mp-shell .mlb{top:100%;bottom:auto}.tall .mp-shell .mlb{left:-8px}.tall .mp-hub .mlb{left:56%}
 .mp:active .mlb{margin-top:2px}
-.mfoot{display:flex;flex-direction:column;align-items:flex-start}.wide .mfoot{flex-direction:row;align-items:center;justify-content:space-between;gap:20px}.wide .mfoot .qs{margin:4px 0}.wide .mfoot .set{margin:0;flex:none}
+.mfoot{display:flex;flex-direction:column;align-items:flex-start}.wide .mfoot{flex-direction:row;align-items:center;justify-content:space-between;gap:20px}.wide .mfoot .qs{margin:4px 0}.wide .mfoot .set{margin:0;flex:none}.wide .mfoot:has([data-k=p]){flex-wrap:wrap;gap:4px 20px}.wide .mfoot:has([data-k=p]) .set{flex:1 1 100%}
 .key2{display:flex;gap:4px 16px;flex-wrap:wrap;font-size:15px;align-items:center;margin-bottom:2px}.key2 span{display:flex;gap:6px;align-items:center}
 .key2 i{width:14px;height:13px;border:2px solid ${INK};border-radius:48% 52% 45% 55%;background:#fffaec}.key2 i.on{background:#a94722}
 .top{display:flex;align-items:center;gap:12px;margin-bottom:6px;padding-right:60px}.top h2{padding:0}.top button.sm{flex:none;display:flex;align-items:center;gap:4px;padding:6px 14px 6px 8px}.top .ic{width:22px;height:22px}
