@@ -115,7 +115,7 @@ export const C = {
         // camera: it looks up at the rock by (angle - tiltFrom) deg, at most tiltMax; distance, aim up the line; in the air: distance, and the look-up. margin: head, hands, hips and the next quickdraw are kept this far inside the picture
         cam: { side: 24, tiltFrom: 30, tiltMax: 58, dist: 2.9, distPortrait: 3.3, aim: 0.5, air: 4.4, airPortrait: 5.4, airTilt: 6, margin: [0.09, 0.14] },
         lines: [
-          { id: 'drip-r1', u0: -1.5, bolts: 7, gi: 5, restEvery: 1, grade: '6c+ (5.11b)', oldAs: 'V3', name: 'Rain Gutter', nameTh: 'รางน้ำฝน' },
+          { id: 'drip-r1', u0: -1.5, bolts: 7, gi: 5, restEvery: 1, tufas: true, grade: '6c+ (5.11b)', oldAs: 'V3', name: 'Rain Gutter', nameTh: 'รางน้ำฝน' },
           { id: 'drip-r2', u0: 1.5, bolts: 7, gi: 7, restEvery: 2, grade: '7b (5.12b)', oldAs: 'V4', name: 'Bat Hour', nameTh: 'ชั่วโมงค้างคาว' },
         ] },
       // metres from a route's marker: marker ring within `mark`, the sign's paper label between markerRange and `sign`; Nok walks to belay at a lead marker within `nok`, at nokSpeed m/s, and if a climb starts while she is further than nokSnap she is brought that close

@@ -39,6 +39,8 @@ export function caveRoutes() {
     const gen = genLeadRoute(stream(seed, 'cave', l.id, 'holds'), l.gi, l.bolts, { restEvery: l.restEvery }), h = q(gen.anchor[1] + K.over);
     // nothing to lie on under a roof: a sloper becomes a pinch; past the bend every rest is a two-hand jug
     for (const hd of gen.holds) if (hd.type === 'sloper') hd.type = 'pinch';
+    // `tufas`: from the bend on, the drip cave's own tufas stand where the crimps would be (the easier of the two lines)
+    if (l.tufas) for (const hd of gen.holds) if (hd.type === 'crimp' && hd.y >= K.bend[0]) hd.type = 'tufa';
     // past the bend the bolts sit beside the holds, on the camera's side (towards the middle of the cave), so the next draw shows past the climber's body
     for (const b of gen.bolts) if (b[1] >= K.bend[0]) b[0] = q(-Math.sign(l.u0) * K.boltOut);
     for (const [, by] of gen.bolts) { if (by < K.bend[1]) continue; let hd = null; for (const c of gen.holds) if (c.i > 1 && c.y <= by + 0.02) hd = c; Object.assign(hd, { type: 'jug', u: 0, rest: true, wide: true }); }

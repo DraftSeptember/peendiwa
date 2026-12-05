@@ -33,7 +33,8 @@
     await enter(id); const c = C(), log = new Set(), r = route(id), info = {};
     const clipNow = () => { for (let t = 0; t < 2; t++) { const q = c.lead?.can; if (!q || c.phase !== 'climb') return; const keep = c.hands[q.k === 'L' ? 'R' : 'L'].hold?.type; if (!['jug', 'tufa', 'pocket'].includes(keep) && !L().bolts[q.i].anchor) return; log.add(q.i); M().startClip(); for (let f = 0; f < 120 && L()?.clip; f++) step(1); if (!c.last.complete) step(20); } };
     // a patient climber: on a two-jug rest it stays until the core is back too (it is spent three and a half times as fast under a roof)
-    const before = () => { clipNow(); let f = 0; if (c.rest) while (c.rest && c.core < 80 && f < 1500) { step(1); f++; } info.restS = r2((info.restS || 0) + f / 60); };
+    const wait = () => { let f = 0; while (c.rest && (c.core < 80 || c.pump > 15) && f < 1500) { step(1); f++; } info.restS = r2((info.restS || 0) + f / 60); };
+    const before = () => { if (c.rest) { wait(); clipNow(); wait(); } else clipNow(); };
     const res = await window.__climbDriver.run(id, { preset, before, atTop: () => { step(20); clipNow(); } });
     const done = !!c.last.complete; runOut();
     return { id, grade: r.grade, preset, done, fail: res.fail, moves: res.moves, retries: res.retries, holds: r.holds.length, clips: `${log.size}/${r.nBolts + 1}`, peak: res.peak, pops: res.pops, core: res.core, coreMin: res.coreMin, style: c.last.complete?.style, lowered: c.last.lowered && { fromSpotM: r2(c.last.lowered.fromSpot), minClearM: r2(c.last.lowered.minClear) }, ...info };
@@ -42,6 +43,20 @@
     const out = [];
     for (const id of list) { fresh(practised ? { mastery: full(id), attempts: { [id]: 4 } } : {}); out.push({ practised, ...await climbOnce(id, preset) }); }
     return { done: out.filter(r => r.done).length, of: out.length, rows: out };
+  }
+  // the HUD over both lines climbed by the practised driver: the gauges never over the climber or a hold, hint / rope word / chip never over a hold
+  async function overlap(list = IDS) {
+    const out = [];
+    for (const id of list) {
+      fresh({ mastery: full(id), attempts: { [id]: 4 } }); const hits = { hint: 0, rope: 0, chip: 0 };
+      const g1 = await window.__gauge.watch(id, async () => {
+        const g = G(), inner = g.step; let n = 0;
+        g.step = (m = 1, dt = 1 / 60) => { for (let i = 0; i < m; i++) { inner(1, dt); if (++n % 3 || C().phase !== 'climb') continue; const hr = window.__g7.holdRects(); for (const [k, el] of [['hint', 'climbhint'], ['rope', 'rope'], ['chip', 'climbchip']]) { const e = window.__g7.el(el); if (e && hr.some(h => Math.min(e[2], h.r[2]) - Math.max(e[0], h.r[0]) > 0.7 && Math.min(e[3], h.r[3]) - Math.max(e[1], h.r[1]) > 0.7)) hits[k]++; } } };
+        try { return await climbOnce(id, 'practised'); } finally { g.step = inner; }
+      });
+      out.push({ id, done: g1.done, samples: g1.samples, gaugeOverClimber: g1.over, gaugeOverHold: g1.holdOver, hudOverHold: hits, err: g1.err });
+    }
+    return { size: [innerWidth, innerHeight], out };
   }
   // under the roof: from hands on holds i-1 and i, every roof draw is clipped by a free hand within 0.6 m of it
   async function clipRoof(list = IDS) {
@@ -195,5 +210,5 @@
     if (what === 'lower') { const i = roof.at(-3); stance(id, i, clipsBelow(id, i), 60); dropHands(); step(300); M().lower(); for (let f = 0; f < 900 && !(L()?.steer > 0.9); f++) step(1); return { what, steer: L()?.steer }; }
     return { what };
   }
-  window.__l6 = { data, drive, clipRoof, anchor, falls, take, lower, nok, camera, framed, fixed, project, shade, budget, show, enter, stance, fallNow, leave };
+  window.__l6 = { data, drive, overlap, clipRoof, anchor, falls, take, lower, nok, camera, framed, fixed, project, shade, budget, show, enter, stance, fallNow, leave };
 })();
