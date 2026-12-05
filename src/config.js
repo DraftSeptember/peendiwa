@@ -89,9 +89,8 @@ export const C = {
     // L1 lead climbing. A quickdraw within clipR of the free hand's shoulder can be clipped: easy = clipT s, the hand pulling rope first for pullT of it; manual = drag the free hand over the harness
     // (within harnessR of the tie-in, on screen in its depth plane), then let go within manualR of the draw. A fall after the first clip drops 2 x (harness above the last clip) + slack, the rope
     // stretches `stretch` more and comes back; the belayer never lets the hips under floor + minRest. Hanging: Take rests pump `take` /s and core `takeCore` /s. lowerSpeed m/s.
-    // far: past this distance (m) from the wall's marker its holds, bolts and shadow are not drawn (hub budget).
     lead: { clipR: 0.7, clipT: 1.2, pullT: 0.5, drawDrop: 0.14, manualR: 0.12, harnessR: 0.2, slack: 0.5, stretch: 0.4, minRest: 1.0, minLow: 0.6, take: 10, takeCore: 3, lowerSpeed: 2, swingPush: 1.1, catchT: 2.2,
-      rope: 44, ropeW: 0.016, camDist: 2.7, camDistPortrait: 3.2, camAim: 0.75, hangDist: 4.2, hangDistPortrait: 4.8, far: 10,
+      rope: 44, ropeW: 0.016, camDist: 2.7, camDistPortrait: 3.2, camAim: 0.75, hangDist: 4.2, hangDistPortrait: 4.8,
       // L4 the back mountain (world/karst.js makeBackMassif): one strip (width) per line, centred at (x, z) facing the sea (+z). bolts under the anchor; gi: hold mix (world/gen/leadRoute.js);
       // ledge: the bolt a person standing on the rest ledge clips from. ropeLen: m (lowering from the anchor reaches the ground). standPump / standCore: per second standing on a ledge; viewT: s at the anchor looking out.
       // view: that camera [out to the side (the line's `side`), off the rock, up] from the hips, looking [back across, out to sea, down] m
@@ -103,11 +102,9 @@ export const C = {
         ] },
       // L1b faces of the karst ring (world/gen/leadFaces.js): strip width with one / two routes (two from pillar radius twoRad), rock kept proud of the pillar, steepest slab / overhang (m per m up),
       // pillar height kept above the anchor, marker distance off the rock, mesh cell [across, up]
-      face: { width: 4.4, width2: 6.4, twoRad: 9.4, proud: 0.2, slab: 0.32, over: 0.36, headroom: 1.4, stand: 2.3, cell: [0.32, 0.38] },
-      // runtime (climb/leadRoutes.js), metres from a route's marker: a face is built within `build`, its rock drawn within `rock`, holds and bolts within `far`, pads within `pad`, marker ring within `mark`,
-      // L4: holdTris / tallTris = the pool of learned-hold triangles at a ring / back-mountain route; a back strip's rock is drawn only within `tallAside` while the hero is nearer the ring,
-      // the sign's paper label between markerRange and `sign`; Nok walks to belay at a lead marker within `nok`, at nokSpeed m/s, and if a climb starts while she is further than nokSnap she is brought that close
-      near: { build: 25, holdTris: 9000, tallTris: 7000, tallAside: 6, rock: 30, pad: 12, mark: 14, sign: 9, nok: 12, nokSpeed: 5.5, nokSnap: 3 } },
+      face: { width: 4.4, width2: 6.4, twoRad: 9.4, proud: 0.2, slab: 0.32, over: 0.36, headroom: 1.4, stand: 2.3, cell: [0.48, 0.56] },
+      // metres from a route's marker: marker ring within `mark`, the sign's paper label between markerRange and `sign`; Nok walks to belay at a lead marker within `nok`, at nokSpeed m/s, and if a climb starts while she is further than nokSnap she is brought that close
+      near: { mark: 14, sign: 9, nok: 12, nokSpeed: 5.5, nokSnap: 3 } },
     // P1 projects (climb/project.js). A project: boulder grade >= V`vGrade`, lead grade >= `french` (6c+ = 65), or `tries` tries without a send. The high point counts as new when it beats the best by `newBest` m.
     // Sections: minSecs..maxSecs per route, each at least minLen holds; the crux = the 1/cruxShare of the route (cruxLen holds, clamped) that drains most in the force sim (world/gen/problem.js).
     // Lead section start: the hips hang hangDrop under the nearest clipped bolt below the hold (never under floor + lead.minRest, nor under a rest ledge's sill). days: day records kept. stampSec: the stamp stays.

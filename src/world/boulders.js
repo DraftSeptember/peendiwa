@@ -141,6 +141,24 @@ export function makeBoulders(groundHeight, defs = C.boulders, pal = 'rock') {
   });
   return list;
 }
+// L1c: a boulder casts its shadow with a quarter of its triangles (every second row and column of the box), always, near or far. Call after its climbing wall is built:
+// the coarse triangles go behind the full ones in the index; the draw range picks them for the shadow pass only (rays follow the draw range too).
+export function coarseShadow(m) {
+  const g = m.geometry, { widthSegments: w, heightSegments: h, depthSegments: d } = g.parameters, full = Array.from(g.index.array), low = [];
+  const pick = n => { const k = Math.ceil(n / 2); return Array.from({ length: k + 1 }, (_, i) => (i * 2 <= k ? Math.round(i * n / k) : n - Math.round((k - i) * n / k))); };
+  let at = 0;
+  [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]].forEach(([gx, gy], side) => {
+    const xs = pick(gx), ys = pick(gy), v = (i, j) => at + ys[j] * (gx + 1) + xs[i];
+    if (side !== 3) for (let j = 0; j < ys.length - 1; j++) for (let i = 0; i < xs.length - 1; i++) low.push(v(i, j), v(i, j + 1), v(i + 1, j), v(i, j + 1), v(i + 1, j + 1), v(i + 1, j));   // side 3: the buried bottom
+    at += (gx + 1) * (gy + 1);
+  });
+  g.setIndex(full.concat(low)); shadowRange(m, full.length, low.length);
+}
+// the first `full` entries of the geometry are drawn, the `low` ones after them cast the shadow (fixed per object)
+export function shadowRange(m, full, low) {
+  const g = m.geometry; g.setDrawRange(0, full);
+  m.onBeforeShadow = () => g.setDrawRange(full, low); m.onAfterShadow = () => g.setDrawRange(0, full);
+}
 // collision circles covering the base footprint
 export function boulderColliders(list) {
   const out = [];

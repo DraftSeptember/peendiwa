@@ -4,14 +4,15 @@ import { createPost } from './render/post.js';
 import { toon } from './render/toon.js';
 import { lens, screenToRay, worldToScreen, distort, undistort } from './render/lens.js';
 import { createCam } from './render/cam.js';
-import { makeBoulders, boulderColliders } from './world/boulders.js';
+import { makeBoulders, boulderColliders, coarseShadow } from './world/boulders.js';
 import { setPads, setGround, groundHeight, makeTerrain } from './world/terrain.js';
 import { colliders, addCollider, setColliders, setBounds } from './world/colliders.js';
 import { buildSector, ENV } from './world/sector.js';
 import { hubGates, SECTOR_IDS, GATE_R } from './world/gen/layout.js';
 import { updateGateLabels, hideGateLabels } from './world/gates.js';
-import { makeKarst } from './world/karst.js';
+import { makeKarst, trimUnseen } from './world/karst.js';
 import { planKarstRoutes, planBackRoutes, createKarstRoutes } from './climb/leadRoutes.js';
+import { createCliff } from './climb/cliff.js';
 import { makeProps } from './world/props.js';
 import { makeSky, makeSea } from './world/sky.js';
 import { createRig } from './char/rig.js';
@@ -52,10 +53,11 @@ boulderColliders(campWalls).forEach(c => addCollider(c.x, c.z, c.r, c.h));
 const [walls, islets] = makeKarst(groundHeight, addCollider); hubGroup.add(walls); scene.add(islets);
 const back = planBackRoutes([...walls.userData.pillars, ...walls.userData.massif], groundHeight);   // L4: the long lines on the mountain behind the camp
 const karst = planKarstRoutes(walls.userData.pillars, groundHeight, [...C.boulders, ...C.leadWalls, ...back.pads], back); back.finish();   // L1b: lead routes on the ring's faces (flattens their foot, widens the walk area)
+trimUnseen(walls);
 const cragTrails = [...karst.trails, ...back.trails], terrain = makeTerrain(trails.concat(hubGates().map(g => g.path), cragTrails)); hubGroup.add(terrain);
 campWalls.forEach(b => hubGroup.add(b.mesh));
 makeProps(groundHeight, trails.slice(0, boulders.length), boulders, addCollider, leads, cragTrails).forEach(o => hubGroup.add(o));
-const sky = makeSky(); scene.add(sky); const sea = makeSea(); scene.add(sea);
+const sky = makeSky(); trimUnseen(sky.children[1], 4, 40, [0, 0]); scene.add(sky); const sea = makeSea(); scene.add(sea);
 
 // light
 const amb = new THREE.AmbientLight('#e4f3ec', 1.5); scene.add(amb);
@@ -88,8 +90,14 @@ const shoes = createShoes(hero, spots);
 let npcs = null;
 const climb = createClimb({ boulders: campWalls, groundHeight, hero, cam, belayer: out => npcs.ropeEnd(out) }); scene.add(climb.group);
 const inspect = createInspect({ climb, cam });   // G13: look at a face from its marker
-const crag = createKarstRoutes({ faces: karst.faces, climb, group: hubGroup, camera, ringMat, arrowMat, onBuilt: f => f.routes.forEach(r => { r.pill = pillFor(r); }) });
-const mount = createKarstRoutes({ faces: back.faces, climb, group: hubGroup, camera, ringMat, arrowMat, seed: 99, onBuilt: f => f.routes.forEach(r => { r.pill = pillFor(r); }) });
+// L1c: every lead face is built here, once, behind the loading card (one face a frame, so the card stays alive)
+const cliff = createCliff(hubGroup), onBuilt = f => f.routes.forEach(r => { r.pill = pillFor(r); });
+const crag = createKarstRoutes({ faces: karst.faces, climb, group: hubGroup, camera, cliff, ringMat, arrowMat, onBuilt });
+const mount = createKarstRoutes({ faces: back.faces, climb, group: hubGroup, camera, cliff, ringMat, arrowMat, seed: 99, onBuilt });
+for (const set of [crag, mount]) for (const f of set.faces) { await new Promise(r => requestAnimationFrame(r)); set.build(f); }
+for (const b of leads) cliff.add(climb.walls[b.id], null, 'ring0');   // the camp's lead wall: its holds and ticks go the same way
+cliff.finish();
+campWalls.forEach(b => coarseShadow(b.mesh));
 let near = null;
 function nearestMarker() { let best = null, bd = C.world.markerRange; for (const b of spots) { const d = Math.hypot(hero.s.x - b.marker.x, hero.s.z - b.marker.z); if (d < bd) { bd = d; best = b; } } return best; }
 input.on('key', c => { if (c === 'KeyE' && near && modes.mode === 'walk') modes.enterClimb(near.id); });
@@ -174,7 +182,7 @@ addEventListener('resize', size); size();
 const stats = { calls: 0, tris: 0, fps: 0 }; const dbg = document.getElementById('dbg');
 if (C.debug) {
   dbg.style.display = 'block';
-  window.__game = { leads, crag, mount, spots, shoes: shoes.S, climb: climb.debug, inspect, trails, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, boulders, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
+  window.__game = { leads, crag, mount, cliff, spots, shoes: shoes.S, climb: climb.debug, inspect, trails, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, boulders, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
     npcs, journal, buttons, audioInfo, cond, camping, look: () => look(ENV[place.id]), sway: SWAY, sun, amb, sunDir, goTo, trip, buildMs, active, hubGates, get place() { return place; }, trainSession, progress: modifiers, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null };
 }
 
@@ -201,19 +209,14 @@ function logic(dt, t) {
   sky.position.set(camera.position.x, 0, camera.position.z); sea.update(camera.position, t);
   // sun/shadow follows the hero
   const c = new THREE.Vector3(Math.round(hero.s.x), hero.s.y, Math.round(hero.s.z)); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 55); sun.target.updateMatrixWorld();
-  // L1b: build the karst faces the player comes near (before the markers are read), and send Nok to the lead route being chosen
-  const onWall = home && modes.mode !== 'walk' ? modes.lastProblem : null, back1st = home && mount.near(hero.s, onWall) < crag.near(hero.s, onWall), holdPool = { left: (back1st ? C.climb.lead.near.tallTris : C.climb.lead.near.holdTris) * 3, first: true };
-    let atCrag = false; if (home) for (const set of back1st ? [mount, crag] : [crag, mount]) atCrag = set.update(hero.s, modes.mode === 'walk', onWall, t, holdPool) || atCrag;
+  // L1b: the lead routes' markers and labels; send Nok to the lead route being chosen
+  const onWall = home && modes.mode !== 'walk' ? modes.lastProblem : null;
+  if (home) for (const set of [crag, mount]) set.update(hero.s, modes.mode === 'walk', t);
+  cliff.update(!home || modes.mode === 'walk' ? null : modes.mode === 'inspect' ? inspect.S.id : modes.lastProblem);   // L1c: the 3D holds of the lead route you look at or climb
   if (home) callNok(onWall);
   // markers
   near = modes.mode === 'walk' && !modes.uiOpen ? nearestMarker() : null;
   place.sector?.markers(near, t, modes.mode === 'walk');
-  // L1 hub budget: from further than `far` a lead wall's holds and hardware are not drawn and it casts no shadow; standing that close to it, the (flush) holds of boulders further than `far` are skipped instead
-  if (home) {
-    const far = C.climb.lead.far, walk = modes.mode === 'walk', away = b => Math.hypot(hero.s.x - b.marker.x, hero.s.z - b.marker.z) > far; let atLead = atCrag;
-    for (const b of leads) { const w = climb.walls[b.id], close = (!walk && modes.lastProblem === b.id) || !away(b); if (walk && close) atLead = true; w.holdMesh.visible = w.hardware.visible = b.mesh.castShadow = close; }
-    for (const b of boulders) { climb.walls[b.id].holdMesh.visible = !(atLead && away(b)); b.mesh.castShadow = !(atCrag && away(b)); }   // L1b: out at the cliff foot the far boulders cast no shadow either
-  }
   for (const b of spots) {
     const isN = b === near;
     if (b.arrow) { b.arrow.position.set(b.marker.x, b.marker.y + 2.35 + Math.sin(t * 3 + b.pos[0]) * 0.12, b.marker.z); b.arrow.rotation.y = t * 1.5; b.ring.scale.setScalar(isN ? 1.15 + Math.sin(t * 6) * 0.05 : 1); b.arrow.visible = b.ring.visible = modes.mode === 'walk'; }
@@ -230,6 +233,9 @@ function draw(dt) {
 }
 // reload inside a sector: start at its gate (old or unknown saves start in the hub as before)
 if (SECTOR_IDS.includes(getSector())) goTo(getSector());
+// L1c: one frame with everything in it, so every buffer and shader is on the GPU before the loading card goes
+{ const was = []; scene.traverse(o => { if (o.isMesh) { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; } }); logic(0.001, 0); draw(0); for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } }
+document.getElementById('load')?.remove();
 startLoop((dt, t) => { T0 = t; logic(dt, t); draw(dt); });
 if (C.debug) window.__game.draw = () => draw(0);
 if (C.debug) window.__game.step = (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { T0 += dt; logic(dt, T0); } };
