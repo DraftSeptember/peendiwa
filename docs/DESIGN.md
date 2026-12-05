@@ -221,3 +221,12 @@ Source: a public documentary of a pro working one very hard sport route over thr
 
 ### G15b addition: rest day
 - The journal climber page shows skin as a small hand icon (fine / thin / callus). After a thin-skin day, Nok suggests a rest day; resting at camp through a full in-game day clears thin skin at once (real-day rule still applies otherwise).
+
+### L1c Routes fixed on the cliff (owner 2026-12-05)
+The owner played L1b / L4 and found the lead walls lagging, "loading back and forth" and flickering. Causes in `climb/leadRoutes.js`: buttress strips and pads shown / hidden by distance, the face mesh re-merged (`mergeGeometries`) when holds change, the shared learned-hold triangle pool that swaps holds by camera height, and far boulder shadows switched off near a route.
+- Build every lead face (L1b ring + L4 back mountain) once at world load, into the karst meshes it sits on; no distance show / hide afterwards (rock, holds, bolts, pads, signs).
+- Holds: one static mesh per face set, never re-merged; reveal / learning changes only vertex attributes (`rv`, chalk) in place.
+- No triangle pool swapping. If the budget needs it, use a fixed lower detail for far holds that never changes at runtime.
+- Shadows: fixed per object, never toggled by distance.
+- Load: the build may take time; do it behind the existing start / loading screen (or chunked before the player can reach a wall). Report the load time.
+- Budget: hub <= 100 draw calls, <= 120k tris anywhere on the ring and the back mountain with everything shown; JS <= 300 KB (main 292.47). Prefer deleting the streaming code to adding new.
