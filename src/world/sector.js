@@ -164,7 +164,7 @@ export function buildSector(id) {
     const roof = caveRoof(cave), rm = new THREE.Mesh(roof.geo, toon('vc', { pal: 'cave', side: THREE.DoubleSide })); rm.castShadow = true; group.add(rm);
     group.add(stalactites(L, roof));
     const bm = new THREE.Mesh(cave.body, toon('vc', { pal: 'cave', side: THREE.DoubleSide })); bm.castShadow = false; group.add(bm);
-    colliders.push(...cave.colliders); cave.big = [ground0, rm, bm]; cave.signGeos = signGeos({ sign: cave.sign, yaw: 0 });
+    colliders.push(...cave.colliders); cave.big = [ground0, rm]; cave.signGeos = signGeos({ sign: cave.sign, yaw: 0 });
   }
   // markers: one instanced set of rings and arrows for the whole sector
   const ringMat = new THREE.MeshBasicMaterial({ color: C.pal.marigold, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false });
