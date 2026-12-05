@@ -13,5 +13,16 @@
     let all = 2166136261; all = fnv(all, new TextEncoder().encode(JSON.stringify([meshes, by])));
     return { all: all.toString(16), meshes: meshes.length, walls: Object.keys(by).length, list: meshes, by };
   }
-  window.__perf1 = { print };
+  // 14 instants, on foot and up on the lead routes, as PNG data (run with FREEZE=1 on both builds and compare)
+  async function shots() {
+    const g = G(), out = [], c = g.renderer.domElement, shot = name => { g.draw(); out.push([name, c.toDataURL('image/png'), g.stats.calls, g.stats.tris]); };
+    window.__l1.fresh(); window.__l1.leave(); g.step(5);
+    const walk = [[0, 1, 0], [0, 1, 1.5], [0, 1, 3.14], [18.1, 1.8, 1.5], [29.3, 7, 0.8], [29, -29, 0.6], [4.6, -40, 3], [-27, -12, -1.5]];
+    for (const [i, [x, z, yaw]] of walk.entries()) { g.teleport(x, z, yaw); g.cam.st.yaw = yaw; g.step(40); shot('walk' + i); }
+    const routes = [...g.crag.routes, ...g.mount.routes], toFoot = r => { const yaw = Math.atan2(-r.front.x, -r.front.z); g.teleport(r.marker.x, r.marker.z, yaw); g.cam.st.yaw = yaw; g.step(30); };
+    for (const r of [g.leads[0], routes[3], routes.at(-2), routes.at(-1)]) { window.__l1.fresh(); window.__l1.leave(); toFoot(r); g.inspect.enter(r.id); g.step(60); shot('look ' + r.id); g.inspect.exit(); g.step(5); }
+    window.__l1.fresh({ mastery: { [routes[3].id]: Object.fromEntries(routes[3].holds.map(h => [h.i, 9])) } }); window.__l1.leave(); toFoot(routes[3]); g.inspect.enter(routes[3].id); g.step(90); shot('look learned'); g.inspect.exit(); g.step(30); shot('painted learned');
+    return out;
+  }
+  window.__perf1 = { print, shots };
 })();

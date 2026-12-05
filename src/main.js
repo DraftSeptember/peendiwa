@@ -22,7 +22,7 @@ import { createHero } from './char/hero.js';
 import { startLoop } from './core/loop.js';
 import { input, initInput } from './core/input.js';
 import { modes } from './core/modes.js';
-import { load, save, getSector, setSector, recordLook } from './core/save.js';
+import { load, save, getSector, setSector, recordLook, getSharp, setSharp } from './core/save.js';
 import { updateJoystick } from './ui/joystick.js';
 import { makeLabel, reduced } from './ui/bubble.js';
 import { createButtons } from './ui/buttons.js';
@@ -169,7 +169,9 @@ input.on('key', c => { if (place.id === 'hub') npcs.key(c); });
 look(ENV.hub);   // W1: the slot and the day grade the camp from the first frame
 const camping = createRest({ hero, veil, home: () => place.id === 'hub' && trip.phase === 'idle', onRest: () => look(ENV[place.id]) });
 const music = load().music !== false; setAudio(music);   // saved music setting is applied before the first tap
-const journal = createJournal({ onMusic: () => toggleMusic(), isMusic: () => audioInfo().on }); input.on('key', c => { if (c === 'KeyJ' && trip.phase === 'idle' && !camping.busy) journal.toggle(); });
+// PERF1: a touch screen draws fewer picture pixels (battery, frame rate) unless the journal setting asks for the sharp picture
+const touch = matchMedia('(pointer: coarse)').matches, pixels = () => Math.min(devicePixelRatio || 1, touch && !getSharp() ? C.render.dprTouch : C.render.dpr);
+const journal = createJournal({ onMusic: () => toggleMusic(), isMusic: () => audioInfo().on, onSharp: touch && (devicePixelRatio || 1) > C.render.dprTouch ? v => { setSharp(v); size(); } : null }); input.on('key', c => { if (c === 'KeyJ' && trip.phase === 'idle' && !camping.busy) journal.toggle(); });
 const buttons = createButtons({ onJournal: () => { if (trip.phase === 'idle' && !camping.busy) journal.toggle(); }, onMusic: () => toggleMusic(), music });
 function toggleMusic() { const o = toggleAudio(); const s = load(); s.music = o; save(s); buttons.setMusic(o); return o; }
 climb.ui.bind(climb.debug, camera);
@@ -180,14 +182,14 @@ initInput(canvas);
 addEventListener('pointerdown', () => { if (load().music !== false) startAudio(); }, { once: true });
 addEventListener('keydown', () => { if (load().music !== false) startAudio(); }, { once: true });
 
-function size() { const w = innerWidth, h = innerHeight; post.resize(w, h, Math.min(devicePixelRatio || 1, 2)); cam.setAspect(w / h); }
+function size() { const w = innerWidth, h = innerHeight; post.resize(w, h, pixels()); cam.setAspect(w / h); }
 addEventListener('resize', size); size();
 
 // debug
 const stats = { calls: 0, tris: 0, fps: 0 }; const dbg = document.getElementById('dbg');
 if (C.debug) {
   dbg.style.display = 'block';
-  window.__game = { faceCache: cacheInfo, leads, crag, mount, cliff, spots, shoes: shoes.S, climb: climb.debug, inspect, trails, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, boulders, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
+  window.__game = { faceCache: cacheInfo, post, leads, crag, mount, cliff, spots, shoes: shoes.S, climb: climb.debug, inspect, trails, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, boulders, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
     npcs, journal, buttons, audioInfo, cond, camping, look: () => look(ENV[place.id]), sway: SWAY, sun, amb, sunDir, goTo, trip, buildMs, active, hubGates, get place() { return place; }, trainSession, progress: modifiers, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null };
 }
 
@@ -239,7 +241,9 @@ function draw(dt) {
 // reload inside a sector: start at its gate (old or unknown saves start in the hub as before)
 if (SECTOR_IDS.includes(getSector())) goTo(getSector());
 // L1c: one frame with everything in it, so every buffer and shader is on the GPU before the loading card goes
-{ const was = []; scene.traverse(o => { if (o.isMesh) { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; } }); logic(0.001, 0); draw(0); for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } }
+// PERF1: so are the first paper label (its fonts and ink outline) and the instanced markers (an empty one is skipped, and its shader would compile on the first walk up to a route)
+{ logic(0.001, 0); const was = []; scene.traverse(o => { if (o.isMesh) { was.push([o, o.visible, o.frustumCulled, o.isInstancedMesh && o.count]); o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1; } }); draw(0); for (const [o, v, f, n] of was) { o.visible = v; o.frustumCulled = f; if (n === 0) o.count = 0; }
+  const r = karst.routes[0]; r.pill.show(true); r.pill.place(r.marker, camera); r.pill.show(false); crag.warm(); }
 document.getElementById('load')?.remove();
 setTimeout(saveFaces, 2500);
 startLoop((dt, t) => { T0 = t; logic(dt, t); draw(dt); });

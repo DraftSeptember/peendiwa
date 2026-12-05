@@ -124,5 +124,7 @@ export function createKarstRoutes({ faces, climb, group, camera, cliff, ringMat,
     rings.count = arrows.count = n; rings.visible = arrows.visible = n > 0; rings.instanceMatrix.needsUpdate = arrows.instanceMatrix.needsUpdate = true;
     sign(signAt);
   }
-  return { faces, routes, update, build, hideSign: () => sign(null) };
+  // PERF1: make the signpost label once, behind the loading card
+  const warm = () => { sign(faces[0]); sign(null); };
+  return { faces, routes, update, build, warm, hideSign: () => sign(null) };
 }
