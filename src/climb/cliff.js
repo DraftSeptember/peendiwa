@@ -1,7 +1,7 @@
 // L1c: the lead routes fixed on the cliff. Built once at load, never shown / hidden by distance, never merged again:
 // the rock strips in a few chunks, the small hardware (bolts, signs, ledges, chalk ticks) in one mesh per chunk, the pads in one.
 // While walking no hold of a lead route is drawn: its chalk (what you and others have found) is painted on the rock from one texture.
-// The one route inspected or climbed shows its own 3D holds (climb/wall.js), switched on when that starts and off when you leave; leaving repaints it in place.
+// The one route inspected or climbed shows its own 3D holds (the vertices of climb/wall.js), switched on when that starts and off when you leave; leaving repaints it in place.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { C } from '../config.js';
@@ -10,7 +10,7 @@ import { holdMat, NOISE } from './wall.js';
 
 const RES = 0.03, W = 2048, PAD = 8, LOW = 1.2;   // paint texture: metres a texel, width, gap between walls; the strips start LOW below their base
 const SLOTS = C.climb.mastery.ticks, TV = 21, TS = 6;   // player tick marks a wall: slots, vertices and segments each (climb/wall.js tick)
-const MAXS = 64;
+const MAXS = 64, TILE = 8;   // smears of the active wall; metres a tile of the view cull
 
 // vertex data of plain painted geometry in the form of the holds' mesh (climb/wall.js): never morphs, no chalk, always shown
 export function asHold(g) {
@@ -33,7 +33,7 @@ function slot(from) {
 }
 
 export function createCliff(group) {
-  const list = [], chunks = new Map(), pads = [];
+  const list = [], chunks = new Map(), pads = [], statics = [], big = [];
   // wall: climb/wall.js; rock: the strip's own mesh (data only, never in the scene) or null for a lead wall with its own rock; extra: hold-form geometry that goes with it
   function add(wall, rock, chunk, extra = []) {
     const e = { wall, rock, extra, base: wall.holdMesh.geometry.attributes.position.count, ticks: 0, wid: list.length };
@@ -105,14 +105,14 @@ ${NOISE}`).replace('#include <dithering_fragment>', `#include <dithering_fragmen
         g.setAttribute('lk', p.clone()); g.setAttribute('puv', new THREE.BufferAttribute(puv, 2)); g.setAttribute('wid', new THREE.BufferAttribute(new Float32Array(n).fill(e.wid), 1));
         return g.applyMatrix4(m.matrixWorld);
       });
-      if (rocks.length) { const m = new THREE.Mesh(mergeGeometries(rocks), mat); m.name = 'rock-' + name; group.add(m); }
+      if (rocks.length) { const m = new THREE.Mesh(mergeGeometries(rocks), mat); m.name = 'rock-' + name; group.add(m); tiles(m); }
       // hardware: everything fixed first, each wall's start ticks, then the player tick slots (last, so that the draw range can end with the ones in use)
       const parts = []; let v = 0; const put = g => { const at = v; parts.push(g); v += g.attributes.position.count; return at; };
       for (const e of es) { e.extra.forEach(put); const g = e.wall.holdMesh.geometry; e.start = e.wall.holds.filter(h => h.tr).map(h => ({ from: h.tr, at: put(slice(g, ...h.tr)) })); }
       const fixed = parts.reduce((a, g) => a + g.index.count, 0);
       for (const e of es) e.slots = Array.from({ length: SLOTS }, () => put(slot(e.wall.holdMesh.geometry)));
       const geo = mergeGeometries(parts), m = new THREE.Mesh(geo, holdMat()); m.name = 'karst-' + name; group.add(m); parts.forEach(g => g.dispose());
-      const c = { mesh: m, geo, fixed, list: es }; for (const e of es) e.chunk = c;
+      statics.push(m); const c = { mesh: m, geo, fixed, list: es }; for (const e of es) e.chunk = c;
       geo.computeBoundingSphere(); geo.computeBoundingBox();
       for (const e of es) { const b = e.wall; geo.boundingBox.expandByPoint(b.base).expandByPoint(b.base.clone().setY(b.base.y + b.h)); }   // the empty tick slots lie on their walls once filled
       geo.boundingBox.getBoundingSphere(geo.boundingSphere); geo.boundingSphere.radius += 1;
@@ -132,16 +132,65 @@ ${NOISE}`).replace('#include <dithering_fragment>', `#include <dithering_fragmen
     c.geo.setDrawRange(0, n); ix.needsUpdate = true;
     if (e.rock) paint(e);
   }
+  // a large fixed mesh cut into TILE m cubes for the view cull below: its triangles as built, and a box each
+  function tiles(mesh) {
+    mesh.updateWorldMatrix(true, false);
+    const g = mesh.geometry, p = g.attributes.position, full = g.index.array.slice(), by = new Map(), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    for (let i = 0; i < full.length; i += 3) {
+      v.forEach((q, k) => q.fromBufferAttribute(p, full[i + k]).applyMatrix4(mesh.matrixWorld));
+      const key = [0, 1, 2].map(k => Math.floor((v[0].getComponent(k) + v[1].getComponent(k) + v[2].getComponent(k)) / 3 / TILE)).join(); let t = by.get(key); if (!t) by.set(key, t = { ix: [], box: new THREE.Box3(), on: true });
+      t.ix.push(full[i], full[i + 1], full[i + 2]); for (const q of v) t.box.expandByPoint(q);
+    }
+    g.computeBoundingSphere(); big.push({ mesh, full, parts: [...by.values()], dirty: false });   // the sphere is of the whole mesh, whatever the index holds later
+  }
+  // write the index of the tiles / holds in view; the index is only touched when that set changes
+  function select(o) {
+    for (const q of o.parts) { const on = seen(q.box); if (on !== q.on) { q.on = on; o.dirty = true; } }
+    if (!o.dirty) return;
+    const ix = o.mesh.geometry.index; let n = 0; for (const q of o.parts) if (q.on) { ix.array.set(q.ix, n); n += q.ix.length; }
+    o.mesh.geometry.setDrawRange(0, n); ix.needsUpdate = true; o.dirty = false;
+  }
+  let api = null; const seen = box => api.noCull || view.intersectsBox(box);
+  function whole(o) { const ix = o.mesh.geometry.index; ix.array.set(o.full); o.mesh.geometry.setDrawRange(0, Infinity); ix.needsUpdate = true; for (const q of o.parts) q.on = true; o.dirty = false; }
+  // the 3D holds of the active wall: one mesh on the wall's own vertex data with an index of its own, which lists the holds in view (the rest of a tall route is above or
+  // below the picture: the same picture, fewer triangles). Made again only when the wall swaps its geometry (a tick mark added or wiped).
+  function act(e) {
+    const g = e.wall.holdMesh.geometry; if (e.src === g) return e.mesh; drop(e);
+    const p = g.attributes.position, ix = g.index.array, by = new Map(), at = new Int32Array(p.count).fill(-1);
+    e.wall.holds.forEach((h, k) => at.fill(k, h.vr[0], h.cr[1]));   // a hold and its start tick stay together
+    for (let i = 0; i < ix.length; i += 3) { const k = at[ix[i]] >= 0 ? at[ix[i]] : -1 - Math.floor((ix[i] - e.base) / TV); let l = by.get(k); if (!l) by.set(k, l = []); l.push(ix[i], ix[i + 1], ix[i + 2]); }
+    const v = new THREE.Vector3();
+    const parts = [...by.values()].map(l => { const box = new THREE.Box3(); for (const i of l) box.expandByPoint(v.fromBufferAttribute(p, i)); return { ix: l, box: box.expandByScalar(0.08), on: true }; });
+    const q = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) q.setAttribute(k, a); q.setIndex(new THREE.BufferAttribute(g.index.array.slice(), 1).setUsage(THREE.DynamicDrawUsage));
+    const m = new THREE.Mesh(q, holdMat()); m.name = 'act-' + e.wall.id; m.visible = false; m.frustumCulled = false; group.add(m);
+    e.src = g; e.mesh = m; e.parts = parts; e.dirty = true; return m;
+  }
+  const drop = e => { if (e.mesh) { e.mesh.removeFromParent(); e.mesh.geometry.dispose(); } e.mesh = e.src = null; };
+  const show = (e, on) => { act(e).visible = on; };
+  const view = new THREE.Frustum(), vp = new THREE.Matrix4();
+  // before every draw, while a lead route is looked at or climbed (the camera is up on the cliff with the whole valley under its wide lens): leave out of the picture's index
+  // what is outside it: holds of the route, tiles of the ground, the karst and the rock strips, chunks of hardware. Only what is off the picture is left out;
+  // on foot every mesh is as it was built.
+  let culled = false;
+  function cull(camera) {
+    if (!cur) { if (culled) { for (const m of statics) m.visible = true; big.forEach(whole); culled = false; } return; }
+    const e = cur; act(e).visible = true; culled = true;
+    camera.updateMatrixWorld(); view.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const m of statics) m.visible = seen(m.geometry.boundingBox);
+    big.forEach(select); select(e);
+  }
   let cur = null;
   // id: the problem inspected or climbed, or null
   function update(id) {
     const next = id ? list.find(e => e.wall.id === id) || null : null;
     if (next !== cur) {
-      if (cur) { cur.wall.holdMesh.visible = false; cur.wall.paint(true); sync(cur); }
+      if (cur) { show(cur, false); cur.wall.paint(true); sync(cur); }
       cur = next; U.uAct.value = cur && cur.rock ? cur.wid : -1;
-      if (cur) { cur.wall.paint(false); cur.wall.holdMesh.visible = true; }
+      if (cur) cur.wall.paint(false);
     }
+    if (cur) show(cur, true);
     if (cur && cur.rock) { const s = cur.wall.smears, n = s.sN.value; for (let i = 0; i < n; i++) { U.sA.value[i].copy(s.sA.value[i]); U.sB.value[i].copy(s.sB.value[i]); } U.sN.value = n; }
   }
-  return { add, finish, update, get active() { return cur?.wall.id ?? null; }, list, get paint() { return { tex, width: W, height: H }; } };
+  // noCull, big, statics: for the checks (scripts/l1cChecks.js)
+  return (api = { add, finish, update, cull, tiles, noCull: false, big, statics, get active() { return cur?.wall.id ?? null; }, list, get paint() { return { tex, width: W, height: H }; } });
 }

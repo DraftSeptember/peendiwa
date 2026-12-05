@@ -180,8 +180,14 @@ function tick(wall, u0, yC, to, rock, dx = 0.09, dy = 0.13, N = 3, wd = 0.011) {
   for (let s = 0; s < N; s++) for (let l = 0; l < 2; l++) { const a = s * 3 + l; idx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); }
   const g = patch(pos, chv, idx, new Float32Array(new THREE.Color(rock[0]).toArray())); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return morphAttrs(g, null, 0);
 }
+// L1c: leave out the triangles of a hold that lie wholly inside the rock (its buried back, the sunk rim of a bump): never seen, and every lead face is drawn
+function unburied(g, surf) {
+  const p = g.attributes.position, under = Array.from({ length: p.count }, (_, i) => { const x = p.getX(i), y = p.getY(i), s = surf(x, y), z = s.z - (s.n[0] * (x - s.x) + s.n[1] * (y - s.y)) / Math.max(0.3, s.n[2]); return p.getZ(i) < z - 0.006; }), ix = g.index.array, keep = [];
+  for (let i = 0; i < ix.length; i += 3) if (!(under[ix[i]] && under[ix[i + 1]] && under[ix[i + 2]])) keep.push(ix[i], ix[i + 1], ix[i + 2]);
+  g.setIndex(keep); return g;
+}
 // geometry of one hold in its own frame (shape + its chalk patch); rock = [light, shade]. Exported for the type sheet (scripts/g11Sheet.js).
-export function holdGeos(h, rock = HUBC, surf = FLAT) { const base = new THREE.Color(rock[h.shade ? 1 : 0]), c = { G: '#' + base.getHexString(), R: '#' + base.clone().lerp(new THREE.Color('#ffffff'), 0.1).getHexString(), D: '#' + new THREE.Color(rock[1]).multiplyScalar(0.5).getHexString() }, s = SHAPES[h.type](h, c), k = chalk(h, s); s.forEach((g, n) => flushPart(g, n, c, surf)); return [...s, flushChalk(k, h, c, surf)]; }
+export function holdGeos(h, rock = HUBC, surf = FLAT) { const base = new THREE.Color(rock[h.shade ? 1 : 0]), c = { G: '#' + base.getHexString(), R: '#' + base.clone().lerp(new THREE.Color('#ffffff'), 0.1).getHexString(), D: '#' + new THREE.Color(rock[1]).multiplyScalar(0.5).getHexString() }, s = SHAPES[h.type](h, c), k = chalk(h, s); s.forEach((g, n) => flushPart(g, n, c, surf)); return [...s, flushChalk(k, h, c, surf)].map(g => unburied(g, surf)); }
 // half sizes (m) of the drawn hold along its side and up axes: the HUD uses them to keep cards and the rope off holds within reach
 const HALF = { jug: [0.17, 0.13], tufa: [0.085, 0.3], pocket: [0.165, 0.15], pinch: [0.075, 0.22], sloper: [0.26, 0.2], crimp: [0.21, 0.07] };
 export const holdHalf = (h, o = [0, 0]) => { o[0] = HALF[h.type][0] * (h.type === 'jug' && h.rest ? 1.75 : 1); o[1] = HALF[h.type][1]; return o; };

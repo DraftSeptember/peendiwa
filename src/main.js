@@ -96,7 +96,7 @@ const crag = createKarstRoutes({ faces: karst.faces, climb, group: hubGroup, cam
 const mount = createKarstRoutes({ faces: back.faces, climb, group: hubGroup, camera, cliff, ringMat, arrowMat, seed: 99, onBuilt });
 for (const set of [crag, mount]) for (const f of set.faces) { await new Promise(r => requestAnimationFrame(r)); set.build(f); }
 for (const b of leads) cliff.add(climb.walls[b.id], null, 'ring0');   // the camp's lead wall: its holds and ticks go the same way
-cliff.finish();
+cliff.finish(); cliff.tiles(walls); cliff.tiles(terrain);
 campWalls.forEach(b => coarseShadow(b.mesh));
 let near = null;
 function nearestMarker() { let best = null, bd = C.world.markerRange; for (const b of spots) { const d = Math.hypot(hero.s.x - b.marker.x, hero.s.z - b.marker.z); if (d < bd) { bd = d; best = b; } } return best; }
@@ -227,7 +227,7 @@ function logic(dt, t) {
   updateJoystick();
 }
 function draw(dt) {
-  renderer.info.reset(); post.render(scene, camera);
+  cliff.cull(camera); renderer.info.reset(); post.render(scene, camera);
   stats.calls = renderer.info.render.calls; stats.tris = renderer.info.render.triangles;
   fa += dt; fn++; if (fa > 0.5) { stats.fps = Math.round(fn / fa); fa = fn = 0; if (C.debug) dbg.textContent = `${stats.fps}fps ${stats.calls} calls ${(stats.tris / 1000).toFixed(1)}k tris`; }
 }

@@ -30,3 +30,35 @@ Options (all build everything once, no distance show / hide, no pool):
 - Not recommended: build everything at load but keep distance visibility. It removes the build hitches, keeps the popping.
 
 Whichever is chosen: slimmer rock and bolts, merged strips and pads, and about 2.6 s of build behind a new loading screen (longer on a tablet; not measured).
+
+2026-12-05, dev, same branch. **Built after the owner's decision: option C, keep 120k tris and 100 calls.** Not merged, not pushed.
+
+**Built**
+- All 21 L1b faces / 2 L4 faces are built once at load behind a loading card (`#load`, one face a frame, then one warm-up frame with everything in it). Streaming deleted: distance show / hide, mesh re-merge, learned-hold pool, shadow toggles. Routes unchanged (hashes cfb222d6 / f9367117).
+- `climb/cliff.js` (new): rock strips in a few static meshes, bolts / signs / ledges / ticks in one per chunk, pads in one. On foot no lead hold is drawn: learned chalk is painted on the rock from one texture, rewritten in place. Look / climb draws that one route's 3D holds (the camp lead wall too); leaving puts it back.
+- Slimmer so it fits: coarser strips, flat bolt rings, no hanger ring; fixed coarse shadow casters for camp boulders, hub trees and the characters; karst and cloud triangles that never face the camera removed; hold triangles buried in the rock removed (all walls).
+- **View culling while looking at / climbing a lead route** (not in the option text): off-picture holds, ground, karst and rock tiles are left out of the index; needed at the top of back1 / back2 (136k without it). Not by distance; on foot every mesh is as built. Picture compared with it on and off at 14 instants (`__l1c.sameImage()`): 0 pixels differ.
+
+**Numbers** (headless Edge, 1180x820; no iPad, no real GPU timing)
+| | before (main) | after |
+|---|---|---|
+| walk, first time after load: p99 / max ms; frames over 50 ms (2 runs) | 89-97 / 534-566; 22 | 14.5-17.9 / 37-40; 0 |
+| same walk again in the same page: p99 / max; over 50 ms (2 runs) | 28-38 / 182-283; 6 | 29-46 / 218-443; 6-10 |
+| walk triangles / calls, max (fresh and all learned) | 133.5k / 92 | 111.0k / 95 |
+| L1b feet / climbing, max | | 111.0k / 94, 84.0k / 46 |
+| L4 feet / camp / climbing, max (fresh and learned) | | 108.8k / 84, 107.1k / 85, 111.7k / 71 |
+| load to first frame, built game (median of 5, 2 runs) | 1.09-1.12 s | 3.50-3.51 s |
+| JS gzip | 292.47 KB | 295.06 KB |
+
+- The second-walk spikes show on both sides, at different places in each run; read as machine / browser noise, not proven.
+- Load: +2.4 s, nearly all of it building the faces (21 faces, 70-320 ms each). Longer on a tablet; not measured. Not optimised.
+- `__l1c.fixed()`: 499 samples / 1255 frames, 41 cliff meshes and shadow flags of 75 meshes watched: no visibility, geometry, draw range, upload or shadow change, nothing added, removed or disposed. `learning()` and `switching()` pass.
+- Frame strip: `shots-l1c/walk-strip-after.jpg` (and `-before`). Before / after pairs: `shots-l1c/compare-*.jpg`.
+- Looks differently by design: on foot a learned hold is chalk on the rock, not a shape; all faces are visible from afar.
+**Regressions** (base 262bc2b against this branch, same bodies, `Math.random` seeded, headless 1180x820): g2 g9 g12 g12b g13 g13c g14 g14c g15a g16a l1 l1b l4 gauge w1 p1. No page errors either side.
+- Identical: g9 g12 g12b g13 g13c g14 g14c g15a g16a. g2: one fall's walk-back time (known jitter). l1: only the budget numbers.
+- l1b, l4, gauge, p1: centimetre shifts (bolt gaps, lengths, rope, pump), because holds and bolts sit on the slimmer rock; no new `bad` entry. L1b driver 23/23 on both; L4 drive 2/2; gauges over the climber or a hold: 0. w1: the wall list is longer (every face exists at load); walls in both are equal.
+- HUD overlap 0 (g12b, w1; P1 pill and stamp at 1180x820 and 390x844, EN and TH). Build passes. No new packages.
+
+**Not verified**
+- Real iPad, touch, GPU frame times, a person playing.
