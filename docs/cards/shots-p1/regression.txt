@@ -1,0 +1,12 @@
+P1 regressions: base commit 144f411 vs branch claude/p1-projects-5e6e49, same run bodies, Math.random seeded, headless Edge 1180x820.
+
+Suites (16): g2 g9 g12 g12b g13 g13c g14 g14c g15a g16a l1 l1b(a, drive, budget) l4 gauge
+Page errors: none in every run, both sides.
+Results identical (first pass): g13 g13c g14 g14c g15a g16a l1 l1ba l1bd l1bb l4 gauge.
+g2 g9 g12 g12b differed in the first pass because the reused Edge profiles kept different saves per dev-server port (g12b: Thai left on the branch port).
+  Rerun twice per side with fresh profiles: g9, g12, g12b identical; g2 identical except runs[0].backToWalkSec.
+  That number is ragdoll settle jitter: 4 more runs gave base 2.40 / 2.52 s and branch 2.48 / 2.40 s.
+Same on base and branch (not P1): g12 "ground", g13 "look" "grips", g14 "autoSame" are not defined by those check files, so my run bodies got "not a function"; not run.
+Overlap: gauge over 0, holdOver 0; g12b overlaps {} over 110 stances.
+Budgets (same on both): hub camp / markers <= 93 calls (limit 100), <= 113574 tris (limit 120k).
+Build: JS 287.56 KB gzip (base 282.78, +4.78; card limit +7, total limit 300). No new packages.
