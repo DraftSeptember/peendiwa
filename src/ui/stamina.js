@@ -15,6 +15,8 @@ import { holdHalf } from '../climb/wall.js';
 import { createGripRing } from './gripRing.js';
 import { createGrabRings } from './grabRings.js';
 import { createDynoUI } from './dynoUI.js';
+import { feelOf } from '../world/conditions.js';
+import { leaf } from './leaf.js';
 
 const V = () => new THREE.Vector3(), P = new THREE.Vector2(), A = { p: V(), n: V(), t: V() }, q = V(), SIDES = ['L', 'R'], W2 = '#fffdf2';
 const RAYS = Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4 + 0.2, x = Math.cos(a), y = Math.sin(a); return `M${(x * 31).toFixed(1)} ${(y * 31).toFixed(1)}L${(x * 39).toFixed(1)} ${(y * 39).toFixed(1)}`; }).join('');
@@ -115,7 +117,8 @@ export function createClimbUI({ onBack, onChalk, onShake = () => 0, onClip = () 
   const fade = document.createElement('div'); fade.id = 'climbfade'; document.body.appendChild(fade);
   const G = Object.fromEntries([...SIDES, 'fL', 'fR'].map(k => { const g = ov.querySelector('#oh' + k), s = x => g.querySelector(x); return [k, { g, r1: s('.r1'), r2: s('.r2'), gd: s('.gd'), h1: s('.h1'), h2: s('.h2'), bu: s('.bu') }]; }));
 
-  const onChip = () => { const b = d?.id && findProblem(d.id); if (b) { chip.textContent = `${pname(b)} · ${b.grade}`; const L = b.lead && d.lead; if (L) { const s = document.createElement('small'); s.style.cssText = 'display:block;font-size:14px;line-height:1.3'; s.textContent = t('leadInfo', L.height.toFixed(1), L.clips, L.total); chip.appendChild(s); } if (shown) inkEl(chip, { seed: 23 }); } };
+  const onChip = () => { const b = d?.id && findProblem(d.id); if (b) { chip.textContent = `${pname(b)} · ${b.grade}`; const L = b.lead && d.lead, s = document.createElement('small'), feel = feelOf(d.friction); s.style.cssText = 'display:block;font-size:14px;line-height:1.3'; s.textContent = L ? `${t('leadInfo', L.height.toFixed(1), L.clips, L.total)} · ` : '';
+      const f = document.createElement('span'); f.id = 'rockfeel'; f.dataset.feel = feel; f.setAttribute('aria-label', `${t('rockFeel')}: ${t('feel')[feel]}`); f.innerHTML = `${leaf(feel)} ${t('feel')[feel]}`; s.appendChild(f); chip.appendChild(s); if (shown) inkEl(chip, { seed: 23 }); } };
   const setRope = (pump, core, low) => {
     const key = `${Math.round(pump * 10)} ${Math.round(core * 5)} ${low}`; if (key === lv) return; lv = key;
     const f = Math.max(0, Math.min(1, pump / 100)), len = 146 * f, x = 34 + len, hot = pump > C.climb.pump.warn, c = Math.max(0, Math.min(1, core / 100));

@@ -120,5 +120,5 @@
     profile(1, { shakeHint: !tip }); await enter(id); const w = C().walls[id], h = w.holds.find(q => q.type === type && q.i > (id === 'lead1' ? 5 : 2));
     if (id === 'lead1') { C().leadMode.L.clipped.splice(0, 9, 0, 1); } stance(h.i, 'L'); for (let f = 0; f < frames; f++) { C().S.pump = pump; C().S.hands.L.crimpT = 0; if (press && f === 20) key(); step(1); } return { hold: h.i, shake: C().shake, pebble: shown(btn()) };
   }
-  window.__g12b = { rates, input, hint, train, jugRule, lead, overlap, stage };
+  window.__g12b = { rates, input, hint, train, jugRule, lead, overlap, stage, where, profile, enter, off, put, stance };
 })();

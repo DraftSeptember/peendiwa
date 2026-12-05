@@ -22,9 +22,12 @@ import { input, initInput } from './core/input.js';
 import { modes } from './core/modes.js';
 import { load, save, getSector, setSector, recordLook } from './core/save.js';
 import { updateJoystick } from './ui/joystick.js';
-import { makeLabel } from './ui/bubble.js';
+import { makeLabel, reduced } from './ui/bubble.js';
 import { createButtons } from './ui/buttons.js';
-import { startAudio, toggleAudio, setAudio, audioInfo } from './audio.js';
+import { startAudio, toggleAudio, setAudio, setWind, audioInfo } from './audio.js';
+import * as cond from './world/conditions.js';
+import { createRest } from './ui/camp.js';
+import { SWAY } from './render/toon.js';
 import { createNpcs } from './world/npcs.js';
 import { createJournal } from './ui/journal.js';
 import { createClimb } from './climb/climber.js';
@@ -100,7 +103,9 @@ const hubColliders = colliders.slice();
 // ---- locations: the hub stays built (hidden while away); a sector is built on entry and disposed on leaving
 let place = { id: 'hub', gates: hubGates() };
 const buildMs = {}; // first build of each sector this session
-function look(env) {
+function look(base) {
+  const env = cond.grade(base); setWind(cond.windy());
+  sky.children[1].material.color.set(env.cloud); sea.material.uniforms.h.value.set(env.hor);
   const u = sky.children[0].material.uniforms; u.top.value.set(env.top); u.hor.value.set(env.hor); scene.background.set(env.hor); scene.fog.color.set(env.hor); [scene.fog.near, scene.fog.far] = env.fog;
   amb.color.set(env.amb[0]); amb.intensity = env.amb[1]; sun.color.set(env.sun[0]); sun.intensity = env.sun[1]; sunDir.set(...env.dir).normalize(); islets.visible = env.islets;
   Object.assign(sc, { left: -env.shadow, right: env.shadow, top: env.shadow, bottom: -env.shadow }); sc.updateProjectionMatrix();
@@ -148,9 +153,11 @@ function gates(dt) {
   if (trip.phase === 'out') { goTo(trip.to); trip.phase = 'in'; trip.t = 0; } else { trip.phase = 'idle'; modes.uiOpen = false; }
 }
 input.on('key', c => { if (place.id === 'hub') npcs.key(c); });
+look(ENV.hub);   // W1: the slot and the day grade the camp from the first frame
+const camping = createRest({ hero, veil, home: () => place.id === 'hub' && trip.phase === 'idle', onRest: () => look(ENV[place.id]) });
 const music = load().music !== false; setAudio(music);   // saved music setting is applied before the first tap
-const journal = createJournal({ onMusic: () => toggleMusic(), isMusic: () => audioInfo().on }); input.on('key', c => { if (c === 'KeyJ' && trip.phase === 'idle') journal.toggle(); });
-const buttons = createButtons({ onJournal: () => { if (trip.phase === 'idle') journal.toggle(); }, onMusic: () => toggleMusic(), music });
+const journal = createJournal({ onMusic: () => toggleMusic(), isMusic: () => audioInfo().on }); input.on('key', c => { if (c === 'KeyJ' && trip.phase === 'idle' && !camping.busy) journal.toggle(); });
+const buttons = createButtons({ onJournal: () => { if (trip.phase === 'idle' && !camping.busy) journal.toggle(); }, onMusic: () => toggleMusic(), music });
 function toggleMusic() { const o = toggleAudio(); const s = load(); s.music = o; save(s); buttons.setMusic(o); return o; }
 climb.ui.bind(climb.debug, camera);
 // "Sent" card: shown once the climb has ended and the player is back at the boulder
@@ -168,7 +175,7 @@ const stats = { calls: 0, tris: 0, fps: 0 }; const dbg = document.getElementById
 if (C.debug) {
   dbg.style.display = 'block';
   window.__game = { leads, crag, mount, spots, shoes: shoes.S, climb: climb.debug, inspect, trails, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, boulders, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
-    npcs, journal, buttons, audioInfo, goTo, trip, buildMs, active, hubGates, get place() { return place; }, trainSession, progress: modifiers, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null };
+    npcs, journal, buttons, audioInfo, cond, camping, look: () => look(ENV[place.id]), sway: SWAY, sun, amb, sunDir, goTo, trip, buildMs, active, hubGates, get place() { return place; }, trainSession, progress: modifiers, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null };
 }
 
 // L1b: Nok belays where you are about to climb: the lead marker you come near (or the route you are on); at the start of a climb she is never far behind
@@ -186,7 +193,8 @@ let fa = 0, fn = 0;
 let T0 = 0;
 function logic(dt, t) {
   if (modes.mode === 'walk') { hero.update(dt, modes.uiOpen ? NOMOVE : input.move(), cam.st.yaw); const tk = place.id === 'hub' ? npcs.list.find(n => n.talking) : null; cam.update(dt, hero, t, tk && { x: tk.x, z: tk.z, head: tk.pose.head }); } else if (modes.mode === 'inspect') inspect.update(dt); else climb.update(dt, t);
-  gates(dt);
+  gates(dt); camping.update(dt);
+  if (!reduced()) SWAY.value += dt * C.cond.sway.rate * (cond.windy() ? C.cond.sway.windMul : 1);
   const home = place.id === 'hub';
   if (home) npcs.update(dt, t);
   rig.begin(); shoes.update(); if (modes.mode !== 'inspect') rig.draw(hero.pose, climb.outfit, 1, shoes.S); if (home) npcs.draw(rig); rig.end();

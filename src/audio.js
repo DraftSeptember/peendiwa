@@ -18,8 +18,15 @@ export function startAudio() {
   const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700;
   const sw = ctx.createGain(); sw.gain.value = 0.5; const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = 0.11; lg.gain.value = 0.35;
   lfo.connect(lg).connect(sw.gain); src.connect(lp).connect(sw).connect(master); src.start(); lfo.start();
+  const w = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), wl = ctx.createOscillator(), wg = ctx.createGain(), gust = ctx.createGain(); w.buffer = buf; w.loop = true; w.playbackRate.value = 1.6;
+  bp.type = 'bandpass'; bp.frequency.value = 520; bp.Q.value = 0.7; gust.gain.value = 0.7; wl.frequency.value = 0.19; wg.gain.value = 0.3; wl.connect(wg).connect(gust.gain);
+  windG = ctx.createGain(); windG.gain.value = windOn ? WIND : 0; w.connect(bp).connect(gust).connect(windG).connect(master); w.start(0, 1.1); wl.start();
   timer = setInterval(pluck, 3800);
 }
+// W1: a soft wind loop on windy days (the same noise, higher and gusting)
+let windG = null, windOn = false;
+const WIND = 0.22;
+export function setWind(v) { windOn = v; if (windG) windG.gain.setTargetAtTime(v ? WIND : 0, ctx.currentTime, 0.6); }
 // G12: breathing over 60 pump, faster as it rises (one filtered noise swell per breath)
 let breathT = 0, breaths = 0, noise = null;
 export function breathe(pump, dt) {
@@ -49,5 +56,5 @@ export function rub(polished, type = 'sloper') {
 }
 // the saved setting is applied before the first tap (music saved off: no sound until the player turns it on, one tap does it)
 export function setAudio(v) { on = v; if (master) master.gain.value = on ? 0.5 : 0; }
-export const audioInfo = () => ({ on, breaths, rubs, rubKind, rubType, ctx: ctx ? ctx.state : null, gain: master ? master.gain.value : null });
+export const audioInfo = () => ({ on, wind: windOn, windGain: windG ? windG.gain.value : null, breaths, rubs, rubKind, rubType, ctx: ctx ? ctx.state : null, gain: master ? master.gain.value : null });
 export function toggleAudio() { on = !on; if (!ctx) startAudio(); if (master) master.gain.value = on ? 0.5 : 0; return on; }

@@ -6,6 +6,8 @@ import { rng, fbm } from '../world/noise.js';
 import { getSector } from '../core/save.js';
 import { inkEl, INK } from './ink.js';
 import { t, lang } from '../data/lang.js';
+import { forecast, feelOf, SLOTS } from '../world/conditions.js';
+import { leaf } from './leaf.js';
 
 export const PLACES = ['hub', ...SECTOR_IDS];
 export const placeName = id => SECTORS[id][lang === 'th' ? 1 : 0];
@@ -80,11 +82,24 @@ function svg(ticks, VB) {
 
 export const hat = (s = 30) => `<svg class="hat" viewBox="0 0 32 22" width="${s}" height="${s * 22 / 32}" aria-hidden="true" fill="#f2b441" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"><path d="M7 15q0-13 9-13t9 13z"/><path d="M2 16q14-4 28 0-2 4-14 4T2 16z"/><path d="M8 11q8 2 16 0" fill="none" stroke="#a94722"/></svg>`;
 
+// W1: hand-drawn weather: sun, or cloud over the sun on a humid slot; wind lines (an arrow in: from the sea, out: from the land)
+const SUN = '<circle cx="12" cy="11" r="5.5" fill="#f2b441"/><path d="M12 1v2.500M3 11h2.500M21 11h-2.500M5 4l2 2M19 4l-2 2M5 18l1.500-1.500M19 18l-1.500-1.500"/>';
+const CLOUD = '<circle cx="16" cy="8" r="4.5" fill="#f2b441"/><path d="M5 19q-4-1-2-5 1-3 4-2 1-5 7-4 4 1 4 5 4 0 3 4-1 2-4 2z" fill="#fffaec"/>';
+const WIND = { onshore: '<path d="M30 7q7-3 9 0t-3 3M27 13h13M30 18q6 3 8 0M31 10l-4 3 4 3"/>', offshore: '<path d="M26 7q7-3 9 0t-3 3M27 13h13M26 18q6 3 8 0M36 10l4 3-4 3"/>', none: '' };
+const sky = q => `<svg viewBox="0 0 42 22" width="42" height="22" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${q.hum >= C.cond.humid ? CLOUD : SUN}${WIND[q.wind]}</svg>`;
+function forecastStrip() {
+  const F = forecast(), el = document.createElement('div'); el.className = 'fcast'; el.setAttribute('role', 'list'); el.setAttribute('aria-label', t('fcT'));
+  el.innerHTML = [F.now, ...F.next].map((q, i) => { const feel = feelOf(q.f), name = t('slot')[SLOTS[q.slot]], when = i === 0 ? t('fcNow') : q.day > F.now.day ? t('fcTmr') : '';
+    return `<div role="listitem" class="${i ? '' : 'now'}${F.good && q.day === F.good.day && q.slot === F.good.slot ? ' pick' : ''}" data-slot="${q.slot}" data-feel="${feel}" data-wind="${q.wind}" aria-label="${when} ${name}: ${t('feel')[feel]}, ${t('wind')[q.wind]}"><small>${when || '&nbsp;'}</small><b>${name}</b>${sky(q)}<span>${leaf(feel, 15)} ${t('feel')[feel]}</span></div>`; }).join('');
+  return el;
+}
+
 // fills `host` with the drawing and one real button per place (box = the blob; the paper name tag belongs to the button)
 export function drawMap(host, { ticks, tall, onPick }) {
   const VB = tall ? TALL : WIDE, { markup, box } = svg(ticks, VB), here = herePlace(), pct = (v, i) => ((v - VB[i]) / VB[i + 2] * 100).toFixed(2) + '%';
   host.innerHTML = `<div class="mapw${tall ? ' tall' : ''}" style="aspect-ratio:${VB[2]}/${VB[3]}">${markup}</div>`;
   const wrap = host.firstElementChild;
+  host.parentElement?.querySelector('.fcast')?.remove(); host.before(forecastStrip());
   PLACES.forEach((id, i) => {
     const xs = box[id].map(p => p[0]), zs = box[id].map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
     const b = document.createElement('button'), n = problemsOf(id).length, k = sentIn(id, ticks);
@@ -99,6 +114,10 @@ export function drawMap(host, { ticks, tall, onPick }) {
 
 const css = document.createElement('style');
 css.textContent = `.jin.mapv{overflow:auto;padding:16px}.jin.mapv.wide{flex-direction:column;padding:20px 28px}
+.fcast{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 0;max-width:520px;width:100%;flex:none}
+.fcast>div{display:flex;flex-direction:column;align-items:center;padding:2px 1px 3px;border:2px dashed #26312f55;border-radius:10px 13px 9px 12px;line-height:1.2;text-align:center}
+.fcast .now{border-style:solid;border-color:${INK};background:#fffaec}.fcast .pick{border-style:solid;border-color:#a94722;background:#f2b44155}
+.fcast small{font-size:12px;font-weight:600}.fcast b{font-size:14px}.fcast span{font-size:13px;font-weight:700;white-space:nowrap}
 .mapbox{flex:1 0 auto;display:flex;align-items:center;justify-content:center;margin:6px 0}.wide .mapbox{flex:1;min-height:0;container-type:size}
 .mapw{position:relative;width:100%}.wide .mapw{width:min(100cqw,100cqh * ${(WIDE[2] / WIDE[3]).toFixed(4)})}
 .mapw>svg{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:hidden;border:2.5px solid ${INK};border-radius:11px 14px 10px 13px}
