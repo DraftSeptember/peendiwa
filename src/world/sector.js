@@ -10,6 +10,8 @@ import { makeBoulders, boulderColliders } from './boulders.js';
 import { distPath, sectorLayout } from './gen/layout.js';
 import { stream } from './gen/rng.js';
 import { gateParts } from './gates.js';
+import { buildCave, cavePads, caveMarkers, inCorridor } from './gen/roof.js';
+import { signGeos } from '../climb/leadRoutes.js';
 
 // look of each sector (DESIGN "light grade"): sky, fog, lights, ground / rock palettes
 export const ENV = {
@@ -30,15 +32,16 @@ function groundFn(L) {
     if (L.sea) h = lerp(h, -1.7, smoothstep(-22, -34, sc));
     return h;
   };
-  const pads = L.boulders.map(b => ({ x: b.pos[0], z: b.pos[1], h: raw(b.pos[0], b.pos[1]) }));
-  return (x, z) => { let h = raw(x, z); for (const p of pads) h = lerp(h, p.h, 1 - smoothstep(4.6, 7.5, Math.hypot(x - p.x, z - p.z))); return h; };
+  const pads = L.boulders.map(b => ({ x: b.pos[0], z: b.pos[1], h: raw(b.pos[0], b.pos[1]), r: [4.6, 7.5] }));
+  if (L.id === 'drip') pads.push(...cavePads().map(p => ({ ...p, h: raw(p.x, p.z) })));   // L6: flat under the roof lines
+  return (x, z) => { let h = raw(x, z); for (const p of pads) h = lerp(h, p.h, 1 - smoothstep(p.r[0], p.r[1], Math.hypot(x - p.x, z - p.z))); return h; };
 }
 
 function terrain(L, ground, pal) {
   const S = 96, g = new THREE.PlaneGeometry(S, S, 70, 70).rotateX(-Math.PI / 2); g.deleteAttribute('uv');
   const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, ground(p.getX(i), p.getZ(i)));
   g.computeVertexNormals();
-  const n = g.attributes.normal, col = new Float32Array(p.count * 3), c = new THREE.Color(), K = h => new THREE.Color(h), paths = L.trails.concat(L.spurs);
+  const n = g.attributes.normal, col = new Float32Array(p.count * 3), c = new THREE.Color(), K = h => new THREE.Color(h), paths = L.trails.concat(L.spurs, L.id === 'drip' ? caveMarkers().map(m => [CAVE_PATH, m]) : []);
   const leaf = K(C.pal.leaf), leafD = K(C.pal.leafDark), light = K('#7db25a'), sand = K(C.pal.sand), dirt = K(C.pal.dirt), lime = K(C.pal.lime), shade = K(C.pal.limeShade), foam = K('#eef6ea'), wet = K('#d8c08f'), aqua = K('#9fc7a8');
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), ny = n.getY(i), sc = L.sea ? (L.sea.axis ? z : x) : 99;
@@ -55,6 +58,8 @@ function terrain(L, ground, pal) {
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   const m = new THREE.Mesh(g, toon('vc', { pal })); m.receiveShadow = true; return m;
 }
+
+const CAVE_PATH = [-6.6, -8.86];   // L6: a bend of the drip trail, from which the paths to the roof lines leave
 
 // ---- prop shapes (instanced; trees and palms are the hub's own)
 const SHAPE = {
@@ -100,11 +105,9 @@ function longtail(x, z, yaw) { // a longtail boat at anchor: teal hull with a ra
   return mk(parts).rotateY(yaw).translate(x, C.world.seaLevel, z);
 }
 
-// cave mouth roof over the north half of the drip clearing: bumpy underside, broken lip face, green top. Returns {geo, lip(x), under(x,z)}
-function caveRoof() {
+// cave mouth roof over the north half of the drip clearing: bumpy underside, broken lip face, green top. Its lip and underside come from gen/roof.js (shaped round the L6 lines). Returns {geo, lip(x), under(x,z)}
+function caveRoof({ lip, under }) {
   const X0 = -36, X1 = 36, Z0 = -39, nx = 60, nz = 18, pos = [], col = [], idx = [], c = new THREE.Color();
-  const lip = x => -3 + (vnoise(x * 0.16 + 2, 4) - 0.5) * 7 + (vnoise(x * 0.55, 9) - 0.5) * 2.2 - 9 * (x / 36) ** 4;
-  const under = (x, z) => { const t = (z - Z0) / (lip(x) - Z0); return 8.4 + 2.6 * t + (vnoise(x * 0.22, z * 0.22 + 3) - 0.5) * 2.2 + (vnoise(x * 0.7 + 5, z * 0.7) - 0.5) * 0.7 - 1.1 * smoothstep(0.86, 1, t); };
   const top = (x, z) => { const t = (z - Z0) / (lip(x) - Z0); return 16.5 - 3.2 * t * t + (vnoise(x * 0.2 + 8, z * 0.2) - 0.5) * 2.4; };
   const push = (x, y, z, hex) => { pos.push(x, y, z); c.set(hex); col.push(c.r, c.g, c.b); };
   const strip = (base, rows) => { for (let j = 0; j < rows; j++) for (let i = 0; i < nx; i++) { const a = base + j * (nx + 1) + i, b = a + 1, d = a + nx + 1, e = d + 1; idx.push(a, b, d, b, e, d); } };
@@ -122,7 +125,7 @@ function caveRoof() {
   }
   strip(base, 3);
   const indexed = new THREE.BufferGeometry(); indexed.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); indexed.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); indexed.setIndex(idx);
-  const geo = indexed.toNonIndexed(); geo.computeVertexNormals(); indexed.dispose();
+  const geo = indexed.toNonIndexed(); geo.computeVertexNormals(); indexed.dispose(); geo.setIndex([...Array(geo.attributes.position.count).keys()]);   // L6: indexed, so the cliff's view cull can tile it
   return { geo, lip, under };
 }
 
@@ -131,6 +134,7 @@ function stalactites(L, roof) { // hang from the roof, thickest along the lip
   const R = stream(C.world.seed, L.id, 'stalactites'), n = 54, m = new THREE.InstancedMesh(g, toon('vc', { pal: 'cave' }), n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
   for (let i = 0; i < n; i++) {
     const x = R.range(-30, 30), back = i % 3 === 0, z = back ? R.range(-28, -8) : roof.lip(x) - R.range(0.2, 2.6), s = R.range(0.55, back ? 1.1 : 1.5);
+    if (inCorridor({ x, z })) { m.setMatrixAt(i, m4.makeScale(0, 0, 0)); R.range(0, 6.28); R.range(0.8, 1.5); continue; }   // L6: none hang about the lines
     m4.compose(new THREE.Vector3(x, roof.under(x, z) + 0.25, z), q.setFromAxisAngle(Y, R.range(0, 6.28)), new THREE.Vector3(s, s * R.range(0.8, 1.5), s)); m.setMatrixAt(i, m4);
   }
   return m;
@@ -142,12 +146,13 @@ export function buildSector(id) {
   group.add(terrain(L, ground, env.ground));
   // karst arc
   const arc = L.arc.map(a => pillar(a.x, a.z, ground(a.x, a.z) - 5, a.r, a.h + 5, a.seed, true, 12, 9));
-  const walls = new THREE.Mesh(mk(arc), toon('vc', { pal: env.rock })); walls.receiveShadow = true; group.add(walls); arc.forEach(g => g.dispose());
+  const walls = new THREE.Mesh(mk(arc), toon('vc', { pal: env.rock })); walls.receiveShadow = true; group.add(walls);
+  const ground0 = group.children[0]; let cave = null; arc.forEach(g => g.dispose());
   L.arc.forEach(a => colliders.push({ x: a.x, z: a.z, r: a.r * 0.8, h: 99 }));
   // boulders
   const boulders = makeBoulders(ground, L.boulders, env.rock); boulders.forEach(b => group.add(b.mesh)); colliders.push(...boulderColliders(boulders));
   // props
-  const byType = {}; for (const p of L.props) { (byType[p.type] ||= []).push(p); if (p.r) colliders.push({ x: p.x, z: p.z, r: p.r * p.s, h: TALL[p.type] ?? 0.9 }); }
+  const byType = {}; for (const p of L.props) { if (id === 'drip' && inCorridor(p)) continue; (byType[p.type] ||= []).push(p); if (p.r) colliders.push({ x: p.x, z: p.z, r: p.r * p.s, h: TALL[p.type] ?? 0.9 }); }
   const still = [];
   for (const [type, list] of Object.entries(byType)) if (type === 'pool') list.forEach(p => still.push(...pool(p, ground))); else group.add(instanced(type, list, ground, env.ground));
   // gate back to the hub
@@ -155,18 +160,22 @@ export function buildSector(id) {
   const sm = new THREE.Mesh(mk(still), toon('vc', { pal: env.ground })); sm.castShadow = sm.receiveShadow = true; group.add(sm);
   if (id === 'shell') { const bm = new THREE.Mesh(longtail(7, -37, 0.35), toon('vc', { pal: env.ground })); bm.receiveShadow = true; group.add(bm); }
   if (id === 'drip') {
-    const roof = caveRoof(), rm = new THREE.Mesh(roof.geo, toon('vc', { pal: 'cave', side: THREE.DoubleSide })); rm.castShadow = true; group.add(rm);
+    cave = buildCave(ground);   // L6: the roof lines' rock (their walls, bolts and the fixed cliff meshes: climb/caveRoutes.js)
+    const roof = caveRoof(cave), rm = new THREE.Mesh(roof.geo, toon('vc', { pal: 'cave', side: THREE.DoubleSide })); rm.castShadow = true; group.add(rm);
     group.add(stalactites(L, roof));
+    const bm = new THREE.Mesh(cave.body, toon('vc', { pal: 'cave', side: THREE.DoubleSide })); bm.castShadow = false; group.add(bm);
+    colliders.push(...cave.colliders); cave.big = [ground0, rm, bm]; cave.signGeos = signGeos({ sign: cave.sign, yaw: 0 });
   }
   // markers: one instanced set of rings and arrows for the whole sector
   const ringMat = new THREE.MeshBasicMaterial({ color: C.pal.marigold, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false });
-  const rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.55, 0.78, 24).rotateX(-Math.PI / 2), ringMat, boulders.length);
-  const arrows = new THREE.InstancedMesh(new THREE.ConeGeometry(0.22, 0.5, 4).rotateX(Math.PI), toon(C.pal.marigold), boulders.length);
+  const marked = [...boulders, ...(cave?.routes ?? [])];
+  const rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.55, 0.78, 24).rotateX(-Math.PI / 2), ringMat, marked.length);
+  const arrows = new THREE.InstancedMesh(new THREE.ConeGeometry(0.22, 0.5, 4).rotateX(Math.PI), toon(C.pal.marigold), marked.length);
   rings.renderOrder = 2; arrows.castShadow = true; rings.frustumCulled = arrows.frustumCulled = false; group.add(rings, arrows);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   function markers(near, t, show) {
     rings.visible = arrows.visible = show;
-    boulders.forEach((b, i) => {
+    marked.forEach((b, i) => {
       const k = b === near ? 1.15 + Math.sin(t * 6) * 0.05 : 1;
       rings.setMatrixAt(i, m4.compose(v.set(b.marker.x, b.marker.y + 0.04, b.marker.z), q.identity(), s.set(k, k, k)));
       arrows.setMatrixAt(i, m4.compose(v.set(b.marker.x, b.marker.y + 2.35 + Math.sin(t * 3 + b.pos[0]) * 0.12, b.marker.z), q.setFromAxisAngle(Y, t * 1.5), s.set(1, 1, 1)));
@@ -185,5 +194,5 @@ export function buildSector(id) {
     group.traverse(o => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); });
     ringMat.dispose(); group.clear(); colliders.length = 0;
   }
-  return { id, layout: L, env, group, boulders, ground, bounds, colliders, gates: [L.gate], markers, dispose };
+  return { id, layout: L, env, group, boulders, cave, ground, bounds, colliders, gates: [L.gate], markers, dispose };
 }

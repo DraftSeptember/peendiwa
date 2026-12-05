@@ -232,10 +232,12 @@ export function oldChalk(id, grade, n) {
 export function makeWall(b, groundHeight) {
   const mesh = b.mesh, right = new THREE.Vector3(Math.cos(b.yaw), 0, -Math.sin(b.yaw)), front = b.front, base = mesh.position;
   mesh.updateMatrixWorld();
+  const dev = b.dev;   // L6: a developed wall (world/gen/roof.js): face y = metres along the line, which bends over into a roof
   const hw = b.w / 2 * 0.8, y0 = 0.15, y1 = b.h - 0.2, nu = Math.round(2 * hw / STEP) + 1, ny = Math.round((y1 - y0) / STEP) + 1;
   const du = 2 * hw / (nu - 1), dy = (y1 - y0) / (ny - 1);
   const P = new Float32Array(nu * ny * 3), N = new Float32Array(nu * ny * 3), rc = new THREE.Raycaster(), org = new THREE.Vector3(), dir = front.clone().negate();
-  if (b.sector || b.lead) faceGrid(mesh.geometry, P, { nu, ny, hw, y0, du, dy, base, right, front }); // generated boulders: same surface, no per-ray pass over every triangle
+  if (dev) { const v = new THREE.Vector3(); for (let j = 0; j < ny; j++) for (let i = 0; i < nu; i++) dev.point(-hw + i * du, y0 + j * dy, v).applyMatrix4(mesh.matrixWorld).toArray(P, (j * nu + i) * 3); }
+  else if (b.sector || b.lead) faceGrid(mesh.geometry, P, { nu, ny, hw, y0, du, dy, base, right, front }); // generated boulders: same surface, no per-ray pass over every triangle
   else for (let j = 0; j < ny; j++) for (let i = 0; i < nu; i++) {
     const u = -hw + i * du, y = y0 + j * dy;
     org.copy(base).addScaledVector(right, u).addScaledVector(front, 9); org.y = base.y + y;
@@ -248,6 +250,10 @@ export function makeWall(b, groundHeight) {
   for (let j = 0; j < ny; j++) for (let i = 0; i < nu; i++) {
     a.subVectors(pt(i + 1, j, c), pt(i - 1, j, d)); e.subVectors(pt(i, j + 1, c), pt(i, j - 1, d)); a.cross(e).normalize(); const k = (j * nu + i) * 3; N[k] = a.x; N[k + 1] = a.y; N[k + 2] = a.z;
   }
+  const T = dev ? new Float32Array(P.length) : null;
+  if (dev) for (let j = 0; j < ny; j++) for (let i = 0; i < nu; i++) { const k = (j * nu + i) * 3, q = {}; dev.profile(y0 + j * dy, q); d.set(N[k], N[k + 1], N[k + 2]); c.copy(front).multiplyScalar(Math.cos(q.a)).setY(-Math.sin(q.a)); d.lerp(c, 0.5).normalize(); d.toArray(N, k);
+    a.copy(front).multiplyScalar(Math.sin(q.a)).setY(Math.cos(q.a)); a.addScaledVector(d, -a.dot(d)).normalize().toArray(T, k); }
+  const pq = {}, pt3 = new THREE.Vector3();
   const UP = new THREE.Vector3(0, 1, 0), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
   const wall = {
     b, id: b.id, right, front, base, hw, y0, y1, h: b.h, holds: [], group: new THREE.Group(),
@@ -259,17 +265,21 @@ export function makeWall(b, groundHeight) {
       mix(P, o.p); mix(N, o.n).normalize();
       // extrapolate past the grid edges along the tangent plane so far-off coords stay on the wall plane
       const ex = u - Math.min(hw, Math.max(-hw, u)), ey = y - Math.min(y1, Math.max(y0, y));
+      if (dev) { mix(T, o.t).normalize(); if (ex || ey) o.p.addScaledVector(right, ex).addScaledVector(o.t, ey); return o; }
       if (ex || ey) { o.p.addScaledVector(right, ex).addScaledVector(UP, ey); }
       o.t.copy(UP).addScaledVector(o.n, -o.n.y).normalize(); return o;
     },
-    uy(p, o = {}) { o.u = (p.x - base.x) * right.x + (p.z - base.z) * right.z; o.y = p.y - base.y; return o; },
+    uy(p, o = {}) { o.u = (p.x - base.x) * right.x + (p.z - base.z) * right.z; o.y = dev ? dev.nearestS((p.x - base.x) * front.x + (p.z - base.z) * front.z, p.y - base.y) : p.y - base.y; return o; },
+    dev: !!dev,
+    // how far a world vector goes up the face at face height y (a developed wall: along the line)
+    along(v, y) { if (!dev) return v.y; dev.profile(y, pq); return v.y * Math.cos(pq.a) + (v.x * front.x + v.z * front.z) * Math.sin(pq.a); },
     // signed clearance of world point p from the face (>0 outside). Used by ragdoll.
     clearance(p, o) { const q = wall.uy(p), cu = Math.min(hw, Math.max(-hw, q.u)), cy = Math.min(y1, Math.max(y0, q.y)); wall.surf(cu, cy, o); return o.p.distanceTo(p) * Math.sign(v1.subVectors(p, o.p).dot(o.n) || 1); },
   };
   // ---- holds
   const prob = b.holds ? b : PROBLEMS[b.id], o = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, to = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, geos = [], rockC = ROCKC[b.id.split('-')[0]] || HUBC;
   let vc = 0;
-  const maxS = b.maxS || (b.lead ? MAXS_LEAD : MAXS), old = oldChalk(b.id, b.oldAs ?? b.grade, prob.holds.length), sample = rockSampler(mesh.geometry);
+  const maxS = b.maxS || (b.lead ? MAXS_LEAD : MAXS), old = oldChalk(b.id, b.oldAs ?? b.grade, prob.holds.length), sample = dev ? () => null : rockSampler(mesh.geometry);
   // the rock under a point of a hold frame (basis m at `at`), found along the face's front direction
   const surfIn = (m, at) => { const bx = new THREE.Vector3(), by = new THREE.Vector3(), bz = new THREE.Vector3(); m.extractBasis(bx, by, bz); const w = new THREE.Vector3(), nn = new THREE.Vector3(), q = {};
     return (x, y) => { w.copy(at).addScaledVector(bx, x).addScaledVector(by, y); wall.uy(w, q); const s = sample(q.u, q.y);
@@ -299,7 +309,7 @@ export function makeWall(b, groundHeight) {
       wall.decoys.push({ u, y, pos: spot.pos, n: spot.n });
     } }
   // the smears on the rock: one per hold (its strength follows the hold), then the decoys
-  const rkc = rockChalk(mesh, base, right, front, maxS), zAt = (u, y, p) => sample(u, y)?.z ?? (p.x - base.x) * front.x + (p.z - base.z) * front.z;
+  const rkc = rockChalk(mesh, base, right, front, maxS), zAt = (u, y, p) => (dev ? 0 : sample(u, y)?.z ?? (p.x - base.x) * front.x + (p.z - base.z) * front.z);
   const smears = [];   // one per hold (index = hold), then the decoys
   { const add = (u, y, p, k, wx, skew, a) => smears.push({ w: BR.chalk[0] * k * wx, h: BR.chalk[1] * k, A: new THREE.Vector4(u, y, zAt(u, y, p), a), B: new THREE.Vector4(BR.chalk[0] * k * wx, BR.chalk[1] * k, skewOf(skew), 0) });
     for (const h of wall.holds) add(h.u, h.y, h.pos, h.i < 2 ? BR.start : 1, h.wide && h.type !== 'tufa' && h.type !== 'pinch' ? 1.7 : 1, h.i, 0);

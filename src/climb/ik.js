@@ -14,9 +14,9 @@ export function bodyJoints(wall, hu, hy, p, info) {
   const right = wall.right;
   wall.surf(hu, hy, A); const hang = 0.27 + 0.2 * Math.max(0, -A.n.y);
   p.hips.copy(A.p).addScaledVector(A.n, hang);
-  const cy = hy + 0.42 * A.t.y; wall.surf(hu, cy, B); p.chest.copy(B.p).addScaledVector(B.n, 0.25);
-  const ny = cy + 0.17 * B.t.y; wall.surf(hu, ny, D); p.neck.copy(D.p).addScaledVector(D.n, 0.26);
-  wall.surf(hu, ny + 0.17 * D.t.y, E); p.head.copy(E.p).addScaledVector(E.n, 0.3);
+  const rise = wall.dev ? 1 : 0, cy = hy + 0.42 * (rise || A.t.y); wall.surf(hu, cy, B); p.chest.copy(B.p).addScaledVector(B.n, 0.25);
+  const ny = cy + 0.17 * (rise || B.t.y); wall.surf(hu, ny, D); p.neck.copy(D.p).addScaledVector(D.n, 0.26);
+  wall.surf(hu, ny + 0.17 * (rise || D.t.y), E); p.head.copy(E.p).addScaledVector(E.n, 0.3);
   p.tail.copy(p.hips).addScaledVector(A.n, 0.22).addScaledVector(A.t, 0.04);
   p.lSh.copy(p.chest).addScaledVector(right, 0.2).addScaledVector(B.t, -0.07);
   p.rSh.copy(p.chest).addScaledVector(right, -0.2).addScaledVector(B.t, -0.07);
@@ -64,8 +64,9 @@ export const TOE = 0.2;
 export function footTarget(wall, k, hu, hy, hipsPos, occupied, out) {
   const sd = SD[k], rootP = hipRoot({ hips: hipsPos }, wall, k, root);
   let best = null, bs = 1e9;
+  const at = wall.dev ? wall.uy(hipsPos).y : 0;
   for (const h of wall.holds) {      // real footholds: any hold 0.55..0.95 below the hips on this side
-    const dy = hipsPos.y - h.pos.y; if (dy < 0.55 || dy > 0.95) continue;
+    const dy = wall.dev ? at - h.y : hipsPos.y - h.pos.y; if (dy < 0.55 || dy > 0.95) continue;
     if (sd * (h.u - hu) < -0.15 || Math.abs(h.u - hu) > 0.5) continue;
     if (occupied(h)) continue;
     gp.copy(h.pos).addScaledVector(h.n, h.depth + TOE * 0.7); const d3 = gp.distanceTo(rootP); if (d3 > 0.88) continue;
@@ -76,7 +77,7 @@ export function footTarget(wall, k, hu, hy, hipsPos, occupied, out) {
   for (let d = 0.5; d <= 0.96; d += 0.04) {
     wall.surf(uf, hy - d, S1); const fl = wall.floor(S1.p.x, S1.p.z) - wall.base.y;
     let pos;
-    if (hy - d < fl + 0.1) { wall.surf(uf, fl + 0.12, S1); pos = new THREE.Vector3().copy(S1.p).addScaledVector(S1.n, 0.3); pos.y = wall.floor(pos.x, pos.z) + 0.07; }
+    if ((wall.dev ? S1.p.y - wall.base.y : hy - d) < fl + 0.1) { wall.surf(uf, fl + 0.12, S1); pos = new THREE.Vector3().copy(S1.p).addScaledVector(S1.n, 0.3); pos.y = wall.floor(pos.x, pos.z) + 0.07; }
     else pos = new THREE.Vector3().copy(S1.p).addScaledVector(S1.n, TOE);
     const d3 = pos.distanceTo(rootP), sc = Math.abs(d - 0.8) + (d3 > 0.86 ? 4 + d3 : 0); if (sc < bsc) { bsc = sc; bd = pos; }
   }

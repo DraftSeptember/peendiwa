@@ -59,7 +59,7 @@ export function forecast() {
 }
 
 // ---- on the wall. A wall is shaded in the Drip Cave and when it is turned north (away from the sea).
-export const shaded = w => w.b.sector === 'drip' || w.front.z < -K.shadeCos;
+export const shaded = w => w.b.sector === 'drip' || w.b.shade || w.front.z < -K.shadeCos;
 let fixed = C.debug ? Number(new URLSearchParams(location.search).get('f')) || null : null;   // ?debug&f=1: every wall at that friction (checks)
 export const fix = f => { fixed = f ?? null; };
 export const wallF = w => fixed ?? now(shaded(w)).f;

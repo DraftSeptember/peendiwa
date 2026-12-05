@@ -18,6 +18,7 @@ export const C = {
   leadWalls: [
     { id:'lead1', lead:true, kind:'vertical', name:'Camp Pillar', nameTh:'เสาหินแคมป์', grade:'6a (5.10a)', oldAs:'V2', pos:[17.5,8.5], yaw:-1.97, w:5.4, h:12.4, d:3.6, angle:3, geoSeed:5.3, seg:[16,40,3] },
   ],
+  caveWalls: [],    // L6: the Drip Cave roof lines (world/gen/roof.js fills it at start-up; their rock is built with the sector)
   karstWalls: [],   // L1b: the generated lead routes of the karst ring (world/gen/leadFaces.js fills it at start-up; same format as leadWalls, with holds, bolts, anchor)
   shoes: { upper: '#2f6f6a', climbScale: 1.3, rubber: '#4a4440', pickupDist: 4, sideOff: 1.1 },
   debug: typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug'),
@@ -103,6 +104,20 @@ export const C = {
       // L1b faces of the karst ring (world/gen/leadFaces.js): strip width with one / two routes (two from pillar radius twoRad), rock kept proud of the pillar, steepest slab / overhang (m per m up),
       // pillar height kept above the anchor, marker distance off the rock, mesh cell [across, up]
       face: { width: 4.4, width2: 6.4, twoRad: 9.4, proud: 0.2, slab: 0.32, over: 0.36, headroom: 1.4, stand: 2.3, cell: [0.48, 0.56] },
+      // L6 the Drip Cave roof lines (world/gen/roof.js): both strips (width) stand side by side round x, u0 from there. The profile: `low` deg past vertical at the foot, `mid` by s = bend[0] (metres along the line),
+      // flat roof (90) from bend[1] to the lip. over: rock past the anchor; lipPast: the cave's lip beyond the line's end; stand: marker out from the rock; spread: markers apart (x u0); belay: Nok [outward, further out] from the marker;
+      // lit: how far the strips' normals turn to the sky. roofDeg: a quickdraw on rock at least this far past vertical is clipped within roofClipR of the shoulder.
+      cave: { x: -6.5, width: 3, low: 31, mid: 45, bend: [8.4, 10.6], over: 0.65, lipPast: 0.2, cell: [0.38, 0.42], stand: 2.2, spread: 1.15, belay: [1.7, 0.7], lit: 0.28, roofDeg: 75, roofClipR: 0.6,
+        // the rope in the air: push off the rock (m/s), rope spring /s2 and its damping /s, swing damping /s, harness below the last quickdraw at least `tie` + the slack; the harness is never held nearer the rock than guard,
+        // nor its lowest point nearer the floor than minHang. catchT: s of ragdoll; pullT: Take hauls you back up to the last quickdraw. Lowering: settle under the top draw (settleT, `drop` below it),
+        // pay out to steerAt over the floor, then Nok steers you to the ground spot (steerT)
+        air: { push: 1.5, k: 42, damp: 7, swing: 0.5, tie: 0.35, guard: 0.55, minHang: 1.15, catchT: 3.2, pullT: 1.6, pullBelow: 0.35, settleT: 1.5, drop: 1.7, steerAt: 3.6, steerT: 2.8 },
+        // camera: it looks up at the rock by (angle - tiltFrom) deg, at most tiltMax; distance, aim up the line; in the air: distance, and the look-up. margin: head, hands, hips and the next quickdraw are kept this far inside the picture
+        cam: { tiltFrom: 30, tiltMax: 58, dist: 2.9, distPortrait: 3.3, aim: 0.5, air: 4.4, airPortrait: 5.4, airTilt: 6, margin: [0.09, 0.14] },
+        lines: [
+          { id: 'drip-r1', u0: -1.5, bolts: 7, gi: 5, restEvery: 1, grade: '6c+ (5.11b)', oldAs: 'V3', name: 'Rain Gutter', nameTh: 'รางน้ำฝน' },
+          { id: 'drip-r2', u0: 1.5, bolts: 7, gi: 7, restEvery: 2, grade: '7b (5.12b)', oldAs: 'V4', name: 'Bat Hour', nameTh: 'ชั่วโมงค้างคาว' },
+        ] },
       // metres from a route's marker: marker ring within `mark`, the sign's paper label between markerRange and `sign`; Nok walks to belay at a lead marker within `nok`, at nokSpeed m/s, and if a climb starts while she is further than nokSnap she is brought that close
       near: { mark: 14, sign: 9, nok: 12, nokSpeed: 5.5, nokSnap: 3 } },
     // P1 projects (climb/project.js). A project: boulder grade >= V`vGrade`, lead grade >= `french` (6c+ = 65), or `tries` tries without a send. The high point counts as new when it beats the best by `newBest` m.
