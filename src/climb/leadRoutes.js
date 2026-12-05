@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { C } from '../config.js';
 import { toon } from '../render/toon.js';
 import { asHold } from './cliff.js';
+import { cached, keep, pack, unpack } from './faceCache.js';
 import { layoutFaces, layoutBack, stripGeo, ledgeZ, LEDGE } from '../world/gen/leadFaces.js';
 import { addCollider, resolve, setApron } from '../world/colliders.js';
 import { setPads } from '../world/terrain.js';
@@ -90,9 +91,15 @@ export function createKarstRoutes({ faces, climb, group, camera, cliff, ringMat,
   // P1: a project not yet sent shows its high point under its name
   const hpLine = r => { const p = isProject(r) && !getTicks()[r.id] && getProj(r.id); return p && p.hp ? `<div class="t2 hp">${t('hpAt', metres(p.hp).toFixed(1), fmtDate(p.date))}</div>` : ''; };
 
+  // PERF1: the rock strip, or the one this build made before (climb/faceCache.js)
+  function strip(f, r) {
+    const key = 'strip-' + r.id, sig = JSON.stringify([f.W, f.base, f.seed, r.w, r.h, r.u0, r.ledge, r.seed]), was = cached(key, sig);
+    if (was) return unpack(was);
+    const g = stripGeo(f, r); keep(key, sig, pack(g)); return g;
+  }
   // L1c: a face, once, at load: the climbing walls on its rock strips, then everything fixed handed to the cliff's static meshes (climb/cliff.js)
   function build(f) {
-    for (const r of f.routes) { const m = r.mesh = new THREE.Mesh(stripGeo(f, r), toon('vc', { pal: 'rock' })); m.position.set(r.pos[0], f.base, r.pos[1]); m.rotation.y = r.yaw; m.updateMatrixWorld(); }
+    for (const r of f.routes) { const m = r.mesh = new THREE.Mesh(strip(f, r), toon('vc', { pal: 'rock' })); m.position.set(r.pos[0], f.base, r.pos[1]); m.rotation.y = r.yaw; m.updateMatrixWorld(); }
     group.add(climb.addWalls(f.routes).group);
     const chunk = f.tall ? 'back' : 'ring' + Math.min(2, Math.max(0, Math.floor((f.deg + 22) / 75)));
     f.walls = f.routes.map(r => climb.walls[r.id]);

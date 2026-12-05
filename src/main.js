@@ -13,6 +13,7 @@ import { updateGateLabels, hideGateLabels } from './world/gates.js';
 import { makeKarst, trimUnseen } from './world/karst.js';
 import { planKarstRoutes, planBackRoutes, createKarstRoutes } from './climb/leadRoutes.js';
 import { createCliff } from './climb/cliff.js';
+import { readFaces, saveFaces, cacheInfo } from './climb/faceCache.js';
 import { makeProps } from './world/props.js';
 import { makeSky, makeSea } from './world/sky.js';
 import { createRig } from './char/rig.js';
@@ -35,6 +36,7 @@ import { createClimb } from './climb/climber.js';
 import { createInspect } from './climb/inspect.js';
 import { trainSession, modifiers } from './climb/progress.js';
 
+const facesRead = readFaces();   // PERF1: faces kept from the last load of this build
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false;
@@ -88,13 +90,16 @@ const hubSpots = [...campWalls, ...karst.routes, ...back.routes];
 const spots = [...hubSpots]; // everything you can climb where you stand (shared with shoes): the boulders, plus the lead walls in the camp and on the karst ring
 const shoes = createShoes(hero, spots);
 let npcs = null;
+await facesRead;
 const climb = createClimb({ boulders: campWalls, groundHeight, hero, cam, belayer: out => npcs.ropeEnd(out) }); scene.add(climb.group);
 const inspect = createInspect({ climb, cam });   // G13: look at a face from its marker
 // L1c: every lead face is built here, once, behind the loading card (one face a frame, so the card stays alive)
 const cliff = createCliff(hubGroup), onBuilt = f => f.routes.forEach(r => { r.pill = pillFor(r); });
 const crag = createKarstRoutes({ faces: karst.faces, climb, group: hubGroup, camera, cliff, ringMat, arrowMat, onBuilt });
 const mount = createKarstRoutes({ faces: back.faces, climb, group: hubGroup, camera, cliff, ringMat, arrowMat, seed: 99, onBuilt });
-for (const set of [crag, mount]) for (const f of set.faces) { await new Promise(r => requestAnimationFrame(r)); set.build(f); }
+// PERF1: the card gets a frame every YIELD ms (its spinner runs on the compositor), not one a face: no waiting for the screen between faces
+const YIELD = 120; let drawn = 0;
+for (const set of [crag, mount]) for (const f of set.faces) { if (performance.now() - drawn > YIELD) { await new Promise(r => requestAnimationFrame(r)); drawn = performance.now(); } set.build(f); }
 for (const b of leads) cliff.add(climb.walls[b.id], null, 'ring0');   // the camp's lead wall: its holds and ticks go the same way
 cliff.finish(); cliff.tiles(walls); cliff.tiles(terrain);
 campWalls.forEach(b => coarseShadow(b.mesh));
@@ -182,7 +187,7 @@ addEventListener('resize', size); size();
 const stats = { calls: 0, tris: 0, fps: 0 }; const dbg = document.getElementById('dbg');
 if (C.debug) {
   dbg.style.display = 'block';
-  window.__game = { leads, crag, mount, cliff, spots, shoes: shoes.S, climb: climb.debug, inspect, trails, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, boulders, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
+  window.__game = { faceCache: cacheInfo, leads, crag, mount, cliff, spots, shoes: shoes.S, climb: climb.debug, inspect, trails, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, boulders, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
     npcs, journal, buttons, audioInfo, cond, camping, look: () => look(ENV[place.id]), sway: SWAY, sun, amb, sunDir, goTo, trip, buildMs, active, hubGates, get place() { return place; }, trainSession, progress: modifiers, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null };
 }
 
@@ -236,6 +241,7 @@ if (SECTOR_IDS.includes(getSector())) goTo(getSector());
 // L1c: one frame with everything in it, so every buffer and shader is on the GPU before the loading card goes
 { const was = []; scene.traverse(o => { if (o.isMesh) { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; } }); logic(0.001, 0); draw(0); for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } }
 document.getElementById('load')?.remove();
+setTimeout(saveFaces, 2500);
 startLoop((dt, t) => { T0 = t; logic(dt, t); draw(dt); });
 if (C.debug) window.__game.draw = () => draw(0);
 if (C.debug) window.__game.step = (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { T0 += dt; logic(dt, T0); } };
