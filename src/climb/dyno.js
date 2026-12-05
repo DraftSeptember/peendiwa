@@ -1,6 +1,7 @@
 // G16a dyno. Both hands on: hold two thumbs still (or Space) to sink and charge, drag one (desktop: the mouse) to aim, let go to jump 0.78 + 0.42 x charge m,
 // tap / click / Space within `window` of the top of the flight to catch with the leading hand; else fall (pad or rope). The flight is its own climb phase 'dyno'.
 // climb/climber.js calls the hooks; nothing here runs until both thumbs are held or Space is pressed.
+import { gripK, handF } from '../world/conditions.js';
 import * as THREE from 'three';
 import { C } from '../config.js';
 import { input } from '../core/input.js';
@@ -52,7 +53,7 @@ export function createDyno(c) {
     for (const hold of S.wall.holds) for (let s = 0; s < hold.slots.length; s++) {
       S.wall.gripPos(hold, s, gp); const far = gp.distanceTo(D.origin); if (far > D.range + K.slack || far < K.minGap) continue;
       cp.setFromNormalAndCoplanarPoint(hold.n, gp); const d = ray.intersectPlane(cp, ch) ? ch.distanceTo(gp) : 9;
-      if (d < bd && d <= M.radius[c.tierOf(hold)] + S.mod.gripAdd) { bd = d; best = { hold, slot: s, d }; }
+      if (d < bd && d <= (M.radius[c.tierOf(hold)] + S.mod.gripAdd) * gripK(hold.type, handF(S, S.hands[D.k]))) { bd = d; best = { hold, slot: s, d }; }
     }
     return best;
   }

@@ -71,7 +71,7 @@ const SHAPE = {
 const SHADOW = { tree: 1, palm: 1, column: 1, stalagmite: 1, log: 1 }, TALL = { tree: 3, palm: 3, column: 3 };
 
 function instanced(type, list, ground, pal) {
-  const m = new THREE.InstancedMesh(SHAPE[type](), toon('vc', { pal }), list.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  const m = new THREE.InstancedMesh(SHAPE[type](), toon('vc', type === 'palm' ? { pal, sway: 1 } : { pal }), list.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   list.forEach((p, i) => { m4.compose(new THREE.Vector3(p.x, ground(p.x, p.z) - (type === 'shell' ? 0 : 0.08), p.z), q.setFromEuler(e.set(0, p.rot, 0)), new THREE.Vector3(p.s, p.s * (0.85 + (p.rot % 1) * 0.4), p.s)); m.setMatrixAt(i, m4); });
   m.castShadow = !!SHADOW[type]; m.receiveShadow = true; return m;
 }

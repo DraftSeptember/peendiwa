@@ -105,7 +105,9 @@ L.nok.name = { en: 'Nok', th: 'นก' }; L.daeng.name = { en: 'Uncle Daeng', th
 export const NPCS = { nok: mk('nok'), daeng: mk('daeng') };
 
 // Where `text` sits in the NPC's current lines: { i: page index, n: page count } for the page dots. {next} lines match on their fixed parts.
+export const talking = {};   // W1: the pages of the talk in hand, when they are not just the table's lines (npcs.js)
 export function pageInfo(id, text) {
+  const k = talking[id]?.indexOf(text) ?? -1; if (k >= 0) return { i: k, n: talking[id].length };
   for (const s of ST) {
     const a = L[id][lang][s], i = a.findIndex(l => { const [p, q] = l.split('{next}'); return q === undefined ? l === text : text.startsWith(p) && text.endsWith(q); });
     if (i >= 0) return { i, n: a.length };

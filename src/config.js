@@ -21,6 +21,21 @@ export const C = {
   karstWalls: [],   // L1b: the generated lead routes of the karst ring (world/gen/leadFaces.js fills it at start-up; same format as leadWalls, with holds, bolts, anchor)
   shoes: { upper: '#2f6f6a', climbScale: 1.3, rubber: '#4a4440', pickupDist: 4, sideOff: 1.1 },
   debug: typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug'),
+  // W1 conditions and friction (world/conditions.js). Per in-game day from a seed: temp C, humidity %, wind. shift: [temp, humidity] by slot; shade: Drip Cave and faces turned north (front.z < -shadeCos).
+  // f = 1 - perC x (temp - base[0]) - perH x (hum - base[1]) + windF, clamped; at least one morning or evening with f >= good in every goodEvery days. chalk: f added to a chalked hand.
+  // f scales the sloper slip angle, the crimp tremor and pop times and the smear limit; the grip radius of the other types by radius[0] + radius[1] x f (`deaf` types: no change).
+  // leaf: sticky from `sticky`, greasy under `greasy`; greasy: shine on found holds, greaseVib ms on a sloper. humid: haze from this humidity, far fog x haze[0], horizon towards haze[1] by haze[2].
+  // rest: spots at the two tents and Daeng's hammock, range m, fade s. sway: palm sway phase /s (x windMul in wind), tip amplitude m.
+  // grade by slot [sky top, horizon, sun colour, ambient colour] as [hex, mix] (null = the place's own), sun intensity x, sun height x (lower = longer shadows)
+  cond: { temp: [18, 34], hum: [50, 95], winds: ['none', 'onshore', 'offshore'], shift: [[-5, -10], [4, 0], [-2, 0]], shade: -4, shadeCos: 0.7,
+    base: [21, 60], perC: 0.012, perH: 0.006, windF: { none: 0, onshore: -0.05, offshore: 0.04 }, clamp: [0.7, 1.1], chalk: 0.05, good: 1.0, goodEvery: 4,
+    deaf: ['jug', 'tufa', 'pocket'], radius: [0.85, 0.15], sticky: 1.0, greasy: 0.85, greaseVib: 2, shine: 0.22, humid: 78, haze: [0.5, '#e6ede4', 0.45], cool: 24,
+    rest: { spots: [[-5.5, 5], [5.5, 4.5], [3.2, 18]], range: 2.8, t: 1.5 }, sway: { rate: 1.3, windMul: 1.6, amp: 0.14 },
+    grade: [
+      { top: ['#6fa6d6', 0.55], hor: ['#d6e8f2', 0.55], sun: ['#e8f0ff', 0.65], amb: ['#d4e4f8', 0.6], power: 0.95, height: 0.62 },
+      null,
+      { top: ['#6d86a8', 0.4], hor: ['#f2b441', 0.5], sun: ['#ffa63c', 0.8], amb: ['#ecd2cc', 0.5], power: 1.05, height: 0.55 },
+    ] },
   // climb (G2)
   climb: {
     reach: 0.78, solveReach: 0.74, lean: 0.35, snapT: 0.12, offT: 0.35, handSpeed: 3.8,

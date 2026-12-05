@@ -97,15 +97,18 @@ function place(g, m) { g.applyMatrix4(m); _r3.setFromMatrix4(m); for (const k of
 // Chalk (G11 r2): matte powder. vertex attribute ch = how much chalk, br = 0..1 in-reach lift (written by wall.reach). Mixed in after the lighting (no toon band, no highlight): an off-white,
 // ragged edge, a little patchy and streaked downwards (3D value noise in rock space, so it never swims).
 let HOLDMAT = null;
+const GREASE = { value: 0 };   // W1: a greasy day leaves a faint shine on the holds you know (only they are drawn with this material)
+export const setGrease = on => { GREASE.value = on ? C.cond.shine : 0; };
 export function holdMat() {
   if (HOLDMAT) return HOLDMAT;
   HOLDMAT = toon('#ffffff', { vertexColors: true });
   HOLDMAT.onBeforeCompile = sh => {
+    sh.uniforms.uGrease = GREASE;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float ch; attribute float br; attribute float rv; attribute float ca; attribute float bd; attribute float dch; attribute vec3 dp; attribute vec3 dn; attribute vec3 dc; varying float vCh; varying float vBr; varying float vCa; varying float vShow; varying vec3 vW;')
       .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb += dc * (1.0 - rv);').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(normal + dn * (1.0 - rv));')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += dp * (1.0 - rv); vCh = ch + dch * (1.0 - rv); vBr = br; vCa = ca * mix(1.0, min(1.0, rv * 2.0), bd); vShow = mix(step(0.001, ca), step(0.001, rv), bd); vW = transformed;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying float vCh; varying float vBr; varying float vCa; varying float vShow; varying vec3 vW;
+varying float vCh; varying float vBr; varying float vCa; varying float vShow; varying vec3 vW; uniform float uGrease;
 ${NOISE}`).replace('#include <color_fragment>', `#include <color_fragment>
  if (vShow < 0.5) discard;
  { float hs = dot(normalize(vNormal), normalize(vec3(-0.7, 0.55, 0.45)));
@@ -117,9 +120,10 @@ ${NOISE}`).replace('#include <color_fragment>', `#include <color_fragment>
    float n = n3(q) * 0.65 + n3(q * 2.7 + 7.) * 0.35, a = smoothstep(0.1, 0.5, vCh + (n - 0.5) * 0.55) * vCa;
    vec3 cc = mix(vec3(0.855, 0.825, 0.76), vec3(1.0, 0.99, 0.94), vBr) * (0.985 + 0.03 * n);
    gl_FragColor.rgb = mix(gl_FragColor.rgb, cc, a);
- }`);
+ }
+ gl_FragColor.rgb += uGrease * smoothstep(0.88, 0.99, dot(normalize(vNormal), normalize(vec3(-0.35, 0.55, 0.75))));`);
   };
-  HOLDMAT.customProgramCacheKey = () => 'g13c-hold';
+  HOLDMAT.customProgramCacheKey = () => 'w1-hold';
   return HOLDMAT;
 }
 // c = { G: body (the face's own colour at that spot), R: slightly lighter detail, D: dark (hollows, thin shadow lines) }

@@ -78,4 +78,7 @@ export function setClipMode(v) { const s = load(); s.clipMode = v === 'manual' ?
 export const getKeepRings = () => load().keepRings === true;
 export function setKeepRings(v) { const s = load(); s.keepRings = !!v; save(s); }
 export function ringClimb() { const s = load(), n = count(s.ringClimbs); s.ringClimbs = Math.min(999, n + 1); save(s); return s.keepRings === true || n < C.climb.limbs.ringClimbs; }
+// W1: where the in-game clock stands: cond {day, slot 0 morning / 1 afternoon / 2 evening}; null = none yet or corrupt
+export function getCond() { const c = load().cond; return isObj(c) && Number.isInteger(c.day) && c.day >= 0 && c.day < 1e5 && [0, 1, 2].includes(c.slot) ? { day: c.day, slot: c.slot } : null; }
+export function setCond({ day, slot }) { const s = load(); s.cond = { day, slot }; save(s); }
 export function recordTick(id) { const s = load(), t = isObj(s.ticks) ? s.ticks : {}; if (!t[id]) t[id] = today(); s.ticks = t; save(s); }

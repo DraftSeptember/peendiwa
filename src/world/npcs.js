@@ -10,7 +10,9 @@ import { toon } from '../render/toon.js';
 import { makeBubble } from '../ui/bubble.js';
 import { modes } from '../core/modes.js';
 import { load, save, getTicks } from '../core/save.js';
-import { NPCS } from '../data/dialogue.js';
+import { NPCS, talking } from '../data/dialogue.js';
+import { t as tr } from '../data/lang.js';
+import { forecast, feelOf, SLOTS } from './conditions.js';
 
 export const NPC_RANGE = 2.2, HEAD_UP = 0.08; // bubble tail tip sits on the hat brim, this far above the head joint
 const UP = new THREE.Vector3(0, 1, 0), f = new THREE.Vector3(), r = new THREE.Vector3(), t = new THREE.Vector3(), pole = new THREE.Vector3();
@@ -34,6 +36,13 @@ export const tickState = () => { const n = ticksDone(); return n === 0 ? 'none' 
 function nextProblem() { const tk = getTicks(), b = ['easy', 'mid', 'hard'].map(id => C.boulders.find(q => q.id === id)).find(q => q && !tk[q.id]); return b ? `${b.name} (${b.grade})` : 'anything you like'; }
 export const questDone = () => load().quest?.daeng === 'done';
 function completeQuest() { const s = load(); s.quest = { ...(s.quest && typeof s.quest === 'object' ? s.quest : {}), daeng: 'done' }; save(s); }
+
+// W1: Nok reads the sky: how this slot feels, and the next sticky one among the three to come
+export function forecastLine() {
+  const F = forecast(), name = q => SLOTS[q.slot], when = q => tr('nokWhen')[q.day === F.now.day ? 'today' : 'tomorrow'][name(q)];
+  const why = q => tr('nokWhy')[q.wind === 'offshore' ? 'land' : q.temp <= C.cond.cool ? 'cool' : 'dry'];
+  return `${tr('nokNow', tr('nokSlot')[name(F.now)], tr('nokFeel')[feelOf(F.now.f)])} ${F.good ? tr('nokGood', when(F.good), why(F.good)) : tr('nokNone', when(F.best))}`;
+}
 
 function hammock() {
   const g = new THREE.Group(), gh = (x, z) => groundHeight(x, z), cx = DAENG.x, cz = DAENG.z, hw = 1.55, yc = gh(cx, cz) + 0.5, yTop = gh(cx, cz) + 1.75;
@@ -86,7 +95,11 @@ export function createNpcs(camera, hero) {
     speed = v; phase += m / 2.4 * Math.PI * 2;
   }
 
-  function lines(n) { return NPCS[n.id].lines[tickState()].map(l => l.replace('{next}', nextProblem())); }
+  function lines(n) {
+    const out = NPCS[n.id].lines[tickState()].map(l => l.replace('{next}', nextProblem()));
+    if (n.id === 'nok') out.splice(tickState() === 'none' ? 2 : 0, 0, forecastLine());   // after she has said hello, on a first meeting
+    talking[n.id] = out; return out;
+  }
   function close(n) { n.talking = false; n.line = 0; n.cool = 1.2; n.bubble.show(false); }
   function advance(n) {
     if (modes.mode !== 'walk' || modes.uiOpen || n.dist > n.range) return;

@@ -65,7 +65,7 @@ export function makeProps(groundHeight, trails, boulders, addCollider, leads = [
   const palmG = palmGeo();
   const pp = [];
   for (let i = 0; i < 30 && pp.length < 14; i++) { const x = -34 + R() * 68, z = 15 + R() * 5.5; if (Math.hypot(x - CX, z - CZ) < 33 && !pp.some(s => Math.hypot(s[0] - x, s[1] - z) < 4)) pp.push([x, z]); }
-  const pm = new THREE.InstancedMesh(palmG, toon('vc'), pp.length);
+  const pm = new THREE.InstancedMesh(palmG, toon('vc', { sway: 1 }), pp.length);
   pp.forEach(([x, z], i) => { const s = 0.8 + R() * 0.5; m4.compose(new THREE.Vector3(x, groundHeight(x, z) - 0.1, z), q.setFromEuler(new THREE.Euler((R() - 0.5) * 0.15, R() * 6.28, (R() - 0.5) * 0.15)), new THREE.Vector3(s, s, s)); pm.setMatrixAt(i, m4); addCollider(x, z, 0.25, 3); });
   pm.castShadow = pm.receiveShadow = true; out.push(pm);
   // camp: tents, logs round a fire ring, crash pads
