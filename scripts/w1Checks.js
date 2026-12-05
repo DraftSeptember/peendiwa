@@ -12,7 +12,10 @@
     let worst = 0, run = 0; for (const g of good) { run = g ? 0 : run + 1; worst = Math.max(worst, run); }
     const range = k => [Math.min(...list.map(d => d[k])), Math.max(...list.map(d => d[k]))], winds = list.reduce((o, d) => (o[d.wind] = (o[d.wind] || 0) + 1, o), {}), fs = list.flatMap((_, i) => [0, 1, 2].map(s => at(i, s).f));
     const feel = fs.reduce((o, f) => { const k = f >= 1 ? 'sticky' : f < 0.85 ? 'greasy' : 'ok'; o[k]++; return o; }, { sticky: 0, ok: 0, greasy: 0 });
-    return { first10: list.slice(0, 10), hash: JSON.stringify(list.slice(0, 10)).split('').reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7), goodDays: good.filter(Boolean).length, of: n, longestRunWithout: worst, temp: range('temp'), hum: range('hum'), winds, fRange: [r2(Math.min(...fs)), r2(Math.max(...fs))], slotsByFeel: feel };
+    const hash = a => JSON.stringify(a).split('').reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7);
+    // day 0 opens the game on good rock; days 1+ are the ones from before that rule (hashes taken then)
+    const day0 = { ...list[0], morningF: r3(at(0, 0).f), sticky: at(0, 0).f >= 1 }, same19 = hash(list.slice(1, 10)) === -718405643, same139 = hash(list.slice(1, 40)) === -369977585;
+    return { day0, days1to9AsBefore: same19, days1to39AsBefore: same139, first10: list.slice(0, 10), hash: hash(list.slice(0, 10)), goodDays: good.filter(Boolean).length, of: n, longestRunWithout: worst, temp: range('temp'), hum: range('hum'), winds, fRange: [r2(Math.min(...fs)), r2(Math.max(...fs))], slotsByFeel: feel };
   }
   // one hand on a sloper while the pull swings slowly (degPerS) away from the hold's downward load axis: seconds until it slips
   function swing(degPerS) {

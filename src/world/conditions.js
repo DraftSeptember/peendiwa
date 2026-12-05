@@ -22,16 +22,23 @@ function roll(seed, i, salt) {
   const r = stream(seed, 'cond', i, ...(salt ? [salt] : []));
   return { temp: +r.range(...K.temp).toFixed(1), hum: Math.round(r.range(...K.hum)), wind: r.pick(K.winds) };
 }
+const SURE = { temp: K.temp[0], hum: K.hum[0], wind: 'offshore' };   // sticky for certain, if 200 re-rolls never are
+// owner: a new game starts on good rock. Day 0 is re-rolled until its morning is sticky on sunny faces. Only what day 0 returns
+// changes: the list below keeps the first roll, so the later days come out of the same history.
+function opening(seed, d) {
+  for (let salt = 1; inSlot(d, 0).f < K.good; salt++) d = salt < 200 ? roll(seed, 0, salt) : SURE;
+  return d;
+}
 // days 0..i in order: a day that would leave goodEvery days with no sticky morning or evening is rolled again
 const cache = new Map();
 export function dayConditions(i, seed = C.world.seed) {
   let list = cache.get(seed); if (!list) cache.set(seed, (list = []));
   while (list.length <= i) {
     const n = list.length, must = n >= K.goodEvery - 1 && !list.slice(n - K.goodEvery + 1).some(goodDay); let d = roll(seed, n, 0);
-    for (let salt = 1; must && !goodDay(d); salt++) d = salt < 200 ? roll(seed, n, salt) : { temp: K.temp[0], hum: K.hum[0], wind: 'offshore' };
+    for (let salt = 1; must && !goodDay(d); salt++) d = salt < 200 ? roll(seed, n, salt) : SURE;
     list.push(d);
   }
-  return list[i];
+  return i ? list[i] : opening(seed, list[0]);
 }
 export const at = (day, slot, shade) => ({ day, slot, ...inSlot(dayConditions(day), slot, shade) });
 const after = (day, slot, n = 1) => { const k = day * 3 + slot + n; return [Math.floor(k / 3), k % 3]; };
