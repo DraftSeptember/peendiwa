@@ -43,7 +43,7 @@ function hook() {
 // Starts Edge with a reusable profile. Pass every flag except --user-data-dir and the start URL (about:blank is added).
 export function launchEdge(exe, args) {
   const s = takeSlot();
-  const br = spawn(exe, [...args, `--user-data-dir=${s.dir}`, 'about:blank'], { stdio: 'ignore', env: { ...process.env, TEMP: s.tmp, TMP: s.tmp } });
+  const br = spawn(exe, [...args, '--edge-skip-compat-layer-relaunch', '--disable-extensions', `--user-data-dir=${s.dir}`, 'about:blank'], { stdio: 'ignore', env: { ...process.env, TEMP: s.tmp, TMP: s.tmp } });
   fs.writeFileSync(path.join(s.lock, 'edge'), String(br.pid ?? 0));
   let closed = false;
   const close = () => {

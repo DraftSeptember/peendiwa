@@ -7,6 +7,7 @@ import { PROBLEMS } from './problems.js';
 import { holdTiers } from '../core/save.js';
 import { stream } from '../world/gen/rng.js';
 import { frontZ } from '../world/gen/raster.js';
+import { rayMesh } from './rays.js';
 
 const STEP = 0.14;
 const FACEC = ['#e9e2cf', '#a9aca0', '#8a6f55', '#3f7a45', '#5f9b4c'];   // the boulder's base vertex colours (render/toon.js ROCK): light, shade, stain, foliage
@@ -234,12 +235,13 @@ export function makeWall(b, groundHeight) {
   mesh.updateMatrixWorld();
   const hw = b.w / 2 * 0.8, y0 = 0.15, y1 = b.h - 0.2, nu = Math.round(2 * hw / STEP) + 1, ny = Math.round((y1 - y0) / STEP) + 1;
   const du = 2 * hw / (nu - 1), dy = (y1 - y0) / (ny - 1);
-  const P = new Float32Array(nu * ny * 3), N = new Float32Array(nu * ny * 3), rc = new THREE.Raycaster(), org = new THREE.Vector3(), dir = front.clone().negate();
+  const P = new Float32Array(nu * ny * 3), N = new Float32Array(nu * ny * 3), org = new THREE.Vector3(), dir = front.clone().negate();
+  let rays = null; const cast = (o, d) => (rays ||= rayMesh(mesh))(o, d);   // PERF1: binned rays on the rock
   if (b.sector || b.lead) faceGrid(mesh.geometry, P, { nu, ny, hw, y0, du, dy, base, right, front }); // generated boulders: same surface, no per-ray pass over every triangle
   else for (let j = 0; j < ny; j++) for (let i = 0; i < nu; i++) {
     const u = -hw + i * du, y = y0 + j * dy;
     org.copy(base).addScaledVector(right, u).addScaledVector(front, 9); org.y = base.y + y;
-    rc.set(org, dir); const hit = rc.intersectObject(mesh, false)[0], k = (j * nu + i) * 3;
+    const hit = cast(org, dir), k = (j * nu + i) * 3;
     if (hit) { P[k] = hit.point.x; P[k + 1] = hit.point.y; P[k + 2] = hit.point.z; }
     else { P[k] = org.x - front.x * 9; P[k + 1] = org.y; P[k + 2] = org.z - front.z * 9; }
   }
@@ -278,7 +280,7 @@ export function makeWall(b, groundHeight) {
   const frame = (hd) => { _bx.copy(hd.side).negate(); _by.copy(hd.t); return _m.makeBasis(_bx, _by, hd.n).setPosition(hd.pos); };   // right-handed basis (x = t cross n): a left-handed one flips the winding and the holds render inside-out
   // the face's own colour under a hold: grey (shade) where the boulder's vertex colour is the shade grey, else the light stone
   const fcol = mesh.geometry.attributes.color, FC = FACEC.map(x => new THREE.Color(x)), cc = new THREE.Color(), cv = new THREE.Color(), so = new THREE.Vector3(), sd = new THREE.Vector3();
-  const shadeAt = hd => { if (!fcol) return false; rc.set(so.copy(hd.pos).addScaledVector(hd.n, 0.6), sd.copy(hd.n).negate()); const hit = rc.intersectObject(mesh, false)[0]; if (!hit) return false; cc.setRGB(0, 0, 0); for (const k of [hit.face.a, hit.face.b, hit.face.c]) { cv.fromBufferAttribute(fcol, k); cc.add(cv); } cc.multiplyScalar(1 / 3); let bi = 0, bd = 9; FC.forEach((q, i) => { const d = (q.r - cc.r) ** 2 + (q.g - cc.g) ** 2 + (q.b - cc.b) ** 2; if (d < bd) { bd = d; bi = i; } }); return bi === 1; };
+  const shadeAt = hd => { if (!fcol) return false; const hit = cast(so.copy(hd.pos).addScaledVector(hd.n, 0.6), sd.copy(hd.n).negate()); if (!hit) return false; cc.setRGB(0, 0, 0); for (const k of [hit.face.a, hit.face.b, hit.face.c]) { cv.fromBufferAttribute(fcol, k); cc.add(cv); } cc.multiplyScalar(1 / 3); let bi = 0, bd = 9; FC.forEach((q, i) => { const d = (q.r - cc.r) ** 2 + (q.g - cc.g) ** 2 + (q.b - cc.b) ** 2; if (d < bd) { bd = d; bi = i; } }); return bi === 1; };
   for (const h of prob.holds) {
     wall.surf(h.u, h.y, o);
     const shade = shadeAt({ pos: o.p, n: o.n });
@@ -347,7 +349,7 @@ export function makeWall(b, groundHeight) {
   wall.setTicks = list => {
     wall.learn(); const key = JSON.stringify(list); if (key === tickKey) return; tickKey = key;
     const add = list.map(m => wall.tickSpot(m)).filter(Boolean).map(([u, y]) => { const g = tick(wall, u, y, to, rockC, 0.13, 0.08, 6, 0.017), p = g.attributes.position;
-      for (let i = 0; i < p.count; i++) { wall.uy(v1.fromBufferAttribute(p, i), uyT); v2.copy(base).addScaledVector(right, uyT.u).addScaledVector(front, 9).y = base.y + uyT.y; rc.set(v2, dir); const hit = rc.intersectObject(mesh, false)[0]; const lift = i % 3 === 1 && i > 2 && i < p.count - 3 ? 0.006 : 0.0005; if (hit) { v2.copy(hit.point).addScaledVector(front, lift); p.setXYZ(i, v2.x, v2.y, v2.z); } }   // on the drawn rock (not the coarse climbing grid); only the spine stands proud, so the ink pass draws no line round it
+      for (let i = 0; i < p.count; i++) { wall.uy(v1.fromBufferAttribute(p, i), uyT); v2.copy(base).addScaledVector(right, uyT.u).addScaledVector(front, 9).y = base.y + uyT.y; const hit = cast(v2, dir); const lift = i % 3 === 1 && i > 2 && i < p.count - 3 ? 0.006 : 0.0005; if (hit) { v2.copy(hit.point).addScaledVector(front, lift); p.setXYZ(i, v2.x, v2.y, v2.z); } }   // on the drawn rock (not the coarse climbing grid); only the spine stands proud, so the ink pass draws no line round it
       const ch = g.attributes.ch; for (let i = 3; i < p.count - 3; i++) if (i % 3 !== 1) ch.setX(i, 0.3);   // a bolder stroke than a start tick: chalk reaches across it
       return g; });
     const prev = hm.geometry; hm.geometry = add.length ? mergeGeometries([baseGeo, ...add]) : baseGeo; prev.dispose(); add.forEach(g => g.dispose());
@@ -355,10 +357,10 @@ export function makeWall(b, groundHeight) {
   };
   const uyT = {};
   // grip point of a hold for a slot: 3 cm above the DRAWN surface under that slot (measured by ray, so the hand never floats or sinks whatever the shape: pocket hole, fin taper, dome edge)
-  const rcH = new THREE.Raycaster(), ro = new THREE.Vector3(), rd = new THREE.Vector3();
+  const castH = rayMesh(hm), ro = new THREE.Vector3(), rd = new THREE.Vector3();
   for (const hold of wall.holds) hold.sd = hold.slots.map(q => {
-    ro.copy(hold.pos).addScaledVector(hold.side, q[0]).addScaledVector(hold.t, q[1]).addScaledVector(hold.n, 0.5); rd.copy(hold.n).negate(); rcH.set(ro, rd);
-    const hit = rcH.intersectObject(hm, false)[0]; return hit ? (0.5 - hit.distance) : hold.depth;
+    ro.copy(hold.pos).addScaledVector(hold.side, q[0]).addScaledVector(hold.t, q[1]).addScaledVector(hold.n, 0.5); rd.copy(hold.n).negate();
+    const hit = castH(ro, rd); return hit ? (0.5 - hit.distance) : hold.depth;
   });
   wall.gripPos = (hold, slot, out) => { const si = hold.slots[slot] ? slot : 0, q = hold.slots[si]; return out.copy(hold.pos).addScaledVector(hold.side, q[0]).addScaledVector(hold.t, q[1]).addScaledVector(hold.n, hold.sd[si] + 0.03); };
   // ---- crash pad
