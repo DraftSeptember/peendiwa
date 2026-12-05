@@ -18,3 +18,5 @@
 | 13 | ค่าพลัง 4 ด้าน · ฝึกที่แคมป์ · บาดเจ็บ/หนังด้าน · perk | G15 | มีแบบ | docs/DESIGN.md "Climb mechanics" |
 | 14 | เกรด V0–V10 · sit start/crux/finish 2 วิ · undercling · deadpoint · 2 beta | G16 | มีแบบ · ไดโน (G16a) และสะบัดแขน (G12b) รวมแล้ว 2026-12-04 | docs/DESIGN.md "Climb mechanics" |
 | 15 | หินเปล่า หาจุดจับด้วยการคลำ · เส้นในสมุด · ค่อย ๆ เห็นจุดจับและเบต้า | G13c | รวมแล้ว | docs/cards/G13c.md |
+| 16 | สภาพหิน: ช่วงเวลา 3 ช่วง · อุณหภูมิ/ความชื้น/ลม · แรงเสียดทาน · นกบอกพยากรณ์ (ตาม SPEC) | W1 | มีแบบ | docs/DESIGN.md "Project life" |
+| 17 | เส้น project: high point · ซ้อมทีละช่วง · ต่อช่วงบน topo | P1 | มีแบบ | docs/DESIGN.md "Project life" |

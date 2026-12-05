@@ -173,3 +173,51 @@ The SPEC is a single-player game; this is a note for a later decision.
 - **Sync:** the climber's game is the boss of the climb (sends pose 15 times a second); the belayer's game is the boss of the rope slack; the world (holds, routes) is the same seed on both, so only moves are sent.
 - **Cheap first step without a server:** share a route's "ghost" (your best send as a replay code) so a friend can climb next to it. Async, no hosting.
 - **Open:** where to host and who pays; accounts or just room codes; iPad + phone + desktop mixed; how many players (2 first).
+
+## Project life (owner 2026-12-05: "เอาหมดเลย" to all 9 ideas from a sport-climbing documentary; mechanics only)
+Source: a public documentary of a pro working one very hard sport route over three trips. We take only the shape of that experience (conditions, working sections, high points, finding beta, the send). Never use the climber's, route's or crag's names, words, places or footage. Cards W1, P1-P3, N1, E1. All numbers go in `src/config.js` (`K.cond`, `K.proj`). No new packages, no audio files (synth in `audio.js`), no new textures.
+
+| card | level | scope | depends |
+|---|---|---|---|
+| W1 | 1 (SPEC: "friction by time of day and humidity", "day/night and weather") | conditions + friction + slots of the day + Nok forecast | L4 merged |
+| P1 | 1 | high point, work a section, linked sections on the topo | L4 merged |
+| P2 | 2 | hidden second grip on some holds (thumb catch, better slot) | G13c |
+| P3 | 2 | send day mood + send moment page | W1, P1 |
+| N1 | 2 | Nok coach lines for project moments | P1 |
+| E1 | 2 | small harmless wall events | - |
+| G15b+ | 2 | rest-day cue for skin (added to G15b) | G15b |
+
+### W1 Conditions and friction
+- **Time of day, 3 slots:** morning, afternoon, evening. The game starts in the slot after the saved one. Resting at camp (a "Rest" pill at Daeng's hammock or the tent, 1.5 s fade) moves to the next slot; after evening comes the next in-game day. No clock ticks while you play, so nothing is lost by playing slowly. G15 daily limits stay on real calendar days (unchanged).
+- **Conditions per in-game day** from a seeded RNG `hash(world seed, 'cond', dayIndex)`: temperature 18-34 C, humidity 50-95 %, wind none / onshore (sea, humid) / offshore (land, dry). Slot shifts: morning -5 C and -10 % humidity, afternoon +4 C, evening -2 C. Shade faces (Drip Cave, north faces) -4 C all day.
+- **Friction** `f` = 1.0 at 21 C, 60 %, offshore; each C over 21: -0.012; each % over 60: -0.006; onshore -0.05; offshore +0.04; clamp 0.70-1.10. Chalk up (G12) gives +0.05 for 8 s. Effects: sloper slip angle (G12 70 deg) x f, crimp pop time (G12 6.0 s) x f, grip radius x (0.85 + 0.15 f), smear limit (G14 10 deg) x f. Jugs, tufas and pockets do not care. Good days must exist: at least 1 in-game day in 4 has a morning or evening with f >= 1.0 (the generator re-rolls if not).
+- **Look:** only grade uniforms and light colours change (0 draw calls): morning cooler sky and longer shadows, afternoon the current warm grade, evening marigold rim. A humid day adds a light haze on the horizon (fog on the far karst only). Wind = palm sway speed x1.6 and a soft wind loop.
+- **Feel on the wall:** a small "rock feel" leaf on the HUD with 3 states, sticky / ok / greasy (icon + Thai/English word, no number). Greasy holds give a faint shine on found holds, and the hand vibrates 2 ms on a sloper.
+- **Nok forecast:** Nok's bubble at camp says today's slot and the next good one ("Afternoon is greasy. Tomorrow morning wind from the land, that's the one."), from the next 3 slots. The journal map page shows the 3-slot forecast as small hand-drawn icons (sun, cloud, wind lines).
+- **Pass:** at 21 C / 60 % / offshore f = 1.04; at 34 C / 95 % / onshore f = 0.70; a scripted sloper hang lasts at least 1.4x longer at f 1.0 than at 0.7; draw calls unchanged per scene; seed day 0-9 gives the same conditions on two reloads.
+
+### P1 Projects: high point, sections, linking
+- **Project:** any route V5+ / 6c+ or any route after 3 tries without a send is a project. The journal row gets a small pencil star.
+- **High point:** the highest hand-grip height on each try is saved (`save.proj[id] = {hp, tries, days, secs}`). The topo shows the best high point as a short pencil tick across the line with its date; a new best gives a small "High point!" stamp and the tick redraws. Lead: also shows on the route sign at the foot.
+- **Work a section:** on a project, Inspect ("Look") gets a "Start here" option on any found hold (stage >= 1). Boulder: the climber starts on that hold pair as if it were the start (no tick from it). Lead: the climber is lowered/hung on the rope at the nearest clipped bolt below and grabs from there (rope already clipped below). A section try never counts as a send and never gives onsight/flash.
+- **Sections:** the route line is cut at its rests and at its crux into 2-5 sections (from the force sim: cut after each hold where pump can drop, crux = its own section). Climbing a section from its first hold to the next section's first hold without falling = that section "dialed": the topo draws it in darker pencil. Two neighbouring dialed sections done in one go = "linked" (a joined bracket on the topo). The line shows clearly how close the whole route is.
+- **Pass:** a scripted try on drip-3 saves hp; a section start on a lead route lowers to the right bolt; sections never break onsight rules for other routes; topo shows hp tick, dialed and linked brackets in TH and EN at 1180x820 and 390x844.
+
+### P2 Hidden second grip
+- 1 in 5 holds of type crimp, pinch or sloper on V4+ / 6c+ get a hidden extra: a thumb catch or a better slot a few cm off the main grip. It shows only at stage 3 (Dialed-in) and only after the hand feels that exact spot (within 0.05 m of it for 0.3 s): a double vibrate, a small chalk spark and a pencil "+" on the topo.
+- Once found (saved per hold): that hold's pump x0.8 and crimp pop time +1.5 s. Gripping it the old way still works.
+- **Pass:** found only at stage 3; saved; pump drop measured x0.8 on that hold.
+
+### P3 Send day and the send moment
+- **Send day:** when every section of a project is linked at least once and the current slot has f >= 1.0, Nok says it once ("Feels like the day. Just climb."). On that project's next try the HUD hides everything but the pump bar, the camera eases 5 % wider and steadier, and a soft synth pad plays (one slow chord, `audio.js`, < 2 KB code). No timer and no penalty for a fall.
+- **The send:** topping a project: 2 s slow camera orbit, NPCs nearby clap (existing pose), and a journal page "Sent" opens next time: date, in-game days and tries it took, the list of high points as small ticks along the line, and one line to finish, "On to the next one", that points at a suggested next project (the closest grade up, not sent yet).
+- **Pass:** send-day mood only when both rules hold; the page shows the right counts.
+
+### N1 Nok as coach
+- 12-16 new lines (our own words, EN + TH) for: first project try, new high point, a fall right after the crux, a section dialed, two linked, a fall at the last moves ("You were up there. Rock climbing is hard."), a greasy day, send day, the send. Nok reacts at camp, or in a short belay line on lead. At most one line per try. Light teasing allowed, never mean.
+
+### E1 Small events on the wall
+- On any try, 3 % chance of one harmless event: a bee hums past the head (one tiny instanced mesh, 1 draw call only while visible), a bird lands on a bolt or the top, a gust shakes the climber's shirt. No effect on pump, grip or falls. Nok has a line if you send with it happening.
+
+### G15b addition: rest day
+- The journal climber page shows skin as a small hand icon (fine / thin / callus). After a thin-skin day, Nok suggests a rest day; resting at camp through a full in-game day clears thin skin at once (real-day rule still applies otherwise).
