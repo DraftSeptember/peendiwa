@@ -64,7 +64,7 @@ function flushChalk(g, h, c, surf) {
   return morphAttrs(g, (n, o) => { const i = ring ? Math.floor(n / S) : n === 0 ? 0 : 1 + Math.floor((n - 1) / S), j = ring ? n % S : n === 0 ? 0 : (n - 1) % S, [x, y, ch, lift] = smearAt(i, j, S, k, skewOf(h.i)); onRock(o, surf, x * wx, y, lift, c.G); o.ch = ch; });
 }
 // chalk powder, shared by the holds and the rock: a ragged soft edge and a little patchy / streaky downwards (3D value noise in rock space, so it never swims)
-const NOISE = `float h3(vec3 p){ p=fract(p*0.3183099+vec3(.1,.2,.3)); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+export const NOISE = `float h3(vec3 p){ p=fract(p*0.3183099+vec3(.1,.2,.3)); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float n3(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }`;
 // G13c: flat smears painted by the boulder's own material (same mesh, same draw call). Per smear A = [u, y, depth on the face, strength 0..1], B = [half width, half height, skew, 0].
 const MAXS = 20, MAXS_LEAD = 40;   // smears per wall: a lead route has more holds
@@ -180,8 +180,14 @@ function tick(wall, u0, yC, to, rock, dx = 0.09, dy = 0.13, N = 3, wd = 0.011) {
   for (let s = 0; s < N; s++) for (let l = 0; l < 2; l++) { const a = s * 3 + l; idx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); }
   const g = patch(pos, chv, idx, new Float32Array(new THREE.Color(rock[0]).toArray())); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return morphAttrs(g, null, 0);
 }
+// L1c: leave out the triangles of a hold that lie wholly inside the rock (its buried back, the sunk rim of a bump): never seen, and every lead face is drawn
+function unburied(g, surf) {
+  const p = g.attributes.position, under = Array.from({ length: p.count }, (_, i) => { const x = p.getX(i), y = p.getY(i), s = surf(x, y), z = s.z - (s.n[0] * (x - s.x) + s.n[1] * (y - s.y)) / Math.max(0.3, s.n[2]); return p.getZ(i) < z - 0.006; }), ix = g.index.array, keep = [];
+  for (let i = 0; i < ix.length; i += 3) if (!(under[ix[i]] && under[ix[i + 1]] && under[ix[i + 2]])) keep.push(ix[i], ix[i + 1], ix[i + 2]);
+  g.setIndex(keep); return g;
+}
 // geometry of one hold in its own frame (shape + its chalk patch); rock = [light, shade]. Exported for the type sheet (scripts/g11Sheet.js).
-export function holdGeos(h, rock = HUBC, surf = FLAT) { const base = new THREE.Color(rock[h.shade ? 1 : 0]), c = { G: '#' + base.getHexString(), R: '#' + base.clone().lerp(new THREE.Color('#ffffff'), 0.1).getHexString(), D: '#' + new THREE.Color(rock[1]).multiplyScalar(0.5).getHexString() }, s = SHAPES[h.type](h, c), k = chalk(h, s); s.forEach((g, n) => flushPart(g, n, c, surf)); return [...s, flushChalk(k, h, c, surf)]; }
+export function holdGeos(h, rock = HUBC, surf = FLAT) { const base = new THREE.Color(rock[h.shade ? 1 : 0]), c = { G: '#' + base.getHexString(), R: '#' + base.clone().lerp(new THREE.Color('#ffffff'), 0.1).getHexString(), D: '#' + new THREE.Color(rock[1]).multiplyScalar(0.5).getHexString() }, s = SHAPES[h.type](h, c), k = chalk(h, s); s.forEach((g, n) => flushPart(g, n, c, surf)); return [...s, flushChalk(k, h, c, surf)].map(g => unburied(g, surf)); }
 // half sizes (m) of the drawn hold along its side and up axes: the HUD uses them to keep cards and the rope off holds within reach
 const HALF = { jug: [0.17, 0.13], tufa: [0.085, 0.3], pocket: [0.165, 0.15], pinch: [0.075, 0.22], sloper: [0.26, 0.2], crimp: [0.21, 0.07] };
 export const holdHalf = (h, o = [0, 0]) => { o[0] = HALF[h.type][0] * (h.type === 'jug' && h.rest ? 1.75 : 1); o[1] = HALF[h.type][1]; return o; };
@@ -295,7 +301,7 @@ export function makeWall(b, groundHeight) {
   // the smears on the rock: one per hold (its strength follows the hold), then the decoys
   const rkc = rockChalk(mesh, base, right, front, maxS), zAt = (u, y, p) => sample(u, y)?.z ?? (p.x - base.x) * front.x + (p.z - base.z) * front.z;
   const smears = [];   // one per hold (index = hold), then the decoys
-  { const add = (u, y, p, k, wx, skew, a) => smears.push({ A: new THREE.Vector4(u, y, zAt(u, y, p), a), B: new THREE.Vector4(BR.chalk[0] * k * wx, BR.chalk[1] * k, skewOf(skew), 0) });
+  { const add = (u, y, p, k, wx, skew, a) => smears.push({ w: BR.chalk[0] * k * wx, h: BR.chalk[1] * k, A: new THREE.Vector4(u, y, zAt(u, y, p), a), B: new THREE.Vector4(BR.chalk[0] * k * wx, BR.chalk[1] * k, skewOf(skew), 0) });
     for (const h of wall.holds) add(h.u, h.y, h.pos, h.i < 2 ? BR.start : 1, h.wide && h.type !== 'tufa' && h.type !== 'pinch' ? 1.7 : 1, h.i, 0);
     wall.decoys.forEach((d, i) => add(d.u, d.y, d.pos, 1, 1, wall.holds.length + i, BR.oldChalk)); }
   const byY = [...smears].sort((a, b) => a.A.y - b.A.y), shown = Math.min(maxS, smears.length), put = list => { for (let n = 0; n < shown; n++) { rkc.U.sA.value[n] = list[n].A; rkc.U.sB.value[n] = list[n].B; } rkc.U.sN.value = shown; };
@@ -303,7 +309,10 @@ export function makeWall(b, groundHeight) {
   // L4: a wall with more smears than its shader holds paints the ones round face height y (the climber, or the inspect camera)
   let at0 = -1; wall.focus = y => { if (smears.length <= maxS) return; let k = 0; while (k < byY.length - shown && byY[k + shown].A.y - y < y - byY[k].A.y) k++; if (k !== at0) { at0 = k; put(byY.slice(k, k + shown)); } };
   wall.focus(0);
-  const smear = h => { if (smears[h.i]) smears[h.i].A.w = h.ca * (1 - Math.min(1, h.rv * 2)); };   // the flat smear gives way to the hold's own chalk as the shape comes out
+  // the flat smear gives way to the hold's own chalk as the shape comes out. L1c: while a lead wall's 3D holds are not drawn (painted), the smear stays and grows with the learning
+  let painted = false;
+  const smear = h => { const s = smears[h.i]; if (!s) return; const rv = painted ? h.rvTo ?? h.rv : h.rv, k = painted ? 1 + 0.35 * rv : 1; s.A.w = painted ? h.caTo ?? h.ca : h.ca * (1 - Math.min(1, rv * 2)); s.B.x = s.w * k; s.B.y = s.h * k; };
+  wall.paint = on => { painted = on; for (const h of wall.holds) smear(h); }; wall.chalk = smears;
   wall.smears = rkc.U; wall.dispose = () => rkc.dispose();
   const baseGeo = mergeGeometries(geos), hm = new THREE.Mesh(baseGeo, holdMat()); hm.castShadow = false; hm.receiveShadow = false; hm.name = 'holds-' + b.id;
   wall.group.add(hm); wall.holdMesh = hm; hm.updateMatrixWorld(true);

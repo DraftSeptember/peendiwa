@@ -18,7 +18,8 @@ const sstep = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x)
 // ---------- bolts: wall.prob.bolts [u, y] + anchor. pos = the quickdraw's lower carabiner (the clip point). All hardware is one merged vertex-coloured mesh.
 const tint = (g, hex) => { const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g; };
 function strap(a, b, w, hex) { const d = V().subVectors(b, a), g = new THREE.BoxGeometry(w, d.length(), w * 0.5); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.normalize())); g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); return tint(g, hex); }
-function ring(p, n, r, hex) { const g = new THREE.TorusGeometry(r, r * 0.28, 4, 8); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V().set(0, 0, 1), n)); g.translate(p.x, p.y, p.z); return tint(g, hex); }
+function ring(p, n, r, hex) { const g = new THREE.RingGeometry(r * 0.72, r * 1.28, 6);   // L1c: flat (every bolt of every route is always drawn)
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V().set(0, 0, 1), n)); g.translate(p.x, p.y, p.z); return tint(g, hex); }
 function hardware(wall) {
   const prob = wall.prob, o = { p: V(), n: V(), t: V() }, geos = [], list = [...prob.bolts.map(([u, y]) => ({ u, y })), { u: prob.anchor[0], y: prob.anchor[1], anchor: true }];
   const bolts = list.map((b, i) => {
@@ -26,7 +27,7 @@ function hardware(wall) {
     for (const du of b.anchor ? [-0.15, 0.15] : [0]) {
       wall.surf(b.u + du, b.y + K.drawDrop, o); const hang = o.p.clone().addScaledVector(o.n, 0.035);
       const plate = new THREE.BoxGeometry(0.07, 0.06, 0.03); plate.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V().set(0, 0, 1), o.n)); plate.translate(hang.x, hang.y, hang.z); geos.push(tint(plate, '#6f7a78'));
-      geos.push(ring(hang.clone().addScaledVector(o.n, 0.025), o.n, 0.022, '#d5dad4'), strap(hang.clone().addScaledVector(o.n, 0.03), pos, b.anchor ? 0.018 : 0.03, b.anchor ? '#6f7a78' : i % 2 ? '#2fa3a0' : '#f2b441'));
+      geos.push(strap(hang.clone().addScaledVector(o.n, 0.03), pos, b.anchor ? 0.018 : 0.03, b.anchor ? '#6f7a78' : i % 2 ? '#2fa3a0' : '#f2b441'));
     }
     geos.push(ring(pos, n, b.anchor ? 0.05 : 0.036, b.anchor ? '#f2b441' : '#d5dad4'));
     return { i, u: b.u, y: b.y, anchor: !!b.anchor, pos, n };

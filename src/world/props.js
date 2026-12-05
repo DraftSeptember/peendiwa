@@ -6,6 +6,7 @@ import { rng, smoothstep, vnoise } from './noise.js';
 import { distToPolys } from './terrain.js';
 import { hubGates, distSeg } from './gen/layout.js';
 import { gateParts } from './gates.js';
+import { shadowRange } from './boulders.js';
 
 export function paint(g, hex) {
   const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3);
@@ -22,7 +23,8 @@ export function blob(x, y, z, r, sy, hexA, hexB, seed, det = 1) {
 export function mk(geos) { return mergeGeometries(geos.map(g => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute('uv'); return n; })); }
 export const cyl = (r0, r1, h, seg, hex) => paint(new THREE.CylinderGeometry(r0, r1, h, seg, 1), hex);
 
-export const treeGeo = () => mk([cyl(0.12, 0.2, 2.6, 6, '#6b4f3a').translate(0, 1.3, 0), blob(0, 3.2, 0, 1.5, 0.8, '#7db25a', '#3f7a45', 1), blob(0.8, 2.7, 0.4, 1.0, 0.8, '#6aa650', '#3f7a45', 2, 0)]);
+const treeParts = (r, det) => [cyl(0.12, 0.2, 2.6, 6, '#6b4f3a').translate(0, 1.3, 0), blob(0, 3.2, 0, r, 0.8, '#7db25a', '#3f7a45', 1, det), blob(0.8, 2.7, 0.4, 1.0, 0.8, '#6aa650', '#3f7a45', 2, 0)];
+export const treeGeo = () => mk(treeParts(1.5, 1));
 export function palmGeo() {
   const frond = a => { const g = new THREE.ConeGeometry(0.35, 2.4, 4); g.translate(0, 1.2, 0); paint(g, '#5f9b4c'); const c = g.attributes.color; for (let i = 0; i < c.count; i++) if (g.attributes.position.getY(i) > 1.5) c.setXYZ(i, 0.2, 0.5, 0.22); T(g, 0, 0, 0, 1, 1, 0.35); g.applyMatrix4(new THREE.Matrix4().makeRotationZ(-1.25)); g.applyMatrix4(new THREE.Matrix4().makeRotationY(a)); return g; };
   return mk([cyl(0.1, 0.18, 4.6, 5, '#8a6f55').translate(0, 2.3, 0), ...[0, 1, 2, 3, 4, 5, 6].map(i => frond(i * 0.9).translate(0, 4.5, 0))]);
@@ -55,7 +57,8 @@ export function makeProps(groundHeight, trails, boulders, addCollider, leads = [
   // L1: trees on a lead wall's site or between it and the camp are not planted (after the placing above, so the rest of the jungle stays as it was)
   const cleared = ([x, z]) => cragTrails.some(p => distSeg(x, z, p[0][0], p[0][1], p[2][0], p[2][1]) < 4.5) || leads.some(b => Math.hypot(x - b.pos[0], z - b.pos[1]) < 8.5 || distSeg(x, z, camp[0], camp[1], b.marker.x, b.marker.z) < 5);
   const planted = spots.filter(s => !cleared(s)).length;
-  const im = new THREE.InstancedMesh(tree, toon('vc'), planted), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color();
+  const low = mk(treeParts(1.6, 0)), im = new THREE.InstancedMesh(mergeGeometries([tree, low]), toon('vc'), planted), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color();
+  shadowRange(im, tree.attributes.position.count, low.attributes.position.count);   // L1c: a coarser crown casts the shadow
   let drawn = 0; spots.forEach(sp => {
     const [x, z, s] = sp; m4.compose(new THREE.Vector3(x, groundHeight(x, z) - 0.1, z), q.setFromEuler(new THREE.Euler(0, R() * 6.28, 0)), new THREE.Vector3(s, s * (0.9 + R() * 0.4), s));
     if (cleared(sp)) return; im.setMatrixAt(drawn, m4); im.setColorAt(drawn++, col.setRGB(1, 1, 1)); if (s) addCollider(x, z, 0.28 * s, 3);

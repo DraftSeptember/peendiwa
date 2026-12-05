@@ -36,6 +36,17 @@ const BACK = [[-5.2, -54.5, 8.2, 29.6, 0.35], [3.2, -55, 8.4, 31.6, 0.35], [-1, 
 function makeBackMassif(addCollider) {
   return BACK.map(([x, z, rad, top, amp], i) => { const y0 = -3, g = pillar(x, z, y0, rad, top - y0, 17 + i * 7.3, true, i < 2 ? 18 : 14, i < 2 ? 16 : 12, amp); addCollider(x, z, rad * 0.75); return { deg: 'b' + i, x, z, rad, top, g }; });
 }
+// L1c: triangles no camera can ever see the front of are left out. Eyes: within `reach` of (CX, CZ), y 0..top. Default: the camp's cameras (walk area plus camera distance) for the ring
+// and the back mountain (the pillars' far sides and feet); the clouds travel with the camera (reach: its height only)
+export function trimUnseen(mesh, reach = 47, top = 36, [CX, CZ] = C.world.center) {
+  const g = mesh.geometry, p = g.attributes.position, ix = g.index.array, keep = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), e = new THREE.Vector3();
+  for (let i = 0; i < ix.length; i += 3) {
+    a.fromBufferAttribute(p, ix[i]); b.fromBufferAttribute(p, ix[i + 1]); c.fromBufferAttribute(p, ix[i + 2]);
+    n.subVectors(b, a).cross(e.subVectors(c, a)).normalize();
+    if (n.x * (CX - a.x) + n.z * (CZ - a.z) + reach * Math.hypot(n.x, n.z) + Math.max(0, n.y * top) - n.y * a.y > 0) keep.push(ix[i], ix[i + 1], ix[i + 2]);
+  }
+  g.setIndex(keep);
+}
 export function makeKarst(groundHeight, addCollider) {
   const r = rng(7), geos = [], pillars = [], [CX, CZ] = C.world.center;
   for (let deg = -22; deg <= 202; deg += 9) {

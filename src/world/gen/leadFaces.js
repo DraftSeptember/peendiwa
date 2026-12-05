@@ -1,6 +1,6 @@
 // L1b: which faces of the hub karst ring carry lead routes, and their climbing surface. Every ring pillar tall enough gets a buttress strip (1 or 2 routes) laid on the pillar:
 // its depth is an upper envelope of the pillar surfaces in front of it (slab / overhang limited), with relief under the holds; its edges and top sink into the rock behind.
-// layoutFaces() is cheap plain data at start-up (same seed = same routes); stripGeo() builds a route's rock mesh only when the player walks near.
+// layoutFaces() is cheap plain data at start-up (same seed = same routes); stripGeo() builds a route's rock mesh (L1c: all of them, at load).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { frontZ } from './raster.js';

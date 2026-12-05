@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { C } from '../config.js';
 import { toon } from '../render/toon.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { shadowRange } from '../world/boulders.js';
 
 export const JOINTS = ['head', 'neck', 'chest', 'hips', 'tail', 'lSh', 'rSh', 'lEl', 'rEl', 'lHand', 'rHand', 'lKnee', 'rKnee', 'lFoot', 'rFoot'];
 export const newPose = () => Object.fromEntries(JOINTS.map(j => [j, new THREE.Vector3()]));
@@ -20,11 +22,13 @@ export function ik2(a, t, l1, l2, pole, out = new THREE.Vector3()) {
 }
 
 export function createRig(maxChars = 8) {
-  const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 5), toon('#ffffff'), maxChars * 32);
+  // L1c: both spheres cast their shadow with a coarser one (a little wider, to the same outline)
+  const ball = (w, h, lw, lh, m, n) => { const a = new THREE.SphereGeometry(1, w, h), b = new THREE.SphereGeometry(1, lw, lh).scale(1.08, 1.04, 1.08), im = new THREE.InstancedMesh(mergeGeometries([a, b]), m, n); shadowRange(im, a.index.count, b.index.count); return im; };
+  const mesh = ball(8, 5, 6, 3, toon('#ffffff'), maxChars * 32);
   mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(maxChars * 32 * 3), 3);
   mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true; mesh.count = 0;
   // heads: own finer sphere (12x9, the 8x5 sphere had a cone chin), child of the rig mesh
-  const hmesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 9), mesh.material, maxChars);
+  const hmesh = ball(12, 9, 7, 5, mesh.material, maxChars);
   hmesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(maxChars * 3), 3);
   hmesh.frustumCulled = false; hmesh.castShadow = true; hmesh.receiveShadow = true; hmesh.count = 0; mesh.add(hmesh);
   let nh = 0;
