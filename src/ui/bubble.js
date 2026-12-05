@@ -4,8 +4,9 @@ import * as THREE from 'three';
 import { worldToScreen, lens } from '../render/lens.js';
 import { inkEl } from './ink.js';
 import { NPCS, pageInfo } from '../data/dialogue.js';
-import { t, onLang, pname } from '../data/lang.js';
-import { getAttempts, getTicks } from '../core/save.js';
+import { t, onLang, pname, fmtDate } from '../data/lang.js';
+import { getAttempts, getTicks, getProj } from '../core/save.js';
+import { isProject, metres } from '../climb/project.js';
 
 const ui = () => document.getElementById('ui'), v2 = new THREE.Vector2(), MARGIN = 16;
 export const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -84,7 +85,8 @@ const labels = [];
 export function makeLabel(p, onClick, seed, onLook) {
   const bub = makeBubble('', { fill: '#f2b441', onClick, seed });
   if (onLook) addLook(bub, p, onLook, seed + 4);
-  bub.refresh = () => { const n = getAttempts()[p.id] | 0, again = n > 0 && !getTicks()[p.id], k = t(again ? 'again' : 'climb'); bub.el.setAttribute('aria-label', `${k}: ${pname(p)}`); bub.set(`<div class="t1">${k}${kb.on ? '<span class="key">E</span>' : ''}</div><div class="t2">${pname(p)} · ${p.grade} · ${n ? t('tries', n) : t('noTries')}</div>`); bub.relook?.(); };
+  bub.refresh = () => { const n = getAttempts()[p.id] | 0, again = n > 0 && !getTicks()[p.id], k = t(again ? 'again' : 'climb'); bub.el.setAttribute('aria-label', `${k}: ${pname(p)}`); const hp = p.lead && !p.karst && isProject(p) && !getTicks()[p.id] && getProj(p.id);   // P1: the camp wall has no route sign, so its label carries the high point
+    bub.set(`<div class="t1">${k}${kb.on ? '<span class="key">E</span>' : ''}</div><div class="t2">${pname(p)} · ${p.grade} · ${n ? t('tries', n) : t('noTries')}</div>${hp && hp.hp ? `<div class="t2 hp">${t('hpAt', metres(hp.hp).toFixed(1), fmtDate(hp.date))}</div>` : ''}`); bub.relook?.(); };
   labels.push(bub); bub.refresh(); return bub;
 }
 onLang(() => labels.forEach(l => l.refresh()));

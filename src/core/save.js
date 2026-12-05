@@ -53,6 +53,16 @@ export function getProgress() {
     day: { date: typeof d.date === 'string' ? d.date : '', pops: count(d.pops), grips: count(d.grips), sessions: count(d.sessions) } };
 }
 export function setProgress(p) { const s = load(); s.progress = p; save(s); }
+// P1 projects: proj {id: {tries (from the ground), hp (best hand-grip height, face y; 0 = none), date (of that best), fresh (the topo has not shown it yet), days [[date, best y that day]], worked (section tries), secs: {done: [dialed section indices], link: [k = sections k and k+1 done in one go]}}}. Missing or corrupt reads as none.
+const secList = v => (Array.isArray(v) ? [...new Set(v.filter(i => Number.isInteger(i) && i >= 0 && i < C.climb.proj.maxSecs))].sort((a, b) => a - b) : []);
+const height = v => (typeof v === 'number' && v > 0 && v < 100 ? v : 0);
+export function getProj(id) {
+  const m = load().proj, r = isObj(m) && isObj(m[id]) ? m[id] : {}, x = isObj(r.secs) ? r.secs : {};
+  return { tries: count(r.tries), hp: height(r.hp), date: typeof r.date === 'string' ? r.date : '', fresh: r.fresh === true, worked: count(r.worked),
+    days: Array.isArray(r.days) ? r.days.filter(d => Array.isArray(d) && typeof d[0] === 'string' && height(d[1])).slice(-C.climb.proj.days) : [],
+    secs: { done: secList(x.done), link: secList(x.link) } };
+}
+export function updateProj(id, f) { const s = load(), m = isObj(s.proj) ? s.proj : {}, r = getProj(id); f(r); m[id] = r; s.proj = m; save(s); return r; }
 // G6b location: `sector` = where you were last ('hub' or a sector id), `genVersion` = generator version those sector ids belong to
 export const getSector = () => load().sector;
 export function setSector(id) { const s = load(); s.sector = id; s.genVersion = C.world.genVersion; save(s); }

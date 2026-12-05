@@ -10,7 +10,9 @@ import { addCollider, resolve, setApron } from '../world/colliders.js';
 import { setPads } from '../world/terrain.js';
 import { hubGates } from '../world/gen/layout.js';
 import { makeBubble } from '../ui/bubble.js';
-import { pname } from '../data/lang.js';
+import { pname, t, fmtDate, lang } from '../data/lang.js';
+import { getProj, getTicks } from '../core/save.js';
+import { isProject, metres } from './project.js';
 
 const K = C.climb.lead, N = K.near, [CX, CZ] = C.world.center;
 const LOOK = ['rv', 'ca', 'br'];
@@ -84,13 +86,16 @@ export function createKarstRoutes({ faces, climb, group, camera, ringMat, arrowM
   for (const m of [rings, arrows]) { m.frustumCulled = false; m.count = 0; group.add(m); } rings.renderOrder = 2;
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0);
   // the paper label over a face's signpost: each route and its grade
-  let label = null, html = '';
+  let label = null, html = '', read = '';
   function sign(f) {
     if (!label) { if (!f) return; label = makeBubble('', { seed }); label.el.classList.add('gatelb', 'routesign'); }
-    label.show(!!f); if (!f) return;
-    const now = f.routes.map(r => `<div class="t1">${pname(r)} · ${r.grade}</div>`).join(''); if (now !== html) label.set(html = now);
+    label.show(!!f); if (!f) { read = ''; return; }
+    if (read !== f.id + lang) { read = f.id + lang; const now = f.routes.map(r => `<div class="t1">${pname(r)} · ${r.grade}</div>` + hpLine(r)).join(''); if (now !== html) label.set(html = now); }   // the save is read when the label comes up, not every frame
     label.place(P.set(f.sign.x, f.sign.y + 1.42, f.sign.z), camera);
   }
+
+  // P1: a project not yet sent shows its high point under its name
+  const hpLine = r => { const p = isProject(r) && !getTicks()[r.id] && getProj(r.id); return p && p.hp ? `<div class="t2 hp">${t('hpAt', metres(p.hp).toFixed(1), fmtDate(p.date))}</div>` : ''; };
 
   function build(f) {
     f.rock = f.routes.map(r => { const m = new THREE.Mesh(stripGeo(f, r), toon('vc', { pal: 'rock' })); m.position.set(r.pos[0], f.base, r.pos[1]); m.rotation.y = r.yaw; m.updateMatrixWorld(); m.name = 'rock-' + r.id; r.mesh = m; group.add(m); return m; });

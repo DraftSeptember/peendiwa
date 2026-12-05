@@ -1,0 +1,32 @@
+# P1 checks, raw output (node scripts/g7Shot.mjs, headless Edge, fresh profile per run, branch dev server)
+== rules (1180x820)
+{"rule":{"grade":{"V0":false,"V4":false,"V5":true,"V9":true,"5c (5.9)":false,"6b+ (5.10d)":false,"6c (5.11a)":false,"6c+ (5.11b)":true,"7a (5.11d)":true},"tries":{"none":false,"two":false,"three":true,"threeSent":false,"hardSent":true}},"cuts":{"routes":46,"sections":[2,5],"shortest":2,"unstable":0,"hard":"k14 k140 k149a k149b k176 back1 drip-3","sample":[{"id":"hard","grade":"V4","project":false,"n":2,"cuts":[1,5],"min":4,"same":true},{"id":"lead1","grade":"6a (5.10a)","project":false,"n":5,"cuts":[1,11,16,24,30],"min":4,"same":true},{"id":"back1","grade":"7a (5.11d)","project":true,"n":5,"cuts":[1,17,35,47,71],"min":12,"same":true},{"id":"back2","grade":"6b (5.10c)","project":false,"n":5,"cuts":[1,16,24,55,73],"min":8,"same":true},{"id":"drip-3","grade":"V5","project":true,"n":2,"cuts":[1,5],"min":4,"same":true}]},"linking":{"cuts":[1,5],"firstOnly":{"done":[0],"link":[]},"oneShortOfNext":{"done":[],"link":[]},"fallBetween":{"done":[0],"link":[]},"fromSection1":{"done":[1],"link":[]},"fromAboveItsFirstHold":{"done":[],"link":[]},"twoSeparateGoes":{"done":[0,1],"link":[]},"inOneGo":{"done":[0,1],"link":[0]},"wholeRoute":{"done":[0,1],"link":[0]},"n":2}}
+errors: none
+== boulder (1180x820)
+{"id":"drip-3","grade":"V5","try1":{"y":2.26,"saved":{"tries":1,"hp":2.26,"date":"2026-12-05","fresh":true,"worked":0,"days":[["2026-12-05",2.26]],"secs":{"done":[],"link":[]}},"attempts":1,"stamp":"High point! | Sleepy Squid · 2.1 m","project":true},"try2":{"y":2.65,"hp":2.65,"fresh":true,"tries":2,"stamp":"High point! | Sleepy Squid · 2.5 m | Section dialed!"},"try3":{"y":2.07,"hp":2.65,"tries":3,"stamp":null,"project":true},"inspect":{"pill":true,"offered":[2,3,4,5,6],"unfoundOffered":0,"startPairOffered":false,"topOffered":false,"tapUnfound":"miss"},"start":{"from":5,"tap":"start","phase":"climb","section":5,"hands":[4,5],"handState":["grip","grip"],"hipsY":1.35,"holdY":2.41,"ticksUnchanged":true,"attempts":3,"worked":1,"chip":"Sleepy Squid · V5 | Section try, no send"},"top":{"fail":null,"section":{"id":"drip-3","from":5},"complete":null,"sentEvent":0,"sentCard":false,"tick":null,"betaLine":0,"attempts":3,"hpBefore":2.65,"hpAfter":2.65,"secs":{"done":[0,1],"link":[]},"cuts":[1,5],"stamp":"Section dialed! | Sleepy Squid | Topped out from mid-way. Not a send yet."},"topo":{"star":true,"tick":1,"tickText":"5 Dec","redraw":true,"stamp":"High point!","dialed":[0,1],"linked":[],"cuts":1,"line":"Project · High point 2.5 m · 5 Dec | Sections dialed 2 of 2 · linked 0"}}
+errors: none
+== lead-L1b-k149a (1180x820)
+{"id":"k149a","grade":"6c+ (5.11b)","from":18,"section":2,"holdY":6.19,"entered":true,"phase":"climb","hang":true,"hung":{"clip":1,"y":6.250430846499948,"hold":18},"wantBolt":1,"clipped":[0,1],"boltY":4.57,"hipsY":4.41,"hipsUnderBoltM":0.15,"ropeToEachBoltM":0,"holdsInReachHanging":[10,15,6],"lowerPebble":true,"fell":0,"grab":{"pair":[14,15],"got":[true,true],"hang":false},"end":{"fail":null,"section":{"id":"k149a","from":18,"clips":8},"complete":null,"tick":null,"style":null,"attempts":3,"worked":1,"secs":{"done":[2,3,4],"link":[2,3]},"cuts":[1,11,18,34,42],"sentCard":false,"mode":"walk","stamp":"Sections linked! | Spicy Sticky Rice | Topped out from mid-way. Not a send yet."},"topo":{"star":true,"tick":0,"tickText":null,"redraw":false,"stamp":null,"dialed":[2,3,4],"linked":["2-4"],"cuts":4,"line":"Project · Sections dialed 3 of 5 · linked 2"}}
+errors: none
+== lead-L4-back2 (1180x820)
+{"id":"back2","grade":"6b (5.10c)","from":24,"section":2,"holdY":7.83,"entered":true,"phase":"climb","hang":true,"hung":{"clip":2,"y":6.903164288733667,"hold":24},"wantBolt":2,"clipped":[0,1,2],"boltY":6.24,"hipsY":6.05,"hipsUnderBoltM":0.15,"ropeToEachBoltM":0,"holdsInReachHanging":[17,21,5],"lowerPebble":true,"fell":0,"grab":{"pair":[20,21],"got":[true,true],"hang":false},"end":{"fail":"move 99","section":{"id":"back2","from":24,"clips":16},"complete":null,"tick":null,"style":null,"attempts":3,"worked":1,"secs":{"done":[2,3,4],"link":[2,3]},"cuts":[1,16,24,55,73],"sentCard":false,"mode":"walk","stamp":"Sections linked! | Sea Window | Topped out from mid-way. Not a send yet."},"topo":{"star":true,"tick":0,"tickText":null,"redraw":false,"stamp":null,"dialed":[2,3,4],"linked":["2-4"],"cuts":4,"line":"Project · Sections dialed 3 of 5 · linked 2"}}
+errors: none
+== onsight (1180x820)
+{"worked":{"offered":[14],"from":14,"hang":true,"attempts":0,"worked":1},"sameRouteStyle":"redpoint","otherRouteStyle":"onsight"}
+errors: none
+== corrupt (1180x820)
+{"cases":[{"read":[0,0,0,0],"topoTick":0,"hpAfter":2.07},{"read":[0,0,0,0],"topoTick":0,"hpAfter":2.07},{"read":[0,0,0,0],"topoTick":0,"hpAfter":2.07},{"read":[0,0,0,0],"topoTick":0,"hpAfter":2.07},{"read":[0,0,0,0],"topoTick":0,"hpAfter":2.07},{"read":[0,0,0,0],"topoTick":0,"hpAfter":2.07},{"read":[0,0,0,0],"topoTick":0,"hpAfter":2.07},{"read":[0,0,0,0],"topoTick":0,"hpAfter":2.07},{"read":[0,0,1,1],"topoTick":0,"hpAfter":2.07}],"oldSave":{"star":true,"tick":0,"tickText":null,"redraw":false,"stamp":"SENT","dialed":[],"linked":[],"cuts":1,"line":"Project · Sections dialed 0 of 2 · linked 0"}}
+errors: none
+== reload (1180x820)
+{"proj":{"drip-3":{"tries":3,"hp":2.65,"date":"2026-12-05","fresh":false,"worked":1,"days":[["2026-12-05",2.65]],"secs":{"done":[0,1],"link":[]}}}}
+after reload {"same":true,"read":{"tries":3,"hp":2.65,"date":"2026-12-05","fresh":false,"worked":1,"days":[["2026-12-05",2.65]],"secs":{"done":[0,1],"link":[]}},"topo":{"star":true,"tick":1,"tickText":"5 Dec","redraw":false,"stamp":null,"dialed":[0,1],"linked":[],"cuts":1,"line":"Project · High point 2.5 m · 5 Dec | Sections dialed 2 of 2 · linked 0"}}
+errors: none
+== overlap (1180x820)
+{"size":[1180,820],"en":{"look":0,"pill":[1074,16,90,52],"offscreen":false,"stamp":0,"stampOff":false},"th":{"look":0,"pill":[1081,16,83,52],"offscreen":false,"stamp":0,"stampOff":false}}
+errors: none
+== overlap (390x844)
+{"size":[390,844],"en":{"look":0,"pill":[284,16,90,52],"offscreen":false,"stamp":0,"stampOff":false},"th":{"look":0,"pill":[291,16,83,52],"offscreen":false,"stamp":0,"stampOff":false}}
+errors: none
+== sign (1180x820)
+{"sign":["Sea Window · 6b (5.10c) | High point 7.9 m · 5 Dec","Dizzy Buffalo · 6a+ (5.10b) | Breezy Lychee · 6b (5.10c)"]}
+errors: none

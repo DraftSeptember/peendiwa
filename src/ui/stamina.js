@@ -118,7 +118,7 @@ export function createClimbUI({ onBack, onChalk, onShake = () => 0, onClip = () 
   const G = Object.fromEntries([...SIDES, 'fL', 'fR'].map(k => { const g = ov.querySelector('#oh' + k), s = x => g.querySelector(x); return [k, { g, r1: s('.r1'), r2: s('.r2'), gd: s('.gd'), h1: s('.h1'), h2: s('.h2'), bu: s('.bu') }]; }));
 
   const onChip = () => { const b = d?.id && findProblem(d.id); if (b) { chip.textContent = `${pname(b)} · ${b.grade}`; const L = b.lead && d.lead, s = document.createElement('small'), feel = feelOf(d.friction); s.style.cssText = 'display:block;font-size:14px;line-height:1.3'; s.textContent = L ? `${t('leadInfo', L.height.toFixed(1), L.clips, L.total)} · ` : '';
-      const f = document.createElement('span'); f.id = 'rockfeel'; f.dataset.feel = feel; f.setAttribute('aria-label', `${t('rockFeel')}: ${t('feel')[feel]}`); f.innerHTML = `${leaf(feel)} ${t('feel')[feel]}`; s.appendChild(f); chip.appendChild(s); if (shown) inkEl(chip, { seed: 23 }); } };
+      const f = document.createElement('span'); f.id = 'rockfeel'; f.dataset.feel = feel; f.setAttribute('aria-label', `${t('rockFeel')}: ${t('feel')[feel]}`); f.innerHTML = `${leaf(feel)} ${t('feel')[feel]}`; s.appendChild(f); chip.appendChild(s); if (d.section !== null) { const s2 = document.createElement('small'); s2.style.cssText = 'display:block;font-size:14px;line-height:1.3'; s2.textContent = t('section'); chip.appendChild(s2); } if (shown) inkEl(chip, { seed: 23 }); } };
   const setRope = (pump, core, low) => {
     const key = `${Math.round(pump * 10)} ${Math.round(core * 5)} ${low}`; if (key === lv) return; lv = key;
     const f = Math.max(0, Math.min(1, pump / 100)), len = 146 * f, x = 34 + len, hot = pump > C.climb.pump.warn, c = Math.max(0, Math.min(1, core / 100));
