@@ -30,9 +30,11 @@
   }
   // a whole line by real drags, clipping from a good stance, then the lower
   async function climbOnce(id, preset) {
-    await enter(id); const c = C(), log = new Set(), r = route(id), info = { resets: 0 };
+    await enter(id); const c = C(), log = new Set(), r = route(id), info = {};
     const clipNow = () => { for (let t = 0; t < 2; t++) { const q = c.lead?.can; if (!q || c.phase !== 'climb') return; const keep = c.hands[q.k === 'L' ? 'R' : 'L'].hold?.type; if (!['jug', 'tufa', 'pocket'].includes(keep) && !L().bolts[q.i].anchor) return; log.add(q.i); M().startClip(); for (let f = 0; f < 120 && L()?.clip; f++) step(1); if (!c.last.complete) step(20); } };
-    const res = await window.__climbDriver.run(id, { preset, before: clipNow, atTop: () => { step(20); clipNow(); } });
+    // a patient climber: on a two-jug rest it stays until the core is back too (it is spent three and a half times as fast under a roof)
+    const before = () => { clipNow(); let f = 0; if (c.rest) while (c.rest && c.core < 80 && f < 1500) { step(1); f++; } info.restS = r2((info.restS || 0) + f / 60); };
+    const res = await window.__climbDriver.run(id, { preset, before, atTop: () => { step(20); clipNow(); } });
     const done = !!c.last.complete; runOut();
     return { id, grade: r.grade, preset, done, fail: res.fail, moves: res.moves, retries: res.retries, holds: r.holds.length, clips: `${log.size}/${r.nBolts + 1}`, peak: res.peak, pops: res.pops, core: res.core, coreMin: res.coreMin, style: c.last.complete?.style, lowered: c.last.lowered && { fromSpotM: r2(c.last.lowered.fromSpot), minClearM: r2(c.last.lowered.minClear) }, ...info };
   }
@@ -121,9 +123,9 @@
   async function nok() {
     leave(); place('hub'); const n = G().npcs.byId.nok, was = [r2(n.x), r2(n.z)], cols = G().colliders.length; place(); step(2); const out = { camp: was, wait: [r2(n.x), r2(n.z)] };
     for (const id of IDS) { const r = toFoot(id, 2); let f = 0; while (G().npcs.nokSpot.left > 0.01 && f++ < 1200) step(1); step(30); out[id] = { walkS: r2(f / 60), offBelayM: r2(Math.hypot(n.x - r.belay.x, n.z - r.belay.z)), fromMarkerM: r2(Math.hypot(n.x - r.marker.x, n.z - r.marker.z)) }; }
-    await enter(IDS[1]); stance(IDS[1], 12, [0, 1], 60); step(60); const end = M().rope.pts.at(-1).p; out.belaying = { ropeToNokM: r2(Math.hypot(end.x - n.x, end.z - n.z)) }; runOut(); place('hub'); step(5);
-    out.back = [r2(n.x), r2(n.z)]; out.collidersCamp = [cols, G().colliders.length]; place(); place('hub'); out.again = [r2(n.x), r2(n.z), G().colliders.length];
-    out.pass = Math.hypot(out.back[0] - was[0], out.back[1] - was[1]) < 0.05 && cols === out.again[2]; return out;
+    await enter(IDS[1]); stance(IDS[1], 12, [0, 1], 60); step(60); const end = M().rope.pts.at(-1).p; out.belaying = { ropeToNokM: r2(Math.hypot(end.x - n.x, end.z - n.z)) }; runOut(); G().goTo('hub');
+    out.back = [r2(n.x), r2(n.z)]; step(5); out.collidersCamp = [cols, G().colliders.length]; step(5); const w2 = [r2(n.x), r2(n.z)]; place(); G().goTo('hub'); out.again = [w2, [r2(n.x), r2(n.z)], G().colliders.length]; step(5);
+    const same = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.05; out.pass = same(out.back, was) && same(out.again[1], w2) && cols === out.again[2] && IDS.every(id => out[id].offBelayM < 0.1) && out.belaying.ropeToNokM < 0.6; return out;
   }
   // under the roof (and hanging in the air after a fall): head, hands, hips and the next draw are in the picture
   function framed(id) {

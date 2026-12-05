@@ -39,6 +39,8 @@ export function caveRoutes() {
     const gen = genLeadRoute(stream(seed, 'cave', l.id, 'holds'), l.gi, l.bolts, { restEvery: l.restEvery }), h = q(gen.anchor[1] + K.over);
     // nothing to lie on under a roof: a sloper becomes a pinch; past the bend every rest is a two-hand jug
     for (const hd of gen.holds) if (hd.type === 'sloper') hd.type = 'pinch';
+    for (const [, by] of gen.bolts) { if (by < K.bend[1]) continue; let hd = null; for (const c of gen.holds) if (c.i > 1 && c.y <= by + 0.02) hd = c; Object.assign(hd, { type: 'jug', u: 0, rest: true, wide: true }); }
+    for (const [, by] of gen.bolts) { if (by < K.bend[1]) continue; let hd = null; for (const c of gen.holds) if (c.i > 1 && c.y <= by + 0.02) hd = c; Object.assign(hd, { type: 'jug', u: 0, rest: true, wide: true }); }
     return { id: l.id, lead: true, cave: true, shade: true, kind: 'roof', u0: l.u0, w: K.width, h, d: 3, bolts: gen.bolts, anchor: gen.anchor, holds: gen.holds, nBolts: l.bolts, maxS: 64, yaw: 0, angle: q(angleAt(1.5)), roofFrom: K.bend[1], name: l.name, nameTh: l.nameTh, grade: l.grade, oldAs: l.oldAs };
   });
   return routes;
