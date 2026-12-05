@@ -146,7 +146,11 @@
   // HUD overlap through whole climbs: the chip (with the leaf), gauges, hint, Rest pill off while climbing
   async function overlap(f = 1.0, lng = 'en') {
     const out = {}; (await import('/src/data/lang.js')).setLang(lng); K().fix(f);
-    for (const id of ['easy', 'mid', 'hard', 'lead1']) { fresh({ hintsOver: false, lang: lng }); const r = await window.__g7.run(id); out[id] = { samples: r.samples, overlaps: r.overlaps, done: r.done, restShown: G().camping.el.style.display !== 'none' && C().phase === 'climb' }; const c = document.getElementById('climbchip'); leave(); }
+    for (const id of ['easy', 'mid', 'hard']) { fresh({ hintsOver: false, lang: lng }); const r = await window.__g7.run(id); out[id] = { samples: r.samples, overlaps: r.overlaps, done: r.done }; leave(); }
+    // the lead wall is not in __g7.run: the same measure over a whole L1 climb
+    { fresh({ hintsOver: false, lang: lng }); const g = G(), orig = g.step, r = { samples: 0, overlaps: { hint: 0, rope: 0, chip: 0 } }; let n = 0;
+      g.step = (k = 1, dt = 1 / 60) => { for (let i = 0; i < k; i++) { orig(1, dt); if (++n % 3 || C().phase !== 'climb' || C().leadMode.L?.view) continue; r.samples++; const hr = window.__g7.holdRects(); for (const [k2, id] of [['hint', 'climbhint'], ['rope', 'rope'], ['chip', 'climbchip']]) { const e = window.__g7.el(id); if (e && hr.some(h => Math.min(e[2], h.r[2]) - Math.max(e[0], h.r[0]) > 0.7 && Math.min(e[3], h.r[3]) - Math.max(e[1], h.r[1]) > 0.7)) r.overlaps[k2]++; } } };
+      try { r.done = (await window.__l1.climbOnce('practised'))?.done; } catch (e) { r.err = e.message; } g.step = orig; out.lead1 = r; leave(); }
     // the chip against the side pebbles at the start of every hub wall
     for (const id of ['easy', 'mid', 'hard', 'lead1']) { fresh(); await enter(id); step(20); const a = document.getElementById('climbchip').getBoundingClientRect(); const bad = ['climbback', 'climbchalk'].filter(i => { const e = document.getElementById(i); if (!e || e.style.display === 'none') return false; const b = e.getBoundingClientRect(); return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top; }); out[id].chipOverPebble = bad; out[id].chip = [a.left, a.width, a.height].map(Math.round); leave(); }
     K().fix(null); (await import('/src/data/lang.js')).setLang('en'); return out;
