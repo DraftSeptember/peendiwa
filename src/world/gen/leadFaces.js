@@ -25,7 +25,7 @@ function raster(p, pillars, fx, fz, y0, ny) {
   };
 }
 // the buttress depth by height (rel. base): at least the rock behind, no more than `slab` m back and `over` m out per metre up
-function envelope(P, W, base, h) {
+function envelope(P, W, base, h) {   // h: height covered
   const n = Math.ceil((h + 1.2) / DY) + 1, E = new Float32Array(n);
   for (let j = 0; j < n; j++) { let m = -99; for (let u = -W / 2 + 0.3; u <= W / 2 - 0.29; u += 0.4) m = Math.max(m, P(u, base + Math.max(0.2, -1.2 + j * DY))); E[j] = m > -98 ? m + K.proud : -99; }
   for (let j = 1; j < n; j++) E[j] = Math.max(E[j], E[j - 1] - K.slab * DY);
@@ -37,14 +37,21 @@ function envelope(P, W, base, h) {
 }
 // depth of the strip surface at face u (from the face centre), height y: envelope + calm noise + relief under the holds; outer edges and the top sink into the rock
 function depth(face, r, u, y) {
-  const x = u - r.u0, two = face.routes.length > 1;
+  const x = u - r.u0, two = face.routes.length > 1, g = r.ledge;
   let relief = 0; const fw = smoothstep(0.1, 0.5, y) * (1 - smoothstep(r.h - 0.5, r.h - 0.1, y)) * (1 - smoothstep(r.w / 2 - 0.35, r.w / 2 - 0.05, Math.abs(x)));
   if (fw > 0) relief = field(r, r.feat, r.seed, x, y) * fw;
   let z = face.E(y) + relief + (vnoise(u * 0.9 + face.seed, y * 0.7) - 0.5) * 0.16;
   const outer = two ? Math.sign(r.u0) === Math.sign(u) : true, s = outer ? smoothstep(face.W / 2 - 0.9, face.W / 2, Math.abs(u)) : 0, top = smoothstep(r.anchor[1] + 0.35, r.h, y), k = Math.max(s, top);
   if (k > 0) { const back = face.P(u, face.base + y); z = lerp(z, Math.min(z - 0.3, back > -98 ? back - 0.3 : z - 1.4), k); }
-  return { z, relief };
+  const bare = z;
+  if (g && k < 0.5) z += ledgeOut(g, x - g.u, y);
+  return { z, relief, bare };
 }
+// L4 rest ledge: the rock under it swells out LEDGE m over 1.4 m and ends in a flat top (the shelf the climber stands on)
+export const LEDGE = 0.34;
+const ledgeOut = (g, x, y) => LEDGE * (1 - smoothstep(0.65, 1.15, Math.abs(x))) * (y < g.y - 0.07 ? smoothstep(g.y - 1.5, g.y - 0.07, y) : 1 - smoothstep(g.y - 0.07, g.y + 0.07, y));
+// the shelf's place: depth of the rock above it
+export const ledgeZ = (face, r) => depth(face, r, r.u0 + r.ledge.u, r.ledge.y + 0.35).bare;
 
 // the rock mesh of one route: local frame x = from the route centre, y = above the base, z = depth (what climb/wall.js expects of a boulder)
 export function stripGeo(face, r) {
@@ -57,6 +64,7 @@ export function stripGeo(face, r) {
     n.set(-du, -dv, 1).normalize(); m.set((vnoise(u * 0.5 + face.seed, y * 0.45) - 0.5) * 0.5, -dE + (vnoise(u * 0.45, y * 0.5 + face.seed + 4) - 0.5) * 0.5, 1).normalize(); n.lerp(m, 0.6).normalize(); nr.setXYZ(i, n.x, n.y, n.z);   // calm normals: broad toon bands, relief stays in the geometry
     c.copy(lime).lerp(shade, smoothstep(0.62, 0.74, vnoise(u * 0.42 + face.seed * 0.7, y * 0.3 + 2) + dE * 0.35));
     const streak = vnoise(u * 2.6 + face.seed * 1.9, y * 0.13 + 4.2); c.lerp(shade, smoothstep(0.64, 0.74, streak) * 0.9).lerp(stain, smoothstep(0.76, 0.86, streak) * 0.45);
+    if (r.ledge && Math.abs(x - r.ledge.u) < 1) c.lerp(shade, smoothstep(r.ledge.y - 0.7, r.ledge.y - 0.12, y) * smoothstep(r.ledge.y + 0.02, r.ledge.y - 0.1, y));
     c.lerp(stain, smoothstep(-0.05, -0.1, d.relief) * 0.85).lerp(moss, smoothstep(0.55, 0.1, y)).lerp(leaf, smoothstep(r.h - 0.55, r.h - 0.2, y));
     col.set([c.r, c.g, c.b], i * 3);
   }
@@ -88,7 +96,11 @@ export function layoutFaces(pillars, ground) {
   order.forEach(([, r], i) => { r.gi = Math.min(LEAD_GRADES.length - 1, Math.floor(i / order.length * LEAD_GRADES.length)); });
   all.forEach((r, i) => { const gen = genLeadRoute(stream(seed, 'lead', ...r.key, 'holds'), r.gi, r.nBolts); r.holds = gen.holds; r.bolts = gen.bolts; r.anchor = gen.anchor; r.grade = LEAD_GRADES[r.gi]; r.oldAs = 'V' + (2 + Math.floor(r.gi / 3));   // others' chalk (config climb.bare.old)
     const a = ADJ[(na + i * 5) % ADJ.length], n = NOUN[(nn + i * 3) % NOUN.length]; r.name = a[0] + ' ' + n[0]; r.nameTh = n[1] + a[1]; });
-  // surfaces and places
+  places(faces);
+  return faces;
+}
+// surfaces and places
+function places(faces) {
   for (const face of faces) {
     const rx = face.fz, rz = -face.fx;
     for (const r of face.routes) {
@@ -101,5 +113,20 @@ export function layoutFaces(pillars, ground) {
     const a = face.routes[0], su = -(face.routes.length > 1 ? 1.15 : 1.5);
     face.sign = new THREE.Vector3(a.marker.x + rx * su - face.fx * 0.65, a.marker.y, a.marker.z + rz * su - face.fz * 0.65);
   }
+}
+// L4: the long lines of the back mountain (C.climb.lead.back): each is a face of its own (built, drawn and signed by itself) on a strip facing the sea.
+// pillars: the ring's and the massif's together (the rock behind the strips)
+export function layoutBack(pillars, ground) {
+  const B = C.climb.lead.back, seed = C.world.seed + '|v' + C.world.genVersion;
+  const faces = B.lines.map((l, i) => {
+    const p = { x: l.x, z: l.z }, gen = genLeadRoute(stream(seed, 'lead', 'back', i, 'holds'), l.gi, l.bolts, { restEvery: l.restEvery, ledge: l.ledge }), h = q(gen.anchor[1] + 1.1), y0 = -6;
+    const P = raster(p, pillars, 0, 1, y0, Math.ceil((h + 14 - y0) / DY) + 2), W = B.width; let z = 10, base = 0, E = null;
+    for (let it = 0; it < 4; it++) { base = ground(p.x, p.z + z + K.stand) - 0.15; E = envelope(P, W, base, h + 1); z = E(1); }
+    const face = { id: 'face' + l.id, tall: true, deg: 'back' + i, x: p.x, z: p.z, fx: 0, fz: 1, yaw: 0, W, base, P, E, seed: q(7 + i * 11.3), side: l.side, routes: [] };
+    const r = { id: l.id, lead: true, tall: true, karst: face.id, kind: 'vertical', u0: 0, w: W, h, d: 3, bolts: gen.bolts, anchor: gen.anchor, holds: gen.holds, ledge: gen.ledge, nBolts: l.bolts, maxS: B.maxS, yaw: 0, name: l.name, nameTh: l.nameTh, grade: l.grade, oldAs: l.oldAs, side: l.side };
+    r.angle = q(Math.atan2(E(r.anchor[1]) - E(1.2), r.anchor[1] - 1.2) * 180 / Math.PI);
+    face.routes.push(r); return face;
+  });
+  places(faces);
   return faces;
 }

@@ -76,13 +76,23 @@ export const C = {
     // stretches `stretch` more and comes back; the belayer never lets the hips under floor + minRest. Hanging: Take rests pump `take` /s and core `takeCore` /s. lowerSpeed m/s.
     // far: past this distance (m) from the wall's marker its holds, bolts and shadow are not drawn (hub budget).
     lead: { clipR: 0.7, clipT: 1.2, pullT: 0.5, drawDrop: 0.14, manualR: 0.12, harnessR: 0.2, slack: 0.5, stretch: 0.4, minRest: 1.0, minLow: 0.6, take: 10, takeCore: 3, lowerSpeed: 2, swingPush: 1.1, catchT: 2.2,
-      rope: 28, ropeW: 0.016, camDist: 2.7, camDistPortrait: 3.2, camAim: 0.75, hangDist: 4.2, hangDistPortrait: 4.8, far: 10,
+      rope: 44, ropeW: 0.016, camDist: 2.7, camDistPortrait: 3.2, camAim: 0.75, hangDist: 4.2, hangDistPortrait: 4.8, far: 10,
+      // L4 the back mountain (world/karst.js makeBackMassif): one strip (width) per line, centred at (x, z) facing the sea (+z). bolts under the anchor; gi: hold mix (world/gen/leadRoute.js);
+      // ledge: the bolt a person standing on the rest ledge clips from. ropeLen: m (lowering from the anchor reaches the ground). standPump / standCore: per second standing on a ledge; viewT: s at the anchor looking out.
+      // view: that camera [out to the side (the line's `side`), off the rock, up] from the hips, looking [back across, out to sea, down] m
+      // camera: pull m per m of height while climbing (up to pullMax), restPull / restMax the same while resting. maxS: chalk smears the rock paints at once
+      back: { width: 6, ropeLen: 60, standPump: 14, standCore: 4, viewT: 5, view: [2.6, 0.7, 1.1, 8, 8, 4], viewPortrait: [0.8, -0.3, 2.6, 4, 5, 7], pull: 0.06, pullMax: 1.2, restPull: 0.12, restMax: 2.8, maxS: 64,
+        lines: [
+          { id: 'back1', x: -4, z: -54, bolts: 14, gi: 5, restEvery: 2, ledge: 7, grade: '7a (5.11d)', oldAs: 'V4', name: 'Long Lunch', nameTh: 'มื้อเที่ยงยาว', side: -1 },
+          { id: 'back2', x: 2, z: -54, bolts: 15, gi: 3, restEvery: 2, ledge: 8, grade: '6b (5.10c)', oldAs: 'V3', name: 'Sea Window', nameTh: 'หน้าต่างส่องทะเล', side: 1 },
+        ] },
       // L1b faces of the karst ring (world/gen/leadFaces.js): strip width with one / two routes (two from pillar radius twoRad), rock kept proud of the pillar, steepest slab / overhang (m per m up),
       // pillar height kept above the anchor, marker distance off the rock, mesh cell [across, up]
       face: { width: 4.4, width2: 6.4, twoRad: 9.4, proud: 0.2, slab: 0.32, over: 0.36, headroom: 1.4, stand: 2.3, cell: [0.32, 0.38] },
       // runtime (climb/leadRoutes.js), metres from a route's marker: a face is built within `build`, its rock drawn within `rock`, holds and bolts within `far`, pads within `pad`, marker ring within `mark`,
+      // L4: holdTris / tallTris = the pool of learned-hold triangles at a ring / back-mountain route; a back strip's rock is drawn only within `tallAside` while the hero is nearer the ring,
       // the sign's paper label between markerRange and `sign`; Nok walks to belay at a lead marker within `nok`, at nokSpeed m/s, and if a climb starts while she is further than nokSnap she is brought that close
-      near: { build: 25, holdTris: 9000, rock: 30, pad: 12, mark: 14, sign: 9, nok: 12, nokSpeed: 5.5, nokSnap: 3 } },
+      near: { build: 25, holdTris: 9000, tallTris: 7000, tallAside: 6, rock: 30, pad: 12, mark: 14, sign: 9, nok: 12, nokSpeed: 5.5, nokSnap: 3 } },
     // G9 falls: let-go push away from the rock (m/s along the face normal), swing back under an overhang (m/s per unit sin(angle)); crash pad: max size, gap kept to the walk marker, base size
     fallPush: 0, fallSwing: 1.5, padMax: [3.0, 2.2], padGap: 0.3, padSize: [2.4, 1.7], padHang: 0.55, padMargin: 0.45,
   },

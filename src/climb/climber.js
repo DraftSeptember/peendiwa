@@ -112,7 +112,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
   function back() {
     if (S.phase !== 'climb') return;
     dyno.cancel();
-    if (lead.on && lead.L.hang && !SIDES.some(k => isG(S.hands[k]))) { lead.lower(); return; }
+    if (lead.on && (lead.L.hang || lead.L.stand) && !SIDES.some(k => isG(S.hands[k]))) { lead.lower(); return; }
     if (onGround()) { S.phase = 'exit'; S.t = 0; ui.fade(true, 200); } else for (const k of SIDES) { const h = S.hands[k]; if (isG(h)) slipped(h.hold.i); release(h, true); }
   }
   input.on('key', c => { if (c === 'Escape') back(); });   // L1: K clip, T take, X lower are read in climb/lead.js
@@ -388,7 +388,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
   }
   // the one or two words by the gauges
   function techWords() {
-    if (!S.wall || S.phase !== 'climb') return [];
+    if (!S.wall || S.phase !== 'climb' || (lead.on && lead.L.stand)) return [];
     const d = SIDES.map(k => S.feet[k]).find(F => F.state === 'drag');
     if (d) { if (d.cand) return [isHook(footPt(d.cand.hold, d.cand.slot, fp).y) ? 'hook' : 'edge']; const t = blank(d).tech; return t === 'ground' ? [] : [t]; }
     const out = [], set = SIDES.map(k => S.feet[k]).filter(F => F.state === 'set' && F.tech !== 'ground');
@@ -514,7 +514,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
       dyno.update(dt); if (S.phase !== 'climb') return;   // G16a: it jumped this frame
       buildPose(dt); updateLook(dt); gauges(dt); if (S.phase !== 'climb') return; lead.draw(dt);
       const footDrag = SIDES.some(k => S.feet[k].state === 'drag'), dragging = footDrag || grab.hipsHeld || SIDES.some(k => S.hands[k].state === 'drag');
-      ccam.update(dt, dragging || dyno.charging ? ccam.st.focus : stanceHipsPos().hips, false, footDrag, !dragging && lead.on && lead.L.hang && !grips().length);   // camera holds still while a hand is dragged: 1:1 on screen
+      ccam.update(dt, dragging || dyno.charging ? ccam.st.focus : stanceHipsPos().hips, false, footDrag, !dragging && lead.on && (lead.L.hang || !!lead.L.stand) && !grips().length);   // camera holds still while a hand is dragged: 1:1 on screen
       // highlight the hold that would grip
       const dh = SIDES.map(k => S.hands[k]).find(h => h.cand && h.felt < 0 && tierOf(h.cand.hold) > 0); ring.visible = !!dh;   // once felt, the spread fingers take over from the ring; a hold never found has no marker
       const df = SIDES.map(k => S.feet[k]).find(F => F.state === 'drag' && F.cand && (tierOf(F.cand.hold) > 0 || ticked(F.cand.hold))); if (df) { ring.visible = true; footPt(df.cand.hold, df.cand.slot, ring.position).addScaledVector(df.cand.hold.n, -0.1); ring.quaternion.setFromUnitVectors(V(0, 0, 1), df.cand.hold.n); ring.scale.setScalar(0.8); }
@@ -523,8 +523,8 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
       const top = lead.on ? -1 : w.holds.length - 1, onTop   // a lead route ends at its anchor, not on a hold
          = grips().filter(k => S.hands[k].state === 'grip' && S.hands[k].hold.i === top);
       S.topT = onTop.length ? S.topT + dt : 0; if (onTop.length === 2 || S.topT >= 1) { complete(); return; }
-      if (S.offT > K.offT && !(lead.on && lead.L.hang)) fall();
-      ui.set(onGround() ? 'Back' : 'Drop');
+      if (S.offT > K.offT && !(lead.on && (lead.L.hang || lead.stand()))) fall();   // L4: over a rest ledge, letting go is standing on it
+      ui.set(onGround() ? 'Back' : lead.on && lead.onLedge() ? 'Rest' : 'Drop');
       return;
     }
     if (S.phase === 'dyno') { for (const j of JOINTS) prevPose[j].copy(pose[j]); dyno.flight(dt); buildPose(dt); updateLook(dt); lead.draw(dt); ccam.update(dt, pose.hips); dyno.settle(); return; }

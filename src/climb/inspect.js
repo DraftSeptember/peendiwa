@@ -67,7 +67,7 @@ export function createInspect({ climb, cam }) {
     if (modes.mode !== 'inspect') return;
     if (input.pointers.size > 1) { const d = spread(); if (S.pinch > 0 && d > 0) zoom(S.dist * S.pinch / d); S.pinch = d; return; }
     if (S.tap?.id === p.id) { S.tap.moved += Math.hypot(p.dx, p.dy); if (S.tap.moved < I.tapPx) return; }
-    S.yaw = clamp(S.yaw - p.dx * I.turn, -I.yaw, I.yaw); S.y = clamp(S.y + p.dy * I.lift, 0.5, S.wall.h - 0.3);
+    S.yaw = clamp(S.yaw - p.dx * I.turn, -I.yaw, I.yaw); S.y = clamp(S.y + p.dy * I.lift * Math.max(1, S.wall.h / 12), 0.5, S.wall.h - 0.3);   // L4: the long walls scroll faster
   });
   input.on('up', (p, e) => {
     if (modes.mode !== 'inspect') return;
@@ -77,6 +77,6 @@ export function createInspect({ climb, cam }) {
   addEventListener('wheel', e => { if (modes.mode === 'inspect') zoom(S.dist * Math.exp(e.deltaY * I.zoom)); }, { passive: true });
   input.on('key', c => { if (c === 'Escape' && S.on) exit(); });
 
-  function update(dt) { S.wall.morph(dt); S.clock += dt; if (S.msgT > 0 && (S.msgT -= dt) <= 0) text(); icam.update(dt, S.wall, S); }
+  function update(dt) { S.wall.focus(S.y); S.wall.morph(dt); S.clock += dt; if (S.msgT > 0 && (S.msgT -= dt) <= 0) text(); icam.update(dt, S.wall, S); }
   return { enter, exit, update, tap, pick, S, cam: icam };
 }

@@ -1,0 +1,64 @@
+Regression: this branch against an untouched copy of main 3ef1fd8, same run files (seeded Math.random), headless Edge 1180x820.
+g13c 'release' needs an argument and errors on both. l1ba = L1b data/walkable/routes/seed/anchorReach/fall/nok/signJournal; l1bd = L1b drive; l1bb = L1b budget.
+== l1 IDENTICAL ERR-keys [] ['errors: none', 'errors: none']
+== l1ba DIFF 3 ERR-keys [] ['errors: none', 'errors: none']
+   .signJournal.karstRows | main 24 | branch 26
+   .signJournal.rows | main 27 | branch 29
+   .walkable.cells | main 23617 | branch 23891
+== l1bd IDENTICAL ERR-keys [] ['errors: none', 'errors: none']
+== l1bb DIFF 25 ERR-keys [] ['errors: none', 'errors: none']
+   .budget.busiestFeet.0.calls | main 91 | branch 93
+   .budget.busiestFeet.0.tris | main 101910 | branch 104274
+   .budget.busiestFeet.1.calls | main 80 | branch 90
+   .budget.busiestFeet.1.id | main k140 | branch k77a
+   .budget.busiestFeet.1.tris | main 100670 | branch 103722
+   .budget.busiestFeet.1.yaw | main 0.94 | branch 0.31
+   .budget.busiestFeet.2.id | main k158 | branch k104
+   .budget.busiestFeet.2.tris | main 99978 | branch 103594
+   .budget.busiestFeet.2.yaw | main 1.26 | branch 0
+   .budget.busiestFeet.3.calls | main 85 | branch 80
+   .budget.busiestFeet.3.id | main k32 | branch k140
+   .budget.busiestFeet.3.tris | main 99390 | branch 102986
+   .budget.busiestFeet.3.yaw | main 5.34 | branch 0.94
+   .budget.busiestFeet.4.calls | main 75 | branch 81
+== l1budget DIFF 9 ERR-keys [] ['errors: none', 'errors: none']
+   .budget.aroundLead.max | main 111258 | branch 113574
+   .budget.camp.0.max | main 102784 | branch 105100
+   .budget.camp.1.max | main 107716 | branch 110032
+   .budget.camp.2.max | main 107896 | branch 110212
+   .budget.camp.3.max | main 107704 | branch 112921
+   .budget.camp.3.yaw | main 0 | branch 1.88
+   .budget.camp.4.max | main 105038 | branch 107354
+   .budget.camp.5.max | main 99480 | branch 101796
+   .budget.climbingLead.max | main 92116 | branch 94528
+== g2 DIFF 1 ERR-keys [] ['errors: none', 'errors: none']
+   .falls.runs.0.backToWalkSec | main 1.95 | branch 2.18
+== g9 IDENTICAL ERR-keys [] ['errors: none', 'errors: none']
+== g12 IDENTICAL ERR-keys [] ['errors: none', 'errors: none']
+== g12b IDENTICAL ERR-keys [] ['errors: none', 'errors: none']
+== g13c IDENTICAL ERR-keys ['release'] ['errors: none', 'errors: none']
+== g14 IDENTICAL ERR-keys [] ['errors: none', 'errors: none']
+== g14c IDENTICAL ERR-keys [] ['errors: none', 'errors: none']
+== g15a IDENTICAL ERR-keys [] ['errors: none', 'errors: none']
+== g15b IDENTICAL ERR-keys [] ['errors: none', 'errors: none']
+== g16a IDENTICAL ERR-keys [] ['errors: none', 'errors: none']
+== l1bb main
+{"budget":{"feet":{"tris":101910,"calls":91},"busiestFeet":[{"id":"k68","tris":101910,"calls":91,"yaw":5.97},{"id":"k140","tris":100670,"calls":80,"yaw":0.94},{"id":"k158","tris":99978,"calls":81,"yaw":1.26},{"id":"k32","tris":99390,"calls":85,"yaw":5.34},{"id":"k113","tris":99302,"calls":75,"yaw":0.31}],"mostCalls":{"id":"k68","tris":101910,"calls":91,"yaw":5.97},"climbing":{"tris":75934,"calls":49},"climbs":[{"id":"k50a","tris":72852,"calls":49,"hipsUpM":14.31,"done":true},{"id":"k140","tris":75934,"calls":40,"hipsUpM":14.3,"done":true},{"id":"k23","tris":69776,"calls":39,"hipsUpM":13.91,"done":true}]}}
+errors: none
+
+== l1bb branch
+{"budget":{"feet":{"tris":104274,"calls":93},"busiestFeet":[{"id":"k68","tris":104274,"calls":93,"yaw":5.97},{"id":"k77a","tris":103722,"calls":90,"yaw":0.31},{"id":"k104","tris":103594,"calls":81,"yaw":0},{"id":"k140","tris":102986,"calls":80,"yaw":0.94},{"id":"k158","tris":102294,"calls":81,"yaw":1.26}],"mostCalls":{"id":"k68","tris":104274,"calls":93,"yaw":5.97},"climbing":{"tris":78250,"calls":49},"climbs":[{"id":"k50a","tris":75264,"calls":49,"hipsUpM":14.31,"done":true},{"id":"k140","tris":78250,"calls":40,"hipsUpM":14.3,"done":true},{"id":"k23","tris":72188,"calls":39,"hipsUpM":13.91,"done":true}]}}
+errors: none
+
+== l1budget main
+{"budget":{"camp":[{"label":"camp","max":102784,"calls":70,"yaw":2.83},{"label":"marker-easy","max":107716,"calls":78,"yaw":1.57},{"label":"marker-mid","max":107896,"calls":80,"yaw":5.34},{"label":"marker-hard","max":107704,"calls":78,"yaw":0},{"label":"npc-nok","max":105038,"calls":66,"yaw":3.14},{"label":"npc-daeng","max":99480,"calls":67,"yaw":2.51}],"aroundLead":{"max":111258,"calls":73},"climbingLead":{"max":92116,"calls":37,"samples":636.2}}}
+errors: none
+
+== l1budget branch
+{"budget":{"camp":[{"label":"camp","max":105100,"calls":70,"yaw":2.83},{"label":"marker-easy","max":110032,"calls":78,"yaw":1.57},{"label":"marker-mid","max":110212,"calls":80,"yaw":5.34},{"label":"marker-hard","max":112921,"calls":78,"yaw":1.88},{"label":"npc-nok","max":107354,"calls":66,"yaw":3.14},{"label":"npc-daeng","max":101796,"calls":67,"yaw":2.51}],"aroundLead":{"max":113574,"calls":73},"climbingLead":{"max":94528,"calls":37,"samples":636.2}}}
+errors: none
+
+== L1b seed
+"seed":{"hash":"cfb222d6","bytes":72740}
+"seed":{"hash":"cfb222d6","bytes":72740}
+"done":23,"of":23

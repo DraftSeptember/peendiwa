@@ -26,9 +26,9 @@ export function faceFeatures(b, seed) {
     else if (h.type === 'crimp') F.push({ x: h.u, y: h.y, sx: 0.3, sy: 0.05, a: 0.06 });
   }
   const far = (x, y, m) => holds.every(h => Math.hypot(h.u - x, (h.y - y) * 0.8) > m);
-  const hw = b.w / 2 * 0.78, nR = b.lead ? 9 : b.kind === 'overhang' || b.kind === 'tufaWall' ? 5 : 3, nP = b.lead ? 18 : b.kind === 'roof' || b.kind === 'caveLip' ? 9 : 6;
-  for (let t = 0, n = 0; n < nR && t < 60; t++) { const x = (R() * 2 - 1) * hw, y = 0.8 + R() * (b.h - 1.8); if (far(x, y, 0.45)) { F.push({ x, y, sx: 0.09 + R() * 0.06, sy: 0.35 + R() * 0.35, a: 0.07 + R() * 0.05, wob: 1 }); n++; } }
-  for (let t = 0, n = 0; n < nP && t < 80; t++) { const x = (R() * 2 - 1) * hw, y = 0.6 + R() * (b.h - 1.2); if (far(x, y, 0.5)) { F.push({ x, y, sx: 0.09 + R() * 0.06, sy: 0.07 + R() * 0.05, a: -(0.05 + R() * 0.05) }); n++; } }
+  const hw = b.w / 2 * 0.78, tall = b.tall ? b.h / 13 : 1, nR = b.lead ? Math.round(9 * tall) : b.kind === 'overhang' || b.kind === 'tufaWall' ? 5 : 3, nP = b.lead ? Math.round(18 * tall) : b.kind === 'roof' || b.kind === 'caveLip' ? 9 : 6;
+  for (let t = 0, n = 0; n < nR && t < 60 * tall; t++) { const x = (R() * 2 - 1) * hw, y = 0.8 + R() * (b.h - 1.8); if (far(x, y, 0.45)) { F.push({ x, y, sx: 0.09 + R() * 0.06, sy: 0.35 + R() * 0.35, a: 0.07 + R() * 0.05, wob: 1 }); n++; } }
+  for (let t = 0, n = 0; n < nP && t < 80 * tall; t++) { const x = (R() * 2 - 1) * hw, y = 0.6 + R() * (b.h - 1.2); if (far(x, y, 0.5)) { F.push({ x, y, sx: 0.09 + R() * 0.06, sy: 0.07 + R() * 0.05, a: -(0.05 + R() * 0.05) }); n++; } }
   return F;
 }
 export function field(b, F, seed, x, y) { // outward relief (m) at face coords
