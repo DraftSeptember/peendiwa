@@ -7,6 +7,8 @@ import { PROBLEMS } from './problems.js';
 import { holdTiers } from '../core/save.js';
 import { stream } from '../world/gen/rng.js';
 import { frontZ } from '../world/gen/raster.js';
+import { rayMesh } from './rays.js';
+import { cached, keep, pack, unpack } from './faceCache.js';
 
 const STEP = 0.14;
 const FACEC = ['#e9e2cf', '#a9aca0', '#8a6f55', '#3f7a45', '#5f9b4c'];   // the boulder's base vertex colours (render/toon.js ROCK): light, shade, stain, foliage
@@ -67,6 +69,7 @@ function flushChalk(g, h, c, surf) {
 export const NOISE = `float h3(vec3 p){ p=fract(p*0.3183099+vec3(.1,.2,.3)); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float n3(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }`;
 // G13c: flat smears painted by the boulder's own material (same mesh, same draw call). Per smear A = [u, y, depth on the face, strength 0..1], B = [half width, half height, skew, 0].
+const FLATS = { br: 0, rv: 1, ca: 1 };   // PERF1: not stored in the face cache (rv, ca are set by learn() on every build)
 const MAXS = 20, MAXS_LEAD = 40;   // smears per wall: a lead route has more holds
 function rockChalk(mesh, base, right, front, MAXS) {
   const was = mesh.material, m = was.clone(), U = { sA: { value: Array.from({ length: MAXS }, () => new THREE.Vector4()) }, sB: { value: Array.from({ length: MAXS }, () => new THREE.Vector4(1, 1, 0, 0)) }, sN: { value: 0 }, sO: { value: base.clone() }, sR: { value: right.clone() }, sF: { value: front.clone() } };
@@ -234,12 +237,16 @@ export function makeWall(b, groundHeight) {
   mesh.updateMatrixWorld();
   const hw = b.w / 2 * 0.8, y0 = 0.15, y1 = b.h - 0.2, nu = Math.round(2 * hw / STEP) + 1, ny = Math.round((y1 - y0) / STEP) + 1;
   const du = 2 * hw / (nu - 1), dy = (y1 - y0) / (ny - 1);
-  const P = new Float32Array(nu * ny * 3), N = new Float32Array(nu * ny * 3), rc = new THREE.Raycaster(), org = new THREE.Vector3(), dir = front.clone().negate();
-  if (b.sector || b.lead) faceGrid(mesh.geometry, P, { nu, ny, hw, y0, du, dy, base, right, front }); // generated boulders: same surface, no per-ray pass over every triangle
+  // PERF1: a hub face already built by this build of the game is read back (climb/faceCache.js); a sector's walls are always built
+  const prob = b.holds ? b : PROBLEMS[b.id], sig = JSON.stringify([prob.holds, b.w, b.h, b.yaw, mesh.position.toArray(), mesh.geometry.attributes.position.count]), was = b.sector ? null : cached(b.id, sig);
+  const P = new Float32Array(nu * ny * 3), N = new Float32Array(nu * ny * 3), org = new THREE.Vector3(), dir = front.clone().negate();
+  let rays = null; const cast = (o, d) => (rays ||= rayMesh(mesh))(o, d);   // PERF1: binned rays on the rock
+  if (was) P.set(was.P);
+  else if (b.sector || b.lead) faceGrid(mesh.geometry, P, { nu, ny, hw, y0, du, dy, base, right, front }); // generated boulders: same surface, no per-ray pass over every triangle
   else for (let j = 0; j < ny; j++) for (let i = 0; i < nu; i++) {
     const u = -hw + i * du, y = y0 + j * dy;
     org.copy(base).addScaledVector(right, u).addScaledVector(front, 9); org.y = base.y + y;
-    rc.set(org, dir); const hit = rc.intersectObject(mesh, false)[0], k = (j * nu + i) * 3;
+    const hit = cast(org, dir), k = (j * nu + i) * 3;
     if (hit) { P[k] = hit.point.x; P[k + 1] = hit.point.y; P[k + 2] = hit.point.z; }
     else { P[k] = org.x - front.x * 9; P[k + 1] = org.y; P[k + 2] = org.z - front.z * 9; }
   }
@@ -267,9 +274,10 @@ export function makeWall(b, groundHeight) {
     clearance(p, o) { const q = wall.uy(p), cu = Math.min(hw, Math.max(-hw, q.u)), cy = Math.min(y1, Math.max(y0, q.y)); wall.surf(cu, cy, o); return o.p.distanceTo(p) * Math.sign(v1.subVectors(p, o.p).dot(o.n) || 1); },
   };
   // ---- holds
-  const prob = b.holds ? b : PROBLEMS[b.id], o = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, to = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, geos = [], rockC = ROCKC[b.id.split('-')[0]] || HUBC;
+  const o = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, to = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, geos = [], rockC = ROCKC[b.id.split('-')[0]] || HUBC;
   let vc = 0;
-  const maxS = b.maxS || (b.lead ? MAXS_LEAD : MAXS), old = oldChalk(b.id, b.oldAs ?? b.grade, prob.holds.length), sample = rockSampler(mesh.geometry);
+  const maxS = b.maxS || (b.lead ? MAXS_LEAD : MAXS), old = oldChalk(b.id, b.oldAs ?? b.grade, prob.holds.length);
+  let smp = null; const sample = (x, y) => (smp ||= rockSampler(mesh.geometry))(x, y);
   // the rock under a point of a hold frame (basis m at `at`), found along the face's front direction
   const surfIn = (m, at) => { const bx = new THREE.Vector3(), by = new THREE.Vector3(), bz = new THREE.Vector3(); m.extractBasis(bx, by, bz); const w = new THREE.Vector3(), nn = new THREE.Vector3(), q = {};
     return (x, y) => { w.copy(at).addScaledVector(bx, x).addScaledVector(by, y); wall.uy(w, q); const s = sample(q.u, q.y);
@@ -278,15 +286,17 @@ export function makeWall(b, groundHeight) {
   const frame = (hd) => { _bx.copy(hd.side).negate(); _by.copy(hd.t); return _m.makeBasis(_bx, _by, hd.n).setPosition(hd.pos); };   // right-handed basis (x = t cross n): a left-handed one flips the winding and the holds render inside-out
   // the face's own colour under a hold: grey (shade) where the boulder's vertex colour is the shade grey, else the light stone
   const fcol = mesh.geometry.attributes.color, FC = FACEC.map(x => new THREE.Color(x)), cc = new THREE.Color(), cv = new THREE.Color(), so = new THREE.Vector3(), sd = new THREE.Vector3();
-  const shadeAt = hd => { if (!fcol) return false; rc.set(so.copy(hd.pos).addScaledVector(hd.n, 0.6), sd.copy(hd.n).negate()); const hit = rc.intersectObject(mesh, false)[0]; if (!hit) return false; cc.setRGB(0, 0, 0); for (const k of [hit.face.a, hit.face.b, hit.face.c]) { cv.fromBufferAttribute(fcol, k); cc.add(cv); } cc.multiplyScalar(1 / 3); let bi = 0, bd = 9; FC.forEach((q, i) => { const d = (q.r - cc.r) ** 2 + (q.g - cc.g) ** 2 + (q.b - cc.b) ** 2; if (d < bd) { bd = d; bi = i; } }); return bi === 1; };
+  const shadeAt = hd => { if (!fcol) return false; const hit = cast(so.copy(hd.pos).addScaledVector(hd.n, 0.6), sd.copy(hd.n).negate()); if (!hit) return false; cc.setRGB(0, 0, 0); for (const k of [hit.face.a, hit.face.b, hit.face.c]) { cv.fromBufferAttribute(fcol, k); cc.add(cv); } cc.multiplyScalar(1 / 3); let bi = 0, bd = 9; FC.forEach((q, i) => { const d = (q.r - cc.r) ** 2 + (q.g - cc.g) ** 2 + (q.b - cc.b) ** 2; if (d < bd) { bd = d; bi = i; } }); return bi === 1; };
   for (const h of prob.holds) {
     wall.surf(h.u, h.y, o);
-    const shade = shadeAt({ pos: o.p, n: o.n });
+    const w = was?.h[wall.holds.length], shade = w ? w.shade : shadeAt({ pos: o.p, n: o.n });
     const hold = { i: h.i, shade, type: h.type, rest: h.rest, wide: h.wide, u: h.u, y: h.y, pos: o.p.clone(), n: o.n.clone(), t: o.t.clone(), side: new THREE.Vector3().crossVectors(o.t, o.n).negate(), slots: !h.wide ? [[0, 0]] : (h.type === 'tufa' || h.type === 'pinch') ? [[0, -0.13], [0, 0.13]] : [[-0.13, 0], [0.13, 0]], depth: DEPTH[h.type] };
     wall.holds.push(hold);
+    hold.rv = 1; hold.ca = 1; hold.stage = 0; hold.old = old.holds.has(h.i); hold.br = 0;
+    if (w) { hold.vr = w.vr.slice(); hold.cr = w.cr.slice(); hold.tr = w.tr && w.tr.slice(); continue; }
     frame(hold);
     const gs = holdGeos({ ...h, shade }, rockC, surfIn(_m, hold.pos)), v0 = vc; for (const g of gs) { place(g, _m); geos.push(g); vc += g.attributes.position.count; }
-    hold.vr = [v0, vc]; hold.rv = 1; hold.ca = 1; hold.stage = 0; hold.old = old.holds.has(h.i); hold.br = 0; hold.cr = [vc - gs.at(-1).attributes.position.count, vc];   // the chalk patch's vertex range (in-reach lift)
+    hold.vr = [v0, vc]; hold.cr = [vc - gs.at(-1).attributes.position.count, vc];   // the chalk patch's vertex range (in-reach lift)
     hold.tr = null; if (h.i < 2) { const tk = tick(wall, h.u, h.y - HALF[h.type][1] - 0.12, to, rockC); geos.push(tk); hold.tr = [vc, vc + tk.attributes.position.count]; hold.cr[1] = vc += tk.attributes.position.count; }   // start holds: a short chalk tick under them (own chalk: from stage 1)
   }
   // decoys: old chalk on spots that are no hold
@@ -299,7 +309,7 @@ export function makeWall(b, groundHeight) {
       wall.decoys.push({ u, y, pos: spot.pos, n: spot.n });
     } }
   // the smears on the rock: one per hold (its strength follows the hold), then the decoys
-  const rkc = rockChalk(mesh, base, right, front, maxS), zAt = (u, y, p) => sample(u, y)?.z ?? (p.x - base.x) * front.x + (p.z - base.z) * front.z;
+  const rkc = rockChalk(mesh, base, right, front, maxS), zAt = (u, y, p) => (was ? was.z[smears.length] : sample(u, y)?.z ?? (p.x - base.x) * front.x + (p.z - base.z) * front.z);
   const smears = [];   // one per hold (index = hold), then the decoys
   { const add = (u, y, p, k, wx, skew, a) => smears.push({ w: BR.chalk[0] * k * wx, h: BR.chalk[1] * k, A: new THREE.Vector4(u, y, zAt(u, y, p), a), B: new THREE.Vector4(BR.chalk[0] * k * wx, BR.chalk[1] * k, skewOf(skew), 0) });
     for (const h of wall.holds) add(h.u, h.y, h.pos, h.i < 2 ? BR.start : 1, h.wide && h.type !== 'tufa' && h.type !== 'pinch' ? 1.7 : 1, h.i, 0);
@@ -314,7 +324,7 @@ export function makeWall(b, groundHeight) {
   const smear = h => { const s = smears[h.i]; if (!s) return; const rv = painted ? h.rvTo ?? h.rv : h.rv, k = painted ? 1 + 0.35 * rv : 1; s.A.w = painted ? h.caTo ?? h.ca : h.ca * (1 - Math.min(1, rv * 2)); s.B.x = s.w * k; s.B.y = s.h * k; };
   wall.paint = on => { painted = on; for (const h of wall.holds) smear(h); }; wall.chalk = smears;
   wall.smears = rkc.U; wall.dispose = () => rkc.dispose();
-  const baseGeo = mergeGeometries(geos), hm = new THREE.Mesh(baseGeo, holdMat()); hm.castShadow = false; hm.receiveShadow = false; hm.name = 'holds-' + b.id;
+  const baseGeo = was ? unpack(was.geo, FLATS) : mergeGeometries(geos), hm = new THREE.Mesh(baseGeo, holdMat()); hm.castShadow = false; hm.receiveShadow = false; hm.name = 'holds-' + b.id;
   wall.group.add(hm); wall.holdMesh = hm; hm.updateMatrixWorld(true);
   // in-reach cue: the chalk of the holds in `on` (a Set of hold indices, or null) eases a little brighter (only the chalk). Reduced motion: no easing, just the step.
   let brA = hm.geometry.attributes.br; const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -347,7 +357,7 @@ export function makeWall(b, groundHeight) {
   wall.setTicks = list => {
     wall.learn(); const key = JSON.stringify(list); if (key === tickKey) return; tickKey = key;
     const add = list.map(m => wall.tickSpot(m)).filter(Boolean).map(([u, y]) => { const g = tick(wall, u, y, to, rockC, 0.13, 0.08, 6, 0.017), p = g.attributes.position;
-      for (let i = 0; i < p.count; i++) { wall.uy(v1.fromBufferAttribute(p, i), uyT); v2.copy(base).addScaledVector(right, uyT.u).addScaledVector(front, 9).y = base.y + uyT.y; rc.set(v2, dir); const hit = rc.intersectObject(mesh, false)[0]; const lift = i % 3 === 1 && i > 2 && i < p.count - 3 ? 0.006 : 0.0005; if (hit) { v2.copy(hit.point).addScaledVector(front, lift); p.setXYZ(i, v2.x, v2.y, v2.z); } }   // on the drawn rock (not the coarse climbing grid); only the spine stands proud, so the ink pass draws no line round it
+      for (let i = 0; i < p.count; i++) { wall.uy(v1.fromBufferAttribute(p, i), uyT); v2.copy(base).addScaledVector(right, uyT.u).addScaledVector(front, 9).y = base.y + uyT.y; const hit = cast(v2, dir); const lift = i % 3 === 1 && i > 2 && i < p.count - 3 ? 0.006 : 0.0005; if (hit) { v2.copy(hit.point).addScaledVector(front, lift); p.setXYZ(i, v2.x, v2.y, v2.z); } }   // on the drawn rock (not the coarse climbing grid); only the spine stands proud, so the ink pass draws no line round it
       const ch = g.attributes.ch; for (let i = 3; i < p.count - 3; i++) if (i % 3 !== 1) ch.setX(i, 0.3);   // a bolder stroke than a start tick: chalk reaches across it
       return g; });
     const prev = hm.geometry; hm.geometry = add.length ? mergeGeometries([baseGeo, ...add]) : baseGeo; prev.dispose(); add.forEach(g => g.dispose());
@@ -355,10 +365,10 @@ export function makeWall(b, groundHeight) {
   };
   const uyT = {};
   // grip point of a hold for a slot: 3 cm above the DRAWN surface under that slot (measured by ray, so the hand never floats or sinks whatever the shape: pocket hole, fin taper, dome edge)
-  const rcH = new THREE.Raycaster(), ro = new THREE.Vector3(), rd = new THREE.Vector3();
-  for (const hold of wall.holds) hold.sd = hold.slots.map(q => {
-    ro.copy(hold.pos).addScaledVector(hold.side, q[0]).addScaledVector(hold.t, q[1]).addScaledVector(hold.n, 0.5); rd.copy(hold.n).negate(); rcH.set(ro, rd);
-    const hit = rcH.intersectObject(hm, false)[0]; return hit ? (0.5 - hit.distance) : hold.depth;
+  const castH = was ? null : rayMesh(hm), ro = new THREE.Vector3(), rd = new THREE.Vector3();
+  for (const hold of wall.holds) hold.sd = was ? was.h[hold.i].sd.slice() : hold.slots.map(q => {
+    ro.copy(hold.pos).addScaledVector(hold.side, q[0]).addScaledVector(hold.t, q[1]).addScaledVector(hold.n, 0.5); rd.copy(hold.n).negate();
+    const hit = castH(ro, rd); return hit ? (0.5 - hit.distance) : hold.depth;
   });
   wall.gripPos = (hold, slot, out) => { const si = hold.slots[slot] ? slot : 0, q = hold.slots[si]; return out.copy(hold.pos).addScaledVector(hold.side, q[0]).addScaledVector(hold.t, q[1]).addScaledVector(hold.n, hold.sd[si] + 0.03); };
   // ---- crash pad
@@ -385,5 +395,6 @@ export function makeWall(b, groundHeight) {
   // floor under (x,z): pad top inside the pad, else terrain
   wall.floor = (x, z) => { const dx = x - cx, dz = z - cz, lu = dx * right.x + dz * right.z, lf = dx * front.x + dz * front.z; return (Math.abs(lu) < PW / 2 && Math.abs(lf) < PD / 2) ? Math.max(groundHeight(x, z), wall.pad.top) : groundHeight(x, z); };
   wall.onPad = (x, z) => wall.floor(x, z) > groundHeight(x, z) + 0.01;
+  if (!was && !b.sector) keep(b.id, sig, { P, geo: pack(baseGeo, FLATS), z: smears.map(s => s.A.z), h: wall.holds.map(h => ({ shade: h.shade, vr: h.vr, cr: h.cr, tr: h.tr, sd: h.sd })) });
   return wall;
 }

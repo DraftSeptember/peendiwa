@@ -18,17 +18,20 @@ ws = new WebSocket(tabs.find(t => t.type === 'page').webSocketDebuggerUrl); awai
 let n = 0; const pend = new Map(), errs = []; ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } else if (m.method === 'Runtime.exceptionThrown') errs.push(JSON.stringify(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text)); else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errs.push('console.error ' + m.params.args.map(a => a.value ?? a.description).join(' ')); };
 const send = (method, params = {}) => new Promise(r => { const id = ++n; pend.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
 const ev = async e => { let r; for (let i = 0; i < 20 && !r; i++) { r = (await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result; if (!r) await sleep(300); } if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails.exception?.description || r.exceptionDetails.text)); return r.result.value; };
-await send('Page.enable'); await send('Runtime.enable'); await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile });
-if (mobile) await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+await send('Page.enable'); await send('Runtime.enable'); await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: Number(process.env.DSF || 1), mobile: mobile || !!process.env.TOUCH });
+if (mobile || process.env.TOUCH) await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+// PERF1 FREEZE=1: the game's own loop never runs and Math.random is seeded, so two builds draw the same instants (only the body's step / draw move time)
+if (process.env.FREEZE) await send('Page.addScriptToEvaluateOnNewDocument', { source: `{ try { localStorage.clear(); } catch {} let s = 7; Math.random = () => ((s = s * 16807 % 2147483647) - 1) / 2147483646; const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = f => document.getElementById('load') ? raf(f) : 0; }` });
 await send('Page.navigate', { url: URL });
 await ev(`new Promise(r=>{let n=0;const f=()=>window.__game?r(1):++n>250?r(0):setTimeout(f,100);f()})`);
-for (const s of ['climbDriver', 'climbChecks', 'climbShots', 'uiMeasure', 'sectorChecks', 'climbBudget', 'g12Checks', 'g13Checks', 'g13bChecks', 'g14Checks', 'g9Falls', 'g15Checks', 'g13cChecks', 'l1Checks', 'g7Overlap', 'g12bChecks', 'g16aChecks', 'g14cChecks', 'l1bChecks', 'l4Checks', 'gaugeChecks', 'w1Checks', 'p1Checks', 'l1cChecks']) await ev(`import('/scripts/${s}.js')`);
+for (const s of ['climbDriver', 'climbChecks', 'climbShots', 'uiMeasure', 'sectorChecks', 'climbBudget', 'g12Checks', 'g13Checks', 'g13bChecks', 'g14Checks', 'g9Falls', 'g15Checks', 'g13cChecks', 'l1Checks', 'g7Overlap', 'g12bChecks', 'g16aChecks', 'g14cChecks', 'l1bChecks', 'l4Checks', 'gaugeChecks', 'w1Checks', 'p1Checks', 'l1cChecks', 'perf1Checks']) await ev(`import('/scripts/${s}.js')`);
 await sleep(400);
+if (process.env.THROTTLE) await send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.THROTTLE) });
 const code = fs.readFileSync(jsFile, 'utf8');
 let res; try { res = await ev(`(async()=>{const g=__game;${code}\n})().then(v=>JSON.stringify(v))`); } catch (e) { console.log('EVAL ERROR', e.message); }
 if (res !== undefined) console.log(res);
 if (out !== '-') { await sleep(300); const cl = process.env.CLIP?.split(',').map(Number); const r = await send('Page.captureScreenshot', { format: 'png', ...(cl ? { clip: { x: cl[0], y: cl[1], width: cl[2], height: cl[3], scale: cl[4] || 1 } } : {}) }); fs.writeFileSync(out, Buffer.from(r.result.data, 'base64')); }
-if (process.env.THEN) { await send('Page.reload'); await sleep(800); await ev(`new Promise(r=>{let n=0;const f=()=>window.__game?r(1):++n>250?r(0):setTimeout(f,100);f()})`); for (const s of ['climbDriver', 'climbChecks', 'g13Checks', 'g13cChecks', 'l1Checks', 'l1bChecks', 'l4Checks', 'gaugeChecks', 'w1Checks', 'p1Checks']) await ev(`import('/scripts/${s}.js')`); console.log('after reload', await ev(`(async()=>{const g=__game;${fs.readFileSync(process.env.THEN, 'utf8')}\n})().then(v=>JSON.stringify(v))`)); }
+if (process.env.THEN) { await send('Page.reload'); await sleep(800); await ev(`new Promise(r=>{let n=0;const f=()=>window.__game?r(1):++n>250?r(0):setTimeout(f,100);f()})`); for (const s of ['climbDriver', 'climbChecks', 'g13Checks', 'g13cChecks', 'l1Checks', 'l1bChecks', 'l4Checks', 'gaugeChecks', 'w1Checks', 'p1Checks', 'perf1Checks']) await ev(`import('/scripts/${s}.js')`); console.log('after reload', await ev(`(async()=>{const g=__game;${fs.readFileSync(process.env.THEN, 'utf8')}\n})().then(v=>JSON.stringify(v))`)); }
 console.log('errors:', errs.length ? errs : 'none');
 cleanup();
 process.exit(0);

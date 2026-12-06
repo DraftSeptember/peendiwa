@@ -87,6 +87,9 @@ export function setClipMode(v) { const s = load(); s.clipMode = v === 'manual' ?
 // G14c grab-point rings: shown on the first K.limbs.ringClimbs climbs; the journal setting keeps them
 export const getKeepRings = () => load().keepRings === true;
 export function setKeepRings(v) { const s = load(); s.keepRings = !!v; save(s); }
+// PERF1: the full-resolution picture on a touch screen (config render)
+export const getSharp = () => load().sharp === true;
+export function setSharp(v) { const s = load(); s.sharp = !!v; save(s); }
 export function ringClimb() { const s = load(), n = count(s.ringClimbs); s.ringClimbs = Math.min(999, n + 1); save(s); return s.keepRings === true || n < C.climb.limbs.ringClimbs; }
 // W1: where the in-game clock stands: cond {day, slot 0 morning / 1 afternoon / 2 evening}; null = none yet or corrupt
 export function getCond() { const c = load().cond; return isObj(c) && Number.isInteger(c.day) && c.day >= 0 && c.day < 1e5 && [0, 1, 2].includes(c.slot) ? { day: c.day, slot: c.slot } : null; }
