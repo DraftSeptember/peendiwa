@@ -108,7 +108,7 @@ export function createDyno(c) {
     // the body follows the leading hand (on a bulging or leaning face face-coordinates alone would leave it out of the arm's length); the trailing hand stays within its own arm
     for (let it = 0; it < 5; it++) {
       bodyJoints(S.wall, S.fu, S.fy - sinkNow, body); reachV.subVectors(S.hands[D.k].pos, body[JK[D.k] + 'Sh']); const over = reachV.length() - C.climb.solveReach; if (over <= 0) break;
-      reachV.setLength(over); S.fu += reachV.dot(S.wall.right); S.fy += reachV.y;
+      reachV.setLength(over); S.fu += reachV.dot(S.wall.right); S.fy += S.wall.along(reachV, S.fy);
     }
     S.hu = S.fu; bodyJoints(S.wall, S.fu, S.fy - sinkNow, body);
     const o = other(D.k), sh = body[JK[o] + 'Sh'], d = S.hands[o].pos.distanceTo(sh); if (d > K.armMax) S.hands[o].pos.sub(sh).multiplyScalar(K.armMax / d).add(sh);

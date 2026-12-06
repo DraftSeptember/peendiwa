@@ -32,7 +32,7 @@ function slot(from) {
   out.setIndex(idx); return out;
 }
 
-export function createCliff(group) {
+export function createCliff(group, pal = 'rock') {
   const list = [], chunks = new Map(), pads = [], statics = [], big = [];
   // wall: climb/wall.js; rock: the strip's own mesh (data only, never in the scene) or null for a lead wall with its own rock; extra: hold-form geometry that goes with it
   function add(wall, rock, chunk, extra = []) {
@@ -68,7 +68,7 @@ export function createCliff(group) {
   // the strips' material: the rock, plus chalk from the paint texture; the active wall keeps its own smear list (it fades as its holds come out)
   const U = { uPaint: { value: null }, uAct: { value: -1 }, sA: { value: Array.from({ length: MAXS }, () => new THREE.Vector4()) }, sB: { value: Array.from({ length: MAXS }, () => new THREE.Vector4(1, 1, 0, 0)) }, sN: { value: 0 } };
   function rockMat() {
-    const was = toon('vc', { pal: 'rock' }), m = was.clone();
+    const was = toon('vc', { pal }), m = was.clone();
     m.onBeforeCompile = (sh, r) => {
       was.onBeforeCompile(sh, r); Object.assign(sh.uniforms, U);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 lk; attribute vec2 puv; attribute float wid; varying vec3 vRk; varying vec3 vW; varying vec2 vPuv; varying float vWid;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRk = lk; vW = transformed; vPuv = puv; vWid = wid;');
@@ -100,9 +100,10 @@ ${NOISE}`).replace('#include <dithering_fragment>', `#include <dithering_fragmen
     pack(); U.uPaint.value = tex; const mat = rockMat();
     for (const [name, es] of chunks) {
       const rocks = es.filter(e => e.rock).map(e => {
-        const m = e.rock; m.updateMatrixWorld(); const g = m.geometry.clone(), p = m.geometry.attributes.position, n = p.count, { x, y, nx, ny } = e.rect, w = e.wall.b.w;
+        const m = e.rock; m.updateMatrixWorld(); const g = m.geometry.clone(), p = m.geometry.attributes.fc ?? m.geometry.attributes.position,   // fc: a developed strip's face coords (world/gen/roof.js)
+           n = p.count, { x, y, nx, ny } = e.rect, w = e.wall.b.w;
         const puv = new Float32Array(n * 2); for (let i = 0; i < n; i++) puv.set([(x + (p.getX(i) + w / 2) / (nx * RES) * nx) / W, (y + (p.getY(i) + LOW) / (ny * RES) * ny) / H], i * 2);
-        g.setAttribute('lk', p.clone()); g.setAttribute('puv', new THREE.BufferAttribute(puv, 2)); g.setAttribute('wid', new THREE.BufferAttribute(new Float32Array(n).fill(e.wid), 1));
+        g.deleteAttribute('fc'); g.setAttribute('lk', p.clone()); g.setAttribute('puv', new THREE.BufferAttribute(puv, 2)); g.setAttribute('wid', new THREE.BufferAttribute(new Float32Array(n).fill(e.wid), 1));
         return g.applyMatrix4(m.matrixWorld);
       });
       if (rocks.length) { const m = new THREE.Mesh(mergeGeometries(rocks), mat); m.name = 'rock-' + name; group.add(m); tiles(m); }
@@ -191,6 +192,8 @@ ${NOISE}`).replace('#include <dithering_fragment>', `#include <dithering_fragmen
     if (cur) show(cur, true);
     if (cur && cur.rock) { const s = cur.wall.smears, n = s.sN.value; for (let i = 0; i < n; i++) { U.sA.value[i].copy(s.sA.value[i]); U.sB.value[i].copy(s.sB.value[i]); } U.sN.value = n; }
   }
+  // L6: a sector's cliff goes with its sector (the geometries are freed with the sector's group)
+  function dispose() { for (const e of list) drop(e); tex?.dispose(); for (const c of group.children) if (c.name.startsWith('rock-')) c.material.dispose(); list.length = big.length = statics.length = 0; cur = null; }
   // noCull, big, statics: for the checks (scripts/l1cChecks.js)
-  return (api = { add, finish, update, cull, tiles, noCull: false, big, statics, get active() { return cur?.wall.id ?? null; }, list, get paint() { return { tex, width: W, height: H }; } });
+  return (api = { add, finish, update, cull, tiles, dispose, noCull: false, big, statics, get active() { return cur?.wall.id ?? null; }, list, get paint() { return { tex, width: W, height: H }; } });
 }

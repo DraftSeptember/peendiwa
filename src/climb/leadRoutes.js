@@ -69,7 +69,7 @@ function ledgeGeos(f, r) {
 }
 
 function painted(g, hex) { const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return asHold(g); }
-function signGeos(f) {
+export function signGeos(f) {
   const { x, y, z } = f.sign, m = new THREE.Matrix4().makeRotationY(f.yaw).setPosition(x, y, z);
   return [[0.08, 1.15, 0.08, 0, 0.5, '#6b4f3a'], [0.62, 0.34, 0.05, 0, 1.12, '#c9a56e'], [0.62, 0.07, 0.07, 0, 1.31, '#d9683c']].map(([w, h, d, , yy, col]) => painted(new THREE.BoxGeometry(w, h, d).translate(0, yy, 0).applyMatrix4(m), col));
 }

@@ -18,7 +18,7 @@ export function createRagdoll(pose, prev, dt, ctx) {
   const wall = ctx.wall, push = new THREE.Vector3(), K = C.climb, swing = K.fallSwing * Math.max(0, Math.sin(wall.b.angle * Math.PI / 180));
   const pts = JOINTS.map(name => {
     const p = pose[name].clone(), v = prev ? p.clone().sub(prev[name]).divideScalar(Math.max(dt, 1e-3)) : new THREE.Vector3(); if (v.length() > 4) v.setLength(4);
-    wall.surf(wall.uy(p).u, wall.uy(p).y, o); push.copy(o.n).multiplyScalar(K.fallPush); v.add(push); if (swing) v.addScaledVector(wall.front, -swing);   // let go: a little push away from the rock; on an overhang the body swings back in under it
+    wall.surf(wall.uy(p).u, wall.uy(p).y, o); push.copy(o.n).multiplyScalar(ctx.air ?? K.fallPush); v.add(push); if (swing && ctx.air === undefined) v.addScaledVector(wall.front, -swing);   // let go: a little push away from the rock; on an overhang the body swings back in under it
     return { name, p, q: p.clone().addScaledVector(v, -H), r: R[name] ?? 0.08 };
   });
   // the walk circles of this boulder (a chain along its width, radius d/2 + 0.2) reach past the rock face: a point hanging on the face is inside them and was thrown out sideways at 10+ m/s.
@@ -37,7 +37,7 @@ export function createRagdoll(pose, prev, dt, ctx) {
     }
     const faceSide = Math.abs(q.u) <= wall.b.w / 2 + 0.3 && (p.x - wall.base.x) * wall.front.x + (p.z - wall.base.z) * wall.front.z > 0;
     if (faceSide) for (const c of own) { c.keep = c.r; c.r = -9; }
-    const [rx, rz] = resolve(p.x, p.z, x.r * 0.6);
+    const [rx, rz] = ctx.air !== undefined && p.y > fl + 1.6 ? [p.x, p.z] : resolve(p.x, p.z, x.r * 0.6);   // L6: high in the air under a roof, the walk circles mean nothing
     if (faceSide) for (const c of own) c.r = c.keep; if (rx !== p.x || rz !== p.z) { p.x = rx; p.z = rz; x.q.lerp(p, 0.3); }
   }
   function step() {

@@ -41,7 +41,7 @@ export function createLimbs(c) {
     plane.setFromNormalAndCoplanarPoint(n, p); worldToScreen(p, c.camera, want); want.x += dx; want.y += dy;
     for (let it = 0; it < 4; it++) {
       worldToScreen(hipsAt(), c.camera, sp); if (!onPlane(sp.x, sp.y, was) || !onPlane(want.x, want.y, hit)) return;
-      hit.sub(was); S.shift.u += hit.dot(w.right); S.shift.y += hit.y; clampShift();
+      hit.sub(was); S.shift.u += hit.dot(w.right); S.shift.y += w.along(hit, q.y); clampShift();
     }
   }
   const held = src => hips.src === src || pend.has(src) || SIDES.some(k => S.hands[k].src === src || S.feet[k].src === src);

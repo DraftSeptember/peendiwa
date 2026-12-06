@@ -40,7 +40,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     }
     group.add(g); made.forEach(w => lead?.add(w));
     function dispose() {
-      g.removeFromParent(); g.traverse(o => o.geometry?.dispose()); for (const w of made) { w.dispose(); delete walls[w.id]; }
+      g.removeFromParent(); g.traverse(o => o.geometry?.dispose()); for (const w of made) { lead.drop(w.id); w.dispose(); delete walls[w.id]; }
       if (made.includes(S.wall)) { if (S.phase !== 'idle') { S.phase = 'idle'; modes.setMode('walk'); ui.show(false); ui.fade(false); ring.visible = false; } S.wall = null; S.id = null; S.rd = null; for (const k of SIDES) { S.hands[k].hold = S.hands[k].cand = null; S.feet[k].hold = S.feet[k].cur = null; resetFoot(S.feet[k]); } }
     }
     return { group: g, dispose };
@@ -109,7 +109,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     lead.begin(w, id);
     if (spot && spot.bolt !== null) hangStart(spot);
     else if (spot) { S.phase = 'blend'; S.t = 1; for (const j of JOINTS) walkSnap[j].copy(scratch[j]); }   // already on the holds: no walking up to them
-    ccam.begin(w, spot && spot.bolt !== null ? pose.hips : scratch.hips); ui.show(true); ui.hint('Left / right half of the screen = left / right hand. Drag a hand onto a hold and let go.', 6); ui.fade(false); return true;
+    ccam.begin(w, spot && spot.bolt !== null ? pose.hips : scratch.hips, lead); ui.show(true); ui.hint('Left / right half of the screen = left / right hand. Drag a hand onto a hold and let go.', 6); ui.fade(false); return true;
   }
   // P1 lead section try: on the rope under the bolt, hands free (climb/lead.js places the hips and feet)
   function hangStart(spot) {
@@ -136,7 +136,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
   // ---------- hands
   const stanceHipsPos = () => { bodyJoints(S.wall, S.fu, S.fy, scratch, info); return scratch; };
   function begin(h, src) { // pick the hand up
-    if (h.src !== null || (S.phase !== 'climb')) return false;
+    if (h.src !== null || (S.phase !== 'climb') || lead.air) return false;
     h.was = isG(h) ? { hold: h.hold, slot: h.slot, crimp: h.crimpT } : null; h.pickT = S.clock;
     lead.cancel(h); h.src = src; h.state = 'drag'; h.hold = null; h.chalking = -1; h.slideT = 0; resetFeel(h); h.aim.copy(h.pos); h.moved = 0; return true;
   }
@@ -245,7 +245,9 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     }
     return best;
   }
-  const isHook = y => y >= pose.hips.y - FT.hookTol;
+    // L6: "height" against the hips: up the face (a developed wall's roof has the feet and the hips at one world height)
+  const upY = p => (S.wall.dev ? S.wall.base.y + S.wall.uy(p).y : p.y);
+  const isHook = p => upY(p) >= upY(pose.hips) - FT.hookTol;
   // blank rock under the aim: ground under it, a free leg held out to its own side, or a smear
   function blank(F) {
     const w = S.wall, q = w.uy(F.aim); for (let it = 0; it < 3; it++) { w.surf(q.u, q.y, A); const off = tmp.subVectors(F.aim, A.p).dot(A.n); w.uy(tmp.copy(F.aim).addScaledVector(A.n, -off), q); }   // the spot on the rock under the foot (along the normal, not straight back: overhangs)
@@ -253,11 +255,11 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     if (pos.y <= fl + 0.03) { pos.y = fl; return { pos, tech: 'ground' }; }
     const du = q.u - S.hu; return { pos, tech: du * SD[F.k] >= FT.flagOut ? 'flag' : 'smear', du, dy: q.y - S.hy };
   }
-  function beginFoot(F, src) { if (F.src !== null || S.phase !== 'climb') return false; F.src = src; F.state = 'drag'; F.tech = null; F.hold = F.cur = null; F.t = 1; F.slipT = F.looseT = 0; F.cand = null; F.aim.copy(F.pos); F.moved = 0; return true; }
+  function beginFoot(F, src) { if (F.src !== null || S.phase !== 'climb' || lead.air) return false; F.src = src; F.state = 'drag'; F.tech = null; F.hold = F.cur = null; F.t = 1; F.slipT = F.looseT = 0; F.cand = null; F.aim.copy(F.pos); F.moved = 0; return true; }
   function releaseFoot(F) {
     F.src = null; if (F.state !== 'drag') return;
     const c = footCand(F); F.cand = null; F.from.copy(F.pos); F.t = 0; F.slipT = 0; F.cool = 0.4; F.keep = C.climb.limbs.keep;
-    if (c) { F.state = 'set'; F.hold = c.hold; F.slot = c.slot; footPt(c.hold, c.slot, F.to); F.tech = isHook(F.to.y) ? 'hook' : 'edge'; vibrate(10); rub(c.hold.shade, c.hold.type); if (F.to.y >= pose.hips.y - TR.highTol && !S.high.has(c.hold.i)) { S.high.add(c.hold.i); report(highFootEvent); } }
+    if (c) { F.state = 'set'; F.hold = c.hold; F.slot = c.slot; footPt(c.hold, c.slot, F.to); F.tech = isHook(F.to) ? 'hook' : 'edge'; vibrate(10); rub(c.hold.shade, c.hold.type); if (upY(F.to) >= upY(pose.hips) - TR.highTol && !S.high.has(c.hold.i)) { S.high.add(c.hold.i); report(highFootEvent); } }
     else { const b = blank(F); F.hold = null; F.to.copy(b.pos); F.tech = b.tech; if (b.tech === 'flag') { F.state = 'flag'; F.off.u = b.du; F.off.y = b.dy; } else F.state = 'set'; }
     S.last.foot = { k: F.k, tech: F.tech, i: F.hold?.i ?? null };
   }
@@ -272,20 +274,20 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     if (gr.length && !footDrag) {
       let au = 0, ay = 0; for (const k of gr) { const q = handFace(S.hands[k]); au += q.u - (gr.length === 1 ? SD[k] * 0.2 : 0); ay += q.y; } au /= gr.length; ay /= gr.length;
       const wf = SIDES.map(k => S.feet[k]).filter(F => F.state === 'auto' || (F.state === 'set' && F.tech !== 'hook'));
-      const fl = wf.length ? wf.reduce((s, F) => s + F.pos.y, 0) / wf.length - w.base.y : ay - 0.68 - 0.75, fu = wf.length ? wf.reduce((s, F) => s + w.uy(F.pos).u, 0) / wf.length : au;
+      const fl = wf.length ? wf.reduce((s, F) => s + upY(F.pos), 0) / wf.length - w.base.y : ay - 0.68 - 0.75, fu = wf.length ? wf.reduce((s, F) => s + w.uy(F.pos).u, 0) / wf.length : au;
       S.wantUp = ay - 0.68 > fl + 0.92 + 0.03; const hy = Math.min(fl + 0.92, Math.max(fl + 0.5, ay - 0.68)), hu = Math.min(fu + 0.35, Math.max(fu - 0.35, au));
       S.fu += (hu - S.fu) * kk; S.fy += (hy - S.fy) * kk;
       // lean towards a dragged hand while the other hand is anchored
       let lu = 0, ly = 0; const lx = leanMax();
       bodyJoints(w, S.fu, S.fy, scratch, info);
-      for (const k of SIDES) { const h = S.hands[k]; if (h.state !== 'drag') continue; tmp.subVectors(h.pos, scratch[JK[k] + 'Sh']).multiplyScalar(0.5); if (tmp.length() > lx) tmp.setLength(lx); lu += tmp.dot(w.right); ly += tmp.y; }
+      for (const k of SIDES) { const h = S.hands[k]; if (h.state !== 'drag') continue; tmp.subVectors(h.pos, scratch[JK[k] + 'Sh']).multiplyScalar(0.5); if (tmp.length() > lx) tmp.setLength(lx); lu += tmp.dot(w.right); ly += w.along(tmp, S.fy); }
       const lm = Math.hypot(lu, ly); if (lm > lx) { lu *= lx / lm; ly *= lx / lm; }
       S.lean.u += (lu - S.lean.u) * Math.min(1, dt * 10 || 1); S.lean.y += (ly - S.lean.y) * Math.min(1, dt * 10 || 1);
     }
     S.hu = S.fu + S.lean.u + S.shift.u; S.hy = S.fy + S.lean.y + S.shift.y - dyno.sink();
     for (let it = 0; it < 5; it++) {          // arms never over-stretch: pull the hips towards any gripped hold that is too far
       bodyJoints(w, S.hu, S.hy, scratch, info); let moved = false;
-      for (const k of gr) { const sh = scratch[JK[k] + 'Sh'], g = S.hands[k].grip, d = sh.distanceTo(g); if (d > K.solveReach) { tmp.subVectors(g, sh).multiplyScalar(1 - K.solveReach / d); S.hu += tmp.dot(w.right); S.hy += tmp.y; moved = true; } }
+      for (const k of gr) { const sh = scratch[JK[k] + 'Sh'], g = S.hands[k].grip, d = sh.distanceTo(g); if (d > K.solveReach) { tmp.subVectors(g, sh).multiplyScalar(1 - K.solveReach / d); S.hu += tmp.dot(w.right); S.hy += w.along(tmp, S.hy); moved = true; } }
       if (!moved) break;
     }
     grab.after(dyno.sink());
@@ -358,7 +360,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     if (!busy) {
       let bk = null, bn = 0;
       if (S.wantUp && auto.length) { const lo = auto.length < 2 || S.feet.L.pos.y <= S.feet.R.pos.y ? auto[0] : 'R'; if (S.feet[lo].cool <= 0) { bk = lo; bn = 0.01; } }   // hips are held back by straight legs: bring a foot up
-      if (!bk) for (const k of auto) { const F = S.feet[k]; if (F.cool > 0) continue; hipRoot({ hips: hipsP }, w, k, tmp); const d = F.pos.distanceTo(tmp), need = Math.max(d - 0.84, F.pos.y - (hipsP.y - 0.35)); if (need > bn) { bn = need; bk = k; } }
+      if (!bk) for (const k of auto) { const F = S.feet[k]; if (F.cool > 0) continue; hipRoot({ hips: hipsP }, w, k, tmp); const d = F.pos.distanceTo(tmp), need = Math.max(d - 0.84, upY(F.pos) - (upY(hipsP) - 0.35)); if (need > bn) { bn = need; bk = k; } }
       if (bk) {
         const F = S.feet[bk], o = S.feet[bk === 'L' ? 'R' : 'L'], T = { pos: V(), hold: null };
         footTarget(w, bk, S.hu, S.hy, hipsP, h => SIDES.some(q => S.hands[q].hold === h && isG(S.hands[q])) || o.hold === h, T);
@@ -367,7 +369,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     }
     for (const k of SIDES) {
       const F = S.feet[k]; hipRoot({ hips: hipsP }, w, k, tmp); const d = F.pos.distanceTo(tmp);
-      if (F.state === 'set') { if (F.tech === 'hook' && hipsP.y - F.pos.y > FT.hookDrop) F.tech = 'edge'; if (F.t >= 1 && d > FT.release) toAuto(F, hipsP); else continue; }   // a placed foot stays where it was put until the leg cannot reach it
+      if (F.state === 'set') { if (F.tech === 'hook' && upY(hipsP) - upY(F.pos) > FT.hookDrop) F.tech = 'edge'; if (F.t >= 1 && d > FT.release) toAuto(F, hipsP); else continue; }   // a placed foot stays where it was put until the leg cannot reach it
       if (d > 0.9) { tmp2.subVectors(F.pos, tmp).multiplyScalar(0.9 / d); F.pos.copy(tmp).add(tmp2); }
     }
   }
@@ -405,7 +407,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
   function techWords() {
     if (!S.wall || S.phase !== 'climb' || (lead.on && lead.L.stand)) return [];
     const d = SIDES.map(k => S.feet[k]).find(F => F.state === 'drag');
-    if (d) { if (d.cand) return [isHook(footPt(d.cand.hold, d.cand.slot, fp).y) ? 'hook' : 'edge']; const t = blank(d).tech; return t === 'ground' ? [] : [t]; }
+    if (d) { if (d.cand) return [isHook(footPt(d.cand.hold, d.cand.slot, fp)) ? 'hook' : 'edge']; const t = blank(d).tech; return t === 'ground' ? [] : [t]; }
     const out = [], set = SIDES.map(k => S.feet[k]).filter(F => F.state === 'set' && F.tech !== 'ground');
     if (S.cog.hips) out.push('hips'); if (S.cog.flag) out.push('flag'); if (set.some(F => F.tech === 'hook')) out.push('hook');
     if (!out.length && set.length) out.push(set.some(F => F.tech === 'smear') ? 'smear' : 'edge');
@@ -535,7 +537,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
       dyno.update(dt); if (S.phase !== 'climb') return;   // G16a: it jumped this frame
       buildPose(dt); updateLook(dt); gauges(dt); if (S.phase !== 'climb') return; lead.draw(dt);
       const footDrag = SIDES.some(k => S.feet[k].state === 'drag'), dragging = footDrag || grab.hipsHeld || SIDES.some(k => S.hands[k].state === 'drag');
-      ccam.update(dt, dragging || dyno.charging ? ccam.st.focus : stanceHipsPos().hips, false, footDrag, !dragging && lead.on && (lead.L.hang || !!lead.L.stand) && !grips().length);   // camera holds still while a hand is dragged: 1:1 on screen
+      ccam.update(dt, dragging || dyno.charging ? ccam.st.focus : lead.focus() ?? stanceHipsPos().hips, false, footDrag, !dragging && lead.on && (lead.L.hang || !!lead.L.stand) && !grips().length);   // camera holds still while a hand is dragged: 1:1 on screen
       // highlight the hold that would grip
       const dh = SIDES.map(k => S.hands[k]).find(h => h.cand && h.felt < 0 && tierOf(h.cand.hold) > 0); ring.visible = !!dh;   // once felt, the spread fingers take over from the ring; a hold never found has no marker
       const df = SIDES.map(k => S.feet[k]).find(F => F.state === 'drag' && F.cand && (tierOf(F.cand.hold) > 0 || ticked(F.cand.hold))); if (df) { ring.visible = true; footPt(df.cand.hold, df.cand.slot, ring.position).addScaledVector(df.cand.hold.n, -0.1); ring.quaternion.setFromUnitVectors(V(0, 0, 1), df.cand.hold.n); ring.scale.setScalar(0.8); }
@@ -550,7 +552,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     }
     if (S.phase === 'dyno') { for (const j of JOINTS) prevPose[j].copy(pose[j]); dyno.flight(dt); buildPose(dt); updateLook(dt); lead.draw(dt); ccam.update(dt, pose.hips); dyno.settle(); return; }
     if (S.phase === 'catch') { for (const j of JOINTS) prevPose[j].copy(pose[j]); lead.fallUpdate(dt); lead.draw(dt); ccam.update(dt, pose.hips, false, false, true); return; }
-    if (S.phase === 'lower') { const more = lead.lowerStep(dt); buildPose(dt); updateLook(dt); lead.draw(dt); ccam.update(dt, stanceHipsPos().hips, false, false, true); if (!more) { S.phase = 'exit'; S.t = 0; ui.fade(true, 200); } return; }
+    if (S.phase === 'lower') { const more = lead.lowerStep(dt); buildPose(dt); updateLook(dt); lead.draw(dt); ccam.update(dt, lead.focus() ?? stanceHipsPos().hips, false, false, true); if (!more) { S.phase = 'exit'; S.t = 0; ui.fade(true, 200); } return; }
     if (S.phase === 'fall') {
       S.fallT += dt; S.rd.update(dt, pose);
       tmp.set(0, 0, 0); for (const j of ['hips', 'chest', 'head']) tmp.add(pose[j]); tmp.multiplyScalar(1 / 3); ccam.update(dt, tmp);
