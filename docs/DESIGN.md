@@ -230,3 +230,6 @@ The owner played L1b / L4 and found the lead walls lagging, "loading back and fo
 - Shadows: fixed per object, never toggled by distance.
 - Load: the build may take time; do it behind the existing start / loading screen (or chunked before the player can reach a wall). Report the load time.
 - Budget: hub <= 100 draw calls, <= 120k tris anywhere on the ring and the back mountain with everything shown; JS <= 300 KB (main 292.47). Prefer deleting the streaming code to adding new.
+
+### L1d Routes on the natural cliff (owner 2026-12-06)
+The owner finds the lead walls unnatural: L1b / L4 lay a generated buttress strip on the front of each pillar / the back massif, so the climbing face sticks out of the rock. Change: put holds, bolts and anchors straight on the natural karst surface (pillar / massif mesh as it is), no buttress strip; where the natural rock is too smooth or too steep for a line, pick another spot on that face or drop the route rather than add rock. Keep routes fixed on the cliff (L1c rules), budgets (hub 100 calls / 120k tris, JS 320 KB), L6 cave lines as they are unless they also stick out. Route hashes will change (new lines): saves keep learning per route id where the id still exists.
