@@ -12,6 +12,7 @@ import { recordSeen, recordBelay, getBelay, setBelayTired, isBelayTired, getProm
 import { cruxOf, frenchN } from './project.js';
 import { createBelayCam } from './belayCam.js';   // N5: the free orbit camera (the old one in climbCam.js stays, unused)
 import { createBelayHud } from '../ui/belayHud.js';
+import { gearFx } from './gearHook.js';   // N9
 import { rng } from '../world/noise.js';
 import { hashStr } from '../world/gen/rng.js';
 import { newPose, JOINTS } from '../char/rig.js';
@@ -20,6 +21,9 @@ import { clientLine } from '../data/dialogue.js';
 
 const K = C.belay, SIDES = ['L', 'R'], UP = new THREE.Vector3(0, 1, 0);
 const sstep = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+// N9: a softer rope forgives more: the good band of slack is wider by gear tol (up by tol, down by half of it) and a clip is still made a little tighter
+const band = () => { const x = gearFx().tol; return [K.good[0] - x / 2, K.good[1] + x]; };
+const shortPump = () => K.shortPump * (1 + gearFx().short);   // the pump a short clip costs (an easier device: less)
 const isOn = h => h.state === 'grip' || h.state === 'snap';
 
 // the chance of her one fall, by grade
@@ -123,12 +127,12 @@ export function createBelay({ climb, npcs, hero, camera }) {
     h.aim.copy(pose.hips).lerp(pose.chest, 0.12).addScaledVector(B.w.front, -0.06);   // the tie-in (as lead.js)
     if (c.phase === 'wait' || c.t > K.reachT * 0.5) h.aim.addScaledVector(UP, 0.46 + (c.phase === 'wait' ? 0.12 * Math.sin(c.t * 9) : 0)).addScaledVector(B.w.front, 0.1);   // up with it; short of rope she tugs
     if (c.phase === 'reach') { if (c.t >= K.reachT) { c.phase = 'wait'; c.t = 0; } return; }
-    if (B.slack >= K.clipOk) {
+    if (B.slack >= K.clipOk - gearFx().tol / 2) {
       if (lead.startClip(c.q)) { h.src = null; c.phase = 'going'; if (!c.short) { B.count.good++; B.shortRow = 0; } quiet('slack'); } else { drop(h); B.clip = null; }
       return;
     }
     if (!c.short && c.t >= K.shortT) {
-      c.short = true; B.count.short++; B.shortRow++; say('slack', 99); S.pump = Math.min(C.climb.pump.max, S.pump + K.shortPump);
+      c.short = true; B.count.short++; B.shortRow++; say('slack', 99); S.pump = Math.min(C.climb.pump.max, S.pump + shortPump());
       if (B.shortRow >= 2 && L.clipped.length && B.rand() < K.shortFall) { drop(h); B.clip = null; B.fell = true; startSlip(c.k); return; }   // the second one in a row, pumped: she may come off
     }
     if (c.t >= K.selfT) { c.t = K.shortT; pullsItself(); }
@@ -290,7 +294,7 @@ export function createBelay({ climb, npcs, hero, camera }) {
     else if (B.step === 'untie') { const e = sstep(B.t / 0.8); for (const j of JOINTS) pose[j].lerpVectors(from[j], standing[j], e); if (B.t >= K.untieT) stop(); }
     npcs.work(B.work);
     // N5: the rope shows how much slack there is: red = too tight, green = good, gold = too much (only while she climbs on it)
-    ropeTo.set(B.step === 'climb' ? (B.slack < K.good[0] ? K.rope.tight : B.slack > K.good[1] ? K.rope.loose : K.rope.good) : K.rope.good); ropeCol.lerp(ropeTo, Math.min(1, dt * 8)); lead.rope.tint(B.step === 'climb' || B.step === 'catch' ? ropeCol : null);
+    ropeTo.set(B.step === 'climb' ? (B.slack < band()[0] ? K.rope.tight : B.slack > band()[1] ? K.rope.loose : K.rope.good) : K.rope.good); ropeCol.lerp(ropeTo, Math.min(1, dt * 8)); lead.rope.tint(B.step === 'climb' || B.step === 'catch' ? ropeCol : null);
     const L = lead.L; if (!L) return;
     const clip = L.clipped.length ? L.bolts[L.clipped.at(-1)].pos : L.bolts[0].pos, sag = lead.rope.sag;
     view.update(dt, { wall: B.w, belayer: npcs.byId.nok, hips: pose.hips, head: pose.head, feet: [pose.lFoot, pose.rFoot], clip, fall: B.step === 'catch' || !!B.slip, drag: [...input.pointers.values()].some(p => p.role === 'orbit') });
@@ -301,7 +305,7 @@ export function createBelay({ climb, npcs, hero, camera }) {
 
   const debug = {
     get on() { return !!B; }, get B() { return B; }, get last() { return last; }, start, stop, forceFall: () => (B ? fall() : false), view: view.st, hud,
-    get cue() { return lastCue; }, get zone() { return B ? (B.slack < K.good[0] ? 'tight' : B.slack > K.good[1] ? 'much' : 'good') : null; }, fallChance,
+    get cue() { return lastCue; }, band, shortPump, get zone() { return B ? (B.slack < band()[0] ? 'tight' : B.slack > band()[1] ? 'much' : 'good') : null; }, fallChance,
   };
   return { start, stop, update, debug, outfit, shoes: SHOES, scale: K.scale, get on() { return !!B; } };
 }

@@ -77,7 +77,7 @@ for (const size of SIZES) {
   for (const [name, body] of Object.entries(SHOTS)) {
     const f = path.join(tmp, name + '.js'), png = path.join(shotDir, `${name}-${size}.png`); fs.writeFileSync(f, body);
     const s = run(['scripts/g7Shot.mjs', size, png, f], { env: { ...process.env, G7URL: url, G7TIMEOUT: '200' } }), sl = s.stdout.trim().split('\n'); let o = null; try { o = JSON.parse(sl[0]); } catch { /* below */ }
-    shotRes[`${name}-${size}`] = o; if (!sl.some(l => l.trim() === 'errors: none')) allErrs = false;
+    shotRes[`${name}-${size}`] = o; if (!sl.some(l => l.trim() === 'errors: none')) { allErrs = false; console.log(`shot ${name}-${size}: ${s.stdout.slice(0, 500)}`); }
   }
 }
 server?.kill(); fs.rmSync(tmp, { recursive: true, force: true });
