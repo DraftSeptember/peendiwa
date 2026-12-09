@@ -12,6 +12,7 @@ import { isProject } from '../climb/project.js';
 import { topoMarks, star, projLine, seenHp, createProjStamp } from './projUI.js';
 import { drawMap, hat, placeName, problemsOf, sentIn, PLACES } from './map.js';
 import { findProblem } from '../world/gen/layout.js';
+import { ROUTES } from '../world/gen/names.js';
 import { modifiers, levelOf, ATTRS } from '../climb/progress.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -48,7 +49,10 @@ const ME = '@me';   // G15a: the Climber page, beside the places of the map
 const CSS = '.me h3{margin:12px 0 4px;font-size:19px;line-height:1.3}.at{padding:7px 0;border-bottom:2px dashed #26312f55}.at .hd{display:flex;justify-content:space-between;gap:10px;font-weight:800;font-size:16px}.at small,.me li small{display:block;font-size:14px;line-height:1.35}'
   + '.xb{height:12px;margin:5px 0 3px;border:2px solid var(--ink);border-radius:8px;background:#fff8;overflow:hidden}.xb i{display:block;height:100%;background:var(--mari)}.me ul{list-style:none;margin:0;padding:0}.me li{padding:5px 0;font-size:15px}.me li.own b::before{content:"\\2713  ";color:var(--stamp)}.me li.warn{color:var(--stamp);font-weight:700}'
   + '.jin.mev.wide{gap:0}.jin.mev:not(.wide) .pg{flex:none}.me .pg .top{display:flex;align-items:center;gap:10px}.me .top h2{padding-right:0}'
+  + '.rnote{margin:2px 0 6px;font-size:15px;line-height:1.4;text-align:center}.rnote p{margin:3px 0}'
   + '.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:45;width:max-content;max-width:min(360px,calc(100vw - 32px));padding:9px 16px 11px;pointer-events:none;line-height:1.35}.toast b{display:block;font-size:17px}.toast small{display:block;font-size:14px;font-weight:600}';
+// L1d: what a lead route is like: its line in the notebook, the name of its crux, its feature
+const about = b => { const r = ROUTES[b.id], k = lang === 'th' ? 1 : 0; return r ? `<div class="rnote"><p>${esc(r.line[k])}</p><p><b>${esc(t('cruxIs'))}:</b> ${esc(r.crux[k])} · ${esc(t('feat')[r.feat])}</p></div>` : ''; };
 const pct = x => Math.round(x * 100);
 // G15a: the Climber page: four attributes with level and XP bar, today's counts, tendons and skin, perks owned and still to come
 function mePages() {
@@ -102,7 +106,7 @@ export function createJournal({ onMusic = () => false, isMusic = () => true, onS
   function renderList(wide) {
     const tk = getTicks(), at = getAttempts(), list = place === 'hub' ? [...problemsOf(place), ...C.leadWalls, ...C.karstWalls] : place === 'drip' ? [...problemsOf(place), ...C.caveWalls] : problemsOf(place), p = list.find(b => b.id === sel) || list[0], from = place;
     const rows = list.map((b, i) => { const a = Math.max(0, Math.floor(Number(at[b.id]) || 0)); return `<button class="row${b === p ? ' on' : ''}" data-k="r${i}" aria-current="${b === p}">${tick(!!tk[b.id])}<span style="flex:1"><b>${esc(pname(b))}${isProject(b) ? star() : ''}</b><small>${tk[b.id] ? esc(t('sentOn', fmtDate(tk[b.id]))) + ' · ' : ''}${styleOf(b, tk) ? `<em class="sty">${esc(styleOf(b, tk))}</em> · ` : ''}${esc(a ? t('tries', a) : t('noTries'))}</small></span><span class="gr">${esc(b.grade)}</span></button>`; }).join('');
-    const pic = `<div class="tp">${topo(p, 'jt')}${tk[p.id] ? `<span class="stamp" style="left:-26px;top:20px">${esc(t('stamp'))}</span>` : isProject(p) && getProj(p.id).fresh ? `<span class="stamp hpnew" style="left:-14px;top:12px">${esc(t('hpStamp'))}</span>` : ''}</div>${projLine(p)}<div class="leg">${TYPES.map((k, i) => `<span>${shape(i)}${esc(t('h_' + k))}</span>`).join('')}</div>`;
+    const pic = `<div class="tp">${topo(p, 'jt')}${tk[p.id] ? `<span class="stamp" style="left:-26px;top:20px">${esc(t('stamp'))}</span>` : isProject(p) && getProj(p.id).fresh ? `<span class="stamp hpnew" style="left:-14px;top:12px">${esc(t('hpStamp'))}</span>` : ''}</div>${about(p)}${projLine(p)}<div class="leg">${TYPES.map((k, i) => `<span>${shape(i)}${esc(t('h_' + k))}</span>`).join('')}</div>`;
     jin.className = 'jin listv' + (wide ? ' wide' : '');
     jin.innerHTML = `<div class="pg"><div class="top"><span class="bk"></span><h2>${esc(placeName(place))}</h2></div><div class="sub">${esc(t('tally', list.filter(b => tk[b.id]).length, list.length))}</div>${rows}</div>${wide ? '<div class="sep"></div>' : ''}<div class="pg pic">${pic}</div>`;
     backTo('p-' + from); if (isProject(p)) seenHp(p.id);

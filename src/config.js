@@ -94,18 +94,31 @@ export const C = {
     // stretches `stretch` more and comes back; the belayer never lets the hips under floor + minRest. Hanging: Take rests pump `take` /s and core `takeCore` /s. lowerSpeed m/s.
     lead: { clipR: 0.7, clipT: 1.2, pullT: 0.5, drawDrop: 0.14, manualR: 0.12, harnessR: 0.2, slack: 0.5, stretch: 0.4, minRest: 1.0, minLow: 0.6, take: 10, takeCore: 3, lowerSpeed: 2, swingPush: 1.1, catchT: 2.2,
       rope: 44, ropeW: 0.016, camDist: 2.7, camDistPortrait: 3.2, camAim: 0.75, hangDist: 4.2, hangDistPortrait: 4.8,
-      // L4 the back mountain (world/karst.js makeBackMassif): one strip (width) per line, centred at (x, z) facing the sea (+z). bolts under the anchor; gi: hold mix (world/gen/leadRoute.js);
+      // L4 the back mountain (world/karst.js makeBackMassif): the long lines on its two front buttresses, placed as the ring's (below; turn from +z, the sea). bolts under the anchor; gi: hold mix (world/gen/leadRoute.js);
       // ledge: the bolt a person standing on the rest ledge clips from. ropeLen: m (lowering from the anchor reaches the ground). standPump / standCore: per second standing on a ledge; viewT: s at the anchor looking out.
       // view: that camera [out to the side (the line's `side`), off the rock, up] from the hips, looking [back across, out to sea, down] m
       // camera: pull m per m of height while climbing (up to pullMax), restPull / restMax the same while resting. maxS: chalk smears the rock paints at once
-      back: { width: 6, ropeLen: 60, standPump: 14, standCore: 4, viewT: 5, view: [2.6, 0.7, 1.1, 8, 8, 4], viewPortrait: [0.8, -0.3, 2.6, 4, 5, 7], pull: 0.06, pullMax: 1.2, restPull: 0.12, restMax: 2.8, maxS: 64,
+      back: { ropeLen: 60, standPump: 14, standCore: 4, viewT: 5, view: [2.6, 0.7, 1.1, 8, 8, 4], viewPortrait: [0.8, -0.3, 2.6, 4, 5, 7], pull: 0.06, pullMax: 1.2, restPull: 0.12, restMax: 2.8, maxS: 64,
         lines: [
-          { id: 'back1', x: -4, z: -54, bolts: 14, gi: 5, restEvery: 2, ledge: 7, grade: '7a (5.11d)', oldAs: 'V4', name: 'Long Lunch', nameTh: 'มื้อเที่ยงยาว', side: -1 },
-          { id: 'back2', x: 2, z: -54, bolts: 15, gi: 3, restEvery: 2, ledge: 8, grade: '6b (5.10c)', oldAs: 'V3', name: 'Sea Window', nameTh: 'หน้าต่างส่องทะเล', side: 1 },
+          { id: 'back1', rock: 'b0', turn: 8, u: 1, bolts: 13, gi: 5, restEvery: 2, ledge: 6, crux: 17.5, grade: '7a (5.11d)', oldAs: 'V4', side: -1 },
+          { id: 'back2', rock: 'b1', turn: 4, u: -2, bolts: 14, gi: 3, restEvery: 2, ledge: 8, crux: 19.5, grade: '6b (5.10c)', oldAs: 'V3', side: 1 },
         ] },
-      // L1b faces of the karst ring (world/gen/leadFaces.js): strip width with one / two routes (two from pillar radius twoRad), rock kept proud of the pillar, steepest slab / overhang (m per m up),
-      // pillar height kept above the anchor, marker distance off the rock, mesh cell [across, up]
-      face: { width: 4.4, width2: 6.4, twoRad: 9.4, proud: 0.2, slab: 0.32, over: 0.36, headroom: 1.4, stand: 2.3, cell: [0.48, 0.56] },
+      // L1d lead lines on the natural rock of the ring (world/gen/leadFaces.js). face: width of the climbing surface cut from the pillar, marker distance off the rock, `lift` m the surface lies out of the pillar it is cut from.
+      // ring: id (the L1b ids, kept for the saves), rock = pillar (its angle, deg), turn (deg) of the face from looking at the valley's middle, u = m along that face from the pillar's axis,
+      // bolts under the anchor, gi: grade (world/gen/leadRoute.js LEAD_GRADES), crux: height (m) of the hard run, ledge: as the back lines'. Names, journal lines and features: world/gen/names.js ROUTES.
+      face: { width: 3.6, stand: 2.3, lift: 0.006 },
+      ring: [
+        { id: 'k14', rock: 14, turn: 12, u: -3, bolts: 6, gi: 6, crux: 7.8 },
+        { id: 'k23', rock: 23, turn: -4, u: -0.5, bolts: 7, gi: 1, crux: 11.5 },
+        { id: 'k32', rock: 50, turn: 32, u: 5, bolts: 6, gi: 4, crux: 8 },
+        { id: 'k41', rock: 32, turn: -24, u: -2, bolts: 5, gi: 3, crux: 8.5 },
+        { id: 'k59', rock: 59, turn: -24, u: 4.5, bolts: 7, gi: 5, crux: 11.5 },
+        { id: 'k77a', rock: 113, turn: 40, u: 6, bolts: 5, gi: 2, crux: 8.5 },
+        { id: 'k104', rock: 104, turn: -8, u: -1, bolts: 7, gi: 0, crux: 11, ledge: 4 },
+        { id: 'k122', rock: 131, turn: 16, u: -4, bolts: 5, gi: 0, crux: 7 },
+        { id: 'k158', rock: 158, turn: -24, u: 6, bolts: 7, gi: 5, crux: 10 },
+        { id: 'k176', rock: 176, turn: 6, u: -1.5, bolts: 5, gi: 7, crux: 8 },
+      ],
       // L6 the Drip Cave roof lines (world/gen/roof.js): both strips (width) stand side by side round x, u0 from there. The profile: `low` deg past vertical at the foot, `mid` by s = bend[0] (metres along the line),
       // flat roof (90) from bend[1] to the lip. over: rock past the anchor; lipPast: the cave's lip beyond the line's end; stand: marker out from the rock; spread: markers apart (x u0); belay: Nok [outward, further out] from the marker;
       // lit: how far the strips' normals turn to the sky. roofDeg: a quickdraw on rock at least this far past vertical is clipped within roofClipR of the shoulder.
