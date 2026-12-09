@@ -306,7 +306,8 @@ export function createClimbUI({ onBack, onChalk, onShake = () => 0, onClip = () 
     update(dt) {
       if (!shown || !d) return; const ph = d.phase, pre = ph === 'approach' || ph === 'blend', air = ph === 'dyno', cl = ph === 'climb' || air;   // G16a: in a dyno flight the gauges stay, the pebbles go (a tap is the catch)
       const onRope = ph === 'catch' || ph === 'lower', hanging = cl && !!d.lead?.hang; back.style.display = (pre || cl) && !hanging ? '' : 'none'; chip.style.display = pre || cl || onRope ? 'block' : 'none'; if ((pre || cl) && !chip.firstElementChild) inkEl(chip, { seed: 23 });
-      if (ph === 'fall') { if (prevPh !== 'fall') { fallT = 0; fall.textContent = t('oof'); } fallT += dt; const on = fallT < 2.4; if (on && fall.style.display === 'none') { fall.style.display = 'block'; inkEl(fall, { seed: 31 }); } fall.style.display = on ? 'block' : 'none'; } else fall.style.display = 'none';
+      if (ph === 'fall') { if (prevPh !== 'fall') { fallT = 0; fall.textContent = t(d?.S?.wall?.b?.dws ? 'oofSea' : 'oof'); }   // (G-I3b2: into the sea it is a splash, not a landing)
+      fallT += dt; const on = fallT < 2.4; if (on && fall.style.display === 'none') { fall.style.display = 'block'; inkEl(fall, { seed: 31 }); } fall.style.display = on ? 'block' : 'none'; } else fall.style.display = 'none';
       prevPh = ph;
       rope.style.display = ov.style.display = cl ? '' : 'none';
       if (!cl) { dynoUI.hide(); tagEl.style.display = 'none'; tagT = 0; TR.pts.length = 0; }

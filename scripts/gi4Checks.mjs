@@ -23,7 +23,7 @@ export function layoutFromMarkers(old, mk) {
   for (let i = 1; i < D.pitches.length; i++) D.pitches[i].base = +(D.pitches[i - 1].base + D.pitches[i - 1].length).toFixed(6);
   D.pitches.at(-1).length = +(top - D.pitches.at(-1).base).toFixed(6);
   D.pitchFace = { center: P2(M.pitchface.pos), width: M.pitchface.size[0] };
-  for (const c of D.cliffs) { c.pos = at('cliff_' + c.id); c.yaw = M['cliff_' + c.id].yaw ?? 0; }
+  for (const c of D.cliffs) if (has('cliff_' + c.id)) { c.pos = at('cliff_' + c.id); c.yaw = M['cliff_' + c.id].yaw ?? 0; }   // (G-I3b2: the Azure cliffs azure-a..d are placed in island.json, not in Blender)
   D.problems = ['easy', 'mid', 'hard', 'lead1'].map(id => ({ id, zone: id === 'lead1' ? 'crags' : 'woods', pos: at('problem_' + id), ...(M['problem_' + id].yaw !== undefined && { yaw: +(M['problem_' + id].yaw * Math.PI / 180).toFixed(4) }) }));
   D.boatStops = D.boatStops.map(b => ({ ...b, id: b.id, pos: at('boat_' + b.id) }));
   const stop = zid => D.boatStops.find(b => b.zone === zid).pos;

@@ -30,7 +30,7 @@ const NOTRY = { attempt() {}, grip() {}, broke() {}, top() {}, end() {} };   // 
 const SIDES = ['L', 'R'], isG = h => h.state === 'grip' || h.state === 'snap';
 const reachSet = new Set(), A = { p: V(), n: V(), t: V() }, tmp = V(), tmp2 = V(), plane = new THREE.Plane(), hit = V();
 
-export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = () => 0 }) {
+export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = () => 0, onEnd = null, onTop = null }) {   // G-I3b2: onEnd(info) -> true = the caller places the hero (swim, boat); onTop(wall) = a deep water solo route was topped (the jump waits for you)
   const group = new THREE.Group(), walls = {}, camera = cam.camera, ccam = createClimbCam(camera);
   // walls come and go with the location: addWalls(list) -> {group, dispose()}
   function addWalls(list) {
@@ -100,7 +100,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     let spot = null; if (from !== null) { w.setTicks(getTickMarks(id)); spot = startSpots(w, lead.walls.get(id)?.bolts).find(q => q.i === from); if (!spot) return false; }
     dyno.reset();
     S.wall = w; S.id = id; S.f = wallF(w); setGrease(feelOf(S.f) === 'greasy'); S.phase = 'approach'; S.t = 0; S.headInit = false; refresh(); S.wallT = S.techT = 0; S.high = new Set(); S.pump = S.peak = 0; S.matchTag = false; S.matched = null; S.drain = 0; S.drainKind = null; S.core = S.coreMin = S.mod.coreMax; S.lowCore = false; S.pops = 0; S.shake = null; delete S.last.pop; S.offT = 0; S.topT = 0; S.moves = 0; S.rest = false; S.lean.u = S.lean.y = 0;
-    S.attempted = false; S.tier = nok ? w.holds.map(() => 3) : holdTiers(id, w.holds.length); S.gripped = new Set(); S.bonus = new Set(); S.slides = S.slideRun = S.feels = 0; S.helped = false; S.line = routeLine(id, w.holds); delete S.last.slideOff; delete S.last.help; S.lastGrip = null; S.marks = getTickMarks(id); w.setTicks(S.marks); S.cut = false; S.cuts = 0; delete S.last.cut; delete S.last.slip; for (const k of SIDES) resetFoot(S.feet[k]); S.cog = { hips: false, flag: false, f: { L: 1, R: 1 } }; modes.lastProblem = id; modes.setMode(nok ? 'belay' : 'climb');
+    S.attempted = false; S.topHint = false; S.jumped = false; S.tier = nok ? w.holds.map(() => 3) : holdTiers(id, w.holds.length); S.gripped = new Set(); S.bonus = new Set(); S.slides = S.slideRun = S.feels = 0; S.helped = false; S.line = routeLine(id, w.holds); delete S.last.slideOff; delete S.last.help; S.lastGrip = null; S.marks = getTickMarks(id); w.setTicks(S.marks); S.cut = false; S.cuts = 0; delete S.last.cut; delete S.last.slip; for (const k of SIDES) resetFoot(S.feet[k]); S.cog = { hips: false, flag: false, f: { L: 1, R: 1 } }; modes.lastProblem = id; modes.setMode(nok ? 'belay' : 'climb');
     // start stance: hands on the two start holds
     const pair = spot && spot.bolt === null ? w.holds.slice(from - 1, from + 1) : w.holds.slice(0, 2), st = pair.sort((a, b) => a.u - b.u);   // left hand on the left start hold (generated pairs come in either order)
     S.from = spot ? from : null; S.starts = !spot ? st : spot.bolt === null ? st : []; S.proj = nok ? NOTRY : createTry(w, S.from);
@@ -112,7 +112,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     cam.st.yaw = Math.atan2(-w.front.x, -w.front.z);
     lead.begin(w, id);
     if (nok) {   // she is already at the foot: from standing there straight onto the start holds
-      lead.L.nok = nok; w.surf((st[0].u + st[1].u) / 2, 0.3, A); const x = A.p.x + w.front.x * 0.62, z = A.p.z + w.front.z * 0.62;
+      if (lead.L) lead.L.nok = nok; w.surf((st[0].u + st[1].u) / 2, 0.3, A); const x = A.p.x + w.front.x * 0.62, z = A.p.z + w.front.z * 0.62;
       walkPose({ x, y: w.floor(x, z), z, yaw: Math.atan2(-w.front.x, -w.front.z), phase: 0, speed: 0, t: 0 }, walkSnap); for (const j of JOINTS) { pose[j].copy(walkSnap[j]); prevPose[j].copy(walkSnap[j]); }
       S.phase = 'blend'; S.t = 0; S.clock = 0; ui.fade(false); return true;
     }
@@ -127,22 +127,33 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     S.phase = 'climb'; S.t = 0; S.headInit = false;
   }
   function endClimb() {
-    const w = S.wall, b = w, yaw = Math.atan2(-w.front.x, -w.front.z); w.reach(null, 1); flushXp();
+    const was = S.phase, w = S.wall, b = w, yaw = Math.atan2(-w.front.x, -w.front.z); w.reach(null, 1); flushXp();
     const added = S.proj?.end(); S.proj = null; if (added) dispatchEvent(new CustomEvent('proj:stamp', { detail: added }));
     lead.end(); dyno.reset(); S.phase = 'idle'; for (const k of SIDES) { S.hands[k].src = null; S.hands[k].state = 'dangle'; S.hands[k].hold = null; resetFoot(S.feet[k]); }
-    hero.teleport(b.b.marker.x, b.b.marker.z, yaw); hero.s.speed = 0; cam.st.yaw = yaw; cam.st.pitch = 0;
+    const keep = onEnd?.({ wall: w, fell: was === 'fallend', nok: !!S.nok, jumped: S.jumped, quiet: !!S.nok?.quiet }); S.jumped = false;   // G-I3b2
+    if (!keep) { hero.teleport(b.b.marker.x, b.b.marker.z, yaw); hero.s.speed = 0; cam.st.yaw = yaw; cam.st.pitch = 0; }
     S.nok = null; modes.setMode('walk'); ui.show(false); ui.fade(false); ring.visible = false; S.rd = null;
   }
   // B1: the hands of the AI climber. reach: pick a hand up (its aim is then moved by the caller); grip: onto a slot of a hold; stop: the belay is over
   function nokGrip(k, hold, slot) { const h = S.hands[k]; h.src = null; h.cand = null; h.rope = false; h.state = 'snap'; h.hold = hold; h.slot = slot; h.from.copy(h.pos); h.snapT = 0; h.slideT = 0; S.wall.gripPos(hold, slot, h.grip); took(h, hold); }
-  function nokStop() { if (!S.nok || S.phase === 'idle') return; S.rd = null; S.phase = 'exit'; S.t = 0; ui.fade(true, 200); }
+  function nokStop() { if (!S.nok || S.phase === 'idle') return; S.rd = null; S.phase = 'exit'; S.t = 0; if (!S.nok.quiet) ui.fade(true, 200); }
+  // G-I3b2: topping out a deep water solo route: you stay on the top holds until you jump (the Let go button, Space or Esc), and the fall is the sea's
+  function jump() {
+    if (S.phase !== 'top' || !S.wall?.b.dws || S.nok) return;
+    for (const j of JOINTS) prevPose[j].copy(pose[j]);   // (the top phase does not keep the last frame: the fall starts from rest)
+    S.rd = createRagdoll(pose, prevPose, S.lastDt, { wall: S.wall }); for (const x of S.rd.pts) x.q.addScaledVector(S.wall.front, -2.2 / 60);
+    S.phase = 'fall'; S.fallT = 0; S.jumped = true; modes.setMode('fall'); ring.visible = false; ui.hint('', 0);
+  }
+  // (a deep water fall: the camera stays above the surface, the body goes in alone)
+  const seaCam = () => { const lim = C.world.seaLevel + 0.7; if (camera.position.y < lim) { camera.position.y = lim; camera.updateMatrixWorld(); } };
   function back() {
+    if (S.phase === 'top') { jump(); return; }
     if (S.phase !== 'climb' || S.nok) return;
     dyno.cancel();
     if (lead.on && (lead.L.hang || lead.L.stand) && !SIDES.some(k => isG(S.hands[k]))) { lead.lower(); return; }
     if (onGround()) { S.phase = 'exit'; S.t = 0; ui.fade(true, 200); } else for (const k of SIDES) { const h = S.hands[k]; if (isG(h)) slipped(h.hold.i); release(h, true); }
   }
-  input.on('key', c => { if (c === 'Escape') back(); });   // L1: K clip, T take, X lower are read in climb/lead.js
+  input.on('key', c => { if (c === 'Escape' || (c === 'Space' && S.phase === 'top')) back(); });   // L1: K clip, T take, X lower are read in climb/lead.js
   const onGround = () => SIDES.every(k => S.feet[k].pos.y < S.wall.floor(S.feet[k].pos.x, S.feet[k].pos.z) + 0.14);
 
   // ---------- hands
@@ -536,7 +547,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
       window.dispatchEvent(new CustomEvent('climb:complete', { detail: { id: S.id, pump: S.pump, core: S.core, moves: S.moves } }));
       S.last.complete = { id: S.id, pump: S.pump, peak: S.peak, pops: S.pops, core: S.core, coreMin: S.coreMin, moves: S.moves };
     }
-    S.shake = null; ui.fade(true, 800); ring.visible = false; for (const k of SIDES) S.feet[k].src = null;
+    S.shake = null; if (!S.wall.b.dws) ui.fade(true, 800); ring.visible = false; for (const k of SIDES) S.feet[k].src = null;
   }
 
   // ---------- per frame (called only while mode != walk)
@@ -576,7 +587,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
       const df = SIDES.map(k => S.feet[k]).find(F => F.state === 'drag' && F.cand && (tierOf(F.cand.hold) > 0 || ticked(F.cand.hold))); if (df) { ring.visible = true; footPt(df.cand.hold, df.cand.slot, ring.position).addScaledVector(df.cand.hold.n, -0.1); ring.quaternion.setFromUnitVectors(V(0, 0, 1), df.cand.hold.n); ring.scale.setScalar(0.8); }
       if (dh) { w.gripPos(dh.cand.hold, dh.cand.slot, ring.position); ring.position.addScaledVector(dh.cand.hold.n, 0.04); ring.quaternion.setFromUnitVectors(V(0, 0, 1), dh.cand.hold.n); ring.scale.setScalar(1 + 0.12 * Math.sin(t * 10)); }
       // finish
-      const top = lead.on ? -1 : w.holds.length - 1, onTop   // a lead route ends at its anchor, not on a hold
+      const top = lead.on || S.nok ? -1 : w.holds.length - 1, onTop   // a lead route ends at its anchor, not on a hold (G-I3b2: and Nok's laps end where she decides: climb/dws.js)
          = grips().filter(k => S.hands[k].state === 'grip' && S.hands[k].hold.i === top);
       S.topT = onTop.length ? S.topT + dt : 0; if (onTop.length === 2 || S.topT >= 1) { complete(); return; }
       if (S.offT > K.offT && !S.nok && !(lead.on && (lead.L.hang || lead.stand()))) fall();   // L4: over a rest ledge, letting go is standing on it
@@ -590,13 +601,16 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     if (S.phase === 'fall') {
       S.fallT += dt; S.rd.update(dt, pose);
       tmp.set(0, 0, 0); for (const j of ['hips', 'chest', 'head']) tmp.add(pose[j]); tmp.multiplyScalar(1 / 3); ccam.update(dt, tmp);
+      if (S.wall.b.dws) seaCam();
       if (S.fallT > 2.5 || (S.rd.settled && S.fallT > 0.7)) { if (S.fallT < 2.5) S.fallT = 2.5; }
-      if (S.fallT >= 2.5 && S.phase === 'fall') { S.phase = 'fallend'; S.t = 0; ui.fade(true, 220); S.last.fallDuration = S.rd.age; }
+      // G-I3b2: a deep water fall lasts until the splash and the sink are over
+      if (S.fallT >= (S.wall.b.dws ? 3.4 : 2.5) && S.phase === 'fall') { S.phase = 'fallend'; S.t = 0; if (!S.nok?.quiet) ui.fade(true, 220); S.last.fallDuration = S.rd.age; }
       return;
     }
-    if (S.phase === 'fallend') { S.rd.update(dt, pose); if (S.t >= 0.25) { endClimb(); S.last.fallBack = S.fallT + S.t; } return; }
+    if (S.phase === 'fallend') { S.rd.update(dt, pose); if (S.wall.b.dws) seaCam(); if (S.t >= 0.25) { endClimb(); S.last.fallBack = S.fallT + S.t; } return; }
     if (S.phase === 'top') {
       buildPose(dt); updateLook(dt); ccam.update(dt, stanceHipsPos().hips);
+      if (w.b.dws && !S.nok) { if (S.t >= 0.9 && !S.topHint) { S.topHint = true; onTop?.(w); } return; }   // G-I3b2: wait on the top holds for the jump
       if (S.t >= 0.9) endClimb(); return;
     }
     if (S.phase === 'exit') { buildPose(dt); lead.draw(dt); if (S.t >= 0.2) endClimb(); }
@@ -608,7 +622,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     tierOf: i => S.tier[i] ?? 0, get rest() { return S.rest; }, get last() { return S.last; },
     grab, get cog() { return S.cog; }, get cuts() { return S.cuts; }, get tech() { return techWords(); }, footRadius, footPt, offNormal,
     footScreen: (k, out = new THREE.Vector2()) => worldToScreen(S.feet[k].pos, camera, out),
-    get holds() { return S.wall?.holds ?? []; }, get hands() { return S.hands; }, get feet() { return S.feet; }, get reach() { return reach(); }, walls, S, pose,
+    get jumped() { return !!S.jumped; }, jump, get holds() { return S.wall?.holds ?? []; }, get hands() { return S.hands; }, get feet() { return S.feet; }, get reach() { return reach(); }, walls, S, pose,
     get restPoseRd() { return S.rd; },
     handScreen: (k, out = new THREE.Vector2()) => worldToScreen(S.hands[k].pos, camera, out),
     holdScreen: (i, slot = 0, out = new THREE.Vector2()) => { S.wall.gripPos(S.wall.holds[i], slot, tmp); return worldToScreen(tmp, camera, out); },

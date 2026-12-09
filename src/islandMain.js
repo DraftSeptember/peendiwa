@@ -45,6 +45,7 @@ import { t as tr, onLang } from './data/lang.js';
 import { setNokHere } from './data/dialogue.js';
 import { createNpcs, wallSpot, routeSpot } from './world/npcs.js';   // N5
 import { createBelay } from './climb/belay.js';   // N5
+import { createDws } from './climb/dws.js';   // G-I3b2
 
 // G-I4: the island's own data (blender/export_island.py -> public/island/): ground height, far mesh, trees, props. Fetched before anything is built.
 // N2: the problems on the Blender rocks (scripts/n2Gen.mjs -> public/island/boulders.json) are data beside the other island files, not JS
@@ -53,7 +54,7 @@ const BIN = Object.fromEntries(await Promise.all(ISLAND_FILES.map(async f => { c
 setIslandData({ height: BIN.height, backdrop: BIN.backdrop });
 const TR = loadTrees(BIN.kits, BIN.trees), PR = loadProps(BIN.props), dataMs = Math.round(performance.now());
 setNokHere(false);   // N5: Nok is in the Canopy Crags only (goTo turns it on there): elsewhere the belay line says "On belay", with no name
-let npcs = null, belay = null;   // N5 (made after the cliffs and the routes)
+let npcs = null, belay = null, dws = null;   // N5; G-I3b2 (deep water solo, the boat: made below, after the Azure cliffs) (made after the cliffs and the routes)
 const M = islandModel(D), SEA = C.world.seaLevel, mono = M.monolith;
 const LAND = D.zones.filter(z => z.id !== 'summit').map(z => M.zone(z.id)),   // the summit comes with the pitches (G-I3b)
       GATE_R = 3, CELL = 2, MARGIN = 12;   // MARGIN: the backdrop's cut (10 m) + 2 m of skirt under it
@@ -159,7 +160,7 @@ function markUp(b) {   // N2: one function for the woods boulders, the lead wall
 allWalls.forEach(markUp);
 const spots = [];   // what you can climb in the zone you stand in (shared with shoes)
 const shoes = createShoes(hero, spots);
-const climb = createClimb({ boulders: allWalls, groundHeight, hero, cam, belayer: out => npcs.ropeEnd(out) }); scene.add(climb.group);   // N5: the rope of a lead climb ends in Nok's hands
+const climb = createClimb({ boulders: allWalls, groundHeight, hero, cam, belayer: out => npcs.ropeEnd(out), onEnd: i => dws?.onEnd(i) ?? false, onTop: () => dws?.onTop() }); scene.add(climb.group);   // N5: the rope of a lead climb ends in Nok's hands
 const inspect = createInspect({ climb, cam });
 let n = 0; const pillUp = b => { b.pill = makeLabel(b, () => modes.enterClimb(b.id), 11 + n++, () => { if (inspect.enter(b.id) && b.lead) recordLook(b.id); }, b.lead ? () => belay.start(b.id) : null); }; allWalls.forEach(pillUp);   // N5: the second pill "Belay Nok" on lead walls
 const cliff = createCliff(CZ.group, 'rock', true);
@@ -169,6 +170,15 @@ const routeSet = createKarstRoutes({ faces: crags.faces, climb, group: CZ.group,
   onBuilt: f => f.routes.forEach(r => { r.pill = makeLabel(r, () => modes.enterClimb(r.id), 31 + labelN++, () => { if (inspect.enter(r.id)) recordLook(r.id); }, () => belay.start(r.id)); }) });
 for (const f of routeSet.faces) routeSet.build(f);   // every face once, now (L1c): nothing is shown or hidden by distance
 cliff.finish(); allWalls.forEach(b => coarseShadow(b.mesh));
+// ---- G-I3b2: the Azure Cliffs: four limestone pillars along the ledge's east edge, seven deep water solo routes d1..d7 (island.json kind 'dws': no bolts, no rope), the rope ladders, the rowboat,
+// Nok's laps and the cheer (climb/dws.js, world/islandBoat.js). The ledge is flat at azLedge; the sea in front of it is the floor of every fall.
+const azGround = (x, q) => Math.max(ground(x, q), azLedge), az = planCliffs(D, 'azure', azGround);
+AZ.group.add(az.mesh); AZ.colliders.push(...az.colliders); AZ.walls.push(...az.routes);
+const azCliff = createCliff(AZ.group, 'rock', true); let azLabelN = 0;
+const azSet = createKarstRoutes({ faces: az.faces, climb, group: AZ.group, camera, cliff: azCliff, ringMat, arrowMat, seed: 101,
+  onBuilt: f => f.routes.forEach(r => { r.pill = makeLabel(r, () => modes.enterClimb(r.id), 61 + azLabelN++, () => { if (inspect.enter(r.id)) recordLook(r.id); }, null); }) });
+for (const f of azSet.faces) azSet.build(f);
+azCliff.finish();
 // ---- G-I4: the near trees of each zone (islandTrees.js): clear of the trails, the gates and spawn, the climbing spots, the rock and the buildings
 const segDist = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0; return Math.hypot(x - ax - dx * t, z - az - dz * t); };
 const nearSet = new Set(), dropSet = new Set();
@@ -192,6 +202,7 @@ const leadWall = allWalls.find(b => b.lead), nokWalls = [leadWall, ...crags.rout
 for (const f of crags.faces) for (const r of f.routes) r.belay = routeSpot(f, r, CZ.colliders);
 npcs = createNpcs(camera, hero, { home: wallSpot(leadWall, CZ.colliders), colliders: CZ.colliders }); CZ.group.add(npcs.group);
 belay = createBelay({ climb, npcs, hero, camera });
+dws = createDws({ scene, group: AZ.group, camera, cam, hero, climb, routes: azSet.routes, isLive: () => live.has(AZ) });   // G-I3b2 (the rowboat and the rope ladders hang on the Azure zone group)
 let nokAt = null, nokWas = null;
 function callNok(onWall) {   // she walks to the route you stand at (or are on); a climb starting while she is far brings her close
   const N = C.climb.lead.near; let to = nokWalls.find(b => b.id === onWall);
@@ -245,7 +256,7 @@ function nearRocks(x, q) {   // N2: the holds of a boulder show within 22 m, its
 function refresh() {   // what is shown changed: the backdrop's cut-outs, the climbing spots in reach
   backdrop.cutMany([...live].map(Z => ({ id: Z.z.id, trees: Z.treeBox })), SEA);
   for (const b of spots) b.pill?.show(false);
-  spots.splice(0, spots.length, ...[...live].flatMap(Z => Z.walls)); shoes.reset(); near = null; routeSet.hideSign(); ropeLb.show(false);
+  spots.splice(0, spots.length, ...[...live].flatMap(Z => Z.walls)); shoes.reset(); near = null; routeSet.hideSign(); azSet.hideSign(); ropeLb.show(false);
 }
 function stream() {
   const x = hero.s.x, q = hero.s.z; let best = null, bd = 1e9, changed = false;
@@ -314,7 +325,7 @@ const journal = { get open() { return !!jReal?.open; }, get sent() { return !!jR
 (C.debug ? loadJournal : cb => (window.requestIdleCallback ? requestIdleCallback(cb, { timeout: 4000 }) : setTimeout(cb, 2500)))(() => loadJournal());
 const openBook = () => { if (trip.phase === 'idle') journal.toggle(); };
 const buttons = createButtons({ onJournal: openBook, onMusic: C.sound ? () => toggleMusic() : null, music });
-C.karstWalls.splice(0, C.karstWalls.length, ...routeSet.faces.flatMap(f => f.routes), ...XDEF);   // (N2: and the problems on the Blender rocks, so findProblem finds woods-b3 for the journal, the Sent card and the chip)   // the Crags' routes (name, grade, holds) are found by findProblem: the journal, the Sent card and the climb chip read them there
+C.karstWalls.splice(0, C.karstWalls.length, ...routeSet.faces.flatMap(f => f.routes), ...azSet.routes, ...XDEF);   // (N2: and the problems on the Blender rocks, so findProblem finds woods-b3 for the journal, the Sent card and the chip)   // the Crags' routes (name, grade, holds) are found by findProblem: the journal, the Sent card and the climb chip read them there
 input.on('key', c => { if (c === 'KeyJ') openBook(); });
 let sentId = null; addEventListener('climb:complete', e => { sentId = e.detail.id; }); modes.listeners.push(m => { if (m === 'walk' && sentId) { journal.showSent(sentId); sentId = null; } });
 function toggleMusic() { const o = toggleAudio(); const s = load(); s.music = o; save(s); buttons.setMusic(o); return o; }
@@ -328,14 +339,15 @@ addEventListener('resize', size); size();
 const stats = { calls: 0, tris: 0, fps: 0 }; const dbg = document.getElementById('dbg');
 let fa = 0, fn = 0;
 function logic(dt, t) {
-  if (modes.mode === 'walk') { hero.update(dt, modes.uiOpen ? NOMOVE : input.move(), cam.st.yaw); cam.update(dt, hero, t); } else if (modes.mode === 'inspect') inspect.update(dt); else if (modes.mode === 'rappel') rappel.update(dt); else if (belay.on) belay.update(dt, t); else climb.update(dt, t);   // N5: belay.update runs the climb itself
-  stream(); if (modes.mode === 'walk') flushExtras(); gates(dt); ropeSign(); if (live.has(CZ)) routeSet.update(hero.s, modes.mode === 'walk' && !modes.uiOpen, t);
+  dws.update(dt, t);   // G-I3b2: the boat, the swim, Nok's laps; while it holds the hero (boat, sea) the walk update below does not run
+  if (dws.on) { if (modes.mode !== 'walk') climb.update(dt, t); } else if (modes.mode === 'walk') { hero.update(dt, modes.uiOpen ? NOMOVE : input.move(), cam.st.yaw); cam.update(dt, hero, t); } else if (modes.mode === 'inspect') inspect.update(dt); else if (modes.mode === 'rappel') rappel.update(dt); else if (belay.on) belay.update(dt, t); else climb.update(dt, t);   // N5: belay.update runs the climb itself
+  stream(); if (modes.mode === 'walk') flushExtras(); gates(dt); ropeSign(); if (live.has(CZ)) routeSet.update(hero.s, modes.mode === 'walk' && !modes.uiOpen, t); if (live.has(AZ)) azSet.update(hero.s, modes.mode === 'walk' && !modes.uiOpen && !dws.on, t);   // G-I3b2
   const nokHere = live.has(CZ); if (nokHere) { npcs.update(dt, t); if (!belay.on) callNok(modes.mode !== 'walk' ? modes.lastProblem : null); }   // N5
-  rig.begin(); shoes.update(); if (belay.on) rig.draw(hero.pose, belay.outfit, belay.scale, belay.shoes); else if (modes.mode !== 'inspect') rig.draw(hero.pose, climb.outfit, 1, shoes.S); if (nokHere) npcs.draw(rig, shoes.S); rig.end();
+  rig.begin(); shoes.update(); if (belay.on || dws.npcOn) rig.draw(hero.pose, belay.outfit, belay.scale, belay.shoes); else if (modes.mode !== 'inspect') rig.draw(hero.pose, climb.outfit, 1, shoes.S); if (nokHere) npcs.draw(rig, shoes.S); dws.draw(rig, shoes.S); rig.end();
   sky.position.set(camera.position.x, 0, camera.position.z); sea.update(camera.position, t);
   const c = new THREE.Vector3(Math.round(hero.s.x), hero.s.y, Math.round(hero.s.z)); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 55); sun.target.updateMatrixWorld();
   const lookAt = modes.mode === 'walk' ? null : modes.mode === 'inspect' ? inspect.S.id : modes.lastProblem;
-  cliff.update(lookAt);
+  cliff.update(lookAt); azCliff.update(lookAt);
   near = modes.mode === 'walk' && !modes.uiOpen ? nearestMarker() : null;
   for (const b of spots) {
     const isN = b === near;
@@ -359,13 +371,13 @@ function draw(dt) {
     camera.position.set(-30, 150 + SEA, 610); camera.fov = 2 * Math.atan(Math.tan(Math.atan(18 / 30)) / camera.aspect) * 180 / Math.PI; camera.updateProjectionMatrix();
     camera.lookAt(-30 + 0.0815, 150 + SEA - 0.0815, 610 - 0.9933); sky.position.set(camera.position.x, 0, camera.position.z); sea.update(camera.position, T0);
   }
-  cliff.cull(camera); renderer.info.reset(); post.render(scene, camera);
+  cliff.cull(camera); azCliff.cull(camera); renderer.info.reset(); post.render(scene, camera);
   stats.calls = renderer.info.render.calls; stats.tris = renderer.info.render.triangles;
   fa += dt; fn++; if (fa > 0.5) { stats.fps = Math.round(fn / fa); fa = fn = 0; if (C.debug) dbg.textContent = `${stats.fps}fps ${stats.calls} calls ${(stats.tris / 1000).toFixed(1)}k tris · ${here.z.id}`; }
 }
 if (C.debug) {
   dbg.style.display = 'block';
-  window.__game = { active: spots, crag: routeSet, leads: allWalls.filter(b => b.lead), journal, post, spots, crags, routeSet, rappel, azWall, unlocked, get rappelLog() { return rappelLog; }, shoes: shoes.S, climb: climb.debug, npcs, belay: belay.debug, inspect, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
+  window.__game = { active: spots, crag: routeSet, leads: allWalls.filter(b => b.lead), journal, post, spots, crags, routeSet, rappel, azWall, unlocked, get rappelLog() { return rappelLog; }, shoes: shoes.S, climb: climb.debug, npcs, belay: belay.debug, dws, az, azSet, inspect, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
     audioInfo, sun, amb, sunDir, trip, island: null, zones, backdrop, loadMs, heroView, islandFiles: BIN, dataMs, get firstLoadMs() { return firstLoadMs; }, goto: id => goTo(id), get here() { return here.z.id; }, live, flushExtras, pending, XDEF, ROCKS, ground, rawGround, slopeAt, stream, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null, draw: () => draw(0),
     step: (k = 1, dt = 1 / 60) => { for (let i = 0; i < k; i++) { T0 += dt; logic(dt, T0); } } };
 }
