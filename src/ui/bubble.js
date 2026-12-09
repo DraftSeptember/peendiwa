@@ -79,12 +79,33 @@ function addLook(bub, p, onLook, seed) {
   bub.lookEl = b;
 }
 
+// B1: a third pebble on a lead route, "Belay Nok" (key B): the other side of the label from "Look", else above or below it
+function addSide(bub, p, onBelay, seed) {
+  const b = document.createElement('button'); b.className = 'inked belaypill'; b.style.display = 'none'; const txt = document.createElement('span'); b.appendChild(txt);
+  b.addEventListener('pointerdown', e => e.stopPropagation()); b.addEventListener('click', () => onBelay()); ui().appendChild(b);
+  let drawn = '';
+  const draw = () => { const key = `${b.offsetWidth}x${b.offsetHeight} ${txt.innerHTML}`; if (b.offsetWidth && key !== drawn) { drawn = key; inkEl(b, { r: 16, fill: '#e9e2cf', seed }); } };
+  const relook = bub.relook, show = bub.show, place = bub.place;
+  bub.relook = () => { relook?.(); txt.innerHTML = `${t('belayNok')}${kb.on ? '<span class="key">B</span>' : ''}`; b.setAttribute('aria-label', `${t('belayNok')}: ${pname(p)}`); draw(); };
+  bub.show = function (v) { if (v !== this.visible) b.style.display = v ? 'block' : 'none'; show.call(this, v); if (v) draw(); };
+  bub.place = function (world, camera, dy) {
+    place.call(this, world, camera, dy); draw();
+    const el = this.el, x = el.offsetLeft, W = lens.size.w, H = lens.size.h, w = el.offsetWidth, h = el.offsetHeight - 14, y = parseFloat(el.style.top) - el.offsetHeight, bw = b.offsetWidth, bh = b.offsetHeight;
+    const taken = [...document.querySelectorAll('.wpeb'), ...(this.lookEl ? [this.lookEl] : [])].map(e => { const r = e.getBoundingClientRect(); return [r.left - 6, r.top - 6, r.right + 6, r.bottom + 6]; }), cx = Math.max(16, Math.min(W - 16 - bw, x + (w - bw) / 2));
+    const spots = [[x - 10 - bw, y + (h - bh) / 2], [x + w + 10, y + (h - bh) / 2], [cx, y - bh - 8], [cx, y + el.offsetHeight + 8], [cx, y + el.offsetHeight + bh + 16]];
+    const ok = ([sx, sy]) => sx >= 16 && sx + bw <= W - 16 && sy >= 16 && sy + bh <= H - 16 && !taken.some(r => cross([sx, sy, sx + bw, sy + bh], r));
+    const s = spots.find(ok) || spots[3]; b.style.left = s[0].toFixed(1) + 'px'; b.style.top = Math.max(16, s[1]).toFixed(1) + 'px';
+  };
+  bub.belayEl = b;
+}
+
 // "Climb" / "Climb again" label above a boulder marker: action, then name, grade and tries. The E key shows only after the first key press.
 export const kb = { on: false };
 const labels = [];
-export function makeLabel(p, onClick, seed, onLook) {
+export function makeLabel(p, onClick, seed, onLook, onBelay) {
   const bub = makeBubble('', { fill: '#f2b441', onClick, seed });
   if (onLook) addLook(bub, p, onLook, seed + 4);
+  if (onBelay) addSide(bub, p, onBelay, seed + 8);
   bub.refresh = () => { const n = getAttempts()[p.id] | 0, again = n > 0 && !getTicks()[p.id], k = t(again ? 'again' : 'climb'); bub.el.setAttribute('aria-label', `${k}: ${pname(p)}`); const hp = p.lead && !p.karst && isProject(p) && !getTicks()[p.id] && getProj(p.id);   // P1: the camp wall has no route sign, so its label carries the high point
     bub.set(`<div class="t1">${k}${kb.on ? '<span class="key">E</span>' : ''}</div><div class="t2">${pname(p)} · ${p.grade} · ${n ? t('tries', n) : t('noTries')}</div>${hp && hp.hp ? `<div class="t2 hp">${t('hpAt', metres(hp.hp).toFixed(1), fmtDate(hp.date))}</div>` : ''}`); bub.relook?.(); };
   labels.push(bub); bub.refresh(); return bub;

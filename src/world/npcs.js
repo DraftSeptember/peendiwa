@@ -6,6 +6,7 @@ import { newPose, ik2 } from '../char/rig.js';
 import { walkPose } from '../char/walk.js';
 import { groundHeight } from './terrain.js';
 import { addCollider, colliders, resolve } from './colliders.js';
+import { OUTFITS } from '../char/rig.js';
 import { toon } from '../render/toon.js';
 import { makeBubble } from '../ui/bubble.js';
 import { modes } from '../core/modes.js';
@@ -89,6 +90,20 @@ export function createNpcs(camera, hero) {
     spot = w; path = []; addCollider(w.x, w.z, 0.35); nokCol = colliders.at(-1); put(w.x, w.z); nok.yaw = w.yaw;
   }
   const here = n => !away || n === nok;
+  // B1: while you belay her, the figure at the belay spot is you (the climber's body is Nok: climb/belay.js). standIn({x, z, yaw}) / standIn(null) puts her back.
+  let stand = null; const gear = { ...OUTFITS.hero, look: new THREE.Vector3() };
+  function standIn(q) {
+    if (!q) { if (!stand) return; const h = stand.home; stand = null; put(h.x, h.z); nok.y = h.y; nok.yaw = h.yaw; nok.outfit = OUT.nok; nok.s = 0.92; return; }
+    if (nok.talking) close(nok); nok.bubble.show(false);
+    stand = { home: { x: nok.x, y: nok.y, z: nok.z, yaw: nok.yaw }, hop: 9, yaw: q.yaw }; path = []; speed = 0; put(q.x, q.z); nok.yaw = q.yaw; nok.outfit = gear; nok.s = 1;
+  }
+  // you on belay: the same hands as hers, your eyes up the line, a little hop on a soft catch
+  function poseStand(dt, tm) {
+    belay = true; poseNok(nok, tm); const p = nok.pose; stand.hop += dt;
+    const y = stand.hop < 0.55 ? 0.24 * Math.sin(Math.PI * stand.hop / 0.55) : 0;
+    if (y) for (const j in p) p[j].y += y * (j === 'lFoot' || j === 'rFoot' ? 0.8 : 1);
+    gear.look.set(Math.sin(nok.yaw), 0.75, Math.cos(nok.yaw)).normalize();
+  }
   // bring her to within `left` m of the spot (a climb starting while she is far off)
   function hurry(left) {
     if (remaining() <= left) return;
@@ -160,6 +175,7 @@ export function createNpcs(camera, hero) {
     const walking = modes.mode === 'walk' && !modes.uiOpen;
     for (const n of list) {
       if (!here(n)) continue;
+      if (n === nok && stand) { poseStand(dt, tm); continue; }
       n.dist = Math.hypot(hero.s.x - n.x, hero.s.z - n.z);
       if (n.id === 'nok') { // turns to look at you when you are near
         walk(dt); belay = modes.mode !== 'walk' && modes.lastProblem === spot.wall && !speed;
@@ -174,9 +190,9 @@ export function createNpcs(camera, hero) {
       head.copy(n.pose.head).addScaledVector(UP, HEAD_UP); n.bubble.place(head, camera);
     }
   }
-  function draw(rig) { for (const n of list) if (here(n)) rig.draw(n.pose, n.outfit, n.s); }
+  function draw(rig, shoes = null) { for (const n of list) if (here(n)) rig.draw(n.pose, n.outfit, n.s, n === nok && stand ? shoes : null); }
   function hide() { for (const n of list) { if (n.talking) close(n); n.cool = 0; n.dist = 99; n.bubble.show(false); } } // the player left the hub
   // the rope's far end: her upper hand, then down to the belay device at her hip
   function ropeEnd(out) { const p = byId.nok.pose; out[0].copy(p.lHand); out[1].copy(p.hips).addScaledVector(UP, 0.05).addScaledVector(t.set(Math.sin(byId.nok.yaw), 0, Math.cos(byId.nok.yaw)), 0.14); return 2; }
-  return { group, list, byId, ropeEnd, update, draw, key, advance, nearest, hide, belayAt, hurry, visit, haul: k => { haul = k; }, get nokSpot() { return { wall: spot.wall, x: spot.x, z: spot.z, left: remaining() }; } };
+  return { group, list, byId, ropeEnd, update, draw, key, advance, nearest, hide, belayAt, hurry, visit, haul: k => { haul = k; }, standIn, hop: () => { if (stand) stand.hop = 0; }, outfit: OUT.nok, get standing() { return !!stand; }, get nokSpot() { return { wall: spot.wall, x: spot.x, z: spot.z, left: remaining() }; } };
 }

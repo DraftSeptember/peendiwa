@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { C } from '../config.js';
 import { groundHeight } from '../world/terrain.js';
 import { lens, worldToScreen } from '../render/lens.js';
+import { input } from '../core/input.js';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _p = new THREE.Vector3(), _t = new THREE.Vector3(), _p2 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), RIGHT = new THREE.Vector3(1, 0, 0);
 const sstep = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
@@ -57,6 +58,42 @@ export function createClimbCam(camera) {
       if (st.wall.dev && !held && e >= 1) fit(dt);
     },
     get swung() { return st.t >= C.climb.camSwing; },
+  };
+}
+// B1 belay camera: behind and below the belayer (further out than her, so under a roof too), looking up the line. She, the last clip and you stay in the picture; drag to look round.
+export function createBelayCam(camera) {
+  const st = { t: 0, from: { p: new THREE.Vector3(), q: new THREE.Quaternion() }, pos: new THREE.Vector3(), at: new THREE.Vector3(), yaw: 0, pitch: 0, pull: 0, first: true, out: [] };
+  const p = new THREE.Vector3(), at = new THREE.Vector3(), q = new THREE.Quaternion(), you = new THREE.Vector3(), d = new THREE.Vector3(), s = new THREE.Vector2();
+  // aim at the middle of the angles the points are seen under (a long line is seen far better that way than by a middle point)
+  function aim(from, points, out) {
+    let y0 = 9, y1 = -9, p0 = 9, p1 = -9, ref = null;
+    for (const q of points) { d.subVectors(q, from); let yaw = Math.atan2(d.x, d.z); const pit = Math.atan2(d.y, Math.hypot(d.x, d.z)); ref ??= yaw; yaw = ref + Math.atan2(Math.sin(yaw - ref), Math.cos(yaw - ref)); y0 = Math.min(y0, yaw); y1 = Math.max(y1, yaw); p0 = Math.min(p0, pit); p1 = Math.max(p1, pit); }
+    const yaw = (y0 + y1) / 2, pit = Math.min(1.35, (p0 + p1) / 2);
+    return out.set(Math.sin(yaw) * Math.cos(pit), Math.sin(pit), Math.cos(yaw) * Math.cos(pit)).multiplyScalar(4).add(from);
+  }
+  return {
+    st,
+    begin() { st.t = 0; st.first = true; st.yaw = st.pitch = st.pull = 0; st.from.p.copy(camera.position); st.from.q.copy(camera.quaternion); },
+    // o = {wall, belayer {x, y, z}, hips, head, feet [2], clip}
+    update(dt, o) {
+      const K = C.belay.cam, w = o.wall, f = w.front, r = w.right, b = o.belayer, fwd = (x, z) => x * f.x + z * f.z, lat = (x, z) => x * r.x + z * r.z;
+      st.yaw = Math.max(-K.yaw, Math.min(K.yaw, st.yaw - input.orbit.dx * C.cam.orbitSpeed)); st.pitch = Math.max(-0.35, Math.min(1.2, st.pitch + input.orbit.dy * C.cam.orbitSpeed)); input.orbit.dx = input.orbit.dy = 0;
+      you.set(b.x, b.y + 1.35, b.z);
+      const high = Math.max(0, o.hips.y - b.y), out = Math.max(fwd(b.x, b.z), fwd(o.hips.x, o.hips.z)) + K.dist + 0.22 * Math.max(0, high - 3) + st.pull;
+      const side = Math.sign(lat(b.x, b.z) - lat(o.hips.x, o.hips.z)) || 1, across = lat(b.x, b.z) + side * K.side;
+      p.set(f.x * out + r.x * across, b.y + K.up, f.z * out + r.z * across);
+      p.sub(you).applyAxisAngle(UP, st.yaw).add(you); p.y = Math.max(p.y + st.pitch * 2.2, groundHeight(p.x, p.z) + 0.5);
+      st.pos.lerp(p, st.first ? 1 : Math.min(1, dt * 3));
+      const must = [o.head, o.feet[0], o.feet[1], o.clip];
+      aim(st.pos, [...must, you], at);
+      st.at.lerp(at, st.first ? 1 : Math.min(1, dt * 5)); st.first = false; st.t = Math.min(st.t + dt, C.climb.camSwing);
+      _m.lookAt(st.pos, st.at, UP); q.setFromRotationMatrix(_m); const e = sstep(st.t / C.climb.camSwing);
+      camera.position.lerpVectors(st.from.p, st.pos, e); camera.quaternion.slerpQuaternions(st.from.q, q, e); camera.updateMatrixWorld();
+      // something is outside the margins: step back; plenty of room: come in again
+      const [mx, my] = K.margin; let off = false, roomy = true;
+      for (const v of [...must, you]) { worldToScreen(v, camera, s); const x = s.x / lens.size.w, y = s.y / lens.size.h, m = Math.min(x - mx, 1 - mx - x, y - my, 1 - my - y); if (m < 0) off = true; if (m < 0.08) roomy = false; }
+      if (e >= 1) st.pull = off ? Math.min(14, st.pull + dt * 3) : roomy ? Math.max(0, st.pull - dt * 0.6) : st.pull;
+    },
   };
 }
 // G13 inspect camera: looks at a point of the face from `dist` metres, swung round the face by `yaw`. Never closer than C.inspect.min to the rock nor under the ground.

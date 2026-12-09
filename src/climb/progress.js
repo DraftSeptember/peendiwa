@@ -32,6 +32,8 @@ export function modifiers() {
     gripAdd: thin ? -T.thinSkin : 0, sloperDeg: K.pump.sloperDeg + T.callusDeg * p.callus, snapAdd: perks.silentFeet ? T.snapBonus : 0,
   };
 }
+// B1: Nok climbs with the base numbers: none of the player's levels, wear or perks
+export const nokModifiers = () => ({ lv: {}, xp: {}, day: {}, callus: 0, tired: false, thin: false, perks: {}, finger: 1, fingerPump: 1, popAdd: 0, coreMax: K.core.max, shake: K.pump.shake, reachAdd: 0, hipsAdd: 0, cut: 0, gripAdd: 0, sloperDeg: K.pump.sloperDeg, snapAdd: 0 });
 function write(p) { setProgress(p); }
 // returns true when a level changed; a newly unlocked perk is announced once, as it happens (ui/journal.js shows the toast)
 export function addXp(attr, n) {
