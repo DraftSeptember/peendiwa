@@ -60,3 +60,4 @@
 1. **ลด JS ตอนเริ่ม ≤320** (ด่วน): แยก dws/boat, myCamp/campfire/placer, life เป็น lazy chunk ที่โหลดเมื่อเข้าใกล้โซน · เดฟ N7 (local_f6d88a1e) รู้ขนาดแต่ละส่วนดี
 2. รีวิว/merge N9 gear/inventory/shop (สาขา n9-gear) ถ้าส่งมา
 3. G-I3b3 Monolith 3 pitch · N10 hiking/POI/wild camp · N8 UI ใหม่ · N11 grid surface (ต่อจาก placer ของ N6) · N12 fist bump/cheer (ต่อจาก Cheer ของ G-I3b2) · N14 photo mode (ต่อจาก belayCam) · N13 event ประจำฤดู · N15 announcement board · N16 rappel ถ่ายรูป/ไปกับกลุ่ม
+- 06:40 · ชุดตรวจ main ครบ 10 ชุด: gi1, gi2 ผ่าน · ทุกชุดที่วัด JS ตก JS 329.6 KB (เกิน 320) · gi4 woods move 1200 ms ที่ 1920 (เครื่องโหลดหนัก มีเดฟรันตรวจพร้อมกัน) · n4 ป้ายแผนที่ EN ที่ 1920 (เคยพบว่าเป็นค่าภาษาไทยค้างใน profile Edge) · ข้ออื่นผ่านหมด (crags 68 calls/118k, woods 96 calls/116k) → คิวแรกรอบหน้า: ลด JS แล้วรันตรวจซ้ำตอนเครื่องว่าง
