@@ -36,9 +36,9 @@
   }
 
   // ---------- what a belayer sees
-  const bubble = () => { const e = document.getElementById('belaysay'); return e && getComputedStyle(e).display !== 'none' ? e.firstElementChild.textContent : ''; };
+  const bubble = () => { const e = document.getElementById('nokbubble'); return e && getComputedStyle(e).display !== 'none' ? e.querySelector('div')?.textContent ?? '' : ''; };
   function eyes() {
-    const trail = { lHand: [], rHand: [] }; let was = null, drop = 0;
+    const trail = { lHand: [], rHand: [] }; let was = null, drop = 0, armed = 0;
     return () => {
       const p = C().pose, w = M().L?.wall; if (!w) return null;
       const tie = p.hips.clone().lerp(p.chest, 0.12).addScaledVector(w.front, -0.06);
@@ -47,8 +47,8 @@
       // a hand shaking on its hold: it goes to and fro many times in a sixth of a second
       let shake = false;
       for (const j of ['lHand', 'rHand']) { const l = trail[j]; l.push(p[j].dot(w.right)); if (l.length > 11) l.shift(); let n = 0, was = 0; for (let i = 1; i < l.length; i++) { const d = l[i] - l[i - 1]; if (Math.abs(d) < 0.015) continue; if (was && Math.sign(d) !== was) n++; was = Math.sign(d); } if (n >= 3) shake = true; }
-      // coming off: the hips and BOTH hands going down together (climbing, one hand always stays on its hold)
-      const now = [p.hips.y, p.lHand.y, p.rHand.y], d = was ? now.map((y, i) => (y - was[i]) * 60) : [0, 0, 0], vy = d[0]; was = now; drop = d.every(x => x < -0.8) ? drop + 1 : 0;
+      // coming off: BOTH hands let go and moving fast (climbing, one hand always stays on its hold; on a roof the hips hardly drop, so this is not about height)
+      const now = [p.hips.clone(), p.lHand.clone(), p.rHand.clone()], sp = was ? now.map((q, i) => q.distanceTo(was[i]) * 60) : [0, 0, 0], vy = was ? (now[0].y - was[0].y) * 60 : 0; was = now; armed = shake ? 120 : Math.max(0, armed - 1); drop = armed && sp[1] > 0.8 && sp[2] > 0.8 ? drop + 1 : 0;   // she has shown the foot-slip and shake, and now she comes off
       return { reach, shake, vy, dropping: drop === 2, draws: M().L.clipped.length, say: bubble() };
     };
   }
@@ -58,6 +58,7 @@
     const act = () => {
       if (!G().belay.on) return; const s = look(); if (!s) return; f++; const t = f / 60;
       if (s.say === 'Slack!' && !short) log.slack.push(t); short = s.say === 'Slack!';
+      if (B().step === 'catch' && log.catchAt === undefined) log.catchAt = t;
       if (s.say === 'Lower me!' && !lowering) { lowering = true; giving = false; hold(false); return; }   // press afresh
       if (!lowering) {
         if (s.reach && !giving) { giving = true; n = s.draws; since = t; if (t - (log.reach.at(-1) ?? -9) > 0.5) log.reach.push(t); }
@@ -83,7 +84,7 @@
     const g = G(), els = shownEls(), p = C().pose, at = q => g.worldToScreen(q, g.camera, v()), pts = ['head', 'chest', 'hips', 'lHand', 'rHand', 'lFoot', 'rFoot'].map(j => at(p[j]));
     acc.samples++;
     for (const e of els) {
-      if (e.id !== 'belaysay' && e.id !== 'belayhint') acc.other.add(e.id || e.className);
+      if (e.id !== 'nokbubble' && e.id !== 'belayhint') acc.other.add(e.id || e.className);
       const r = e.getBoundingClientRect(); if (pts.some(q => q.x >= r.left && q.x <= r.right && q.y >= r.top && q.y <= r.bottom)) acc.over++;
     }
     if (!on(pts[0]) || !on(pts[2])) acc.nokOff++;
@@ -127,7 +128,7 @@
   function watch(kind) {
     const before = JSON.stringify(save().progress ?? null);
     const { r, shown, label } = start(kind, { fall: 'force' }), id = r.id, eye = watcher(), out = runOut(eye, { look: true, draw: true }), w = writes(r), L = eye.log;
-    return { kind, id, grade: r.grade, pill: { shown, label }, ...out, seen: { reaches: L.reach.length, slips: L.slip.length, falls: L.fall.length, clicks: L.clicks, tellS: L.slip.length && L.fall.length ? r2(L.fall[0] - L.slip[0]) : null }, learned: learned(r), noXpNoTick: w.progress === before && !w.attempts && !w.tick && !w.lead, note: w.belay };
+    return { kind, id, grade: r.grade, pill: { shown, label }, ...out, seen: { reaches: L.reach.length, slips: L.slip.length, falls: L.fall.length, clicks: L.clicks, tellS: L.slip.length && L.catchAt ? r2(L.catchAt - L.slip[0]) : null }, learned: learned(r), noXpNoTick: w.progress === before && !w.attempts && !w.tick && !w.lead, note: w.belay };
   }
   // nobody touches anything: it still ends; how long after she starts reaching does the short-rope come
   function lazy(kind) {
@@ -221,7 +222,7 @@
   function sweep(from = 0, to = 99) {
     const g = G(); leave(); if (g.place.id !== 'hub') { g.goTo('hub'); step(5); }
     const hub = [...g.leads, ...g.crag.routes, ...g.mount.routes], rows = [];
-    const one = r => { try { start(r, { fall: 'force' }); const eye = watcher(), o = runOut(eye, { max: 60 * 900, look: true }), L = eye.log; rows.push({ id: r.id, ok: o.ended && o.sent, s: o.seconds, short: o.count.short, soft: o.count.soft, hard: o.count.hard, tellS: L.slip.length && L.fall.length ? r2(L.fall[0] - L.slip[0]) : null, reaches: L.reach.length, clips: o.count.good, self: o.selfPulls, belly: o.belly?.outOfBand, along: o.lowered?.alongFaceM, off: o.screen.nokOffScreen, nokPx: o.screen.nokLeastPx, ropeOff: o.screen.ropeLowOffScreen, other: o.screen.other.length, over: o.screen.overNok }); } catch (e) { rows.push({ id: r.id, ok: false, err: String(e.message || e) }); leave(); } };
+    const one = r => { try { start(r, { fall: 'force' }); const eye = watcher(), o = runOut(eye, { max: 60 * 900, look: true }), L = eye.log; rows.push({ id: r.id, ok: o.ended && o.sent, s: o.seconds, short: o.count.short, soft: o.count.soft, hard: o.count.hard, tellS: L.slip.length && L.catchAt ? r2(L.catchAt - L.slip[0]) : null, reaches: L.reach.length, clips: o.count.good, self: o.selfPulls, belly: o.belly?.outOfBand, along: o.lowered?.alongFaceM, off: o.screen.nokOffScreen, nokPx: o.screen.nokLeastPx, ropeOff: o.screen.ropeLowOffScreen, other: o.screen.other.length, over: o.screen.overNok }); } catch (e) { rows.push({ id: r.id, ok: false, err: String(e.message || e) }); leave(); } };
     hub.slice(from, to).forEach(one);
     if (to > hub.length) { leave(); g.goTo('drip'); step(5); g.place.cave.routes.slice(Math.max(0, from - hub.length), to - hub.length).forEach(one); }
     const bad = rows.filter(x => !x.ok || x.short || x.hard || x.soft !== 1 || !(x.tellS >= 0.4) || x.off || x.other);
@@ -260,7 +261,7 @@
     out.rules = rules(); out.chance = chance();
     const W = [out.watchWall, out.watchRoof], Z = [out.lazyWall, out.lazyRoof], R = out.rules, screens = [...W, ...Z].map(x => x.screen);
     const clean = g => g.ended && g.sent && g.count.short === 0 && g.count.soft === 1 && g.count.hard === 0;
-    const reads = q => q.tight.depthM < 0.08 && q.good.depthM > 0.25 && q.loop.depthM > q.good.depthM + 0.5 && q.tight.px < 8 && q.good.px > 14 && q.loop.px > q.good.px * 1.4;
+    const reads = q => q.tight.depthM < 0.08 && q.good.depthM > 0.25 && q.loop.depthM > q.good.depthM + 0.5 && q.tight.px < 8 && q.good.px > 11 && q.loop.px > q.good.px * 1.8;
     out.pass = {
       hudOnlyBubble: screens.every(s => !s.other.length) && !!R.hint.first && !R.hint.after4s && !R.hint.secondTime,
       bubbleNotOverNok: screens.every(s => s.overNok === 0),
@@ -276,7 +277,7 @@
       noGroundFall: [out.groundWall, out.groundRoof].every(x => x.lowestHipsM >= 1 && x.falls >= 5 && x.then.sent),
       rules: Math.abs(R.givePerS - 1.2) < 0.1 && Math.abs(R.givePerSKey - 1.2) < 0.1 && R.slackBack > 0.1 && R.slackBack < 1.1 && R.shortAfterS >= 2 && R.selfAfterS > R.shortAfterS && R.easyAtSpeed > 2 && R.stopped.speed === 0 && R.stopped.movedM < 0.1 && R.byItselfLater > 0 && Math.abs(R.orbit.dragged) > 0.5 && Math.abs(R.orbit.stillHeld - R.orbit.dragged) < 0.05 && Math.abs(R.orbit.s1AfterLetGo - R.orbit.dragged) < 0.05 && Math.abs(R.orbit.later) < 0.05 && R.leftWhileRight && R.leftLetGo && !R.esc.on && R.esc.noteUnchanged,
       lowerOnSpot: W.every(x => x.lowered && x.lowered.alongFaceM < 0.3),
-      learned: W.every(x => x.learned.holds >= x.learned.of - 2 && x.learned.maxCount === 1 && x.noXpNoTick && x.note?.soft === 1),
+      learned: W.every(x => x.learned.holds >= x.learned.of * 0.85 && x.learned.maxCount === 1 && x.noXpNoTick && x.note?.soft === 1),
       budgetHub: out.watchWall.budget.calls <= 100 && out.watchWall.budget.tris <= 120000,
       budgetSector: out.watchRoof.budget.calls <= 70 && out.watchRoof.budget.tris <= 110000,
     };

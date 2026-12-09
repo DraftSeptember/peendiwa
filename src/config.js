@@ -50,7 +50,7 @@ export const C = {
     fall: [[60, 0.05], [64, 0.2], [72, 0.4]], catchT: 0.4, hop: 0.4, softStretch: 0.45, hardStretch: 0.12, minHips: 1.2, minRest: 1.5,
     // B1b, belaying by watching: the belly the belayer keeps by itself (target, m of slack), spare rope is taken back `after` s after your hand stops, at `take` m/s;
     // reachT: she reaches to the tie-in and pulls rope up this long before she needs it; slipT: a foot slips and the body swings out this long before her fall
-    target: 0.45, auto: { after: 0.9, take: 0.6 }, reachT: 0.7, slipT: 0.55, hintSec: 4,
+    target: 0.45, auto: { after: 0.9, take: 0.6 }, reachT: 0.7, slipT: 0.7, hintSec: 4,
     // the rope from the belayer to the first draw hangs k x the true sag of its slack, plus `over` per metre past the good band (a loop on the ground); it eases at `ease` /s and gets `weight` x the points
     sag: { k: 0.8, over: 0.6, ease: 7, weight: 4 },
     pace: { wait: 0.6, speed: 1.2, feel: 0.35 }, rest: { pump: 15, max: 6 }, takeT: 4, lower: { v0: 1.2, v1: 2.4, after: 0.8, ramp: 1.8, easy: 2, idle: 10 }, untieT: 2.6,

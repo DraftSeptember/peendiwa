@@ -243,7 +243,7 @@ export function createBelay({ climb, npcs, hero, camera }) {
     const L = lead.L; if (!L) return;
     const clip = L.clipped.length ? L.bolts[L.clipped.at(-1)].pos : L.bolts[0].pos, sag = lead.rope.sag;
     view.update(dt, { wall: B.w, belayer: npcs.byId.nok, hips: pose.hips, head: pose.head, feet: [pose.lFoot, pose.rFoot], clip, loop: sag.on ? sag.low : null, drag: [...input.pointers.values()].some(p => p.role === 'orbit' || p.dragging) });
-    hud.update(dt, B.lineT > 0 && B.line ? clientLine(B.line) : '', pose.head);
+    hud.update(dt, B.lineT > 0 && B.line ? clientLine(B.line) : '', pose.head, pose.lHand, pose.rHand);
   }
 
   input.on('key', code => { if (!B || modes.mode !== 'belay') return; if (code === 'Space') press(); else if (code === 'Escape') stop(); });
