@@ -30,6 +30,7 @@ import { createCliff } from './climb/cliff.js';
 import D from './data/island.json';
 import { islandModel, EDGE } from './world/island.js';
 import { makeBackdrop, islandHeight } from './world/islandBackdrop.js';
+import { zoneGround } from './world/islandGround.js';   // A3: the zone ground (heightfield, painted texture, trails) and its scatter
 
 const M = islandModel(D), SEA = C.world.seaLevel, mono = M.monolith;
 const LAND = D.zones.filter(z => z.id !== 'summit').map(z => M.zone(z.id)),   // the summit comes with the pitches (G-I3b)
@@ -46,18 +47,6 @@ const inRect = (z, x, q, m = 0) => x > z.rect[0] - m && x < z.rect[2] + m && q >
 const ledges = LAND.filter(z => z.water && z.groundY <= 0);
 function ground(x, q) { let h = islandHeight(D, x, q); for (const z of ledges) if (inRect(z, x, q)) h = Math.max(h, z.groundY + 0.4); return h + SEA; }
 setGround(ground);
-const SAND = new THREE.Color('#d9c79b'), GRASS = new THREE.Color('#7f9a5c'), DIRT = new THREE.Color('#9a8f78'), tmp = new THREE.Color();
-function zoneGround(z) {   // one heightfield per zone over its cut-out; the outer ring drops 0.3 m to tuck under the backdrop
-  const [x0, z0] = [z.rect[0] - MARGIN, z.rect[1] - MARGIN], nx = Math.ceil((z.rect[2] - z.rect[0] + 2 * MARGIN) / CELL), nz = Math.ceil((z.rect[3] - z.rect[1] + 2 * MARGIN) / CELL);
-  const g = new THREE.PlaneGeometry(nx * CELL, nz * CELL, nx, nz).rotateX(-Math.PI / 2), p = g.attributes.position, col = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i) + x0 + nx * CELL / 2, q = p.getZ(i) + z0 + nz * CELL / 2, h = ground(x, q) - (inRect(z, x, q, 10) ? 0 : 0.3);
-    p.setXYZ(i, x, h, q);
-    tmp.copy(h - SEA < 1.8 ? SAND : GRASS).lerp(DIRT, 0.25 * Math.max(0, Math.sin(x * 0.37) * Math.cos(q * 0.29))); tmp.toArray(col, i * 3);
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp() })); m.receiveShadow = true; m.visible = false; m.name = 'ground-' + z.id; return m;
-}
 const zones = new Map();   // id -> { z, ground, group, walls, colliders, gates }
 const world = new THREE.Group(); scene.add(world);
 for (const z of LAND) { const gr = zoneGround(z), group = new THREE.Group(); group.visible = false; group.add(gr); world.add(group); zones.set(z.id, { z, ground: gr, group, walls: [], colliders: [], gates: [] }); }
