@@ -18,6 +18,8 @@ const P = Object.fromEntries(Object.entries({
   stone: '#a8a38e', stoneHi: '#c4bda3', stoneLo: '#8d8a78',
 }).map(([k, v]) => [k, rgb(v)]));
 export const PAL = P;
+// N7: the ground's own height (islandMain sets it: groundHeight(x, z) in metres) gives each texel its slope; with its height over the sea it tints the ground (steep = stony, low = damp, high = drier)
+export const FIELD = { height: null };
 
 // per zone: base ground, the colour the seam fades into, scatter counts, flowers on or off. tufts / flowers / pebbles are caps (the scatter fills what the field allows).
 export const STYLE = {
@@ -37,6 +39,11 @@ function segDist(x, z, ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, L2 = 
 export function makeField(D, id) {
   const z = D.zones.find(q => q.id === id), c = z.center, rect = [c[0] - z.size[0] / 2, c[1] - z.size[1] / 2, c[0] + z.size[0] / 2, c[1] + z.size[1] / 2];
   const S = STYLE[id] || STYLE.azure, near = rect.map((v, i) => (i < 2 ? v - 40 : v + 40));
+  // N7: the slope (from the ground's own height, 4 samples) is kept on a 1.6 m lattice, filled when first asked for, and blended between its nodes: a texel costs no height sample of its own
+  const SC = 1.6, SW = Math.ceil((near[2] - near[0]) / SC) + 3, SH = Math.ceil((near[3] - near[1]) / SC) + 3, SG = new Float32Array(SW * SH).fill(NaN);
+  const node = (i, j) => { const k = j * SW + i; if (SG[k] !== SG[k]) { const e = 0.8, hf = FIELD.height, x = near[0] + i * SC, q = near[1] + j * SC; SG[k] = Math.hypot(hf(x + e, q) - hf(x - e, q), hf(x, q + e) - hf(x, q - e)) / (2 * e); } return SG[k]; };
+  const slopeAt = (x, q) => { const u = (x - near[0]) / SC, v = (q - near[1]) / SC, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= SW - 1 || j >= SH - 1) return 0; const fu = u - i, fv = v - j;
+    return (node(i, j) * (1 - fu) + node(i + 1, j) * fu) * (1 - fv) + (node(i, j + 1) * (1 - fu) + node(i + 1, j + 1) * fu) * fv; };
   // trails: every segment of D.trails that comes within 40 m of the zone; half-width 1.0 m (a trail is 2 m of worn dirt)
   const trail = [];
   for (const t of D.trails || []) for (let i = 1; i < t.points.length; i++) {
@@ -93,11 +100,13 @@ export function makeField(D, id) {
     out.drift = S.drift ? smoothstep(0.52, 0.74, L[5]) * S.drift * free * (1 - out.stony * 0.7) : 0;
     out.grass = (S.base === 'sand' ? out.dune * 0.6 : S.grass * (1 - out.stony * 0.5)) * free;
     out.seam = smoothstep(4, 11, rd);
+    out.hRel = hRel; out.slope = 0;
+    if (FIELD.height) out.slope = slopeAt(x, q);
     return out;
   }
 }
 
-export function fieldNew() { return { path: 0, wear: 0, hi: 0, lo: 0, dune: 0, wet: 0, stony: 0, clover: 0, drift: 0, grass: 0, seam: 0 }; }
+export function fieldNew() { return { path: 0, wear: 0, hi: 0, lo: 0, dune: 0, wet: 0, stony: 0, clover: 0, drift: 0, grass: 0, seam: 0, hRel: 0, slope: 0 }; }
 
 // ground colour at a texel, sRGB 0..255 into col[0..2]
 const mix = (a, b, t, o) => { o[0] = a[0] + (b[0] - a[0]) * t; o[1] = a[1] + (b[1] - a[1]) * t; o[2] = a[2] + (b[2] - a[2]) * t; };
@@ -116,6 +125,10 @@ export function groundColor(F, S, x, q, out) {
     mix(c, P.dry, smoothstep(0.7, 0.9, mid) * 0.18 * (1 - F.lo), c);
     if (F.stony > 0) { mix(c, P.stone, F.stony * 0.6, c); mix(c, P.stoneHi, F.stony * smoothstep(0.6, 0.85, mid) * 0.5, c); mix(c, P.stoneLo, F.stony * (grain > 0.8 ? 0.5 : 0), c); }
   }
+  // N7: height and slope. Steeper ground shows the stone through the grass (sand: darker, packed), the damp low ground goes a deeper green, the high ground a little drier and yellower
+  if (F.slope > 0.32 || F.hRel < 2.6 || F.hRel > 6) { const steep = smoothstep(0.32, 0.95, F.slope) * (1 - F.path) * (1 - F.seam), low = (1 - smoothstep(0.4, 2.6, F.hRel)) * (1 - F.path) * (1 - F.seam), high = smoothstep(6, 60, F.hRel) * (1 - F.path) * (1 - F.seam);
+    if (S.base === 'sand') { mix(c, P.sandLo, steep * 0.55, c); mix(c, P.wet, low * 0.25, c); }
+    else { mix(c, P.stone, steep * 0.55, c); mix(c, P.stoneLo, steep * smoothstep(0.7, 1.4, F.slope) * 0.35, c); mix(c, P.grassLo, low * 0.3, c); mix(c, P.dry, high * 0.22, c); } }
   if (F.path > 0) {
     // dirt: dusty lighter edge, worn darker core, pebble flecks
     const sandy = S.base === 'sand';

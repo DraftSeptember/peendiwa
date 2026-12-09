@@ -5,8 +5,7 @@
 import * as THREE from 'three';
 import { rng, smoothstep, vnoise } from './noise.js';
 import { fieldNew, FLOWER } from './islandField.js';
-
-export const WIND = { t: { value: 0 } };   // seconds; set by the meshes' onBeforeRender (CPU: one float a frame)
+import { windPatch } from './wind.js';   // N7: the wind (direction, gusts, the hero parting the grass) is world/wind.js now; life.js advances it
 
 // ---- geometry (all coordinates local, base on y = 0, normals up so the blades light like the ground under them)
 function tuftGeo() {
@@ -46,22 +45,18 @@ export function scatterMaterials(ramp) {
   const base = o => new THREE.MeshToonMaterial({ gradientMap: gradient, side: THREE.DoubleSide, ...o });
   const patch = (m, key, { wind, far, stem }) => {
     m.onBeforeCompile = sh => {
-      sh.uniforms.uT = WIND.t;
-      sh.vertexShader = (stem ? 'attribute float aStem;\n' : '') + 'uniform float uT;\n' + sh.vertexShader
-        .replace('#include <color_vertex>', '#include <color_vertex>' + (stem ? '\n vColor.rgb = mix(vColor.rgb, color.rgb, aStem);' : ''))
-        .replace('#include <begin_vertex>', `#include <begin_vertex>
- { vec4 o4 = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); float dd = length((modelViewMatrix * o4).xyz);
-   transformed *= 1.0 - smoothstep(${far[0].toFixed(1)}, ${far[1].toFixed(1)}, dd);
-   ${wind ? `float ph = uT * 1.6 + o4.x * 0.8 + o4.z * 0.55, k = transformed.y * transformed.y * ${wind.toFixed(3)};
-   transformed.x += sin(ph) * k + sin(ph * 2.3 + o4.z) * k * 0.3; transformed.z += cos(ph * 0.8 + 1.3) * k * 0.6;` : ''} }`);
+      if (stem) sh.vertexShader = 'attribute float aStem;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb = mix(vColor.rgb, color.rgb, aStem);');
+      if (wind) windPatch(sh, wind);   // N7: sway along the wind, the wave rolling through it, the hero's push, and the far shrink
+      else sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+ { float dd = length((modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz); transformed *= 1.0 - smoothstep(${far[0].toFixed(1)}, ${far[1].toFixed(1)}, dd); }`);
       // two-sided blades keep their up normal on the back face, so a tuft lights the same from every side
       sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''));
     };
     m.customProgramCacheKey = () => 'a3-' + key; return m;
   };
   mats = {
-    tuft: patch(base({ vertexColors: true }), 'tuft', { wind: 0.2, far: [55, 85] }),
-    flower: patch(base({ vertexColors: true }), 'flower', { wind: 0.1, far: [42, 62], stem: true }),
+    tuft: patch(base({ vertexColors: true }), 'tuft', { wind: { amp: 0.2, h0: 0.42, push: 1, far: [55, 85] } }),
+    flower: patch(base({ vertexColors: true }), 'flower', { wind: { amp: 0.1, h0: 0.27, push: 0.8, far: [42, 62] }, stem: true }),
     pebble: patch(base({ side: THREE.FrontSide }), 'pebble', { far: [38, 58] }),
   };
   return mats;
@@ -76,8 +71,7 @@ export function makeScatter(field, ramp) {
   for (const [kind, cap] of [['tuft', S.tufts], ['flower', S.flowers], ['pebble', S.pebbles]]) {
     if (!cap) continue;
     const m = new THREE.InstancedMesh(G[kind], M[kind], cap); m.count = 0; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; m.name = kind + '-' + field.id;
-    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); m.onBeforeRender = () => { WIND.t.value = performance.now() / 1000; };
-    group.add(m); kinds[kind] = m;
+    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);    group.add(m); kinds[kind] = m;
   }
   let done = false;
   // fill(ctx): ctx = { height(x, z) -> y, sea, colliders: [{x, z, r, h}], markers: [[x, z]] (walk marker rings), seed }
