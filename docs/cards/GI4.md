@@ -1,0 +1,5 @@
+# G-I4: เกาะจาก Blender เป็นแมพในเกม (ระดับ 1, เจ้าของ 2026-12-09 "เกมตาม Blender")
+แบบ: docs/world/BLENDER_ISLAND.md · ฐาน: main หลัง G-I3b1 (36166d7 ขึ้นไป) · G-I3b2, G-I3b3, A2, G-I3c รอหลังการ์ดนี้
+แตะได้: `blender/export_island.py` (ใหม่), `blender/island_world.blend` (เพิ่ม empty ใน collection ใหม่ `09_Markers` ได้ ห้ามแก้หรือลบของเดิม), `public/island/*` (ใหม่), `src/data/island.json`, `src/world/island.js`, `src/world/islandBackdrop.js`, `src/world/islandGround.js`, `src/world/islandField.js`, `src/world/islandScatter.js`, `src/world/islandTrees.js` (ใหม่), `src/world/islandProps.js` (ใหม่), `src/world/islandCliffs.js`, `src/islandMain.js`, `src/ui/islandMap.js`, `scripts/gi1Check.mjs`, `scripts/gi2Check.mjs`, `scripts/gi3b1Checks.mjs` + `gi3b1Browser.js` (ตำแหน่งใหม่เท่านั้น), `scripts/gi4Checks.mjs` (ใหม่) · ห้ามแตะ light/fog/sky/post/toon (A1) ระบบปีน กติกาเส้น
+ผ่าน: ตามข้อ 5 ของแบบ · ภาพ docs/cards/shots-gi4/ · ถ้าโควตาหมดกลางทาง หยุดหลังขั้น "ส่งออก + height.bin ใช้ในเกม" ได้ จด Log ว่าถึงไหน
+## Log
