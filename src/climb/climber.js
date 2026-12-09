@@ -23,6 +23,7 @@ import { JOINTS, newPose, OUTFITS, ik2 } from '../char/rig.js';
 import { walkPose } from '../char/walk.js';
 import { toon } from '../render/toon.js';
 import { breathe, rub } from '../audio.js';
+import { gearFx, hook, NOFX } from './gearHook.js';   // N9: what you wear changes a few of the numbers below (S.gx)
 
 const K = C.climb, P = K.pump, CO = K.core, M = K.mastery, FT = K.feet, TR = K.train, BR = K.bare, MT = K.match, FX = K.fx, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 const sstep = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
@@ -52,7 +53,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
   const ui = createClimbUI({ onBack: () => back(), onChalk: () => chalkUp(), onShake: () => shake.press(), onClip: () => lead.startClip(), onTake: () => lead.take(), onLower: () => lead.lower() });
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.13, 0.18, 24), new THREE.MeshBasicMaterial({ color: C.pal.marigold, depthTest: false, transparent: true })); ring.renderOrder = 9; ring.visible = false; group.add(ring);
   const pose = hero.pose, prevPose = newPose(), walkSnap = newPose(), scratch = newPose(), info = {};
-  const S = { phase: 'idle', wall: null, id: null, t: 0, pump: 0, core: CO.max, lowCore: false, peak: 0, coreMin: CO.max, pops: 0, shake: null, clock: 0, vibT: 0, offT: 0, topT: 0, hu: 0, hy: 0, fu: 0, fy: 0, lean: { u: 0, y: 0 }, hands: {}, feet: {}, moves: 0, falls: 0, lastDt: 1 / 60, rd: null, fallT: 0, rest: false, completed: 0, last: {}, tier: [], gripped: new Set(), bonus: new Set(), slides: 0, slideRun: 0, helped: false, line: [], feels: 0, lastGrip: null, marks: [], cut: false, cuts: 0, grounded: false, cog: { hips: false, flag: false, f: { L: 1, R: 1 } }, mod: modifiers(), f: 1, wallT: 0, techT: 0, high: new Set(), nok: null, matched: null, drain: 0, drainKind: null, matchTag: false, shakeAt: V() };   // nok (B1): climb/belay.js's controller while Nok is the climber (no XP, nothing learned or counted by this file)
+  const S = { gx: NOFX, phase: 'idle', wall: null, id: null, t: 0, pump: 0, core: CO.max, lowCore: false, peak: 0, coreMin: CO.max, pops: 0, shake: null, clock: 0, vibT: 0, offT: 0, topT: 0, hu: 0, hy: 0, fu: 0, fy: 0, lean: { u: 0, y: 0 }, hands: {}, feet: {}, moves: 0, falls: 0, lastDt: 1 / 60, rd: null, fallT: 0, rest: false, completed: 0, last: {}, tier: [], gripped: new Set(), bonus: new Set(), slides: 0, slideRun: 0, helped: false, line: [], feels: 0, lastGrip: null, marks: [], cut: false, cuts: 0, grounded: false, cog: { hips: false, flag: false, f: { L: 1, R: 1 } }, mod: modifiers(), f: 1, wallT: 0, techT: 0, high: new Set(), nok: null, matched: null, drain: 0, drainKind: null, matchTag: false, shakeAt: V() };   // nok (B1): climb/belay.js's controller while Nok is the climber (no XP, nothing learned or counted by this file)
   const shake = createShake(S);   // G12b: who shakes out, and how fast the pump drops (climb/shake.js)
   // G15a: attributes, the day's wear and perks, re-read after every event that can change them (a level-1 profile = the base numbers)
   const refresh = () => { S.mod = S.nok ? nokModifiers() : modifiers(); };
@@ -99,7 +100,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     S.nok = nok;
     let spot = null; if (from !== null) { w.setTicks(getTickMarks(id)); spot = startSpots(w, lead.walls.get(id)?.bolts).find(q => q.i === from); if (!spot) return false; }
     dyno.reset();
-    S.wall = w; S.id = id; S.f = wallF(w); setGrease(feelOf(S.f) === 'greasy'); S.phase = 'approach'; S.t = 0; S.headInit = false; refresh(); S.wallT = S.techT = 0; S.high = new Set(); S.pump = S.peak = 0; S.matchTag = false; S.matched = null; S.drain = 0; S.drainKind = null; S.core = S.coreMin = S.mod.coreMax; S.lowCore = false; S.pops = 0; S.shake = null; delete S.last.pop; S.offT = 0; S.topT = 0; S.moves = 0; S.rest = false; S.lean.u = S.lean.y = 0;
+    S.wall = w; S.id = id; S.gx = S.nok ? NOFX : gearFx(hook.rock(w.b)); hook.pad(w, 1 + S.gx.pad); S.f = wallF(w) * (1 + S.gx.fric); setGrease(feelOf(S.f) === 'greasy'); S.phase = 'approach'; S.t = 0; S.headInit = false; refresh(); S.wallT = S.techT = 0; S.high = new Set(); S.pump = S.peak = 0; S.matchTag = false; S.matched = null; S.drain = 0; S.drainKind = null; S.core = S.coreMin = S.mod.coreMax; S.lowCore = false; S.pops = 0; S.shake = null; delete S.last.pop; S.offT = 0; S.topT = 0; S.moves = 0; S.rest = false; S.lean.u = S.lean.y = 0;
     S.attempted = false; S.topHint = false; S.jumped = false; S.tier = nok ? w.holds.map(() => 3) : holdTiers(id, w.holds.length); S.gripped = new Set(); S.bonus = new Set(); S.slides = S.slideRun = S.feels = 0; S.helped = false; S.line = routeLine(id, w.holds); delete S.last.slideOff; delete S.last.help; S.lastGrip = null; S.marks = getTickMarks(id); w.setTicks(S.marks); S.cut = false; S.cuts = 0; delete S.last.cut; delete S.last.slip; for (const k of SIDES) resetFoot(S.feet[k]); S.cog = { hips: false, flag: false, f: { L: 1, R: 1 } }; modes.lastProblem = id; modes.setMode(nok ? 'belay' : 'climb');
     // start stance: hands on the two start holds
     const pair = spot && spot.bolt === null ? w.holds.slice(from - 1, from + 1) : w.holds.slice(0, 2), st = pair.sort((a, b) => a.u - b.u);   // left hand on the left start hold (generated pairs come in either order)
@@ -414,7 +415,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     const w = S.wall;
     for (const k of SIDES) {
       const F = S.feet[k]; if (!(F.state === 'set' && F.tech === 'smear')) { F.slipT = 0; continue; }
-      F.slipT = w.b.angle > FT.smearDeg * S.f || offNormal(F.pos) > FT.smearOff ? F.slipT + dt : 0;
+      F.slipT = w.b.angle > FT.smearDeg * S.f * (1 + S.gx.smear) || offNormal(F.pos) > FT.smearOff ? F.slipT + dt : 0;
       if (F.slipT >= FT.slipT - 1e-6) { S.last.slip = { k, t: S.clock }; ui.puff(F.pos); vibrate(25); loosen(F); }
     }
     const any = SIDES.some(k => contact(S.feet[k])), holding = SIDES.some(k => contact(S.feet[k]) && !S.feet[k].slipT), high = pose.hips.y - w.floor(pose.hips.x, pose.hips.z) > FT.cutHigh;
@@ -458,6 +459,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     if (first) { pose.head.lerp(hx, 0.6); pose.neck.lerp(nx, 0.5); } S.headInit = true;   // head/neck ride the bumpy surface samples: low-pass them (no bone constraint)
     updateHands(dt); updateFeet(dt, pose.hips); clampHands();
     limbs(S.wall, pose, handPoses(), footPoses(), info); hookLegs(); lead.sit(info); S.nok?.shape(info, S.wall);
+    OUT.top = OUTFITS.hero.top; OUT.pants = OUTFITS.hero.pants; OUT.hat = OUTFITS.hero.hat;   // N9: the clothes you wear
     for (const k of SIDES) { const h = S.hands[k], j = JK[k]; OUT.fingers[j] = h.state === 'drag' && h.felt >= 0 ? info.t : null; OUT.chalkCol[j] = h.tint > 0.03 ? tintC[j].set(OUTFITS.hero.skin).lerp(WHITE, 0.3 + 0.7 * h.tint) : null; }   // feel pose: fingers spread; N3: a chalked hand is white
   }
   // face direction while climbing: up and into the wall, turned towards the hand being dragged (smoothed)
@@ -482,7 +484,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
   // G15a: finger strength buys crimp / pinch pump and a longer hang on an Unknown crimp
   const popAt = h => (P.popAt + (h.hold && tierOf(h.hold) === 0 ? S.mod.popAdd : 0)) * handF(S, h);   // W1: friction sets how long fingers last
   const tremorAt = h => P.tremorAt * handF(S, h);
-  const fingerF = type => (type === 'crimp' || type === 'pinch' ? S.mod.fingerPump : 1);
+  const fingerF = type => (type === 'crimp' || type === 'pinch' ? S.mod.fingerPump * (1 + S.gx.crimp) : 1);
   function gauges(dt) {
     const w = S.wall, ground = onGround(); S.clock += dt; feetRules(dt);
     for (const k of SIDES) {
@@ -501,7 +503,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     S.rest = gr.length === 2 && gr.every(k => S.hands[k].state === 'grip' && S.hands[k].hold.type === 'jug');
     if (S.matched && !S.matchTag) { S.matchTag = true; if (!S.nok) { const sv = load(), n = sv.matchTags | 0; if (n < MT.tagClimbs) { sv.matchTags = n + 1; save(sv); ui.tag(MT.tagSec); S.last.matchTag = { t: S.clock, n: n + 1 }; } } }
     shake.pick();
-    for (const k of SIDES) { const h = S.hands[k]; if (h.chalking < 0) continue; h.chalking += dt; if (h.chalking >= P.chalkT - 1e-6) { h.chalking = -1; h.dipped = false; h.chalked = P.chalkDur; h.chalkMoves = FX.moves; S.pump = Math.max(0, S.pump - P.chalk); ui.puff(h.pos, 'chalk'); S.last.chalk = { k, t: S.clock, moves: FX.moves }; } }
+    for (const k of SIDES) { const h = S.hands[k]; if (h.chalking < 0) continue; h.chalking += dt; if (h.chalking >= P.chalkT - 1e-6) { h.chalking = -1; h.dipped = false; h.chalked = P.chalkDur * (1 + S.gx.last); h.chalkMoves = FX.moves; S.pump = Math.max(0, S.pump - P.chalk); ui.puff(h.pos, 'chalk'); S.last.chalk = { k, t: S.clock, moves: FX.moves }; } }
     // N3 match: both hands on one hold. A big hold (two slots) rests like a shake-out (jug: MT.rest.jug /s); a small one (one slot, any crimp or sloper) costs MT.smallMul more
     const mh = gr.length === 2 && S.hands.L.state === 'grip' && S.hands.R.state === 'grip' && S.hands.L.hold === S.hands.R.hold ? S.hands.L.hold : null, mrest = mh && mh.slots.length > 1 ? MT.rest[mh.type] ?? 0 : 0;
     S.matched = mh ? { i: mh.i, type: mh.type, big: mh.slots.length > 1, rest: mrest } : null; if (mrest) S.rest = true;
@@ -544,7 +546,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     if (S.from !== null) S.last.section = { id: S.id, from: S.from };   // P1: topping out of a section try is no send: no tick, no beta line, no card
     else {
       S.completed++; recordTick(S.id); recordTop(S.id, [...S.gripped]);   // G13c: the first top-out saves your beta (holds in the order first used), later ones darken it
-      window.dispatchEvent(new CustomEvent('climb:complete', { detail: { id: S.id, pump: S.pump, core: S.core, moves: S.moves } }));
+      window.dispatchEvent(new CustomEvent('climb:complete', { detail: { id: S.id, pump: S.pump, core: S.core, moves: S.moves, nok: !!S.nok } }));
       S.last.complete = { id: S.id, pump: S.pump, peak: S.peak, pops: S.pops, core: S.core, coreMin: S.coreMin, moves: S.moves };
     }
     S.shake = null; if (!S.wall.b.dws) ui.fade(true, 800); ring.visible = false; for (const k of SIDES) S.feet[k].src = null;
@@ -600,7 +602,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     if (S.phase === 'landed') { lead.draw(dt); return; }   // B1: Nok on the ground, untying (climb/belay.js moves the pose, then nokStop)
     if (S.phase === 'fall') {
       S.fallT += dt; S.rd.update(dt, pose);
-      tmp.set(0, 0, 0); for (const j of ['hips', 'chest', 'head']) tmp.add(pose[j]); tmp.multiplyScalar(1 / 3); ccam.update(dt, tmp);
+      tmp.set(0, 0, 0); for (const j of ['hips', 'chest', 'head']) tmp.add(pose[j]); tmp.multiplyScalar(1 / 3); if (!S.nok) ccam.update(dt, tmp);   // (Nok's fall is not framed by the climb camera: it was never begun on a fresh page)
       if (S.wall.b.dws) seaCam();
       if (S.fallT > 2.5 || (S.rd.settled && S.fallT > 0.7)) { if (S.fallT < 2.5) S.fallT = 2.5; }
       // G-I3b2: a deep water fall lasts until the splash and the sink are over
@@ -626,7 +628,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     get restPoseRd() { return S.rd; },
     handScreen: (k, out = new THREE.Vector2()) => worldToScreen(S.hands[k].pos, camera, out),
     holdScreen: (i, slot = 0, out = new THREE.Vector2()) => { S.wall.gripPos(S.wall.holds[i], slot, tmp); return worldToScreen(tmp, camera, out); },
-    shoulder: k => shoulder(k),
+    shoulder: k => shoulder(k), get outfit() { return OUT; }, get chalkDur() { return P.chalkDur * (1 + S.gx.last); }, fingerF,
   };
   modes.handlers.climb = enter;
   const nok = { start: (id, ctl) => !!enter(id, null, ctl), reach: k => begin(S.hands[k], 'ai'), grip: nokGrip, fall, stop: nokStop, S, pose, gear: OUT };

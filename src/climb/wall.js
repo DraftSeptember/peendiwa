@@ -404,7 +404,7 @@ export function makeWall(b, groundHeight) {
   if (b.dws) pad.visible = false;   // G-I3b2: no crash pad over the sea (the water is the pad)
   wall.pad = { x: cx, z: cz, hw: PW / 2, hd: PD / 2, top: b.dws ? -99 : gh + C.climb.padH - 0.01, mesh: pad };
   // floor under (x,z): pad top inside the pad, else terrain
-  wall.floor = (x, z) => { const dx = x - cx, dz = z - cz, lu = dx * right.x + dz * right.z, lf = dx * front.x + dz * front.z; return (Math.abs(lu) < PW / 2 && Math.abs(lf) < PD / 2) ? Math.max(groundHeight(x, z), wall.pad.top) : groundHeight(x, z); };
+  wall.floor = (x, z) => { const dx = x - cx, dz = z - cz, lu = dx * right.x + dz * right.z, lf = dx * front.x + dz * front.z; return (Math.abs(lu) < wall.pad.hw && Math.abs(lf) < wall.pad.hd) ? Math.max(groundHeight(x, z), wall.pad.top) : groundHeight(x, z); };   // (N9: the box is the pad's own, a bigger pad from gear widens it)
   wall.onPad = (x, z) => wall.floor(x, z) > groundHeight(x, z) + 0.01;
   if (!was && !b.sector) keep(b.id, sig, { P, geo: pack(baseGeo, FLATS), z: smears.map(s => s.A.z), h: wall.holds.map(h => ({ shade: h.shade, vr: h.vr, cr: h.cr, tr: h.tr, sd: h.sd })) });
   return wall;
