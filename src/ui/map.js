@@ -1,136 +1,146 @@
-// Journal "Map" page (G6c): a hand-drawn SVG made from the layout data (gen/layout.js, config.js), never a fixed image. A new seed moves pebbles, trails and rocks.
-// Schematic: the hub is drawn at world scale; each sector is its own scene, so it is shrunk and turned until its gate faces the hub. Read only.
+// Journal "Map" page on the island (N4; the style of the old G6c page: hand-inked, paper tags, dashed trails, pebbles filled when sent).
+// A hand-drawn SVG made only from the island data (data/island.json: outline, zones, Monolith, trails, links, boat stops, viewpoints, problems, cliffs, routes), never a fixed image.
+// 1 SVG unit = 1 m, north (-Z) up, so a zone sits where it is on the island (docs/world/island_preview.svg). Read only: no fast travel.
+// The old world's page (Camp Bay, sectors, forecast) is no longer drawn; it stays in git history.
+import D from '../data/island.json';
 import { C } from '../config.js';
-import { SECTOR_IDS, SECTORS, HUB_GAP_DEG, sectorLayout, hubGates } from '../world/gen/layout.js';
-import { rng, fbm } from '../world/noise.js';
-import { getSector } from '../core/save.js';
+import { rng } from '../world/noise.js';
+import { inPolygon } from '../world/island.js';
+import { findProblem } from '../world/gen/layout.js';
+import { LEAD_GRADES } from '../world/gen/leadRoute.js';
+import { ROUTES } from '../world/gen/names.js';
 import { inkEl, INK } from './ink.js';
 import { t, lang } from '../data/lang.js';
-import { forecast, feelOf, SLOTS } from '../world/conditions.js';
-import { leaf } from './leaf.js';
 
-export const PLACES = ['hub', ...SECTOR_IDS];
-export const placeName = id => SECTORS[id][lang === 'th' ? 1 : 0];
-export const problemsOf = id => (id === 'hub' ? C.boulders : sectorLayout(id).boulders);
-export const herePlace = () => (SECTOR_IDS.includes(getSector()) ? getSector() : 'hub');
-export const sentIn = (id, ticks) => problemsOf(id).filter(b => ticks[b.id]).length;
+const th = () => (lang === 'th' ? 'th' : 'en');
+export const PLACES = D.zones.map(z => z.id);
+export const placeName = id => D.zones.find(z => z.id === id)?.name[th()] ?? id;
+export const monoName = () => t('mono');
 
-// view boxes (x, z, width, height in map units): the portrait one has more sea and sky so the name tags can hang clear of the drawing
-const WIDE = [-137, -139, 275, 189], TALL = [-137, -168, 275, 270];
-const K = 0.9, AT = { garden: [102, -11], shell: [-102, 10], drip: [0, -108] };
-const FILL = { hub: '#efdcb0', garden: '#c5d9a6', shell: '#f2d99f', drip: '#d3d3da' };
-const SEA = '#b5ddd0';
+// ---- what is climbable where: boulders (island.json `problems`) and lead routes (`routes`, on the `cliffs`), in the order of the journal
+const cliff = id => D.cliffs.find(c => c.id === id);
+export const PROBS = [
+  ...D.problems.map(p => ({ id: p.id, zone: p.zone, pos: p.pos, lead: !!C.leadWalls.find(w => w.id === p.id) })),
+  ...D.routes.map(r => { const c = cliff(r.cliff), a = (c.yaw || 0) * Math.PI / 180; return { id: r.id, zone: c.zone, pos: [c.pos[0] + Math.cos(a) * (r.u || 0), c.pos[1] + Math.sin(a) * (r.u || 0)], lead: true }; }),
+];
+// the problem as the game holds it (name, grade, holds); a route not built yet is described from the data so the page still reads
+export function problemInfo(id) {
+  const b = findProblem(id); if (b) return b;
+  const r = D.routes.find(q => q.id === id), n = ROUTES[id]?.name;
+  return { id, name: n?.[0] ?? id, nameTh: n?.[1], grade: r ? LEAD_GRADES[r.gi] ?? '' : '', lead: true };
+}
+export const problemsOf = zone => PROBS.filter(p => !zone || p.zone === zone).map(p => problemInfo(p.id));
+export const sentIn = (zone, ticks) => PROBS.filter(p => (!zone || p.zone === zone) && ticks[p.id]).length;
+export const routeZone = id => PROBS.find(p => p.id === id)?.zone;
+
+// ---- the drawing
+const SEA = '#b5ddd0', SHALLOW = '#d5efe4', LAND = '#e3e0b6', MONO = '#cdb9ae';
+const FILL = { coast: '#f2d99f', camp: '#f0c48a', woods: '#b9d49c', crags: '#d9d6c4', azure: '#a9d3e4', wallbase: '#d8bdb4', summit: '#ebcfc6' };
 const f = v => v.toFixed(1);
+const O = D.outline, PAD = 42;
+const X0 = Math.min(...O.map(p => p[0]), 254) - PAD, Z0 = Math.min(...O.map(p => p[1])) - PAD, X1 = Math.max(...O.map(p => p[0]), 254) + PAD, Z1 = Math.max(...O.map(p => p[1])) + PAD;
+export const VB = [X0, Z0, X1 - X0, Z1 - Z0];
 
 // hand-drawn line: every segment cut into short pieces and nudged from a fixed seed
 function wob(pts, seed, closed = false, amp = 0.9) {
   const r = rng(seed), out = [], n = pts.length - (closed ? 0 : 1);
   for (let i = 0; i < n; i++) {
-    const a = pts[i], b = pts[(i + 1) % pts.length], m = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6));
+    const a = pts[i], b = pts[(i + 1) % pts.length], m = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 7));
     for (let j = 0; j < m; j++) out.push([a[0] + (b[0] - a[0]) * j / m + (r() - 0.5) * amp * 2, a[1] + (b[1] - a[1]) * j / m + (r() - 0.5) * amp * 2]);
   }
   if (!closed) out.push(pts[n]);
   return 'M' + out.map(p => f(p[0]) + ' ' + f(p[1])).join('L') + (closed ? 'Z' : '');
 }
-const blob = (x, z, rad, seed, n = 9) => { const r = rng(seed); return Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2, q = rad * (0.85 + r() * 0.3); return [x + Math.cos(a) * q, z + Math.sin(a) * q]; }); };
-const path = (d, fill, stroke = INK, w = 2.4, extra = '') => `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"${extra}/>`;
-const bump = (x, z, rad, seed) => path(wob(blob(x, z, rad, seed), seed + 1, true, 0.5), '#e9e2cf', INK, 1.8) + path(`M${f(x - rad * 0.4)} ${f(z + rad * 0.3)}q${f(rad * 0.1)} ${f(-rad * 0.7)} ${f(rad * 0.5)} ${f(-rad * 0.75)}`, 'none', '#8a6f55', 1.4);
+const squircle = (cx, cz, w, h, n = 28) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); return [cx + Math.sign(c) * Math.abs(c) ** 0.45 * w / 2, cz + Math.sign(s) * Math.abs(s) ** 0.45 * h / 2]; });
+const path = (d, fill, stroke = INK, w = 2.2, extra = '') => `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"${extra}/>`;
+const STAR = Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 3.4 : 8; return [Math.cos(a) * r, Math.sin(a) * r]; });
+const BOAT = 'M-6 1h12l-3 4h-6zM0-7v8M0-7l5 7h-5';
 
-// sector-local metres -> map units
-function frame(id) {
-  const c = AT[id], g = hubGates().find(q => q.to === id).pos, l = Math.hypot(g[0] - c[0], g[1] - c[1]), ux = (g[0] - c[0]) / l, uz = (g[1] - c[1]) / l;
-  return p => [c[0] + K * (p[0] * uz + p[1] * ux), c[1] + K * (p[1] * uz - p[0] * ux)];
-}
-const hubBlob = () => blob(C.world.center[0], C.world.center[1], 34, 311, 18).map(p => [p[0], Math.min(p[1], 21)]);
-
-function coast(sectors) {
-  // hub shore as in world/terrain.js, then round the west past the sectors that touch the sea (their flat outline edge)
-  const shore = []; for (let x = 150; x >= -76; x -= 9) shore.push([x, 27 + (fbm(x * 0.05, 5) - 0.5) * 8]);
-  const edge = id => { const s = sectors.find(q => q.id === id), L = s.L; return L.outline.filter(p => Math.abs(p[L.sea.axis] - L.sea.limit) < 0.02).map(s.P).sort((a, b) => b[1] - a[1]); };
-  return [...shore, [-92, 40], [-116, 38], ...edge('shell'), [-129, -24], [-110, -54], [-74, -76], [-46, -84], ...edge('drip'), [-36, -146], [-44, -178]];
-}
-
-function svg(ticks, VB) {
-  const sectors = SECTOR_IDS.map(id => ({ id, L: sectorLayout(id), P: frame(id) })), line = coast(sectors);
-  let s = `<rect x="${VB[0]}" y="${VB[1]}" width="${VB[2]}" height="${VB[3]}" rx="6" fill="#f3e8cb"/>`;
-  s += path(wob(line, 17) + `L-160 -178L-160 120L150 120L150 ${f(line[0][1])}Z`, SEA, 'none', 0) + path(wob(line, 17), 'none', INK, 2.8);
-  for (const [x, z] of [[-66, 40], [-20, 42], [38, 39], [92, 43], [-112, -80], [-84, -112], [-62, -128], [-120, -118], [-96, -154], [-108, 72], [-34, 84], [48, 70], [104, 90]]) s += path(`M${x - 8} ${z}q4-4 8 0t8 0`, 'none', '#2f9c9a', 1.8);
-  // blobs
-  s += path(wob(hubBlob(), 23, true), FILL.hub);
-  for (const { id, L, P } of sectors) s += path(wob(L.outline.map(P), 29 + id.length, true, 0.7), FILL[id]);
-  // karst: the hub ring (same pillar sequence as world/karst.js, gate gaps left open) and each sector's own arc
-  const r = rng(7), [CX, CZ] = C.world.center;
-  for (let deg = -22; deg <= 202; deg += 9) {
-    const a = deg * Math.PI / 180, R = 51 + (r() - 0.5) * 5; r(); const rad = 7 + r() * 4; r();
-    if (!HUB_GAP_DEG.includes(deg)) s += bump(CX + Math.cos(a) * R, CZ - Math.sin(a) * R, rad * 0.72, 100 + deg);
+// pebbles of one place are pushed apart so each can be seen (5 routes share one crag)
+function spread(list, min = 18) {
+  const q = list.map(p => ({ ...p, at: [...p.pos] }));
+  for (let k = 0; k < 40; k++) for (let i = 0; i < q.length; i++) for (let j = i + 1; j < q.length; j++) {
+    const dx = q[j].at[0] - q[i].at[0], dz = q[j].at[1] - q[i].at[1], d = Math.hypot(dx, dz) || 0.01;
+    if (d < min) { const m = (min - d) / 2 / d; q[i].at[0] -= dx * m; q[i].at[1] -= dz * m; q[j].at[0] += dx * m; q[j].at[1] += dz * m; }
   }
-  for (const { L, P } of sectors) L.arc.forEach((p, i) => { if (i % 2 === 0) { const [x, z] = P([p.x * 0.92, p.z * 0.92]); s += bump(x, z, p.r * 0.62, 400 + i); } });
-  // trails
-  const dash = (pts, seed) => path(wob(pts, seed, false, 0.35), 'none', '#8a5a3a', 2, ' stroke-dasharray="5 4"');
-  const hg = hubGates();
-  hg.forEach((g, i) => { s += dash(g.path, 51 + i); const sec = sectors.find(q => q.id === g.to); s += dash([g.pos, sec.P(sec.L.gate.pos)], 61 + i); });
-  C.boulders.forEach((b, i) => { s += dash([C.world.camp, b.pos], 71 + i); });
-  for (const { L, P } of sectors) L.trails.forEach((tr, i) => { s += dash(tr.map(P), 81 + i); });
-  // one pebble per problem, filled when ticked
-  const peb = (id, p, i) => path(wob(blob(p[0], p[1], 4.1, 200 + i * 7, 7), 9 + i, true, 0.15), ticks[id] ? '#a94722' : '#fffaec', INK, 2, ` data-peb="${id}" data-on="${ticks[id] ? 1 : 0}"`)
-    + (ticks[id] ? path(`M${f(p[0] - 2)} ${f(p[1])}l1.6 1.8 2.8-3.6`, 'none', '#fff', 1.6) : '');
-  C.boulders.forEach((b, i) => { s += peb(b.id, b.pos, i); });
-  sectors.forEach(({ L, P }, n) => L.boulders.forEach((b, i) => { s += peb(b.id, P(b.pos), 10 * (n + 1) + i); }));
-  const box = { hub: hubBlob(), ...Object.fromEntries(sectors.map(q => [q.id, q.L.outline.map(q.P)])) };
-  return { markup: `<svg viewBox="${VB.join(' ')}" preserveAspectRatio="none" aria-hidden="true">${s}</svg>`, box };
+  return q;
+}
+const PEB = spread(PROBS);
+
+function svg(ticks) {
+  const [x, z, w, h] = VB;
+  let s = `<rect x="${x}" y="${z}" width="${w}" height="${h}" fill="${SEA}"/>`;
+  // a few wave marks on the open sea (only where it is open: outside the island, away from its edge)
+  const r = rng(5);
+  for (let i = 0; i < 150; i++) { const px = x + r() * w, pz = z + r() * h; if (i % 7 === 0 && !inPolygon([px, pz], O) && ![[0, 0], [30, 0], [-30, 0], [0, 30], [0, -30]].some(([dx, dz]) => inPolygon([px + dx, pz + dz], O))) s += path(`M${f(px - 8)} ${f(pz)}q4-4 8 0t8 0`, 'none', '#2f9c9a', 1.6); }
+  s += path(wob(O, 3, true, 1.6), 'none', SHALLOW, 16) + path(wob(O, 3, true, 1.6), LAND, INK, 2.8, ' data-coast="1"');
+  // the Monolith: a hatched blob with the three pitches marked on its south face
+  const m = D.landforms.find(l => l.kind === 'monolith'), [mx, mz] = m.center;
+  s += path(wob(squircle(mx, mz, m.rx * 2, m.rz * 2, 22), 11, true, 1.2), MONO, INK, 2.6, ' data-monolith="1"');
+  for (let i = 0; i < 9; i++) { const a = (i - 4) * 9, b = mz + 2 + Math.abs(i - 4) * -1.5; s += path(`M${f(mx + a)} ${f(b - 24)}l${f((i % 2 ? 2 : -2))} 13M${f(mx + a * 0.7 + 4)} ${f(b - 6)}l${f((i % 2 ? -2 : 3))} 10`, 'none', '#8a6f55', 1.3); }
+  const pf = D.pitchFace; s += path(`M${pf.center[0] - pf.width / 2} ${pf.center[1]}H${pf.center[0] + pf.width / 2}`, 'none', '#a94722', 2.4, ' stroke-dasharray="4 4" data-pitches="1"');
+  // zones
+  D.zones.forEach((zz, i) => { s += path(wob(squircle(zz.center[0], zz.center[1], zz.size[0], zz.size[1]), 40 + i, true, 1), FILL[zz.id] ?? '#ddd', INK, 1.8, ` fill-opacity=".92" data-zone="${zz.id}"`); });
+  // trails (dashed, brown), the rope shortcut (dotted), the boat lines (dotted, over the water)
+  D.trails.forEach((tr, i) => { s += tr.id === 'crags-azure' ? path(wob(tr.points, 70 + i, false, 0.4), 'none', '#a94722', 2, ' stroke-dasharray="1 7" opacity=".8" data-rope="1"') : path(wob(tr.points, 60 + i, false, 0.5), 'none', '#8a5a3a', 2.2, ` stroke-dasharray="6 4" data-trail="${tr.id}"`); });
+  for (const l of D.links) if (l.kind === 'boat') s += path(`M${l.a.pos.join(' ')}Q${f((l.a.pos[0] + l.b.pos[0]) / 2)} ${f(Math.max(l.a.pos[1], l.b.pos[1]) + 30)} ${l.b.pos.join(' ')}`, 'none', '#fffaec', 1.8, ' stroke-dasharray="2 6" opacity=".95"');
+  // viewpoints (star), boat stops (little boat), pebbles (round = boulder, square = lead route; red + tick when sent)
+  for (const v of D.viewpoints) if (v.pos) s += `<g transform="translate(${v.pos})" data-view="${v.id}">${path('M' + STAR.map(p => f(p[0]) + ' ' + f(p[1])).join('L') + 'Z', '#f2b441', INK, 1.8)}</g>`;
+  for (const b of D.boatStops) s += `<g transform="translate(${b.pos})" data-stop="${b.id}">${path(BOAT, '#fffaec', INK, 1.8)}</g>`;
+  for (const p of PEB) {
+    const on = !!ticks[p.id], [px, pz] = p.at, tag = ` data-peb="${p.id}" data-on="${on ? 1 : 0}"`;
+    s += p.lead ? path(`M${f(px - 6.5)} ${f(pz - 6.5)}h13v13h-13z`, on ? '#a94722' : '#fffaec', INK, 2, tag) : `<circle cx="${f(px)}" cy="${f(pz)}" r="7.5" fill="${on ? '#a94722' : '#fffaec'}" stroke="${INK}" stroke-width="2" vector-effect="non-scaling-stroke"${tag}/>`;
+    if (on) s += path(`M${f(px - 3.6)} ${f(pz)}l2.4 2.8 4.2-5.4`, 'none', '#fff', 2);
+  }
+  return `<svg viewBox="${VB.join(' ')}" preserveAspectRatio="none" aria-hidden="true">${s}</svg>`;
 }
 
 export const hat = (s = 30) => `<svg class="hat" viewBox="0 0 32 22" width="${s}" height="${s * 22 / 32}" aria-hidden="true" fill="#f2b441" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"><path d="M7 15q0-13 9-13t9 13z"/><path d="M2 16q14-4 28 0-2 4-14 4T2 16z"/><path d="M8 11q8 2 16 0" fill="none" stroke="#a94722"/></svg>`;
 
-// W1: hand-drawn weather: sun, or cloud over the sun on a humid slot; wind lines (an arrow in: from the sea, out: from the land)
-const SUN = '<circle cx="12" cy="11" r="5.5" fill="#f2b441"/><path d="M12 1v2.500M3 11h2.500M21 11h-2.500M5 4l2 2M19 4l-2 2M5 18l1.500-1.500M19 18l-1.500-1.500"/>';
-const CLOUD = '<circle cx="16" cy="8" r="4.5" fill="#f2b441"/><path d="M5 19q-4-1-2-5 1-3 4-2 1-5 7-4 4 1 4 5 4 0 3 4-1 2-4 2z" fill="#fffaec"/>';
-const WIND = { onshore: '<path d="M30 7q7-3 9 0t-3 3M27 13h13M30 18q6 3 8 0M31 10l-4 3 4 3"/>', offshore: '<path d="M26 7q7-3 9 0t-3 3M27 13h13M26 18q6 3 8 0M36 10l4 3-4 3"/>', none: '' };
-const sky = q => `<svg viewBox="0 0 42 22" width="42" height="22" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${q.hum >= C.cond.humid ? CLOUD : SUN}${WIND[q.wind]}</svg>`;
-function forecastStrip() {
-  const F = forecast(), el = document.createElement('div'); el.className = 'fcast'; el.setAttribute('role', 'list'); el.setAttribute('aria-label', t('fcT'));
-  el.innerHTML = [F.now, ...F.next].map((q, i) => { const feel = feelOf(q.f), name = t('slot')[SLOTS[q.slot]], when = i === 0 ? t('fcNow') : q.day > F.now.day ? t('fcTmr') : '';
-    return `<div role="listitem" class="${i ? '' : 'now'}${F.good && q.day === F.good.day && q.slot === F.good.slot ? ' pick' : ''}" data-slot="${q.slot}" data-feel="${feel}" data-wind="${q.wind}" aria-label="${when} ${name}: ${t('feel')[feel]}, ${t('wind')[q.wind]}"><small>${when || '&nbsp;'}</small><b>${name}</b>${sky(q)}<span>${leaf(feel, 15)} ${t('feel')[feel]}</span></div>`; }).join('');
-  return el;
-}
+// where each paper tag hangs from its zone: [dx, dz in metres from the zone's centre, side]  (c: centred below, u: centred above, l: tag to the right, r: tag to the left)
+const TAG = { coast: [0, 28, 'c'], camp: [0, 26, 'c'], woods: [48, -10, 'l'], crags: [0, 42, 'c'], azure: [-16, 58, 'r'], wallbase: [34, 4, 'l'], summit: [16, -2, 'l'] };
+const pct = (v, i) => ((v - VB[i]) / VB[i + 2] * 100).toFixed(2) + '%';
 
-// fills `host` with the drawing and one real button per place (box = the blob; the paper name tag belongs to the button)
-export function drawMap(host, { ticks, tall, onPick }) {
-  const VB = tall ? TALL : WIDE, { markup, box } = svg(ticks, VB), here = herePlace(), pct = (v, i) => ((v - VB[i]) / VB[i + 2] * 100).toFixed(2) + '%';
-  host.innerHTML = `<div class="mapw${tall ? ' tall' : ''}" style="aspect-ratio:${VB[2]}/${VB[3]}">${markup}</div>`;
+// fills `host` with the drawing, one real button per zone (its patch; the paper name tag belongs to it), the Monolith's name and the hat. `here`: { id, pos } or null
+export function drawMap(host, { ticks, tall, onPick, here }) {
+  host.innerHTML = `<div class="mapw${tall ? ' tall' : ''}" style="aspect-ratio:${VB[2].toFixed(1)}/${VB[3].toFixed(1)}">${svg(ticks)}</div>`;
   const wrap = host.firstElementChild;
-  host.parentElement?.querySelector('.fcast')?.remove(); host.before(forecastStrip());
-  PLACES.forEach((id, i) => {
-    const xs = box[id].map(p => p[0]), zs = box[id].map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
-    const b = document.createElement('button'), n = problemsOf(id).length, k = sentIn(id, ticks);
-    b.className = 'mp mp-' + id; b.dataset.k = 'p-' + id;
-    b.style.cssText = `left:${pct(x0, 0)};top:${pct(z0, 1)};width:${((x1 - x0) / VB[2] * 100).toFixed(2)}%;height:${((z1 - z0) / VB[3] * 100).toFixed(2)}%`;
-    b.setAttribute('aria-label', `${placeName(id)}, ${t('tally', k, n)}${id === here ? ', ' + t('here') : ''}`);
-    b.innerHTML = `<span class="inked mlb">${id === here ? hat() : ''}<b>${placeName(id)}</b><small>${k}/${n}</small></span>`;
-    b.addEventListener('click', () => onPick(id)); wrap.append(b);
+  const m = D.landforms.find(l => l.kind === 'monolith'), tg = document.createElement('span');
+  tg.className = 'mname'; tg.textContent = monoName(); tg.style.cssText = `left:${pct(m.center[0], 0)};top:${pct(m.center[1] + 17, 1)}`; wrap.append(tg);
+  D.zones.forEach((z, i) => {
+    const b = document.createElement('button'), n = PROBS.filter(p => p.zone === z.id).length, k = sentIn(z.id, ticks), [dx, dz, side] = TAG[z.id] ?? [0, 30, 'c'];
+    b.className = 'mp mp-' + z.id; b.dataset.k = 'p-' + z.id; b.dataset.zone = z.id;
+    b.style.cssText = `left:${pct(z.center[0], 0)};top:${pct(z.center[1], 1)};width:max(${(z.size[0] / VB[2] * 100).toFixed(2)}%,44px);height:max(${(z.size[1] / VB[3] * 100).toFixed(2)}%,44px)`;
+    b.setAttribute('aria-label', `${placeName(z.id)}${n ? ', ' + t('tally', k, n) : ''}${here?.id === z.id ? ', ' + t('here') : ''}`);
+    b.innerHTML = `<span class="inked mlb ${side}" style="left:calc(50% + ${(dx / VB[2] * 100).toFixed(2)}cqw);top:calc(50% + ${(dz / VB[3] * 100).toFixed(2)}cqh)"><b>${placeName(z.id)}</b>${n ? `<small>${k}/${n}</small>` : ''}</span>`;
+    b.addEventListener('click', () => onPick(z.id)); wrap.append(b);
     inkEl(b.firstChild, { r: 10, seed: 91 + i, so: 0.3 });
   });
+  if (here?.pos) { const h = document.createElement('span'); h.className = 'youhere'; h.innerHTML = hat(34); h.style.cssText = `left:${pct(here.pos[0], 0)};top:${pct(here.pos[1], 1)}`; h.dataset.at = here.pos.map(Math.round).join(','); wrap.append(h); }
 }
 
 const css = document.createElement('style');
-css.textContent = `.jin.mapv{overflow:auto;padding:16px}.jin.mapv.wide{flex-direction:column;padding:20px 28px}
-.fcast{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 0;max-width:520px;width:100%;flex:none}
-.fcast>div{display:flex;flex-direction:column;align-items:center;padding:2px 1px 3px;border:2px dashed #26312f55;border-radius:10px 13px 9px 12px;line-height:1.2;text-align:center}
-.fcast .now{border-style:solid;border-color:${INK};background:#fffaec}.fcast .pick{border-style:solid;border-color:#a94722;background:#f2b44155}
-.fcast small{font-size:12px;font-weight:600}.fcast b{font-size:14px}.fcast span{font-size:13px;font-weight:700;white-space:nowrap}
-.mapbox{flex:1 0 auto;display:flex;align-items:center;justify-content:center;margin:6px 0}.wide .mapbox{flex:1;min-height:0;container-type:size}
-.mapw{position:relative;width:100%}.wide .mapw{width:min(100cqw,100cqh * ${(WIDE[2] / WIDE[3]).toFixed(4)})}
+css.textContent = `.jc.wide{width:min(1000px,100%);height:min(780px,100%)}.jin.mapv{overflow:auto;padding:16px}.jin.mapv.wide{padding:20px 28px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 6px;padding-right:0}.tabs button.sm{min-height:44px;padding:6px 16px}
+.jin.v2,.jin.v2.wide{flex-direction:column}.jin.v2.wide{padding:20px 28px}.jin.v2.wide .mbody>.pg{overflow:auto;padding-right:2px}.mbody{display:flex;flex-direction:column;flex:1 0 auto;min-height:0}.wide .mbody{flex-direction:row;flex:1;gap:14px}.mapv.wide .mbody{gap:26px}
+.mcol{flex:1;min-width:0;display:flex;flex-direction:column}.wide .mcol.mapc{flex:none;width:min(58%,calc(100vh - 215px))}.wide .mcol.side{overflow:auto;padding:4px 2px 4px 0}
+.mapbox{display:flex;align-items:center;justify-content:center;margin:4px 0}.wide .mapbox{flex:1;min-height:0;align-items:flex-start}
+.mapw{position:relative;width:100%;container-type:size}
 .mapw>svg{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:hidden;border:2.5px solid ${INK};border-radius:11px 14px 10px 13px}
-.mp{position:absolute;min-width:44px;min-height:44px;padding:0;border:0;background:none;border-radius:40%;cursor:pointer;color:inherit;touch-action:manipulation}
-.mlb.inked{display:flex;flex-direction:column;align-items:center;width:max-content;padding:2px 8px 3px;white-space:nowrap;line-height:1.25}
-.mlb b{font-size:15px}.mlb small{font-size:15px}.mlb .hat{position:absolute;top:-13px;right:-9px;transform:rotate(9deg)}
-.mp-hub .mlb{left:50%;top:67%;transform:translateX(-50%)}.mp-garden .mlb{right:0;bottom:100%}.mp-shell .mlb{left:0;bottom:100%}.mp-drip .mlb{left:calc(100% - 2px);top:8%}
-.tall .mp-garden .mlb,.tall .mp-shell .mlb{top:100%;bottom:auto}.tall .mp-shell .mlb{left:-8px}.tall .mp-hub .mlb{left:56%}
-.mp:active .mlb{margin-top:2px}
-.mfoot{display:flex;flex-direction:column;align-items:flex-start}.wide .mfoot{flex-direction:row;align-items:center;justify-content:space-between;gap:20px}.wide .mfoot .qs{margin:4px 0}.wide .mfoot .set{margin:0;flex:none}.wide .mfoot:has([data-k=p]){flex-wrap:wrap;gap:4px 20px}.wide .mfoot:has([data-k=p]) .set{flex:1 1 100%}
-.key2{display:flex;gap:4px 16px;flex-wrap:wrap;font-size:15px;align-items:center;margin-bottom:2px}.key2 span{display:flex;gap:6px;align-items:center}
-.key2 i{width:14px;height:13px;border:2px solid ${INK};border-radius:48% 52% 45% 55%;background:#fffaec}.key2 i.on{background:#a94722}
+.mp{position:absolute;padding:0;border:0;background:none;border-radius:40%;cursor:pointer;color:inherit;touch-action:manipulation;transform:translate(-50%,-50%)}
+.mp:focus-visible{outline:3px solid #a94722;outline-offset:2px}
+.mlb.inked{display:flex;flex-direction:column;align-items:center;width:max-content;padding:1px 7px 2px;white-space:nowrap;line-height:1.2;transform:translate(-50%,0)}
+.mlb.l{transform:translate(0,-50%)}.mlb.r{transform:translate(-100%,-50%)}.mlb.u{transform:translate(-50%,-100%)}
+.mlb b{font-size:14px}.mlb small{font-size:13px}
+.mname{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:800;letter-spacing:.04em;color:#5a4538;pointer-events:none;white-space:nowrap;text-shadow:0 0 3px #f3e8cb,0 0 3px #f3e8cb}
+.youhere{position:absolute;transform:translate(-50%,-92%);pointer-events:none;filter:drop-shadow(1px 2px 0 #26312f88)}.youhere .hat{display:block}
+.key2{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:14px;align-items:center;margin:2px 0 4px}.key2 span{display:flex;gap:6px;align-items:center}
+.key2 i{width:14px;height:13px;border:2px solid ${INK};border-radius:48% 52% 45% 55%;background:#fffaec;flex:none}.key2 i.on{background:#a94722}.key2 i.sq{border-radius:3px}.key2 svg{flex:none}
+.zrows{display:flex;flex-direction:column;margin:2px 0 6px}.zrows .row{min-height:44px;padding:3px 10px;gap:8px}.zrows .row b{font-size:16px}.zrows .row small{font-size:14px;margin-left:auto}
+.mfoot{display:flex;flex-direction:column;align-items:flex-start;margin-top:auto}
 .top{display:flex;align-items:center;gap:12px;margin-bottom:6px;padding-right:60px}.top h2{padding:0}.top button.sm{flex:none;display:flex;align-items:center;gap:4px;padding:6px 14px 6px 8px}.top .ic{width:22px;height:22px}
 .jin.listv:not(.wide) .jt{width:180px;height:214px}
-.jin.wide.listv .pg{overflow:auto;padding-right:2px}.jin.listv .row{flex:none}.jin.wide.listv .row{min-height:60px;padding:4px 10px}`;
+.jin.wide.listv .pg{overflow:auto;padding-right:2px}.jin.listv .row{flex:none}.jin.wide.listv .row{min-height:60px;padding:4px 10px}
+.znote{margin:6px 0 10px;font-size:16px;line-height:1.45}.zl{list-style:none;margin:0;padding:0}.zl li{padding:7px 0;border-bottom:2px dashed #26312f55;display:flex;justify-content:space-between;gap:10px;font-size:16px}.zl li small{font-size:14px;opacity:.8}
+.rz{font-size:13px;font-weight:700;color:#5a4538}`;
 document.head.append(css);
