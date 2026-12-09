@@ -92,9 +92,10 @@ export function createRig(maxChars = 8) {
         _a2.copy(p[k + 'Sh']).lerp(p[k + 'El'], 0.9); seg(_b, _a2, 0.062, o.top, side);             // taper towards the elbow
         _c2.copy(p[k + 'El']).lerp(p[k + 'Hand'], 0.45); seg(_a2, _c2, 0.056, o.skin, side);        // elbow into forearm
         seg(_c2, p[k + 'Hand'], 0.042, o.skin, side);                                                 // forearm tapers to the wrist
-        put(p[k + 'Hand'], UP, side, 0.052, 0.058, 0.05, o.skin);
+        const hcol = o.chalkCol?.[k] ?? o.skin, hs = o.chalkCol?.[k] ? 1.18 : 1;   // N3: a chalked hand is drawn white, a little fuller (climb/climber.js fades it over 3 moves)
+        put(p[k + 'Hand'], UP, side, 0.052 * hs, 0.058 * hs, 0.05 * hs, hcol);
         const fg = o.fingers?.[k];   // G13 feel pose: four fingers fanned out from the hand, along the given direction (up the wall)
-        if (fg) for (let i = 0; i < 4; i++) { const a = (i - 1.5) * 0.55; ax.copy(fg).multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a)).normalize(); mid.copy(p[k + 'Hand']).addScaledVector(ax, 0.125); put(mid, ax, side, 0.027, 0.072, 0.027, o.skin); }
+        if (fg) for (let i = 0; i < 4; i++) { const a = (i - 1.5) * 0.55; ax.copy(fg).multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a)).normalize(); mid.copy(p[k + 'Hand']).addScaledVector(ax, 0.125); put(mid, ax, side, 0.027, 0.072, 0.027, hcol); }
         const hip = tmp.copy(p.hips).addScaledVector(side, k === 'l' ? 0.1 : -0.1);
         const kn = p[k + 'Knee'], ft = p[k + 'Foot'], calf = _b.copy(kn).lerp(ft, 0.34);
         seg(hip, kn, 0.125 * s, o.pants, side); seg(kn, calf, 0.115 * s, o.pants, side);   // loose fisherman trousers end mid-calf

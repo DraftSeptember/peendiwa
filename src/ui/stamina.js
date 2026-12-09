@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { C } from '../config.js';
 import { INK, HI, inkEl } from './ink.js';
 import { pebble, icon, ICONS } from './buttons.js';
-import { t, onLang, pname } from '../data/lang.js';
+import { t, onLang, pname, lang } from '../data/lang.js';
 import { findProblem } from '../world/gen/layout.js';
 import { input } from '../core/input.js';
 import { worldToScreen, lens } from '../render/lens.js';
@@ -100,12 +100,16 @@ export function createClimbUI({ onBack, onChalk, onShake = () => 0, onClip = () 
   const chip = mk('div', 'climbchip', 'inked chip'), hint = mk('div', 'climbhint', 'inked hint'), fall = mk('div', 'fallchip', 'inked chip fall'), rope = mk('div', 'rope', 'rope');
   // core: thin bar (full = fresh). pump: the rope (fills up as the forearms tire), forearm pebble on its left end
   rope.setAttribute('role', 'img'); rope.style.height = GH + 'px';
-  rope.innerHTML = `<style>@keyframes pumped{50%{opacity:.5}}.rope .pf.hot{animation:pumped .7s infinite}</style><svg viewBox="0 0 190 ${GH}" width="190" height="${GH}" fill="none" aria-hidden="true" stroke-linecap="round">`
+  rope.innerHTML = `<style>@keyframes pumped{50%{opacity:.5}}.rope .pf.hot{animation:pumped .7s infinite}@keyframes drainp{50%{opacity:.7}}.rope .pf.dr{animation:drainp .45s infinite}.rope .fxrow{position:absolute;left:0;bottom:calc(100% + 4px);display:flex;gap:4px;flex-wrap:wrap;width:300px;pointer-events:none}.rope .fxrow>div{position:relative;display:flex;align-items:center;gap:5px;padding:3px 9px 3px 5px;font-size:14px;font-weight:800;line-height:1.2;white-space:nowrap}.rope .fxrow svg{flex:none}</style><svg viewBox="0 0 190 ${GH}" width="190" height="${GH}" fill="none" aria-hidden="true" stroke-linecap="round">`
     + `<path d="M34 8H180" stroke="${INK}" stroke-width="10"/><path d="M34 8H180" stroke="#f8f0da" stroke-width="6"/><path class="cf" stroke="#2fa3a0" stroke-width="6"/>`
-    + `<g class="pf"><path d="M34 31H180" stroke="${INK}" stroke-width="20"/><path d="M34 31H180" stroke="#f8f0da" stroke-width="14"/><path class="rf" stroke="#f2b441" stroke-width="14"/><path class="rt" stroke="#8a4a22" stroke-width="2" stroke-linecap="butt"/></g>`
+    + `<g class="pf"><path d="M34 31H180" stroke="${INK}" stroke-width="20"/><path d="M34 31H180" stroke="#f8f0da" stroke-width="14"/><path class="rf" stroke="#f2b441" stroke-width="14"/><path class="rt" stroke="#8a4a22" stroke-width="2" stroke-linecap="butt"/></g><g class="tk" style="display:none"><path class="tk1" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/><path class="tk2" stroke="#3aa76d" stroke-width="4.500" stroke-linejoin="round"/></g>`
     + `<text class="tw" x="107" y="60" text-anchor="middle" font-size="14" font-weight="800" fill="${INK}" stroke="#f8f0da" stroke-width="4" stroke-linejoin="round" paint-order="stroke"></text>`
     + `<circle cx="14" cy="31" r="13" fill="#e9e2cf" stroke="${INK}" stroke-width="2.500"/><g transform="translate(4 21) scale(.83)" stroke="${INK}" stroke-width="2" stroke-linejoin="round">${FOREARM}</g></svg>`;
-  const rq = s => rope.querySelector(s), rf = rq('.rf'), rt = rq('.rt'), cf = rq('.cf'), pf = rq('.pf'), tw = rq('.tw');
+  const fxrow = document.createElement('div'); fxrow.className = 'fxrow'; rope.appendChild(fxrow);
+  const mkBadge = id => { const e = document.createElement('div'); e.id = id; e.className = 'inked'; e.style.display = 'none'; e.dataset.k = ''; fxrow.appendChild(e); return e; }, chalkB = mkBadge('chalkbadge'), matchB = mkBadge('matchbadge');
+  const badge = (e, key, html, fill, seed) => { if (key === e.dataset.k) return; e.dataset.k = key; if (!key) { e.style.display = 'none'; return; } e.style.display = 'flex'; e.innerHTML = html; e.querySelector('svg.fr')?.remove(); inkEl(e, { r: 12, fill, seed }); };
+  const tagEl = mk('div', 'matchtag', 'inked chip'); tagEl.style.cssText += ';top:0;left:0;transform:none;width:max-content;font-size:17px;font-weight:800;padding:4px 12px;pointer-events:none;z-index:7'; let tagKey = '';
+  const rq = s => rope.querySelector(s), rf = rq('.rf'), rt = rq('.rt'), cf = rq('.cf'), pf = rq('.pf'), tw = rq('.tw'), tk = rq('.tk'), tk1 = rq('.tk1'), tk2 = rq('.tk2');
   // G14: the foot-technique word sits under the gauges; the box grows by one line only while there is a word
   let gh = GH, word = '';
   const sizeRope = sc => { const sv = rope.querySelector('svg'); rope.style.width = 190 * sc + 'px'; sv.setAttribute('viewBox', `0 0 190 ${gh}`); sv.style.width = 190 * sc + 'px'; sv.style.height = rope.style.height = gh * sc + 'px'; };
@@ -119,20 +123,23 @@ export function createClimbUI({ onBack, onChalk, onShake = () => 0, onClip = () 
 
   const onChip = () => { const b = d?.id && findProblem(d.id); if (b) { chip.textContent = `${pname(b)} · ${b.grade}`; const L = b.lead && d.lead, s = document.createElement('small'), feel = feelOf(d.friction); s.style.cssText = 'display:block;font-size:14px;line-height:1.3'; s.textContent = L ? `${t('leadInfo', L.height.toFixed(1), L.clips, L.total)} · ` : '';
       const f = document.createElement('span'); f.id = 'rockfeel'; f.dataset.feel = feel; f.setAttribute('aria-label', `${t('rockFeel')}: ${t('feel')[feel]}`); f.innerHTML = `${leaf(feel)} ${t('feel')[feel]}`; s.appendChild(f); chip.appendChild(s); if (d.section !== null) { const s2 = document.createElement('small'); s2.style.cssText = 'display:block;font-size:14px;line-height:1.3'; s2.textContent = t('section'); chip.appendChild(s2); } if (shown) inkEl(chip, { seed: 23 }); } };
-  const setRope = (pump, core, low) => {
-    const key = `${Math.round(pump * 10)} ${Math.round(core * 5)} ${low}`; if (key === lv) return; lv = key;
+  const setRope = (pump, core, low, drain = '') => {
+    const key = `${Math.round(pump * 10)} ${Math.round(core * 5)} ${low} ${drain}`; if (key === lv) return; lv = key;
     const f = Math.max(0, Math.min(1, pump / 100)), len = 146 * f, x = 34 + len, hot = pump > C.climb.pump.warn, c = Math.max(0, Math.min(1, core / 100));
-    rf.setAttribute('d', len > 0.4 ? `M34 31H${x.toFixed(1)}` : ''); rf.setAttribute('stroke', hot ? '#d9683c' : '#f2b441');
+    rf.setAttribute('d', len > 0.4 ? `M34 31H${x.toFixed(1)}` : ''); rf.setAttribute('stroke', drain ? '#9bd36f' : hot ? '#d9683c' : '#f2b441');   // N3: while it drains (shake, rest, match) the bar is green with a tick at its end
+    tk.style.display = drain && len > 0.4 ? '' : 'none'; if (drain) { const tx = Math.max(44, x), d = `M${(tx - 11).toFixed(1)} 25l5 6 9-14`; tk1.setAttribute('d', d); tk2.setAttribute('d', d); }
     rt.setAttribute('d', Array.from({ length: Math.floor(len / 11) }, (_, i) => `M${34 + i * 11} 36l6-10`).join(''));
     cf.setAttribute('d', c > 0.003 ? `M34 8H${(34 + 146 * c).toFixed(1)}` : ''); cf.setAttribute('stroke', low ? '#d9683c' : '#2fa3a0');
-    pf.classList.toggle('hot', hot); rope.setAttribute('aria-label', `${t('pump')} ${Math.round(f * 100)}%, ${t('core')} ${Math.round(c * 100)}%`);
+    pf.classList.toggle('hot', hot && !drain); pf.classList.toggle('dr', !!drain); rope.setAttribute('aria-label', `${t('pump')} ${Math.round(f * 100)}%, ${t('core')} ${Math.round(c * 100)}%`);
   };
   // chalk dust: a few pale puffs in the overlay (DOM only, no draw calls)
   const puffs = [];
+  let tagT = 0;
   function drawPuffs(dt) {
     for (let i = puffs.length - 1; i >= 0; i--) {
       const f = puffs[i]; f.t += dt; if (f.t >= f.len) { f.e.remove(); puffs.splice(i, 1); continue; }
       worldToScreen(f.p, cam, P); const k = f.t / f.len;
+      if (f.sp) { f.sp.forEach((c, i) => { const q = f.v[i], x = q[0] * f.t, y = q[1] * f.t + 22 * f.t * f.t; c.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(1 + 0.8 * k).toFixed(2)})`); }); f.e.setAttribute('transform', `translate(${P.x.toFixed(1)} ${P.y.toFixed(1)})`); f.e.setAttribute('opacity', (f.a * Math.min(1, (1 - k) * 2)).toFixed(2)); continue; }   // N3: specks fly out and settle
       f.e.setAttribute('transform', `translate(${P.x.toFixed(1)} ${(P.y + 14 * k).toFixed(1)}) scale(${(0.6 + k).toFixed(2)})`); f.e.setAttribute('opacity', (f.a * (1 - k)).toFixed(2));
     }
   }
@@ -143,7 +150,7 @@ export function createClimbUI({ onBack, onChalk, onShake = () => 0, onClip = () 
     hint.style.display = 'flex'; measureHint(); inkEl(hint, { seed: 27 });
   };
   input.on('down', p => { const tc = p.type !== 'mouse'; if (tc !== touch) { touch = tc; renderHint(); } });
-  onLang(() => { onChip(); renderHint(); if (fall.style.display !== 'none') { fall.textContent = t('oof'); inkEl(fall, { seed: 31 }); } lv = ''; setRope(d?.pump ?? 0, d ? d.core * 100 / d.coreMax : 100, !!d?.lowCore); });
+  onLang(() => { chalkB.dataset.k = matchB.dataset.k = ''; onChip(); renderHint(); if (fall.style.display !== 'none') { fall.textContent = t('oof'); inkEl(fall, { seed: 31 }); } lv = ''; setRope(d?.pump ?? 0, d ? d.core * 100 / d.coreMax : 100, !!d?.lowCore); });
   const setBack = k => { if (k === kk) return; kk = k; back.querySelector('.ic')?.remove(); back.insertAdjacentHTML('beforeend', icon(k === 'back' ? ICONS.back : ICONS.down)); back.relabel(); };
   back.insertAdjacentHTML('beforeend', icon(ICONS.back));
   const store = o => { const s = load(); Object.assign(s, o); save(s); };
@@ -249,25 +256,60 @@ export function createClimbUI({ onBack, onChalk, onShake = () => 0, onClip = () 
     if (sc !== rsc) { rsc = sc; sizeRope(sc); }
     rope.style.left = rx.toFixed(1) + 'px'; rope.style.top = ry.toFixed(1) + 'px'; ropeR = rect(rx, ry, sc);
   }
+  // N3: what you can see of chalk, shake and match. Chalk: the white badge with the bag and one pip per grip it still lasts. Match: a green (resting) or orange (tiring) badge, and the "Match" tag by the hands.
+  // Shake: a wiggle trail behind the swinging hand. (The green tick on the pump bar is in setRope.)
+  const TR = { pts: [], lines: [] };
+  function fx(dt) {
+    const F = C.climb.fx, m = d.chalkMoves, mt = d.matched;
+    badge(chalkB, m ? `c${m}` : '', m ? `<svg width="24" height="24" viewBox="0 0 24 24" fill="#fffdf2" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">${BAG}</svg><b style="letter-spacing:1px;font-size:13px">${'●'.repeat(m)}<span style="opacity:.35">${'●'.repeat(F.moves - m)}</span></b>` : '', '#fffdf2', 83);
+    chalkB.setAttribute('aria-label', t('chalked'));
+    const mk2 = mt ? `${mt.big && mt.rest ? 'r' : 'c'}${lang}` : '';
+    badge(matchB, mk2, mt ? `<span>${t(mt.big && mt.rest ? 'matchRest' : 'matchCost')}</span>` : '', mt && mt.big && mt.rest ? '#cfeab4' : '#f7cfae', 85);
+    if (tagT > 0) { tagT -= dt; const L = d.hands.L.pos, R = d.hands.R.pos; q.copy(L).add(R).multiplyScalar(0.5); worldToScreen(q, cam, P);
+      if (tagKey !== lang) { tagKey = lang; tagEl.textContent = t('match'); tagEl.dataset.ink = ''; }
+      tagEl.style.display = 'block'; tagEl.style.opacity = Math.min(1, tagT / 0.5).toFixed(2); if (!tagEl.dataset.ink) { tagEl.dataset.ink = '1'; inkEl(tagEl, { r: 14, fill: '#f2b441', seed: 87 }); }
+      tagEl.style.left = Math.max(8, Math.min(lens.size.w - 8 - tagEl.offsetWidth, P.x - tagEl.offsetWidth / 2)).toFixed(0) + 'px'; tagEl.style.top = Math.max(8, P.y - 64).toFixed(0) + 'px';
+    } else tagEl.style.display = 'none';
+    // the shake trail
+    const pts = TR.pts; for (const o of pts) o.t += dt; while (pts.length && pts[0].t > F.trailSec) pts.shift();
+    if (d.shake) { worldToScreen(d.shakeAt, cam, P); pts.push({ x: P.x, y: P.y, t: 0 }); }
+    if (!TR.lines.length) for (let i = 0; i < F.trail * 2; i++) { const l = document.createElementNS('http://www.w3.org/2000/svg', 'line'); l.setAttribute('stroke-linecap', 'round'); l.style.display = 'none'; ov.appendChild(l); TR.lines.push(l); }
+    for (let i = 0; i < F.trail; i++) {
+      const a = TR.lines[i * 2], b = TR.lines[i * 2 + 1], j = pts.length - 1 - i, p0 = pts[j], p1 = pts[j - 1];
+      if (!p1 || i >= F.trail) { a.style.display = b.style.display = 'none'; continue; }
+      const f = 1 - p0.t / F.trailSec; for (const [l, w, c] of [[a, 9, INK], [b, 5, '#8fe3a8']]) { l.style.display = ''; l.setAttribute('x1', p0.x.toFixed(1)); l.setAttribute('y1', p0.y.toFixed(1)); l.setAttribute('x2', p1.x.toFixed(1)); l.setAttribute('y2', p1.y.toFixed(1)); l.setAttribute('stroke', c); l.setAttribute('stroke-width', (w * (0.4 + 0.6 * f)).toFixed(1)); l.setAttribute('stroke-opacity', (c === INK ? 0.5 * f : 0.95 * f).toFixed(2)); }
+    }
+  }
   const doneStep = () => (step === 0 ? SIDES.some(k => d.hands[k].state === 'drag' && d.hands[k].moved > 14) : step === 1 ? d.moves >= 1 : d.rest && d.pump > 1 || !!d.shake);   // rest = both hands on big holds while recovering
   const api = {
     bind(dbg, camera) { d = dbg; cam = camera; },
     show(v) {
       shown = v; if (v) { tipSeen = !!load().shakeHint; whySeen = d?.shakeInfo.whyN ?? 0; } document.querySelectorAll('.wpeb').forEach(b => { b.style.display = v ? 'none' : ''; });   // walk pebbles would swallow right-thumb drags
       if (v) { entered = true; rings.begin(); const s = load(); step = Math.min(3, s.hints | 0); active = !s.hintsOver && step < 3; onChip(); }
-      else { if (entered) store({ hintsOver: true }); entered = active = false; cdx = 0; chip.style.transform = ''; rings.hide(); for (const e of [back, chalk, shk, why, clip, takeB, lowerB, said, chip, hint, fall, rope, ov]) e.style.display = 'none'; sayT = 0; kslot = -1; sslot = -1; tip = whyT = 0; skey = ''; chipKey = ''; setWord(''); grip.hide(); rope.dataset.on = ''; spot = null; side = -1; for (const f of puffs.splice(0)) f.e.remove(); }
+      else { if (entered) store({ hintsOver: true }); entered = active = false; cdx = 0; chip.style.transform = ''; rings.hide(); for (const e of [back, chalk, shk, why, clip, takeB, lowerB, said, chip, hint, fall, rope, ov, tagEl]) e.style.display = 'none'; tagT = 0; TR.pts.length = 0; sayT = 0; kslot = -1; sslot = -1; tip = whyT = 0; skey = ''; chipKey = ''; setWord(''); grip.hide(); rope.dataset.on = ''; spot = null; side = -1; for (const f of puffs.splice(0)) f.e.remove(); }
     },
     set(label) { setBack(label === 'Back' ? 'back' : label === 'Rest' ? 'ledge' : 'drop'); },   // labels come from data/strings.js; the English words climb.js passes are only keys
     fade(to, ms = 250) { fade.style.transition = `opacity ${ms}ms`; fade.style.opacity = to ? '1' : '0'; },
     hint() {},
-    puff(p, faint) { if (!shown) return; const e = document.createElementNS('http://www.w3.org/2000/svg', 'g'); e.innerHTML = [[-12, 2, 7], [0, -9, 9], [12, 1, 7], [-3, 9, 5], [9, 11, 4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fffdf2"/>`).join(''); e.setAttribute('opacity', '0'); ov.appendChild(e); puffs.push({ e, p: p.clone(), t: 0, a: faint ? 0.6 : 0.9, len: faint ? 1.3 : 0.7 }); },
+    // N3: puff(p, 'chalk') = the cloud when the hand comes out of the bag (FX.puff white specks, a ring of ink to read on bright rock), puff(p, 'bag') = the small one in the bag
+    puff(p, faint) {
+      if (!shown) return;
+      if (faint === 'chalk' || faint === 'bag') {
+        const FX = C.climb.fx, n = faint === 'chalk' ? FX.puff : FX.bag, R = faint === 'chalk' ? 9 : 6, e = document.createElementNS('http://www.w3.org/2000/svg', 'g'), v = [], sp = [];
+        for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + (i % 2) * 0.4, sp0 = (faint === 'chalk' ? 46 : 30) * (0.55 + 0.45 * ((i * 7) % 5) / 4), c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); c.setAttribute('r', (R * (0.6 + 0.4 * ((i * 3) % 4) / 3)).toFixed(1)); c.setAttribute('fill', W2); c.setAttribute('stroke', INK); c.setAttribute('stroke-width', '1.600'); c.setAttribute('stroke-opacity', '.55'); e.appendChild(c); sp.push(c); v.push([Math.cos(a) * sp0, Math.sin(a) * sp0 * 0.8 - 14]); }
+        e.setAttribute('opacity', '0'); ov.appendChild(e); puffs.push({ e, p: p.clone(), t: 0, a: 1, len: FX.puffSec * (faint === 'chalk' ? 1 : 0.7), sp, v }); return;
+      }
+      const e = document.createElementNS('http://www.w3.org/2000/svg', 'g'); e.innerHTML = [[-12, 2, 7], [0, -9, 9], [12, 1, 7], [-3, 9, 5], [9, 11, 4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fffdf2"/>`).join(''); e.setAttribute('opacity', '0'); ov.appendChild(e); puffs.push({ e, p: p.clone(), t: 0, a: faint ? 0.6 : 0.9, len: faint ? 1.3 : 0.7 });
+    },
+    // N3: the small "Match" tag by the two hands, for sec s (climber.js: once a climb, the first tagClimbs climbs)
+    tag(sec) { tagT = sec; },
     update(dt) {
       if (!shown || !d) return; const ph = d.phase, pre = ph === 'approach' || ph === 'blend', air = ph === 'dyno', cl = ph === 'climb' || air;   // G16a: in a dyno flight the gauges stay, the pebbles go (a tap is the catch)
       const onRope = ph === 'catch' || ph === 'lower', hanging = cl && !!d.lead?.hang; back.style.display = (pre || cl) && !hanging ? '' : 'none'; chip.style.display = pre || cl || onRope ? 'block' : 'none'; if ((pre || cl) && !chip.firstElementChild) inkEl(chip, { seed: 23 });
       if (ph === 'fall') { if (prevPh !== 'fall') { fallT = 0; fall.textContent = t('oof'); } fallT += dt; const on = fallT < 2.4; if (on && fall.style.display === 'none') { fall.style.display = 'block'; inkEl(fall, { seed: 31 }); } fall.style.display = on ? 'block' : 'none'; } else fall.style.display = 'none';
       prevPh = ph;
       rope.style.display = ov.style.display = cl ? '' : 'none';
-      if (!cl) dynoUI.hide();
+      if (!cl) { dynoUI.hide(); tagEl.style.display = 'none'; tagT = 0; TR.pts.length = 0; }
       chalk.style.display = cl && d.chalkable ? '' : 'none';
       if (cl) setWord(d.tech.map(k => t('tech')[k]).join(' · ')); else rings.hide();
       if (!cl) { if (onRope) { cam.updateMatrixWorld(); hr.length = 0; } leadHud(dt); clip.style.display = shk.style.display = why.style.display = 'none'; grip.hide(); if (hint.style.display !== 'none') hint.style.display = 'none'; rope.dataset.on = ''; return; }
@@ -275,7 +317,7 @@ export function createClimbUI({ onBack, onChalk, onShake = () => 0, onClip = () 
       if (!tipOn && active) { let ch = false; while (step < 3 && doneStep()) { step++; ch = true; } if (ch) { store({ hints: step, hintsOver: step >= 3 }); active = step < 3; renderHint(); } else if (hint.style.display === 'none') renderHint(); }
       cam.updateMatrixWorld(); if (air) { rings.hide(); for (const e of [back, chalk, clip, takeB, lowerB, said, hint, shk, why]) e.style.display = 'none'; grip.hide(); setRope(d.pump, d.core * 100 / d.coreMax, d.lowCore); holdBoxes(); placeRope(dt); overlay(); dynoUI.update(d, cam); drawPuffs(dt); return; }
       if (d.lead?.view) { for (const e of [back, chalk, clip, shk, why, hint, rope]) e.style.display = 'none'; grip.hide(); rings.hide(); holdBoxes(); placeChip(); leadHud(dt); spot = null; rope.dataset.on = ''; overlay(); drawPuffs(dt); return; }   // L4 look-out: nothing over the view but the name, Nok and Lower
-      holdBoxes(); hr.push(...grip.update(d, cam)); placeChip(); rings.update(d, cam); placeShake(dt); placeClip(); leadHud(dt); setRope(d.pump, d.core * 100 / d.coreMax, d.lowCore); placeRope(dt); placeHint(ropeR); overlay(); dynoUI.update(d, cam); drawPuffs(dt);
+      holdBoxes(); hr.push(...grip.update(d, cam)); placeChip(); rings.update(d, cam); placeShake(dt); placeClip(); leadHud(dt); setRope(d.pump, d.core * 100 / d.coreMax, d.lowCore, d.drain > 0 ? d.drainKind : ''); placeRope(dt); placeHint(ropeR); overlay(); dynoUI.update(d, cam); drawPuffs(dt); fx(dt);
     },
   };
   return api;

@@ -40,12 +40,15 @@ import { makeBubble } from './ui/bubble.js';
 import { getTicks } from './core/save.js';
 import { t as tr, onLang } from './data/lang.js';
 import { setNokHere } from './data/dialogue.js';
+import { createNpcs, wallSpot, routeSpot } from './world/npcs.js';   // N5
+import { createBelay } from './climb/belay.js';   // N5
 
 // G-I4: the island's own data (blender/export_island.py -> public/island/): ground height, far mesh, trees, props. Fetched before anything is built.
 const BIN = Object.fromEntries(await Promise.all(ISLAND_FILES.map(async f => { const r = await fetch(`${import.meta.env.BASE_URL}island/${f}.bin`); if (!r.ok) throw new Error('island data ' + f + ': ' + r.status); return [f, await r.arrayBuffer()]; })));
 setIslandData({ height: BIN.height, backdrop: BIN.backdrop });
 const TR = loadTrees(BIN.kits, BIN.trees), PR = loadProps(BIN.props), dataMs = Math.round(performance.now());
-setNokHere(false);   // G-I3b1: Nok is not on the island until G-I3c: the belay line says "On belay", with no name
+setNokHere(false);   // N5: Nok is in the Canopy Crags only (goTo turns it on there): elsewhere the belay line says "On belay", with no name
+let npcs = null, belay = null;   // N5 (made after the cliffs and the routes)
 const M = islandModel(D), SEA = C.world.seaLevel, mono = M.monolith;
 const LAND = D.zones.filter(z => z.id !== 'summit').map(z => M.zone(z.id)),   // the summit comes with the pitches (G-I3b)
       GATE_R = 3, CELL = 2, MARGIN = 12;   // MARGIN: the backdrop's cut (10 m) + 2 m of skirt under it
@@ -132,14 +135,14 @@ for (const b of allWalls) {
 }
 const spots = [];   // what you can climb in the zone you stand in (shared with shoes)
 const shoes = createShoes(hero, spots);
-const climb = createClimb({ boulders: allWalls, groundHeight, hero, cam }); scene.add(climb.group);
+const climb = createClimb({ boulders: allWalls, groundHeight, hero, cam, belayer: out => npcs.ropeEnd(out) }); scene.add(climb.group);   // N5: the rope of a lead climb ends in Nok's hands
 const inspect = createInspect({ climb, cam });
-let n = 0; for (const b of allWalls) b.pill = makeLabel(b, () => modes.enterClimb(b.id), 11 + n++, () => { if (inspect.enter(b.id) && b.lead) recordLook(b.id); }, null);
+let n = 0; for (const b of allWalls) b.pill = makeLabel(b, () => modes.enterClimb(b.id), 11 + n++, () => { if (inspect.enter(b.id) && b.lead) recordLook(b.id); }, b.lead ? () => belay.start(b.id) : null);   // N5: the second pill "Belay Nok"
 const cliff = createCliff(CZ.group, 'rock', true);
 for (const b of allWalls) if (b.lead) cliff.add(climb.walls[b.id], null, 'ring0');   // the lead wall's holds and ticks (L1c)
 let labelN = 0;
 const routeSet = createKarstRoutes({ faces: crags.faces, climb, group: CZ.group, camera, cliff, ringMat, arrowMat, seed: 97,
-  onBuilt: f => f.routes.forEach(r => { r.pill = makeLabel(r, () => modes.enterClimb(r.id), 31 + labelN++, () => { if (inspect.enter(r.id)) recordLook(r.id); }, null); }) });
+  onBuilt: f => f.routes.forEach(r => { r.pill = makeLabel(r, () => modes.enterClimb(r.id), 31 + labelN++, () => { if (inspect.enter(r.id)) recordLook(r.id); }, () => belay.start(r.id)); }) });
 for (const f of routeSet.faces) routeSet.build(f);   // every face once, now (L1c): nothing is shown or hidden by distance
 cliff.finish(); allWalls.forEach(b => coarseShadow(b.mesh));
 // ---- G-I4: the near trees of each zone (islandTrees.js): clear of the trails, the gates and spawn, the climbing spots, the rock and the buildings
@@ -153,7 +156,22 @@ for (const Z of zones.values()) {
   const keep = t => !(segs.some(([a, b]) => segDist(t.x, t.z, a, b) < TREES.trail) || spots.some(([x, z]) => Math.hypot(t.x - x, t.z - z) < TREES.spot + 2) || solid.some(c => Math.hypot(t.x - c.x, t.z - c.z) < c.r + 1.2) || (Z.z.water && Z.z.groundY <= 0 && t.y < 2));
   const nt = nearTrees(TR, Z.z.rect, keep, { budget: TREES.zone[id] ?? TREES.budget }); Z.group.add(nt.group); Z.colliders.push(...nt.colliders); Z.trees = nt; Z.treeBox = nt.box;
 }
+// ---- N5: Nok on the island (Canopy Crags): her spot at lead1 and at the foot of each route, the belay (climb/belay.js: pill "Belay Nok" / key B), and her walk from one to the next
+const leadWall = allWalls.find(b => b.lead), nokWalls = [leadWall, ...crags.routes];
+for (const f of crags.faces) for (const r of f.routes) r.belay = routeSpot(f, r, CZ.colliders);
+npcs = createNpcs(camera, hero, { home: wallSpot(leadWall, CZ.colliders), colliders: CZ.colliders }); CZ.group.add(npcs.group);
+belay = createBelay({ climb, npcs, hero, camera });
+let nokAt = null, nokWas = null;
+function callNok(onWall) {   // she walks to the route you stand at (or are on); a climb starting while she is far brings her close
+  const N = C.climb.lead.near; let to = nokWalls.find(b => b.id === onWall);
+  if (!to && modes.mode === 'walk') { let bd = N.nok; for (const b of nokWalls) { const d = Math.hypot(hero.s.x - b.marker.x, hero.s.z - b.marker.z) - (b.id === nokAt ? 1 : 0); if (d < bd) { bd = d; to = b; } } }
+  if (to && to.id !== nokAt) { nokAt = to.id; npcs.belayAt(to.belay || null); }
+  if (onWall && onWall !== nokWas && to) npcs.hurry(N.nokSnap);
+  nokWas = onWall;
+}
 let near = null;
+input.on('key', c => { if (c === 'KeyB' && near?.lead && modes.mode === 'walk' && !modes.uiOpen && here === CZ) belay.start(near.id); });   // N5
+input.on('key', c => { if (c === 'KeyE' && here === CZ && !near && modes.mode === 'walk') npcs.key(c); });   // N5: talk to Nok
 function nearestMarker() { let best = null, bd = C.world.markerRange; for (const b of spots) { const d = Math.hypot(hero.s.x - b.marker.x, hero.s.z - b.marker.z); if (d < bd) { bd = d; best = b; } } return best; }
 input.on('key', c => { if (c === 'KeyE' && near && modes.mode === 'walk') modes.enterClimb(near.id); });
 input.on('key', c => { if (c !== 'KeyL') return; if (modes.mode === 'inspect') inspect.exit(); else if (near && modes.mode === 'walk') { if (inspect.enter(near.id) && near.lead) recordLook(near.id); } });
@@ -165,6 +183,7 @@ const faceMonolith = (x, z) => Math.atan2(mono.center[0] - x, mono.center[1] - z
 function goTo(id, arrive) {
   const Z = zones.get(id); if (!Z) return false;
   const t0 = performance.now();
+  npcs?.hide(); setNokHere(id === 'crags');   // N5
   if (here) here.group.visible = false;
   for (const b of spots) b.pill?.show(false);
   routeSet.hideSign(); ropeLb.show(false);
@@ -228,9 +247,10 @@ addEventListener('resize', size); size();
 const stats = { calls: 0, tris: 0, fps: 0 }; const dbg = document.getElementById('dbg');
 let fa = 0, fn = 0;
 function logic(dt, t) {
-  if (modes.mode === 'walk') { hero.update(dt, modes.uiOpen ? NOMOVE : input.move(), cam.st.yaw); cam.update(dt, hero, t); } else if (modes.mode === 'inspect') inspect.update(dt); else if (modes.mode === 'rappel') rappel.update(dt); else climb.update(dt, t);
+  if (modes.mode === 'walk') { hero.update(dt, modes.uiOpen ? NOMOVE : input.move(), cam.st.yaw); cam.update(dt, hero, t); } else if (modes.mode === 'inspect') inspect.update(dt); else if (modes.mode === 'rappel') rappel.update(dt); else if (belay.on) belay.update(dt, t); else climb.update(dt, t);   // N5: belay.update runs the climb itself
   gates(dt); ropeSign(); if (here === CZ) routeSet.update(hero.s, modes.mode === 'walk' && !modes.uiOpen, t);
-  rig.begin(); shoes.update(); if (modes.mode !== 'inspect') rig.draw(hero.pose, climb.outfit, 1, shoes.S); rig.end();
+  const nokHere = here === CZ; if (nokHere) { npcs.update(dt, t); if (!belay.on) callNok(modes.mode !== 'walk' ? modes.lastProblem : null); }   // N5
+  rig.begin(); shoes.update(); if (belay.on) rig.draw(hero.pose, belay.outfit, belay.scale, belay.shoes); else if (modes.mode !== 'inspect') rig.draw(hero.pose, climb.outfit, 1, shoes.S); if (nokHere) npcs.draw(rig, shoes.S); rig.end();
   sky.position.set(camera.position.x, 0, camera.position.z); sea.update(camera.position, t);
   const c = new THREE.Vector3(Math.round(hero.s.x), hero.s.y, Math.round(hero.s.z)); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 55); sun.target.updateMatrixWorld();
   const lookAt = modes.mode === 'walk' ? null : modes.mode === 'inspect' ? inspect.S.id : modes.lastProblem;
@@ -264,7 +284,7 @@ function draw(dt) {
 }
 if (C.debug) {
   dbg.style.display = 'block';
-  window.__game = { active: spots, crag: routeSet, leads: allWalls.filter(b => b.lead), journal: { hideSent() {}, hide() {}, show() {} }, post, spots, crags, routeSet, rappel, azWall, unlocked, get rappelLog() { return rappelLog; }, shoes: shoes.S, climb: climb.debug, inspect, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
+  window.__game = { active: spots, crag: routeSet, leads: allWalls.filter(b => b.lead), journal: { hideSent() {}, hide() {}, show() {} }, post, spots, crags, routeSet, rappel, azWall, unlocked, get rappelLog() { return rappelLog; }, shoes: shoes.S, climb: climb.debug, npcs, belay: belay.debug, inspect, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
     audioInfo, sun, amb, sunDir, trip, island: null, zones, backdrop, loadMs, heroView, islandFiles: BIN, dataMs, get firstLoadMs() { return firstLoadMs; }, goto: id => goTo(id), get here() { return here.z.id; }, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null, draw: () => draw(0),
     step: (k = 1, dt = 1 / 60) => { for (let i = 0; i < k; i++) { T0 += dt; logic(dt, T0); } } };
 }

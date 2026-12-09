@@ -42,7 +42,7 @@ if (R) {
   ok(R.ids.join() === 'c1,c2,c3,c4,c5', 'routes c1..c5: ' + R.routes.map(r => `${r.id} ${r.grade.split(' ')[0]} ${r.bolts} bolts`).join(' · '));
   ok(R.allBuiltAtLoad, 'every face built once at load (5 routes + lead1 in the crags before the first step)');
   ok(R.noDistanceCulling, `no show/hide by distance: visible/hidden meshes at 5 spots across the zone ${JSON.stringify(R.visibleMeshes[0])} (all equal)`);
-  ok(R.textOk && R.hudOk, `EN/TH text; belay line "${R.hud_en}" / "${R.hud_th}" (no name)`);
+  ok(R.textOk && R.hudOk, `EN/TH text; belay line "${R.hud_en}" / "${R.hud_th}" (Nok is there)`);
   ok(R.lockedAtStart && R.lockedHolds && R.noteGoneAway, `link locked at the start: on the rim ledge y ${R.onLedge.y}, note "${R.onLedge.note_en[0]}" / "${R.onLedge.note_th[0]}", no trip, note gone away from the ledge`);
   for (const c of R.climbs) ok(c.done && c.phase === 'idle' && c.mode === 'walk' && c.groundErr < 0.6, `${c.id} ${c.grade}: climbed to the anchor (${c.style}, clips ${c.clips}, ${c.tries} ${c.tries > 1 ? 'tries' : 'try'}), lowered to the ground`);
   ok(R.unlockedAfter, 'link open after a sent lead route (lead:crags>=1)');

@@ -23,6 +23,10 @@ const OUT = {
 };
 // L1: Nok belays at the foot of the first lead wall: out from the face and to one side, clear of the pad, her talk range not reaching the wall's marker
 const NOK = (() => { const b = C.leadWalls[0], f = [Math.sin(b.yaw), Math.cos(b.yaw)], r = [f[1], -f[0]], out = b.d / 2 + 1.5, side = -2.35; const x = b.pos[0] + f[0] * out + r[0] * side, z = b.pos[1] + f[1] * out + r[1] * side; return { x, z, yaw: Math.atan2(b.pos[0] - x, b.pos[1] - z), wall: b.id }; })();
+// N5: where Nok belays on the island. Pure data: the zone's colliders (circles {x, z, r}) only keep her off the rock. wallSpot: a lead wall of C.leadWalls shape ({pos, yaw, d}); routeSpot: a lead route of a face (world/gen/leadFaces.js)
+const clear = (list, x, z, rad) => { for (let it = 0; it < 3; it++) for (const c of list) { const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz), m = c.r + rad; if (d < m) { if (d > 1e-6) { x += dx * (m - d) / d; z += dz * (m - d) / d; } else x += m; } } return [x, z]; };
+export function wallSpot(b, list = []) { const f = [Math.sin(b.yaw), Math.cos(b.yaw)], r = [f[1], -f[0]], out = b.d / 2 + 1.5, side = -2.35, [x, z] = clear(list, b.pos[0] + f[0] * out + r[0] * side, b.pos[1] + f[1] * out + r[1] * side, 0.35); return { wall: b.id, x, z, yaw: Math.atan2(b.pos[0] - x, b.pos[1] - z) }; }
+export function routeSpot(f, r, list = []) { const s = 2.5 * (f.side || Math.sign(r.u0) || 1), [x, z] = clear(list, r.marker.x + f.fz * s - f.fx * 0.3, r.marker.z - f.fx * s - f.fz * 0.3, 0.35); return { wall: r.id, x, z, yaw: Math.atan2(r.marker.x - f.fx * 2 - x, r.marker.z - f.fz * 2 - z) }; }
 // L1b: she walks to belay at other routes. A way between two spots: out to the open ring of the valley (radius 29), round it, and in again
 function way(from, to) {
   if (Math.hypot(to.x - from.x, to.z - from.z) < 9) return [[to.x, to.z]];
@@ -63,23 +67,24 @@ function hammock() {
   return g;
 }
 
-export function createNpcs(camera, hero) {
-  let belay = false;
-  const group = new THREE.Group(); group.add(hammock());
+// N5: on the island Nok stands at the Canopy Crags and nobody else is here: opts = { home: {wall, x, z, yaw} (her first spot), colliders: the zone's list her body is added to }
+export function createNpcs(camera, hero, opts = {}) {
+  let belay = false; const isl = !!opts.home;
+  const group = new THREE.Group(); if (!isl) group.add(hammock());
   const mk = (id, x, z, yaw, seed, s) => {
     const o = { id, x, z, yaw, s, outfit: OUT[id], pose: newPose(), range: NPC_RANGE, talking: false, line: 0, lines: [], cool: 0, dist: 99, y: groundHeight(x, z), t: Math.random() * 6 };
     o.bubble = makeBubble(NPCS[id].idle, { seed, maxWidth: 270, onClick: () => advance(o) });
-    o.bubble.el.classList.add('npcb'); o.bubble.el.dataset.npc = id; addCollider(x, z, 0.35);
+    o.bubble.el.classList.add('npcb'); o.bubble.el.dataset.npc = id; if (isl) { o.col = { x, z, r: 0.35, h: 2 }; opts.colliders.push(o.col); } else addCollider(x, z, 0.35);
     return o;
   };
-  const nok = mk('nok', NOK.x, NOK.z, NOK.yaw, 21, 0.92); let nokCol = colliders.at(-1);
-  const list = [nok, mk('daeng', DAENG.x, DAENG.z, Math.PI, 33, 1.12)];
+  const home = opts.home ?? NOK, nok = mk('nok', home.x, home.z, home.yaw, 21, 0.92); let nokCol = isl ? nok.col : colliders.at(-1);
+  const list = isl ? [nok] : [nok, mk('daeng', DAENG.x, DAENG.z, Math.PI, 33, 1.12)];
   const byId = Object.fromEntries(list.map(n => [n.id, n]));
   // L1b: where she belays: her own spot at the Camp Pillar (null) or a spot {wall, x, z, yaw} at another route; she walks there
-  let spot = NOK, path = [], phase = 0, stuck = 0, speed = 0;
+  let spot = home, path = [], phase = 0, stuck = 0, speed = 0;
   const put = (x, z) => { nok.x = x; nok.z = z; nok.y = groundHeight(x, z); nokCol.x = x; nokCol.z = z; };
   const remaining = () => path.reduce((s, p, i) => s + Math.hypot(p[0] - (path[i - 1]?.[0] ?? nok.x), p[1] - (path[i - 1]?.[1] ?? nok.z)), 0);
-  function belayAt(to) { to ||= away ? away.wait : NOK; if (to.wall === spot.wall) return; spot = to; if (nok.talking) close(nok); path = away ? [[spot.x, spot.z]] : way(nok, spot); stuck = 0; }
+  function belayAt(to) { to ||= away ? away.wait : home; if (to.wall === spot.wall) return; spot = to; if (nok.talking) close(nok); path = away || isl ? [[spot.x, spot.z]] : way(nok, spot); stuck = 0; }
   // L6: Nok comes along into a sector with roof lines: she waits near them at `wait` {x, z, yaw} and walks to belay; visit(null) puts her back where she was in the camp.
   // Call visit(wait) after the sector's ground and colliders are set.
   let away = null, haul = 0;
