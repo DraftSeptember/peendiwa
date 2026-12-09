@@ -45,6 +45,7 @@ import { t as tr, onLang } from './data/lang.js';
 import { setNokHere } from './data/dialogue.js';
 import { createNpcs, wallSpot, routeSpot } from './world/npcs.js';   // N5
 import { createBelay } from './climb/belay.js';   // N5
+import { createMyCamp } from './world/myCamp.js';   // N6 (its ground style is set when this module loads, before the zones are built)
 
 // G-I4: the island's own data (blender/export_island.py -> public/island/): ground height, far mesh, trees, props. Fetched before anything is built.
 // N2: the problems on the Blender rocks (scripts/n2Gen.mjs -> public/island/boulders.json) are data beside the other island files, not JS
@@ -318,6 +319,9 @@ C.karstWalls.splice(0, C.karstWalls.length, ...routeSet.faces.flatMap(f => f.rou
 input.on('key', c => { if (c === 'KeyJ') openBook(); });
 let sentId = null; addEventListener('climb:complete', e => { sentId = e.detail.id; }); modes.listeners.push(m => { if (m === 'walk' && sentId) { journal.showSent(sentId); sentId = null; } });
 function toggleMusic() { const o = toggleAudio(); const s = load(); s.music = o; save(s); buttons.setMusic(o); return o; }
+// ---- N6: My Camp, our own zone `home` south of Basecamp (world/myCamp.js): a tent to rest in, a fire to build, sit at and roast on, and things to decorate it with. Its fire, placer and buttons are a lazy chunk.
+const myCamp = createMyCamp({ group: zones.get('home').group, hero, cam, camera, modes, input, veil, colliders, journal, renderer, live: () => live.has(zones.get('home')), debug: C.debug });
+if (load().island?.zone === 'home') await myCamp.ready();   // saved at My Camp: its fire and decorations are there before the first frame
 climb.ui.bind(climb.debug, camera);
 initInput(canvas);
 addEventListener('pointerdown', () => { if (C.sound && load().music !== false) startAudio(); }, { once: true });
@@ -329,6 +333,7 @@ const stats = { calls: 0, tris: 0, fps: 0 }; const dbg = document.getElementById
 let fa = 0, fn = 0;
 function logic(dt, t) {
   if (modes.mode === 'walk') { hero.update(dt, modes.uiOpen ? NOMOVE : input.move(), cam.st.yaw); cam.update(dt, hero, t); } else if (modes.mode === 'inspect') inspect.update(dt); else if (modes.mode === 'rappel') rappel.update(dt); else if (belay.on) belay.update(dt, t); else climb.update(dt, t);   // N5: belay.update runs the climb itself
+  myCamp.update(dt, t);   // N6
   stream(); if (modes.mode === 'walk') flushExtras(); gates(dt); ropeSign(); if (live.has(CZ)) routeSet.update(hero.s, modes.mode === 'walk' && !modes.uiOpen, t);
   const nokHere = live.has(CZ); if (nokHere) { npcs.update(dt, t); if (!belay.on) callNok(modes.mode !== 'walk' ? modes.lastProblem : null); }   // N5
   rig.begin(); shoes.update(); if (belay.on) rig.draw(hero.pose, belay.outfit, belay.scale, belay.shoes); else if (modes.mode !== 'inspect') rig.draw(hero.pose, climb.outfit, 1, shoes.S); if (nokHere) npcs.draw(rig, shoes.S); rig.end();
@@ -365,7 +370,7 @@ function draw(dt) {
 }
 if (C.debug) {
   dbg.style.display = 'block';
-  window.__game = { active: spots, crag: routeSet, leads: allWalls.filter(b => b.lead), journal, post, spots, crags, routeSet, rappel, azWall, unlocked, get rappelLog() { return rappelLog; }, shoes: shoes.S, climb: climb.debug, npcs, belay: belay.debug, inspect, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
+  window.__game = { camp: myCamp, active: spots, crag: routeSet, leads: allWalls.filter(b => b.lead), journal, post, spots, crags, routeSet, rappel, azWall, unlocked, get rappelLog() { return rappelLog; }, shoes: shoes.S, climb: climb.debug, npcs, belay: belay.debug, inspect, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
     audioInfo, sun, amb, sunDir, trip, island: null, zones, backdrop, loadMs, heroView, islandFiles: BIN, dataMs, get firstLoadMs() { return firstLoadMs; }, goto: id => goTo(id), get here() { return here.z.id; }, live, flushExtras, pending, XDEF, ROCKS, ground, rawGround, slopeAt, stream, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null, draw: () => draw(0),
     step: (k = 1, dt = 1 / 60) => { for (let i = 0; i < k; i++) { T0 += dt; logic(dt, T0); } } };
 }

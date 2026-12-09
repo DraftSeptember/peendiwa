@@ -109,3 +109,12 @@ export function ringClimb() { const s = load(), n = count(s.ringClimbs); s.ringC
 export function getCond() { const c = load().cond; return isObj(c) && Number.isInteger(c.day) && c.day >= 0 && c.day < 1e5 && [0, 1, 2].includes(c.slot) ? { day: c.day, slot: c.slot } : null; }
 export function setCond({ day, slot }) { const s = load(); s.cond = { day, slot }; save(s); }
 export function recordTick(id) { const s = load(), t = isObj(s.ticks) ? s.ticks : {}; if (!t[id]) t[id] = today(); s.ticks = t; save(s); }
+
+// N6 My Camp: camp {fire: the stone ring is built, items: [{k, x, z, yaw}] the decorations (x, z on the 0.5 m grid), rests: nights slept, buff: {id, until (ms)} | null}. Corrupt or missing reads as empty.
+export const CAMP_ITEMS = ['lantern', 'rug', 'flag', 'chair', 'pot', 'pad'], CAMP_MAX = 12;
+export function getCamp() {
+  const c = isObj(load().camp) ? load().camp : {}, b = isObj(c.buff) && typeof c.buff.id === 'string' && Number.isFinite(c.buff.until) ? { id: c.buff.id.slice(0, 16), until: c.buff.until } : null;
+  const items = (Array.isArray(c.items) ? c.items : []).filter(i => isObj(i) && CAMP_ITEMS.includes(i.k) && Number.isFinite(i.x) && Number.isFinite(i.z)).slice(0, CAMP_MAX).map(i => ({ k: i.k, x: Math.round(i.x * 2) / 2, z: Math.round(i.z * 2) / 2, yaw: Number.isFinite(i.yaw) ? Math.round(i.yaw * 1000) / 1000 : 0 }));
+  return { fire: c.fire === true, items, rests: count(c.rests), buff: b };
+}
+export function setCamp(f) { const s = load(), c = getCamp(); f(c); s.camp = c; save(s); return c; }

@@ -9,6 +9,7 @@ export function layoutFromMarkers(old, mk) {
   const mono = M.monolith, monoTop = Math.max(...Object.entries(mk.objects).filter(([k]) => k.startsWith('Monolith_')).map(([, o]) => o.max[1]));
   for (const f of D.landforms) if (f.kind === 'monolith') Object.assign(f, { center: P2(mono.pos), rx: mono.size[0] / 2, rz: mono.size[1] / 2, baseY: r1(mono.pos[1]), topY: r1(monoTop) });
   for (const z of D.zones) {
+    if (z.own) continue;   // N6: My Camp is the player's own zone: its layout is in island.json, not in the Blender markers
     const zm = M['zone_' + z.id]; z.center = P2(zm.pos); z.size = zm.size;
     z.spawn.pos = at('spawn_' + z.id);
     if (!(z.water && z.groundY <= 0)) z.groundY = r1(M['spawn_' + z.id].pos[1]);
@@ -30,6 +31,7 @@ export function layoutFromMarkers(old, mk) {
   // links: trail and rappel ends from the markers, boats at the stops, the climb chain rebuilt for three pitches
   const keep = D.links.filter(l => l.kind !== 'climb');
   for (const l of keep) {
+    if (l.own) continue;   // N6: the trail stub to My Camp
     if (l.kind === 'boat') { l.a.pos = stop(l.a.zone); l.b.pos = stop(l.b.zone); continue; }
     l.a.pos = at(`link_${l.id}_a`); l.b.pos = at(`link_${l.id}_b`);
   }
