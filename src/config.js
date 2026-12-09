@@ -100,8 +100,8 @@ export const C = {
       // camera: pull m per m of height while climbing (up to pullMax), restPull / restMax the same while resting. maxS: chalk smears the rock paints at once
       back: { ropeLen: 60, standPump: 14, standCore: 4, viewT: 5, view: [2.6, 0.7, 1.1, 8, 8, 4], viewPortrait: [0.8, -0.3, 2.6, 4, 5, 7], pull: 0.06, pullMax: 1.2, restPull: 0.12, restMax: 2.8, maxS: 64,
         lines: [
-          { id: 'back1', rock: 'b0', turn: 8, u: 1, bolts: 13, gi: 5, restEvery: 2, ledge: 6, crux: 17.5, grade: '7a (5.11d)', oldAs: 'V4', side: -1 },
-          { id: 'back2', rock: 'b1', turn: 4, u: -2, bolts: 14, gi: 3, restEvery: 2, ledge: 8, crux: 19.5, grade: '6b (5.10c)', oldAs: 'V3', side: 1 },
+          { id: 'back1', rock: 'b0', turn: 8, u: 1, bolts: 13, gi: 5, restEvery: 1, ledge: 6, crux: 17.5, grade: '7a (5.11d)', oldAs: 'V4', side: -1 },
+          { id: 'back2', rock: 'b1', turn: 4, u: -2, bolts: 14, gi: 3, restEvery: 1, ledge: 8, crux: 19.5, grade: '6b (5.10c)', oldAs: 'V3', side: 1 },
         ] },
       // L1d lead lines on the natural rock of the ring (world/gen/leadFaces.js). face: width of the climbing surface cut from the pillar, marker distance off the rock, `lift` m the surface lies out of the pillar it is cut from.
       // ring: id (the L1b ids, kept for the saves), rock = pillar (its angle, deg), turn (deg) of the face from looking at the valley's middle, u = m along that face from the pillar's axis,
@@ -111,9 +111,9 @@ export const C = {
         { id: 'k14', rock: 14, turn: 12, u: -3, bolts: 6, gi: 6, crux: 7.8 },
         { id: 'k23', rock: 23, turn: -4, u: -0.5, bolts: 7, gi: 1, crux: 11.5 },
         { id: 'k32', rock: 50, turn: 32, u: 5, bolts: 6, gi: 4, crux: 8 },
-        { id: 'k41', rock: 32, turn: -24, u: -2, bolts: 5, gi: 3, crux: 8.5 },
+        { id: 'k41', rock: 32, turn: -24, u: -2, bolts: 5, gi: 3, crux: 8.5, restEvery: 1 },
         { id: 'k59', rock: 59, turn: -24, u: 4.5, bolts: 7, gi: 5, crux: 11.5 },
-        { id: 'k77a', rock: 113, turn: 40, u: 6, bolts: 5, gi: 2, crux: 8.5 },
+        { id: 'k77a', rock: 113, turn: 40, u: 6, bolts: 5, gi: 2, crux: 8.5, restEvery: 1 },
         { id: 'k104', rock: 104, turn: -8, u: -1, bolts: 7, gi: 0, crux: 11, ledge: 4 },
         { id: 'k122', rock: 131, turn: 16, u: -4, bolts: 5, gi: 0, crux: 7 },
         { id: 'k158', rock: 158, turn: -24, u: 6, bolts: 7, gi: 5, crux: 10 },

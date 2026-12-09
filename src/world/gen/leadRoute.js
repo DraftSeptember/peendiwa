@@ -43,10 +43,12 @@ const BAD = 'crimp sloper pinch';
 function character(holds, grade, crux, feat) {
   const n = holds.length, len = Math.min(8, Math.max(3, Math.round(n / 6)));
   let at = holds.findIndex(h => h.y >= crux - len * 0.13); at = Math.min(n - len - 4, Math.max(3, at < 0 ? n : at));
-  // away from the crux no two bad holds follow each other, so the crux is the crux
+  // away from the crux no two bad holds follow each other and no crimp, so the crux is the crux
+  for (let i = 2; i < n; i++) if ((i < at - 1 || i >= at + len) && holds[i].type === 'crimp' && grade < 6) holds[i].type = 'pocket';
   for (let i = 3; i < n; i++) if ((i < at - 1 || i >= at + len) && BAD.includes(holds[i].type) && BAD.includes(holds[i - 1].type)) holds[i].type = 'pocket';
   if (feat === 'tufa') for (let i = Math.max(2, at - 12); i < at; i++) if (!holds[i].rest) holds[i].type = 'tufa';
-  const hard = feat === 'crack' ? ['pinch', 'crimp'] : grade < 2 ? ['sloper', 'pocket'] : grade < 4 ? ['crimp', 'pocket'] : feat === 'slab' ? ['crimp', 'sloper'] : ['crimp', 'pinch', 'sloper'];
+  // a bad hold every other move (every move or two at the top grades): a climber new to the route can still get through
+  const hard = feat === 'crack' ? (grade < 3 ? ['pinch', 'pocket'] : ['crimp', 'pinch', 'pocket']) : grade < 2 ? ['sloper', 'pocket'] : grade < 6 ? ['crimp', 'pocket'] : ['crimp', 'pinch', 'pocket'];
   let k = 0; for (let i = at; i < at + len; i++) if (!holds[i].rest) holds[i].type = hard[k++ % hard.length];
-  if (feat === 'crack') for (let i = Math.max(2, at - 6); i < Math.min(n - 4, at + len + 4); i++) { const h = holds[i]; if (h.rest) continue; h.u = Math.sign(h.u || 1) * 0.15; if (i < at || i >= at + len) h.type = 'pinch'; }
+  if (feat === 'crack') for (let i = Math.max(2, at - 6); i < Math.min(n - 4, at + len + 4); i++) { const h = holds[i]; if (h.rest) continue; h.u = Math.sign(h.u || 1) * 0.15; if (i < at || i >= at + len) h.type = i % 2 ? 'pinch' : 'tufa'; }
 }

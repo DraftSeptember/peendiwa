@@ -60,7 +60,11 @@ function lay(line, rock, ground, tall) {
   const level = d => ground(x + fx * (d + K.stand), z + fz * (d + K.stand)) - 0.15, front = b => Math.max(Z(0, b + 0.4), Z(0, b + 1), Z(0, b + 1.6));
   let d = 30; while (d > 0 && front(level(d)) < d) d -= 0.05;
   const base = level(d);
-  const ch = ROUTES[line.id], gen = genLeadRoute(stream(seed, 'lead', 'natural', line.id), line.gi, line.bolts, { restEvery: line.restEvery, ledge: line.ledge, crux: line.crux, feat: ch.feat });
+  // the rock's own lean: the grade on the sign counts it, so a steeper line gets better holds (one grade step per 5 degrees past 4) and a rest under every clip
+  const ch = ROUTES[line.id], lean = (to, from) => Math.atan2(Z(0, base + to) - Z(0, base + from), to - from) * 180 / Math.PI;
+  const steep = lean(2.85 + 1.67 * line.bolts, 1.2), mix = Math.max(0, line.gi - Math.max(0, Math.round((steep - 4) / 5)));
+  const gen = genLeadRoute(stream(seed, 'lead', 'natural', line.id), mix, line.bolts, { restEvery: line.restEvery ?? (steep > 9 || mix >= 4 ? 1 : 2), ledge: line.ledge, crux: line.crux, feat: ch.feat });
+  if (steep > 9) for (const h of gen.holds) if (h.type === 'sloper') h.type = 'pocket';   // a sloper does not hold on rock leaning that far
   const face = { id: 'face' + line.id, tall, deg: tall ? line.id : line.rock, x, z, fx, fz, yaw, W: K.width, base, geo, Z: (u, y) => Z(u, base + y), side: line.side, routes: [] };
   const r = { id: line.id, lead: true, tall, karst: face.id, kind: 'vertical', u0: 0, w: K.width, h: q(gen.anchor[1] + 1.1), d: 3, bolts: gen.bolts, anchor: gen.anchor, holds: gen.holds, ledge: gen.ledge, nBolts: line.bolts, crux: line.crux,
     maxS: tall ? B.maxS : 60, yaw, name: ch.name[0], nameTh: ch.name[1], grade: line.grade || LEAD_GRADES[line.gi], oldAs: line.oldAs || 'V' + (2 + Math.floor(line.gi / 3)), side: line.side };
