@@ -286,3 +286,19 @@ The climbing systems are all in; this round makes them one simple game. No new c
 - Each generated boulder sector gets 1-2 hand-picked "classics" with names and a line from Nok; the rest stay generated as now.
 - Saves keep learning for route ids that remain; dropped routes leave the journal quietly (no error).
 - Fewer routes should also lower draw calls and load time: report both.
+
+### Owner 2026-12-09: focus and what is off
+- **PC only for now:** design, checks and screenshots target desktop (mouse + keyboard) at 1180x820 and 1920x1080. Touch and phone sizes are no longer pass criteria; don't break them on purpose, but don't spend on them. C2 (real touch session) is parked.
+- **Not now:** N1 (Nok as coach), E1 (small wall events), roguelike (daily crag, random trips), multiplayer (friend belays). Sound stays off.
+
+### B1 Play as the belayer (owner 2026-12-09)
+You belay Nok on a lead route. A quiet, skill-based way to spend a slot, and the way to learn a route before you try it. Desktop controls.
+- **Start:** at the foot of any lead route where Nok can go (L1b / L4 / L1d / L6 lines), a second pill "Belay Nok" (key B) next to "Climb". Nok ties in and climbs; the hero stands at the belay spot with the rope in the device. Nok climbs the line with the same climber logic and route driver the checks use (`scripts/climbDriver.js` beta, practised pace), drawn with the shared rig; she can fall at the crux (seeded chance by grade: 6a 5 %, 6c 20 %, 7b 40 %, at most one fall a climb).
+- **Rope:** the rope (`climb/rope.js`) goes from the device to Nok's last clip to Nok. Slack = rope paid out minus rope needed. W / wheel up = take in, S / wheel down = pay out (about 1.2 m/s held). One small slack mark in the HUD (three zones: tight / good / too much), nothing else (C3: at most 2 HUD items).
+- **Clipping:** Nok calls "Clipping!" and pulls ~1 m up; pay out within 1.5 s or she is short-roped: she waits and calls "Slack!", her pump rises a little. If you do nothing for 6 s she pulls it herself with a sigh. No fail state.
+- **Too tight** while she moves up: she is tugged ("Not so tight!") and slows down.
+- **Catch:** when she falls, press Space within 0.4 s of the fall = soft catch (the hero hops a little, Nok swings in gently). Late, or Space held early = hard catch (she bumps the wall, "Ouch. Softer next time."). More slack = longer fall. Never a ground fall: the rope always stops her at least 1 m above the ground, with a scared line from her.
+- **Take and lower:** "Take!" = take in until tight and hold; she rests then goes on. At the anchor "Lower me!": hold S to lower; over 2 m/s she says "Easy!". She lands at the foot, unties, and the belay ends.
+- **Why do it:** every hold Nok uses becomes learned at stage 1 on that route for you (G13c), as if you had seen it from the ground; the journal notes "Belayed Nok on <route>" with good / short-rope / catch counts. A clean belay (0 short-ropes, soft catches) gives one thanks line from Nok. No XP.
+- **Camera:** behind and below the belayer, looking up the line, keeping Nok and the last clip in frame; mouse drag orbits as in walk.
+- **Pass (scripted, `scripts/b1Checks.js`, 1180x820 and 1920x1080):** a good scripted belay on one L6 line and one wall line: Nok sends, 0 short-ropes; a lazy belay (no input) still ends (she pulls slack), no stall; forced falls with on-time vs late catch: drop distance and wall hit differ as above; no ground fall from any bolt with max slack; lower lands on the spot; route holds learned after; HUD at most 2 items, nothing over Nok; budgets (hub 100 / 120k, sector 70 / 110k, JS <= 320 KB); 0 errors; existing L1 / L1b / L4 / L1c / L6 / P1 / W1 checks unchanged.
