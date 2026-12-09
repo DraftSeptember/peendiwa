@@ -302,3 +302,64 @@ You belay Nok on a lead route. A quiet, skill-based way to spend a slot, and the
 - **Why do it:** every hold Nok uses becomes learned at stage 1 on that route for you (G13c), as if you had seen it from the ground; the journal notes "Belayed Nok on <route>" with good / short-rope / catch counts. A clean belay (0 short-ropes, soft catches) gives one thanks line from Nok. No XP.
 - **Camera:** behind and below the belayer, looking up the line, keeping Nok and the last clip in frame; mouse drag orbits as in walk.
 - **Pass (scripted, `scripts/b1Checks.js`, 1180x820 and 1920x1080):** a good scripted belay on one L6 line and one wall line: Nok sends, 0 short-ropes; a lazy belay (no input) still ends (she pulls slack), no stall; forced falls with on-time vs late catch: drop distance and wall hit differ as above; no ground fall from any bolt with max slack; lower lands on the spot; route holds learned after; HUD at most 2 items, nothing over Nok; budgets (hub 100 / 120k, sector 70 / 110k, JS <= 320 KB); 0 errors; existing L1 / L1b / L4 / L1c / L6 / P1 / W1 checks unchanged.
+
+## New lines and rock (owner 2026-12-09: "เอาหมดเลย" to all 9 ideas from a route-bolting documentary; mechanics only)
+Source: a public video of a pro bolting a new hard sport line, finding where the holds really are, dealing with seeping rock, then sending. We take only mechanics. Never use the climber's, route's or crag's names, words or places. Rules that stand: no new climbing systems are dispatched until C1-C3 are merged (owner 2026-12-09); sound off, so nothing here makes sound; PC first (1180x820 and 1920x1080, mouse + keyboard); L1c (all lead faces built once at load, no runtime re-merge) and L1d (holds on the natural karst); budgets hub 100 calls / 120k tris, sector 70 / 110k, JS <= 320 KB. Numbers in `src/config.js` (`K.fa`, `K.knee`, `K.wet`).
+
+| card | level | scope | depends |
+|---|---|---|---|
+| F1 | 2 | open a new line: abseil, feel for holds, place bolts, first ascent, name it | L1d, C1-C3 |
+| K1 | 2 | kneebar rest + leg pump + kneepads | L6, C1-C3 |
+| W1b | 1 (with W1) | rain days, seeping holds that dry slowly, sun by face aspect | W1 |
+| P1b | 2 | section grades, crux style, redpoint crux on the topo | P1 |
+| G15c | 2 | weakness: falls counted by hold type, Nok suggests training | G15b |
+| P2b | 2 | grip styles on one hold (merged into P2) | P2 |
+| Y1 | 2 | cheer near the top (text bubbles, no sound) | L1 |
+| V1 | 2 | summit view reveals unexplored crags on the map | L4 (L5 when built) |
+
+### F1 Open a new line (first ascent)
+- **Open faces:** 3 fixed spots on natural karst (ring 1, back mountain 1, Drip Cave edge 1) are unbolted. Each has a seeded line built at load like every L1c face (holds invisible at stage 0, as G13c), but no bolts, no sign, no topo line. A small "unclimbed" chalk arrow at the top lip, reached by a path to the top. Unlocks after the first lead send (C1 list).
+- **Abseil and explore:** at the lip, "Rap in" (R): the hero hangs on a fixed rope and moves down / up with W / S, left / right on the face within 2.5 m of the rope. Hands feel holds by the G13c rules; a found hold goes to stage 1 and gets the player's own chalk. No pump on the rope.
+- **Bolting:** while hanging, B places a bolt at the hand spot (1.5 s drill animation, no sound). 14 bolts per face (enough for the line + 3 spare); a bolt can be pulled back with B on it (3 s). Bolts are drawn from a preallocated instanced mesh per open face (no merge at runtime, L1c). The line's real holds may wander away from the straight way down (generator rule: at least one 1.5 m traverse), so a player who bolts before exploring wastes bolts, as in the video. An anchor goes at the top automatically when the first bolt is placed.
+- **Check:** "Done bolting" validates: every bolt within 2.0 m of the next and each within 0.9 m reach of a found hold on the line; a gap gives Nok's line "There's a run-out between bolt 4 and 5" and the face stays open.
+- **First ascent:** a lead send (L1 rules) of the bolted line = first ascent. A naming card opens (text field, 24 chars, plain text, EN or TH), plus the grade measured by the force sim (G6a / G16). The name goes on a new sign at the foot, the journal and the map page, with "FA <date>". Renaming later from the journal is allowed.
+- **Save:** `save.fa[faceId] = {bolts: [[u,v]...], name, grade, date}`. Bolt positions are the player's; the holds stay the seeded ones.
+- **Pass (scripted, 1180x820 and 1920x1080):** rap in, find all line holds, place bolts, pass the check, send, name; a bad bolt plan fails the check with the bolt numbers; reload keeps bolts and name; budgets unchanged with all 3 faces fully bolted; 0 errors.
+
+### K1 Kneebar rest
+- **Knee spots:** on faces over 25 deg and tufas, the generator marks knee spots (a hold above a foothold at 0.45-0.60 m, the shin between them). 1-2 per L6 line and per steep route; none on slabs. Invisible like holds until found.
+- **Placing:** drag the knee (a new grab point on the shin in the G14c ring set: touch-down nearest the knee picks it) into a spot; it snaps within 0.12 m. The pose locks the shin between foot and the hold above.
+- **Effect:** with a kneebar set, both hands may let go without falling; arm pump -12/s per free hand, core +4/s. A new **leg pump** 0-100 for that leg: +6/s while barred; at 100 the knee slips (the leg drops, the arms must hold). Switching to the other knee (if a spot is in reach) resets the timer for that leg. Leg pump drains -8/s off the bar.
+- **Kneepads:** a camp item (on the gear rack beside the shoes, G5 style). With pads: leg pump +3.5/s instead of +6, the snap radius 0.16 m. The hero wears them on lead routes over 25 deg automatically once owned (found at camp after the first L6 send).
+- **Body shows it (C3):** the barred leg trembles from 60, no bar unless leg pump > 80.
+- **Pass:** a scripted L6 climb uses one kneebar: arm pump falls as above; the knee slips at 100; pads change the rate; no new draw calls except the pads (merged into the hero rig mesh).
+
+### W1b Rain, seeping holds and face aspect (part of W1)
+- **Rain:** W1's day roll gets rain: 1 in-game day in 6 (never two in a row). On a rain day nobody climbs: lead walls show wet dark streaks, Nok says "Rest day. Rock's soaking." Boulder overhangs in the Drip Cave stay dry.
+- **Seeping:** after rain each hold gets a wet count in in-game days by place: top-out and jug 1, crimps/slopers/pinches 2, pockets and tufas 3-5 (seeded per hold; holds under a roof +1). A wet hold shows a dark stain and a shine on found holds; grip radius x0.7, pump x1.5, slopers and smears always slip, f for that hold 0.6. The stain shrinks each slot as it dries.
+- **Dry a hold:** while a hand is free next to a damp hold (wet count 1), "Towel" (T, 2 s) makes it dry for that try only. Fully wet holds cannot be dried. No fans or blowers.
+- **Ethics line:** the first time the player grips a wet hold on lead, Nok: "Wet limestone can snap. Wait for it." No hold ever breaks.
+- **Face aspect:** replace W1's flat "shade faces -4 C" with sun by aspect and slot: a face facing east is in sun in the morning (+5 C), in shade in the afternoon (-4 C); west the other way round; north always shade; Drip Cave inside always shade. The forecast in the journal shows which zones are in shade per slot (small sun / shade marks on the map).
+- **Pass:** a seeded rain day and the 5 days after give the listed wet counts; damp hold + towel acts dry for one try; east and west faces swap friction between morning and afternoon; 0 draw calls added (stains are a vertex attribute on the hold mesh, L1c).
+
+### P1b Section grades and the redpoint crux (part of P1)
+- Each P1 section gets a grade from the force sim as if it were a boulder ("~V7"), and a style word from its holds and angle: power (big moves, deadpoints), fingers (crimps, pockets), slopey, steep (over 30 deg, hooks), endurance (long, no rest). Shown in the journal topo next to the section bracket and in Look.
+- **Redpoint crux:** the hardest move in the last third of the route, measured with the pump the climber would have when reaching it at practised pace (not the hardest move alone). Marked "RP" on the topo once the player has reached that section once.
+- **Pass:** for 3 seeded lead routes the section grades and the RP mark are stable on reload; TH and EN text.
+
+### G15c Weakness
+- The save counts falls and pops by the hold type the hand was on (`save.falls[type]`). When one type has at least 5 falls and twice the next type, Nok (once per in-game day, at camp) names it: "Underclings keep spitting you off. The board in camp helps." 
+- The G15b training at camp gets a focus for that type: one session with focus gives +50 % XP to the matching attribute (undercling/crimp/pinch -> finger strength, sloper -> route reading + flexibility, pocket -> finger strength).
+- Journal climber page: a small hand-drawn bar of falls by hold type.
+
+### P2b Grip styles (merged into P2)
+- Crimps, pinches and underclings have 2-3 grip styles: open hand (pump x1.0, safer on wet / greasy rock, f effect x0.7), full crimp (pump x0.85, crimp pop time +1 s, f effect x1.3, adds to tendon fatigue), thumb catch (P2's hidden extra, when found). 
+- Desktop: the mouse wheel while the hand grips cycles styles (it already rotates through grip slots, G13); the hand pose changes. A small style word shows by the hand for 1 s after a change.
+- **Pass:** the pump and pop numbers per style measured on one crimp; wheel cycles in order.
+
+### Y1 Cheer near the top
+- On a lead route, when pump > 85 and the anchor is 3 holds or fewer away, the nearest NPC (belayer or a passer-by) shouts in a speech bubble ("Go! Go! You've got it!"), once per try. That gives core +5 once. Text only (sound off). Written in our own words; separate from N1, which stays off.
+
+### V1 View from the top
+- At the top of a back-mountain route (L4; L5 summit once built) the C5 1.5 s look-out turns toward 1-2 unexplored crags in the distance (drawn in the existing far backdrop). On the first such top-out, the map page gets a faint pencil outline "unexplored" for them with a "?" label. They are a promise for later sectors; nothing to walk to yet.
+- **Pass:** the map outline appears after the first back-mountain top-out and stays after reload; no new meshes in the scene.
