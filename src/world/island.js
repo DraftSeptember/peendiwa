@@ -112,3 +112,55 @@ export function checkIsland(data) {
   for (const id of M.zones.keys()) if (!seen.has(id)) err.push(`unreachable zone ${id}`);
   return err;
 }
+
+// ---- G-I4: the island data files (public/island/*.bin, written by blender/export_island.py). Little-endian; every block starts on 4 bytes.
+// A block: u32 verts, u32 indices, f32 q (m per unit), Int16 xyz * verts, sRGB bytes rgb * verts (pad 4), Uint16 | Uint32 index (pad 4).
+const LIN = Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+export const srgbToLinear = LIN;
+export function readStr(dv, o) { const n = dv.getUint8(o), s = new TextDecoder().decode(new Uint8Array(dv.buffer, dv.byteOffset + o + 1, n)); return [s, o + ((n + 4) & ~3)]; }
+// -> [{ pos: Float32Array (indexed out: 3 per corner), col: Float32Array linear, tris }, next offset]
+export function readBlock(dv, o) {
+  const nv = dv.getUint32(o, true), ni = dv.getUint32(o + 4, true), q = dv.getFloat32(o + 8, true), B = dv.byteOffset;
+  const P = new Int16Array(dv.buffer, B + o + 12, nv * 3), Cb = new Uint8Array(dv.buffer, B + o + 12 + nv * 6, nv * 3);
+  let p = o + 12 + nv * 9; p += (-p) & 3;
+  const I = nv < 65536 ? new Uint16Array(dv.buffer, B + p, ni) : new Uint32Array(dv.buffer, B + p, ni); p += ni * (nv < 65536 ? 2 : 4); p += (-p) & 3;
+  const pos = new Float32Array(ni * 3), col = new Float32Array(ni * 3);
+  for (let k = 0; k < ni; k++) { const v = I[k] * 3; for (let a = 0; a < 3; a++) { pos[k * 3 + a] = P[v + a] * q; col[k * 3 + a] = LIN[Cb[v + a]]; } }
+  return [{ pos, col, tris: ni / 3 }, p];
+}
+const magic = (dv, m) => { if (String.fromCharCode(...new Uint8Array(dv.buffer, dv.byteOffset, 4)) !== m) throw new Error('island data: not a ' + m + ' file'); };
+// height.bin -> { nx, nz, x0, z0, cell, h: Float32Array (row = game z) }
+export function readHeight(buf) {
+  const dv = new DataView(buf); magic(dv, 'PIH1');
+  const nx = dv.getUint32(4, true), nz = dv.getUint32(8, true), [x0, z0, cell, base, step] = [12, 16, 20, 24, 28].map(o => dv.getFloat32(o, true));
+  const u = new Uint16Array(buf, 32, nx * nz), h = new Float32Array(nx * nz); for (let i = 0; i < h.length; i++) h[i] = base + u[i] * step;
+  return { nx, nz, x0, z0, cell, h };
+}
+// backdrop.bin -> { grid: { nx, nz, x0, z0, cell, h, rgb (sRGB bytes) }, blocks: [{ name, part, block }], feet: [[x, z, r, top]] }
+export function readBackdrop(buf) {
+  const dv = new DataView(buf); magic(dv, 'PIB1');
+  const nx = dv.getUint32(4, true), nz = dv.getUint32(8, true), [x0, z0, cell] = [12, 16, 20].map(o => dv.getFloat32(o, true)), n = nx * nz;
+  const hi = new Int16Array(buf, 24, n), h = new Float32Array(n); for (let i = 0; i < n; i++) h[i] = hi[i] / 100;
+  const rgb = new Uint8Array(buf, 24 + n * 2, n * 3); let o = 24 + n * 5; o += (-o) & 3;
+  const blocks = []; for (let k = dv.getUint32(o, true), i = (o += 4, 0); i < k; i++) { let name, block; [name, o] = readStr(dv, o); const part = dv.getUint32(o, true); [block, o] = readBlock(dv, o + 4); blocks.push({ name, part, block }); }
+  const feet = []; for (let k = dv.getUint32(o, true), i = (o += 4, 0); i < k; i++, o += 16) feet.push([0, 4, 8, 12].map(a => dv.getFloat32(o + a, true)));
+  return { grid: { nx, nz, x0, z0, cell, h, rgb }, blocks, feet };
+}
+// kits.bin -> [{ name, bush, trunk, near, far }] · trees.bin -> [{ k, yaw, sh, sv, x, y, z }]
+export function readKits(buf) {
+  const dv = new DataView(buf); magic(dv, 'PIK1'); const out = []; let o = 8;
+  for (let i = 0, n = dv.getUint32(4, true); i < n; i++) { let name, near, far; [name, o] = readStr(dv, o); const bush = dv.getUint32(o, true) === 1, trunk = dv.getFloat32(o + 4, true); [near, o] = readBlock(dv, o + 8); [far, o] = readBlock(dv, o); out.push({ name, bush, trunk, near, far }); }
+  return out;
+}
+export function readTrees(buf) {
+  const dv = new DataView(buf); magic(dv, 'PIT1'); const out = [];
+  for (let i = 0, n = dv.getUint32(4, true), o = 8; i < n; i++, o += 12) out.push({ k: dv.getUint8(o), yaw: dv.getUint8(o + 1) / 256 * Math.PI * 2, sh: dv.getUint16(o + 2, true) / 100, sv: dv.getUint16(o + 4, true) / 100, x: dv.getInt16(o + 6, true) * 0.02, y: dv.getInt16(o + 8, true) * 0.02, z: dv.getInt16(o + 10, true) * 0.02 });
+  return out;
+}
+// props.bin -> [{ name, cx, cz, r, y0, y1, block }]
+export function readProps(buf) {
+  const dv = new DataView(buf); magic(dv, 'PIP1'); const out = []; let o = 8;
+  for (let i = 0, n = dv.getUint32(4, true); i < n; i++) { let name, block; [name, o] = readStr(dv, o); const [cx, cz, r, y0, y1] = [0, 4, 8, 12, 16].map(a => dv.getFloat32(o + a, true)); [block, o] = readBlock(dv, o + 20); out.push({ name, cx, cz, r, y0, y1, block }); }
+  return out;
+}
+export const ISLAND_FILES = ['height', 'backdrop', 'trees', 'kits', 'props'];
