@@ -69,12 +69,18 @@ export function setSector(id) { const s = load(); s.sector = id; s.genVersion = 
 // G4 language: 'en' | 'th' | null (not chosen yet)
 export const getLang = () => { const l = load().lang; return l === 'en' || l === 'th' ? l : null; };
 export function setSavedLang(l) { const s = load(); s.lang = l; save(s); }
-// B1 belaying Nok: belays {id: {n: belays on this line, good: clips given in time, short: short-ropes, soft, hard: catches, date}} (the last belay's counts). Missing or corrupt reads as none.
+// B1 belaying Nok: belays {id: {n: belays on this line, good: clips given in time, short: short-ropes, soft, hard: catches, rate: 'great' | 'ok' | 'scary' (B1c), date}} (the last belay's counts). Missing or corrupt reads as none.
+// B1c: belayTired {day, slot}: she is done belaying for that slot of the in-game clock (a Scary belay).
 export function getBelay(id) {
   const m = load().belays, r = isObj(m) && isObj(m[id]) ? m[id] : {};
-  return { n: count(r.n), good: count(r.good), short: count(r.short), soft: count(r.soft), hard: count(r.hard), date: typeof r.date === 'string' ? r.date : '' };
+  return { n: count(r.n), good: count(r.good), short: count(r.short), soft: count(r.soft), hard: count(r.hard), rate: ['great', 'ok', 'scary'].includes(r.rate) ? r.rate : '', star: r.star === true, date: typeof r.date === 'string' ? r.date : '' };
 }
-export function recordBelay(id, { good, short, soft, hard }) { const s = load(), m = isObj(s.belays) ? s.belays : {}; m[id] = { n: getBelay(id).n + 1, good, short, soft, hard, date: today() }; s.belays = m; save(s); }
+export function recordBelay(id, { good, short, soft, hard }, rate = '', star = false) { const s = load(), m = isObj(s.belays) ? s.belays : {}; m[id] = { n: getBelay(id).n + 1, good, short, soft, hard, rate, star, date: today() }; s.belays = m; save(s); }
+// B1d: belayPrompts: the quick-time key caps and the ring by Nok while you belay (default on). A Great belay with them off earns a star in the journal note (belays[id].star).
+export const getPrompts = () => load().belayPrompts !== false;
+export function setPrompts(v) { const s = load(); s.belayPrompts = !!v; save(s); }
+export function setBelayTired(on) { const s = load(), c = getCond(); if (on) s.belayTired = { day: c ? c.day : -1, slot: c ? c.slot : -1 }; else delete s.belayTired; save(s); }
+export function isBelayTired() { const t = load().belayTired, c = getCond(); return isObj(t) && t.day === (c ? c.day : -1) && t.slot === (c ? c.slot : -1); }
 // a hold Nok used is a hold you have seen: stage 1 on that line (G13c), never more than that
 export function recordSeen(id, i) { if (getMastery(id)[i]) return false; recordMastery(id, [i]); return true; }
 // L1 lead ticks: lead {id: {style: 'onsight' | 'flash' | 'redpoint', date, looked}}. A clean ascent (no fall, no take) on the first try is an onsight, or a flash with beta (looked at it, chalk ticks);

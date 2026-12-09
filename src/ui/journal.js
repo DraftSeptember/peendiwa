@@ -2,7 +2,7 @@
 // walking input is blocked while one is open (modes.uiOpen). Rows read ticks/attempts from core/save.js; the topo is drawn from the real hold data (climb/problems.js).
 import { C } from '../config.js';
 import { modes } from '../core/modes.js';
-import { getSharp, getTicks, getAttempts, holdTiers, getBeta, getProj, load, getLead, getClipMode, setClipMode, getKeepRings, setKeepRings, getBelay } from '../core/save.js';
+import { getSharp, getTicks, getAttempts, holdTiers, getBeta, getProj, load, getLead, getClipMode, setClipMode, getKeepRings, setKeepRings, getBelay, getPrompts, setPrompts } from '../core/save.js';
 import { routeLine } from '../climb/topo.js';
 import { PROBLEMS } from '../climb/problems.js';
 import { inkEl, INK, HI, TYPES } from './ink.js';
@@ -94,7 +94,7 @@ export function createJournal({ onMusic = () => false, isMusic = () => true, onS
 
   // page change: redraw from the top and put focus on `k`
   const go = (to, k) => { place = to; api.render(); jin.scrollTop = 0; focusTo(jb, k); };
-  const settings = () => set(jin.querySelector('.set'), [['me', t('cl'), '#f2b441', 54, () => go(ME, 'back')], ...(onMusic ? [['m', `${t('music')}: ${t(isMusic() ? 'on' : 'off')}`, '#e9e2cf', 51, () => { onMusic(); api.render(); focusTo(jb, 'm'); }]] : []), ['c', `${t('clipSet')}: ${t(getClipMode() === 'manual' ? 'clipDrag' : 'clipEasy')}`, '#e9e2cf', 55, () => { setClipMode(getClipMode() === 'manual' ? 'easy' : 'manual'); api.render(); focusTo(jb, 'c'); }], ['r', `${t('rings')}: ${t(getKeepRings() ? 'ringsKeep' : 'ringsAuto')}`, '#e9e2cf', 56, () => { setKeepRings(!getKeepRings()); api.render(); focusTo(jb, 'r'); }], ...(onSharp ? [['p', `${t('picture')}: ${t(getSharp() ? 'picSharp' : 'picSmooth')}`, '#e9e2cf', 57, () => { onSharp(!getSharp()); api.render(); focusTo(jb, 'p'); }]] : []), ['l', t('langBtn'), '#e9e2cf', 52, () => setLang(lang === 'en' ? 'th' : 'en')]]);
+  const settings = () => set(jin.querySelector('.set'), [['me', t('cl'), '#f2b441', 54, () => go(ME, 'back')], ...(onMusic ? [['m', `${t('music')}: ${t(isMusic() ? 'on' : 'off')}`, '#e9e2cf', 51, () => { onMusic(); api.render(); focusTo(jb, 'm'); }]] : []), ['c', `${t('clipSet')}: ${t(getClipMode() === 'manual' ? 'clipDrag' : 'clipEasy')}`, '#e9e2cf', 55, () => { setClipMode(getClipMode() === 'manual' ? 'easy' : 'manual'); api.render(); focusTo(jb, 'c'); }], ['r', `${t('rings')}: ${t(getKeepRings() ? 'ringsKeep' : 'ringsAuto')}`, '#e9e2cf', 56, () => { setKeepRings(!getKeepRings()); api.render(); focusTo(jb, 'r'); }], ...(onSharp ? [['p', `${t('picture')}: ${t(getSharp() ? 'picSharp' : 'picSmooth')}`, '#e9e2cf', 57, () => { onSharp(!getSharp()); api.render(); focusTo(jb, 'p'); }]] : []), ['bp', `${t('belayPrompts')}: ${t(getPrompts() ? 'on' : 'off')}`, '#e9e2cf', 58, () => { setPrompts(!getPrompts()); api.render(); focusTo(jb, 'bp'); }], ['l', t('langBtn'), '#e9e2cf', 52, () => setLang(lang === 'en' ? 'th' : 'en')]]);
   function renderMap(wide) {
     const tk = getTicks(), all = PLACES.flatMap(problemsOf), qd = load().quest?.daeng === 'done';
     jin.className = 'jin mapv' + (wide ? ' wide' : '');
@@ -104,7 +104,7 @@ export function createJournal({ onMusic = () => false, isMusic = () => true, onS
     drawMap(jin.querySelector('.mapbox'), { ticks: tk, tall: !wide, onPick: id => go(id, 'back') });
   }
   // B1: the last time you belayed her on this line
-  const belayNote = p => { const r = getBelay(p.id); return r.n ? `<div class="bnote"><b>${esc(t('belayNote', pname(p)))}</b><small>${esc(t('belayStats', r.good, r.short, r.soft, r.hard))}${r.date ? ' · ' + esc(fmtDate(r.date)) : ''}</small></div>` : ''; };
+  const belayNote = p => { const r = getBelay(p.id); return r.n ? `<div class="bnote"><b>${esc(t('belayNote', pname(p)))}</b><small>${r.star ? '★ ' : ''}${esc(t('belayStats', r.rate, r.good, r.short, r.soft, r.hard))}${r.date ? ' · ' + esc(fmtDate(r.date)) : ''}</small></div>` : ''; };
   function renderList(wide) {
     const tk = getTicks(), at = getAttempts(), list = place === 'hub' ? [...problemsOf(place), ...C.leadWalls, ...C.karstWalls] : place === 'drip' ? [...problemsOf(place), ...C.caveWalls] : problemsOf(place), p = list.find(b => b.id === sel) || list[0], from = place;
     const rows = list.map((b, i) => { const a = Math.max(0, Math.floor(Number(at[b.id]) || 0)); return `<button class="row${b === p ? ' on' : ''}" data-k="r${i}" aria-current="${b === p}">${tick(!!tk[b.id])}<span style="flex:1"><b>${esc(pname(b))}${isProject(b) ? star() : ''}</b><small>${tk[b.id] ? esc(t('sentOn', fmtDate(tk[b.id]))) + ' · ' : ''}${styleOf(b, tk) ? `<em class="sty">${esc(styleOf(b, tk))}</em> · ` : ''}${esc(a ? t('tries', a) : t('noTries'))}</small></span><span class="gr">${esc(b.grade)}</span></button>`; }).join('');

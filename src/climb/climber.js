@@ -436,7 +436,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     const hx = pose.head.clone(), nx = pose.neck.clone(), first = S.headInit; bodyJoints(S.wall, S.hu, S.hy, pose, info);
     if (first) { pose.head.lerp(hx, 0.6); pose.neck.lerp(nx, 0.5); } S.headInit = true;   // head/neck ride the bumpy surface samples: low-pass them (no bone constraint)
     updateHands(dt); updateFeet(dt, pose.hips); clampHands();
-    limbs(S.wall, pose, handPoses(), footPoses(), info); hookLegs(); lead.sit(info);
+    limbs(S.wall, pose, handPoses(), footPoses(), info); hookLegs(); lead.sit(info); S.nok?.shape(info, S.wall);
     for (const k of SIDES) { const h = S.hands[k]; OUT.fingers[JK[k]] = h.state === 'drag' && h.felt >= 0 ? info.t : null; }   // feel pose: fingers spread
   }
   // face direction while climbing: up and into the wall, turned towards the hand being dragged (smoothed)

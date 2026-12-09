@@ -5,7 +5,7 @@ import { worldToScreen, lens } from '../render/lens.js';
 import { inkEl } from './ink.js';
 import { NPCS, pageInfo } from '../data/dialogue.js';
 import { t, onLang, pname, fmtDate } from '../data/lang.js';
-import { getAttempts, getTicks, getProj } from '../core/save.js';
+import { getAttempts, getTicks, getProj, isBelayTired } from '../core/save.js';
 import { isProject, metres } from '../climb/project.js';
 
 const ui = () => document.getElementById('ui'), v2 = new THREE.Vector2(), MARGIN = 16;
@@ -86,10 +86,16 @@ function addSide(bub, p, onBelay, seed) {
   let drawn = '';
   const draw = () => { const key = `${b.offsetWidth}x${b.offsetHeight} ${txt.innerHTML}`; if (b.offsetWidth && key !== drawn) { drawn = key; inkEl(b, { r: 16, fill: '#e9e2cf', seed }); } };
   const relook = bub.relook, show = bub.show, place = bub.place;
-  bub.relook = () => { relook?.(); txt.innerHTML = `${t('belayNok')}${kb.on ? '<span class="key">B</span>' : ''}`; b.setAttribute('aria-label', `${t('belayNok')}: ${pname(p)}`); draw(); };
-  bub.show = function (v) { if (v !== this.visible) b.style.display = v ? 'block' : 'none'; show.call(this, v); if (v) draw(); };
+  // B1d: after a Scary belay Nok rests until the next slot: the pill says so and is greyed (read again when it shows and every half second)
+  let resting = null, tick = 0;
+  const sync = () => {
+    const r = isBelayTired(); if (r === resting) return; resting = r; b.classList.toggle('rest', r); b.setAttribute('aria-disabled', String(r));
+    const k = r ? 'nokRest' : 'belayNok'; txt.innerHTML = `${t(k)}${kb.on && !r ? '<span class="key">B</span>' : ''}`; b.setAttribute('aria-label', `${t(k)}: ${pname(p)}`); draw();
+  };
+  bub.relook = () => { relook?.(); resting = null; sync(); };
+  bub.show = function (v) { if (v !== this.visible) b.style.display = v ? 'block' : 'none'; show.call(this, v); if (v) { sync(); draw(); } };
   bub.place = function (world, camera, dy) {
-    place.call(this, world, camera, dy); draw();
+    place.call(this, world, camera, dy); if (++tick % 30 === 0) sync(); draw();
     const el = this.el, x = el.offsetLeft, W = lens.size.w, H = lens.size.h, w = el.offsetWidth, h = el.offsetHeight - 14, y = parseFloat(el.style.top) - el.offsetHeight, bw = b.offsetWidth, bh = b.offsetHeight;
     const taken = [...document.querySelectorAll('.wpeb'), ...(this.lookEl ? [this.lookEl] : [])].map(e => { const r = e.getBoundingClientRect(); return [r.left - 6, r.top - 6, r.right + 6, r.bottom + 6]; }), cx = Math.max(16, Math.min(W - 16 - bw, x + (w - bw) / 2));
     const spots = [[x - 10 - bw, y + (h - bh) / 2], [x + w + 10, y + (h - bh) / 2], [cx, y - bh - 8], [cx, y + el.offsetHeight + 8], [cx, y + el.offsetHeight + bh + 16]];

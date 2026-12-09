@@ -46,12 +46,21 @@ export const C = {
   // catchT: Space within this of the fall = soft catch: hop m more drop, the rope gives softStretch (hard: hardStretch) and she swings in gently (hard: into the wall). minHips: her hips never lower than this over the ground (the card's 1 m, with room for the swing).
   // pace: s before a move, hand speed m/s, s on the hold before gripping. rest: stay on a two-jug rest until pump <= pump, at most max s. takeT: s she sits after Take.
   // lower: m/s on holding S from v0, rising to v1 over `ramp` s after `after` s held; over `easy` m/s she complains. She lowers herself at v0 if you do nothing.
-  belay: { rate: 1.2, notch: 0.25, start: 0.5, good: [0.1, 1.1], tight: 0.35, max: 3.5, clipPull: 1.0, clipOk: -0.05, shortT: 1.5, shortPump: 8, selfT: 6, selfSlack: 0.3,
-    tugAt: -0.05, stopAt: -0.3, slow: 0.4, fall: [[60, 0.05], [64, 0.2], [72, 0.4]], catchT: 0.4, hop: 0.4, softStretch: 0.45, hardStretch: 0.12, minHips: 1.2, minRest: 1.5,
-    pace: { wait: 0.6, speed: 1.2, feel: 0.35 }, rest: { pump: 15, max: 6 }, takeT: 4, lower: { v0: 1.2, v1: 2.4, after: 0.8, ramp: 1.8, easy: 2 }, untieT: 2.6,
+  belay: { rate: 1.2, good: [0.1, 1.1], max: 3.5, clipPull: 1.0, clipOk: -0.05, shortT: 1.5, shortPump: 15, selfT: 6, selfSlack: 0.3,
+    fall: [[60, 0.05], [64, 0.2], [72, 0.4]], catchT: 0.4, hop: 0.4, softStretch: 0.45, hardStretch: 0.12, minHips: 1.2, minRest: 1.5,
+    // B1b, belaying by watching: the rope starts with `target` m of slack; reachT: she reaches to the tie-in and pulls rope up this long before she needs it; slipT: a foot slips and the body swings out this long before her fall
+    // B1c, action keys, nothing automatic: S pays out, W takes in (both `rate` m/s), Space brakes, Shift hops. shortFall: the chance of a fall after a second short-rope in a row; run: m she drops more with no brake;
+    // hopT: Shift counts when tapped in the last `hopT` s before the rope comes tight; deck: lowest hips under this height over the ground = near deck; idleT: s without any key before she sets herself down;
+    // rating: penalty points (short, run, deck, fast lower, normal catch, set down alone); great/ok: most points for each rating; learn: the share of the holds she used that you learn
+    target: 0.45, reachT: 0.7, slipT: 0.7, hintSec: 6, shortFall: 0.4, run: 1.5, hopT: 0.3, deck: 2, fallHigh: 2.8, idleT: 20, ring: 0.6, gap: 14, near: 120,
+    rating: { short: 2, run: 3, deck: 3, fast: 2, plain: 1, alone: 3, great: 1, ok: 5 }, learn: { great: 1, ok: 2 / 3, scary: 1 / 3 },
+    // the rope from the belayer to the first draw hangs k x the true sag of its slack, plus `over` per metre past the good band (a loop on the ground); it eases at `ease` /s and gets `weight` x the points
+    sag: { k: 1.25, over: 0.6, ease: 7, weight: 4 },
+    pace: { wait: 0.6, speed: 1.2, feel: 0.35 }, rest: { pump: 15, max: 6 }, takeT: 4, lower: { slow: 0.8, fast: 2.4, easy: 2 }, untieT: 2.6,
     scale: 0.92,
-    // camera: behind and below the belayer: metres out from the belayer (or from her, if she is further out), to the side, height over the ground; orbit limit (rad)
-    cam: { dist: 2.4, side: 0.9, up: 1.05, yaw: 1.3, margin: [0.1, 0.12] } },
+    // camera: follows her. Out from the belayer (or from her, if she is further out) and well to the side, so the belly of the rope shows; height over the ground; orbit limit (rad);
+    // back: s after you let go of a drag before it returns to her; margin: [sides, top and bottom] of the screen kept free
+    cam: { dist: 1.5, side: 3.2, up: 1.05, yaw: 1.3, back: 1.5, margin: [0.1, 0.17] } },
   // climb (G2)
   climb: {
     reach: 0.78, solveReach: 0.74, lean: 0.35, snapT: 0.12, offT: 0.35, handSpeed: 3.8,

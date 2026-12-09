@@ -20,7 +20,7 @@ export function initInput(canvas) {
   canvas.addEventListener('pointerdown', e => {
     const w = canvas.clientWidth; let role = 'raw';
     if (modes.mode === 'walk') role = (e.pointerType !== 'mouse' && e.clientX < w / 2) ? (input.stick.active ? 'none' : 'stick') : 'orbit';
-    else if (modes.mode === 'belay') role = 'orbit';   // B1: drag to look round while you belay
+    else if (modes.mode === 'belay') role = 'orbit';   // B1: drag to look round while you belay (B1c: the keyboard belays, the mouse is free)
     const p = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, button: e.button, type: e.pointerType, role };
     P.set(e.pointerId, p);
     if (role === 'stick') Object.assign(input.stick, { active: true, id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0, mag: 0 });

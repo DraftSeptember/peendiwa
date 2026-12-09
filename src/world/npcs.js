@@ -100,6 +100,10 @@ export function createNpcs(camera, hero) {
   // you on belay: the same hands as hers, your eyes up the line, a little hop on a soft catch
   function poseStand(dt, tm) {
     belay = true; poseNok(nok, tm); const p = nok.pose; stand.hop += dt;
+    if (stand.work) {   // B1b: giving rope the hands feed it forward, taking in they pull down hand over hand
+      f.set(Math.sin(nok.yaw), 0, Math.cos(nok.yaw));
+      for (const [j, el, ph] of [['lHand', 'lEl', 0], ['rHand', 'rEl', Math.PI]]) { const a = Math.sin(tm * 9 + ph); t.copy(f).multiplyScalar(0.09 * a * (stand.work > 0 ? 1 : 0.3)).addScaledVector(UP, a * (stand.work > 0 ? 0.04 : 0.14)); p[j].add(t); p[el].addScaledVector(t, 0.5); }
+    }
     const y = stand.hop < 0.55 ? 0.24 * Math.sin(Math.PI * stand.hop / 0.55) : 0;
     if (y) for (const j in p) p[j].y += y * (j === 'lFoot' || j === 'rFoot' ? 0.8 : 1);
     gear.look.set(Math.sin(nok.yaw), 0.75, Math.cos(nok.yaw)).normalize();
@@ -194,5 +198,5 @@ export function createNpcs(camera, hero) {
   function hide() { for (const n of list) { if (n.talking) close(n); n.cool = 0; n.dist = 99; n.bubble.show(false); } } // the player left the hub
   // the rope's far end: her upper hand, then down to the belay device at her hip
   function ropeEnd(out) { const p = byId.nok.pose; out[0].copy(p.lHand); out[1].copy(p.hips).addScaledVector(UP, 0.05).addScaledVector(t.set(Math.sin(byId.nok.yaw), 0, Math.cos(byId.nok.yaw)), 0.14); return 2; }
-  return { group, list, byId, ropeEnd, update, draw, key, advance, nearest, hide, belayAt, hurry, visit, haul: k => { haul = k; }, standIn, hop: () => { if (stand) stand.hop = 0; }, outfit: OUT.nok, get standing() { return !!stand; }, get nokSpot() { return { wall: spot.wall, x: spot.x, z: spot.z, left: remaining() }; } };
+  return { group, list, byId, ropeEnd, update, draw, key, advance, nearest, hide, belayAt, hurry, visit, haul: k => { haul = k; }, standIn, hop: () => { if (stand) stand.hop = 0; }, work: k => { if (stand) stand.work = k; }, outfit: OUT.nok, get standing() { return !!stand; }, get nokSpot() { return { wall: spot.wall, x: spot.x, z: spot.z, left: remaining() }; } };
 }
