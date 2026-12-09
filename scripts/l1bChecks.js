@@ -83,7 +83,7 @@
     g.teleport(lb.marker.x, lb.marker.z, 0); step(1800); const back = { wall: g.npcs.nokSpot.wall, at: [r2(npc.x), r2(npc.z)] };
     return { home, before, target, wayM: left, walkS, jumps, maxStepM: r2(maxStep), offSpot, fromMarker, ropeToNok, atHome, farStart: { leftAtStart, leftAfter }, back };
   }
-  async function signJournal(id = 'k149a') {
+  async function signJournal(id = 'k176') {
     fresh(); leave(); const g = G(), r = route(id), f = K().faces.find(q => q.id === r.karst);
     g.teleport(r.marker.x + r.front.x * 3.5, r.marker.z + r.front.z * 3.5, Math.atan2(-r.front.x, -r.front.z)); g.cam.st.yaw = Math.atan2(-r.front.x, -r.front.z); step(60);
     const lb = document.querySelector('.routesign'), sign = lb && lb.style.display !== 'none' ? lb.innerText : null;

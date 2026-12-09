@@ -29,7 +29,7 @@
     back1: () => window.__l4.drive('average', false, ['back1']).then(r => r.rows[0]),
     back2: () => window.__l4.drive('average', false, ['back2']).then(r => r.rows[0]),
     back2fall: () => window.__l4.fall('back2', -8),
-    k50a: () => { clean(); return window.__l1b.climbOnce('k50a', 'practised', {}); },
+    k59: () => { clean(); return window.__l1b.climbOnce('k59', 'practised', {}); },
     lead1: () => { clean(); return window.__l1.climbOnce('practised'); },
     easy: () => { clean(); return window.__climbDriver.run('easy', { preset: 'average' }); },
     mid: () => { clean(); return window.__climbDriver.run('mid', { preset: 'average' }); },

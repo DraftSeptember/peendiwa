@@ -4,8 +4,7 @@ import * as THREE from 'three';
 import { C } from '../config.js';
 import { toon } from '../render/toon.js';
 import { asHold } from './cliff.js';
-import { cached, keep, pack, unpack } from './faceCache.js';
-import { layoutFaces, layoutBack, stripGeo, ledgeZ, LEDGE } from '../world/gen/leadFaces.js';
+import { layoutFaces, layoutBack, skinGeo } from '../world/gen/leadFaces.js';
 import { addCollider, resolve, setApron } from '../world/colliders.js';
 import { setPads } from '../world/terrain.js';
 import { hubGates } from '../world/gen/layout.js';
@@ -17,9 +16,9 @@ import { isProject, metres } from './project.js';
 const N = C.climb.lead.near, [CX, CZ] = C.world.center;
 const polar = v => [Math.atan2(CZ - v.z, v.x - CX), Math.hypot(v.x - CX, v.z - CZ)];
 
-// call after the karst colliders exist and before the terrain is built; pads: the hub's other flat sites. -> {faces, routes, trails}
-export function planKarstRoutes(pillars, ground, pads, back) {
-  const faces = layoutFaces(pillars, ground), routes = faces.flatMap(f => f.routes);
+// call after the karst colliders exist and before the terrain is built; rock: the ring's pillars and the back mountain's; pads: the hub's other flat sites. -> {faces, routes, trails}
+export function planKarstRoutes(rock, ground, pads, back) {
+  const faces = layoutFaces(rock, ground), routes = faces.flatMap(f => f.routes);
   for (const f of faces) f.colliders.forEach(c => addCollider(...c));
   // the walk area reaches along the cliff foot, except across the passes behind the gates
   const pts = routes.map(r => polar(r.marker)).sort((a, b) => a[0] - b[0]), gates = hubGates().map(g => polar({ x: g.pos[0], z: g.pos[1] })[0]);
@@ -31,7 +30,7 @@ export function planKarstRoutes(pillars, ground, pads, back) {
     return d0 + (d1 - d0) * k + 1.5;
   };
   setApron(a => Math.max(ring(a), back ? back.apron(a) : 0));
-  setPads([...pads, ...routes.map(r => ({ pos: [r.marker.x, r.marker.z], r: [2.2, 4.5] }))]);
+  setPads([...pads, ...routes.map(r => ({ pos: [r.marker.x, r.marker.z], r: [r.flat, r.flat + 2.3] }))]);
   const trails = routes.map(r => { const [a, d] = polar(r.marker); return [[CX + Math.cos(a) * 29, CZ - Math.sin(a) * 29], [CX + Math.cos(a) * (29 + d) / 2, CZ - Math.sin(a) * (29 + d) / 2], [r.marker.x, r.marker.z]]; });
   belays(faces);
   C.karstWalls.splice(0, C.karstWalls.length, ...routes);
@@ -60,12 +59,22 @@ export function planBackRoutes(pillars, ground) {
   return { faces, routes, apron, pads, trails, finish() { belays(faces); C.karstWalls.push(...routes); for (const r of routes) r.marker.y = ground(r.marker.x, r.marker.z); } };
 }
 
-// the rest ledge: a lumpy flat shelf on the swell of the rock, a tuft of leaves at each end
+// L4 / L1d the rest ledge: a thin flat lip along the natural rock, at most LIP out of it, a tuft of leaves at each end
+const LIP = 0.1;
 function ledgeGeos(f, r) {
-  const g = r.ledge, z = ledgeZ(f, r), m = new THREE.Matrix4().makeRotationY(f.yaw).setPosition(r.pos[0], f.base, r.pos[1]);
-  const slab = new THREE.CylinderGeometry(1, 0.7, 0.14, 11, 1); slab.scale(1.12, 1, LEDGE * 0.8); slab.translate(g.u, g.y - 0.05, z + LEDGE * 0.45);
-  const tuft = s => { const t = new THREE.IcosahedronGeometry(0.13, 0); t.scale(1.2, 0.7, 1); t.translate(g.u + s * 1.12, g.y + 0.04, z + LEDGE * 0.6); t.setIndex([...Array(t.attributes.position.count).keys()]); return t; };
-  return [painted(slab, '#b9ae8e'), painted(tuft(-1), C.pal.leaf), painted(tuft(1), C.pal.leafDark)].map(q => q.applyMatrix4(m));
+  const g = r.ledge, m = new THREE.Matrix4().makeRotationY(f.yaw).setPosition(r.pos[0], f.base, r.pos[1]), N = 6, W = 0.8;
+  const at = i => { const u = g.u - W + i / N * 2 * W; return [u, f.Z(u, g.y - 0.03)]; };
+  // cross section, from inside the rock at the top, out along the top, down the nose and back in: [depth from the rock, height]
+  const sec = [[-0.12, g.y + 0.01], [LIP, g.y], [LIP - 0.03, g.y - 0.08], [-0.12, g.y - 0.2]], pos = [], idx = [];
+  const thin = i => (i === 0 || i === N ? 0.4 : 1);
+  for (let k = 0; k < sec.length - 1; k++) {
+    const v0 = pos.length / 3;
+    for (let i = 0; i <= N; i++) { const [u, z] = at(i); for (const [d, y] of [sec[k], sec[k + 1]]) pos.push(u, y, z + (d > 0 ? d * thin(i) : d)); }
+    for (let i = 0; i < N; i++) { const a = v0 + i * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
+  }
+  const lip = new THREE.BufferGeometry(); lip.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); lip.setIndex(idx); lip.computeVertexNormals();
+  const tuft = i => { const [u, z] = at(i), t = new THREE.IcosahedronGeometry(0.11, 0); t.scale(1.2, 0.7, 0.8); t.translate(u, g.y + 0.03, z); t.setIndex([...Array(t.attributes.position.count).keys()]); return t; };
+  return [painted(lip, '#b9ae8e'), painted(tuft(0), C.pal.leaf), painted(tuft(N), C.pal.leafDark)].map(q => q.applyMatrix4(m));
 }
 
 function painted(g, hex) { const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return asHold(g); }
@@ -91,15 +100,9 @@ export function createKarstRoutes({ faces, climb, group, camera, cliff, ringMat,
   // P1: a project not yet sent shows its high point under its name
   const hpLine = r => { const p = isProject(r) && !getTicks()[r.id] && getProj(r.id); return p && p.hp ? `<div class="t2 hp">${t('hpAt', metres(p.hp).toFixed(1), fmtDate(p.date))}</div>` : ''; };
 
-  // PERF1: the rock strip, or the one this build made before (climb/faceCache.js)
-  function strip(f, r) {
-    const key = 'strip-' + r.id, sig = JSON.stringify([f.W, f.base, f.seed, r.w, r.h, r.u0, r.ledge, r.seed]), was = cached(key, sig);
-    if (was) return unpack(was);
-    const g = stripGeo(f, r); keep(key, sig, pack(g)); return g;
-  }
-  // L1c: a face, once, at load: the climbing walls on its rock strips, then everything fixed handed to the cliff's static meshes (climb/cliff.js)
+  // L1c: a face, once, at load: the climbing walls on the rock cut from the pillar (L1d), then everything fixed handed to the cliff's static meshes (climb/cliff.js)
   function build(f) {
-    for (const r of f.routes) { const m = r.mesh = new THREE.Mesh(strip(f, r), toon('vc', { pal: 'rock' })); m.position.set(r.pos[0], f.base, r.pos[1]); m.rotation.y = r.yaw; m.updateMatrixWorld(); }
+    for (const r of f.routes) { const m = r.mesh = new THREE.Mesh(skinGeo(f, r), toon('vc', { pal: 'rock' })); m.position.set(r.pos[0], f.base, r.pos[1]); m.rotation.y = r.yaw; m.updateMatrixWorld(); }
     group.add(climb.addWalls(f.routes).group);
     const chunk = f.tall ? 'back' : 'ring' + Math.min(2, Math.max(0, Math.floor((f.deg + 22) / 75)));
     f.walls = f.routes.map(r => climb.walls[r.id]);

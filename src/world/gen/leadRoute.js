@@ -9,7 +9,8 @@ const q = v => Math.round(v * 100) / 100;
 
 // R: stream (world/gen/rng.js); grade: index into LEAD_GRADES; bolts: draws under the anchor; restEvery: a no-hands-easy wide jug just under every n-th clip
 // L4 ledge: a no-hands rest ledge whose standing climber reaches bolt `ledge` (0-based)
-export function genLeadRoute(R, grade, bolts, { restEvery = grade < 4 ? 2 : 1, ledge } = {}) {
+// C6: crux (m above the base) puts the hardest run of holds there (the window climb/project.js cuts as the crux section); feat 'tufa' = a ladder of tufas under it, 'crack' = a straight seam of pinches through it
+export function genLeadRoute(R, grade, bolts, { restEvery = grade < 4 ? 2 : 1, ledge, crux, feat } = {}) {
   const y1 = R.range(...BOLT.first), gap = R.range(...BOLT.gap), side = R() < 0.5 ? -1 : 1, anchorY = q(y1 + gap * bolts);
   const clips = Array.from({ length: bolts }, (_, k) => [q(side * (k % 2 ? R.range(0.2, 0.3) : R.range(-0.05, 0.05))), q(y1 + gap * k)]), anchor = [q(R.range(-0.04, 0.04)), anchorY];
   const w = EASY.map((e, k) => e + (HARD[k] - e) * Math.min(1, grade / 6)), sum = w.reduce((a, b) => a + b, 0), type = () => { let x = R() * sum; for (let k = 0; k < 6; k++) if ((x -= w[k]) < 0) return TYPES[k]; return 'jug'; };
@@ -26,6 +27,7 @@ export function genLeadRoute(R, grade, bolts, { restEvery = grade < 4 ? 2 : 1, l
     if (k % restEvery === restEvery - 1 || restEvery === 1) Object.assign(h, { type: 'jug', u: q(R.range(-0.06, 0.06)), rest: true, wide: true });
     else if (h.type !== 'jug' && h.type !== 'tufa' && h.type !== 'pocket') h.type = R.pick(['jug', 'tufa', 'pocket']);
   });
+  if (crux !== undefined) character(holds, grade, crux, feat);
   // never two of the worst holds in a row below the middle grades
   if (grade < 4) for (let i = 3; i < holds.length; i++) if ('crimp sloper pinch'.includes(holds[i].type) && 'crimp sloper pinch'.includes(holds[i - 1].type)) holds[i].type = 'pocket';
   let shelf = null;
@@ -35,4 +37,18 @@ export function genLeadRoute(R, grade, bolts, { restEvery = grade < 4 ? 2 : 1, l
     const near = holds.reduce((a, b) => (Math.abs(b.y - shelf.y - 1.5) < Math.abs(a.y - shelf.y - 1.5) ? b : a)); Object.assign(near, { type: 'jug', u: 0, rest: true, wide: true });   // the first thing to take from the ledge
   }
   return { start: [0, 1], holds, bolts: clips, anchor, gap: q(gap), ledge: shelf };
+}
+
+const BAD = 'crimp sloper pinch';
+function character(holds, grade, crux, feat) {
+  const n = holds.length, len = Math.min(8, Math.max(3, Math.round(n / 6)));
+  let at = holds.findIndex(h => h.y >= crux - len * 0.13); at = Math.min(n - len - 4, Math.max(3, at < 0 ? n : at));
+  // away from the crux no two bad holds follow each other and no crimp, so the crux is the crux
+  for (let i = 2; i < n; i++) if ((i < at - 1 || i >= at + len) && holds[i].type === 'crimp' && grade < 6) holds[i].type = 'pocket';
+  for (let i = 3; i < n; i++) if ((i < at - 1 || i >= at + len) && BAD.includes(holds[i].type) && BAD.includes(holds[i - 1].type)) holds[i].type = 'pocket';
+  if (feat === 'tufa') for (let i = Math.max(2, at - 12); i < at; i++) if (!holds[i].rest) holds[i].type = 'tufa';
+  // a bad hold every other move (every move or two at the top grades): a climber new to the route can still get through
+  const hard = feat === 'crack' ? (grade < 3 ? ['pinch', 'pocket'] : ['crimp', 'pinch', 'pocket']) : grade < 2 ? ['sloper', 'pocket'] : grade < 6 ? ['crimp', 'pocket'] : ['crimp', 'pinch', 'pocket'];
+  let k = 0; for (let i = at; i < at + len; i++) if (!holds[i].rest) holds[i].type = hard[k++ % hard.length];
+  if (feat === 'crack') for (let i = Math.max(2, at - 6); i < Math.min(n - 4, at + len + 4); i++) { const h = holds[i]; if (h.rest) continue; h.u = Math.sign(h.u || 1) * 0.15; if (i < at || i >= at + len) h.type = i % 2 ? 'pinch' : 'tufa'; }
 }

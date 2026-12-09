@@ -57,7 +57,7 @@ const hubGroup = new THREE.Group(); scene.add(hubGroup); // everything that belo
 boulderColliders(campWalls).forEach(c => addCollider(c.x, c.z, c.r, c.h));
 const [walls, islets] = makeKarst(groundHeight, addCollider); hubGroup.add(walls); scene.add(islets);
 const back = planBackRoutes([...walls.userData.pillars, ...walls.userData.massif], groundHeight);   // L4: the long lines on the mountain behind the camp
-const karst = planKarstRoutes(walls.userData.pillars, groundHeight, [...C.boulders, ...C.leadWalls, ...back.pads], back); back.finish();   // L1b: lead routes on the ring's faces (flattens their foot, widens the walk area)
+const karst = planKarstRoutes([...walls.userData.pillars, ...walls.userData.massif], groundHeight, [...C.boulders, ...C.leadWalls, ...back.pads], back); back.finish();   // L1b: lead routes on the ring's faces (flattens their foot, widens the walk area)
 trimUnseen(walls);
 const cragTrails = [...karst.trails, ...back.trails], terrain = makeTerrain(trails.concat(hubGates().map(g => g.path), cragTrails)); hubGroup.add(terrain);
 campWalls.forEach(b => hubGroup.add(b.mesh));
@@ -97,7 +97,7 @@ await facesRead;
 const climb = createClimb({ boulders: campWalls, groundHeight, hero, cam, belayer: out => npcs.ropeEnd(out) }); scene.add(climb.group);
 const inspect = createInspect({ climb, cam });   // G13: look at a face from its marker
 // L1c: every lead face is built here, once, behind the loading card (one face a frame, so the card stays alive)
-const cliff = createCliff(hubGroup), onBuilt = f => f.routes.forEach(r => { r.pill = pillFor(r); });
+const cliff = createCliff(hubGroup, 'rock', true), onBuilt = f => f.routes.forEach(r => { r.pill = pillFor(r); });
 const crag = createKarstRoutes({ faces: karst.faces, climb, group: hubGroup, camera, cliff, ringMat, arrowMat, onBuilt });
 const mount = createKarstRoutes({ faces: back.faces, climb, group: hubGroup, camera, cliff, ringMat, arrowMat, seed: 99, onBuilt });
 // PERF1: the card gets a frame every YIELD ms (its spinner runs on the compositor), not one a face: no waiting for the screen between faces

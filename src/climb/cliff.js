@@ -32,7 +32,8 @@ function slot(from) {
   out.setIndex(idx); return out;
 }
 
-export function createCliff(group, pal = 'rock') {
+// receive: the strips take shadows (L1d: the hub's lie on the karst, which does)
+export function createCliff(group, pal = 'rock', receive = false) {
   const list = [], chunks = new Map(), pads = [], statics = [], big = [];
   // wall: climb/wall.js; rock: the strip's own mesh (data only, never in the scene) or null for a lead wall with its own rock; extra: hold-form geometry that goes with it
   function add(wall, rock, chunk, extra = []) {
@@ -106,7 +107,7 @@ ${NOISE}`).replace('#include <dithering_fragment>', `#include <dithering_fragmen
         g.deleteAttribute('fc'); g.setAttribute('lk', p.clone()); g.setAttribute('puv', new THREE.BufferAttribute(puv, 2)); g.setAttribute('wid', new THREE.BufferAttribute(new Float32Array(n).fill(e.wid), 1));
         return g.applyMatrix4(m.matrixWorld);
       });
-      if (rocks.length) { const m = new THREE.Mesh(mergeGeometries(rocks), mat); m.name = 'rock-' + name; group.add(m); tiles(m); }
+      if (rocks.length) { const m = new THREE.Mesh(mergeGeometries(rocks), mat); m.name = 'rock-' + name; m.receiveShadow = receive; group.add(m); tiles(m); }
       // hardware: everything fixed first, each wall's start ticks, then the player tick slots (last, so that the draw range can end with the ones in use)
       const parts = []; let v = 0; const put = g => { const at = v; parts.push(g); v += g.attributes.position.count; return at; };
       for (const e of es) { e.extra.forEach(put); const g = e.wall.holdMesh.geometry; e.start = e.wall.holds.filter(h => h.tr).map(h => ({ from: h.tr, at: put(slice(g, ...h.tr)) })); }
