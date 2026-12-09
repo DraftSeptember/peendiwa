@@ -7,11 +7,23 @@ export function setBounds(fn) { bound = fn; }
 let apron = null; // L1b: the hub reaches further out along the cliff foot: angle (rad, east = 0, north = pi/2) -> walk radius
 export function setApron(fn) { apron = fn; }
 export function setColliders(list) { colliders.length = 0; for (const c of list) colliders.push(c); }
+// N1: the open island. walkable(x, z, fromX, fromZ) -> false stops a step (sea deeper than ~1 m, ground steeper than 50 deg); a blocked step slides along the free axis.
+// A jump of more than TELEPORT metres in one call (a teleport, a rappel landing, a debug goto) is not a step: it is taken as it is.
+let walkable = null, last = null; const TELEPORT = 3;
+export function setWalkable(fn) { walkable = fn; last = null; }
 // push (x,z,radius) out of circles and inside the valley; returns [x,z]
 export function resolve(x, z, rad) {
   for (let it = 0; it < 2; it++) for (const c of colliders) {
     const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz), m = c.r + rad;
     if (d < m) { const k = d > 1e-6 ? (m - d) / d : 0; if (d > 1e-6) { x += dx * k; z += dz * k; } else x += m; }
+  }
+  if (walkable && rad === C.walk.radius) {   // the hero's own steps only (the ragdoll and the NPCs call resolve with other radii)
+    const far = !last || Math.hypot(x - last[0], z - last[1]) > TELEPORT;
+    if (!far && !walkable(x, z, last[0], last[1])) {   // slide: the move on one axis alone, else stay
+      const [lx, lz] = last, tryAt = (a, b) => { for (const c of colliders) { const d = Math.hypot(a - c.x, b - c.z); if (d < c.r + rad - 1e-3) return false; } return walkable(a, b, lx, lz); };
+      if (tryAt(x, lz)) z = lz; else if (tryAt(lx, z)) x = lx; else { x = lx; z = lz; }
+    }
+    last = [x, z];
   }
   if (bound) return bound(x, z, rad);
   const dx = x - CX, dz = z - CZ, d = Math.hypot(dx, dz), B = Math.max(C.world.bound, apron ? apron(Math.atan2(-dz, dx)) : 0) - rad;

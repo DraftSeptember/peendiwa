@@ -114,8 +114,10 @@ for (const f of ['gi1Check.mjs', 'gi2Check.mjs']) { const r = run([`scripts/${f}
 {
   const vite = path.join(path.dirname(req.resolve('vite/package.json')), 'bin', 'vite.js'), out = fs.mkdtempSync(path.join(os.tmpdir(), 'gi4-build-')), r = run([vite, 'build', '--outDir', out, '--emptyOutDir', '--logLevel', 'warn']);
   const dir = path.join(out, 'assets'), js = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.js')) : [];
-  const kb = js.reduce((a, f) => a + zlib.gzipSync(fs.readFileSync(path.join(dir, f)), { level: 9 }).length, 0) / 1024;
-  ok(r.status === 0 && js.length > 0 && kb <= 320, `JS ${kb.toFixed(2)} KB gzip in ${js.length} file(s) (limit 320)${r.status ? '\n' + r.stderr : ''}`);
+  // N1: the journal and the map are a lazy chunk: the limit is for the JS loaded at start (index.html's script and its static imports); the lazy chunks are printed beside it
+  const html = fs.existsSync(path.join(out, 'index.html')) ? fs.readFileSync(path.join(out, 'index.html'), 'utf8') : '', startJs = new Set([...html.matchAll(/assets\/([^"]+\.js)/g)].map(m => m[1])), gzk = fs_ => fs_.reduce((a, f) => a + zlib.gzipSync(fs.readFileSync(path.join(dir, f)), { level: 9 }).length, 0) / 1024;
+  const kb = gzk(js.filter(f => startJs.has(f))), lazyKb = gzk(js.filter(f => !startJs.has(f))), lazyN = js.filter(f => !startJs.has(f)).length;
+  ok(r.status === 0 && js.length > 0 && kb <= 320, `JS at start ${kb.toFixed(2)} KB gzip in ${js.length - lazyN} file(s), lazy ${lazyKb.toFixed(2)} KB in ${lazyN} (limit 320)${r.status ? '\n' + r.stderr : ''}`);
   fs.rmSync(out, { recursive: true, force: true });
 }
 
@@ -133,8 +135,9 @@ for (const id of ids) {
   g.goto(id); step(90); g.draw(); R.shots['spawn-' + id] = cv.toDataURL('image/png');
 }
 const isl = (await import('/src/data/island.json')).default;
-const cross = (from, pos, to) => { g.goto(from); step(5); g.teleport(pos[0], pos[1], 0); let f = 0; for (; f < 400 && g.here !== to; f++) step(1); for (let i = 0; i < 120 && g.trip.phase !== 'idle'; i++) step(1); return g.here === to && Math.abs(g.hero.s.y - g.groundHeight(g.hero.s.x, g.hero.s.z)) < 0.6; };
-for (const L of isl.links.filter(l => l.kind === 'trail')) R.trails.push({ id: L.id, ab: cross(L.a.zone, L.a.pos, L.b.zone), ba: cross(L.b.zone, L.b.pos, L.a.zone) });
+// N1: the island is open, there is no gate: a trail is walked on foot along its markers from one link end to the other, and the hero ends up in the other zone with no fade
+const veil = document.getElementById('gatefade'), cross = (from, pos, to, pts) => { g.goto(from); step(5); g.teleport(pos[0], pos[1], 0); g.stream(); let fade = 0, stuck = false; const mv = { x: 0, y: 0, mag: 1, run: true }; for (const [tx, tz] of pts) { let f = 0; for (; f < 60 * 60; f++) { const s = g.hero.s, dx = tx - s.x, dz = tz - s.z, d = Math.hypot(dx, dz); if (d < 1) break; mv.y = dz / d; mv.x = -dx / d; g.hero.update(1 / 60, mv, 0); g.stream(); if (veil) fade = Math.max(fade, +veil.style.opacity || 0); } if (f >= 60 * 60) { stuck = true; break; } } step(5); return !stuck && fade === 0 && g.here === to && g.trip.phase === 'idle'; };
+for (const L of isl.links.filter(l => l.kind === 'trail')) { const T = isl.trails.find(t => t.id === L.id).points; R.trails.push({ id: L.id, ab: cross(L.a.zone, L.a.pos, L.b.zone, [...T, L.b.pos]), ba: cross(L.b.zone, L.b.pos, L.a.zone, [...T].reverse().concat([L.a.pos])) }); }
 g.heroView(true); step(5); g.draw(); const hero = cv.toDataURL('image/png'); R.shots.heroView = hero;
 if (HERO) {
   const load = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });

@@ -14,7 +14,7 @@ const ROOT = new URL('..', import.meta.url), read = p => fs.readFileSync(new URL
 const root = path.resolve(ROOT.pathname.replace(/^\/([A-Za-z]:)/, '$1')), req = createRequire(import.meta.url), sleep = ms => new Promise(r => setTimeout(r, ms));
 let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail++; };
 const run = (args, opt = {}) => spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, ...opt });
-const D = JSON.parse(read('src/data/island.json'));
+const D = JSON.parse(read('src/data/island.json')), NB = JSON.parse(read('public/island/boulders.json')).boulders;   // N2: the problems on the Blender rocks are problems of the island too
 
 // 1 data: the preview svg (written by gi1Check from island.json) has the same zone rectangles
 const prev = {};
@@ -27,8 +27,10 @@ const vite = path.join(path.dirname(req.resolve('vite/package.json')), 'bin', 'v
 {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'n4-build-')), r = run([vite, 'build', '--outDir', out, '--emptyOutDir', '--logLevel', 'warn']);
   const dir = path.join(out, 'assets'), js = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.js')) : [];
-  const kb = js.reduce((a, f) => a + zlib.gzipSync(fs.readFileSync(path.join(dir, f)), { level: 9 }).length, 0) / 1024;
-  ok(r.status === 0 && js.length > 0 && kb <= 320, `JS ${kb.toFixed(2)} KB gzip in ${js.length} file(s) (limit 320)${r.status ? '\n' + r.stderr : ''}`);
+  // N1: the journal and the map are a lazy chunk: the limit is for the JS loaded at start (index.html's script and its static imports); the lazy chunks are printed beside it
+  const html = fs.existsSync(path.join(out, 'index.html')) ? fs.readFileSync(path.join(out, 'index.html'), 'utf8') : '', startJs = new Set([...html.matchAll(/assets\/([^"]+\.js)/g)].map(m => m[1])), gzk = fs_ => fs_.reduce((a, f) => a + zlib.gzipSync(fs.readFileSync(path.join(dir, f)), { level: 9 }).length, 0) / 1024;
+  const kb = gzk(js.filter(f => startJs.has(f))), lazyKb = gzk(js.filter(f => !startJs.has(f))), lazyN = js.filter(f => !startJs.has(f)).length;
+  ok(r.status === 0 && js.length > 0 && kb <= 320, `JS at start ${kb.toFixed(2)} KB gzip in ${js.length - lazyN} file(s), lazy ${lazyKb.toFixed(2)} KB in ${lazyN} (limit 320)${r.status ? '\n' + r.stderr : ''}`);
   fs.rmSync(out, { recursive: true, force: true });
 }
 if (!url) {
@@ -38,7 +40,7 @@ if (!url) {
 }
 
 // 4 the browser. `g` = __game. Returns [[ok, text], ...]. EXPECT: what the page must show (from island.json and the preview svg).
-const EXPECT = { zones: D.zones.map(z => ({ id: z.id, en: z.name.en, th: z.name.th, at: prev[z.id] })), outline: D.outline, n: { trails: D.trails.filter(t => t.id !== 'crags-azure').length, rope: 1, stops: D.boatStops.length, views: D.viewpoints.filter(v => v.pos).length, pebbles: D.problems.length + D.routes.length } };
+const EXPECT = { zones: D.zones.map(z => ({ id: z.id, en: z.name.en, th: z.name.th, at: prev[z.id] })), outline: D.outline, n: { trails: D.trails.filter(t => t.id !== 'crags-azure').length, rope: 1, stops: D.boatStops.length, views: D.viewpoints.filter(v => v.pos).length, pebbles: D.problems.length + D.routes.length + NB.length, all: D.problems.length + D.routes.length + NB.length, woods: D.problems.filter(p => p.zone === 'woods').length + NB.filter(b => b.zone === 'woods').length } };
 const HELPERS = `
 const w = ms => new Promise(r => setTimeout(r, ms)), res = [], ok = (c, m) => res.push([!!c, m]), $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const shown = b => { for (let e = b; e && e !== document.documentElement; e = e.parentElement) if (getComputedStyle(e).display === 'none' || getComputedStyle(e).visibility === 'hidden') return false; const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
@@ -115,8 +117,8 @@ for (const where of ['coast', 'woods']) { g.goto(where); g.step(10); await nav('
 // a sent route is filled (round for a boulder, square for a lead route), the others are not
 { sv.recordTick('easy'); sv.recordTick('c1'); await nav('map'); const on = $$('[data-peb][data-on="1"]').map(e => e.dataset.peb), f = id => $('[data-peb=' + id + ']').getAttribute('fill');
   ok(on.length === 2 && on.includes('easy') && on.includes('c1') && f('easy') === '#a94722' && f('c1') === '#a94722' && f('hard') === '#fffaec', 'a ticked route is filled on the map: ' + on + ' (easy ' + f('easy') + ', c1 ' + f('c1') + ', hard ' + f('hard') + ')');
-  ok($('.mp-woods small').textContent === '1/3' && $('.mp-crags small').textContent === '1/6' && /2 of 9/.test($('.sub').textContent), 'the zone tags and the tally count them: woods ' + $('.mp-woods small').textContent + ', crags ' + $('.mp-crags small').textContent + ', ' + $('.sub').textContent.slice(0, 40));
-  await nav('routes'); const rows = $$('.row'); ok(rows.length === 9 && rows.filter(r => r.querySelector('.box path[stroke="#a94722"]')).length === 2, 'Routes page: ' + rows.length + ' routes, ' + rows.filter(r => r.querySelector('.box path[stroke="#a94722"]')).length + ' ticked, grades ' + rows.map(r => r.querySelector('.gr').textContent.split(' ')[0]).join(' '));
+  ok($('.mp-woods small').textContent === '1/' + ${EXPECT.n.woods} && $('.mp-crags small').textContent === '1/6' && $('.sub').textContent.includes('2 of ' + ${EXPECT.n.all}), 'the zone tags and the tally count them: woods ' + $('.mp-woods small').textContent + ', crags ' + $('.mp-crags small').textContent + ', ' + $('.sub').textContent.slice(0, 40));
+  await nav('routes'); const rows = $$('.row'); ok(rows.length === ${EXPECT.n.all} && rows.filter(r => r.querySelector('.box path[stroke="#a94722"]')).length === 2, 'Routes page: ' + rows.length + ' routes, ' + rows.filter(r => r.querySelector('.box path[stroke="#a94722"]')).length + ' ticked, grades ' + rows.map(r => r.querySelector('.gr').textContent.split(' ')[0]).join(' '));
   await nav('zone:wallbase'); ok(/3 pitches/.test($('.zl').textContent), 'Monolith Foot page lists the three pitches'); g.journal.hide(); await w(100); }
 localStorage.clear(); return res;`;
 // shots: the state each picture needs, then the page is photographed by g7Shot
