@@ -2,6 +2,7 @@
 export const C = {
   pal: { skyTop:'#57bdb5', skyHor:'#bfe6d8', sea:'#2f9c9a', seaFar:'#6cc3b4', sand:'#f0dfb8', lime:'#e9e2cf', limeShade:'#a9aca0', stain:'#8a6f55',
     leaf:'#5f9b4c', leafDark:'#3f7a45', terracotta:'#d9683c', marigold:'#f2b441', ink:'#26312f', skin:'#b9805a', teal:'#2fa3a0', dirt:'#c9a56e' },
+  sound: false,   // owner 2026-12-09: sound out for now. true brings back the music button, the journal row and all sound
   render: { dpr: 2, dprTouch: 1.5 },   // PERF1: picture pixels a screen pixel, at most; touch screens get dprTouch unless the journal's picture setting asks for sharp
   lens: { k: 1.0 },
   cam: { fov: 117, minHFov: 70, dist: 3.6, up: 1.9, near: 0.3, far: 3000, followDelay: 1.5, orbitSpeed: 0.005, distPortrait: 3.1, talkAngle: 0.9, talkEase: 3.2 },

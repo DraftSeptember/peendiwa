@@ -174,19 +174,19 @@ function gates(dt) {
 input.on('key', c => { if (place.id === 'hub' || place.cave) npcs.key(c); });
 look(ENV.hub);   // W1: the slot and the day grade the camp from the first frame
 const camping = createRest({ hero, veil, home: () => place.id === 'hub' && trip.phase === 'idle', onRest: () => look(ENV[place.id]) });
-const music = load().music !== false; setAudio(music);   // saved music setting is applied before the first tap
+const music = C.sound && load().music !== false; setAudio(music);   // saved music setting is applied before the first tap
 // PERF1: a touch screen draws fewer picture pixels (battery, frame rate) unless the journal setting asks for the sharp picture
 const touch = matchMedia('(pointer: coarse)').matches, pixels = () => Math.min(devicePixelRatio || 1, touch && !getSharp() ? C.render.dprTouch : C.render.dpr);
-const journal = createJournal({ onMusic: () => toggleMusic(), isMusic: () => audioInfo().on, onSharp: touch && (devicePixelRatio || 1) > C.render.dprTouch ? v => { setSharp(v); size(); } : null }); input.on('key', c => { if (c === 'KeyJ' && trip.phase === 'idle' && !camping.busy) journal.toggle(); });
-const buttons = createButtons({ onJournal: () => { if (trip.phase === 'idle' && !camping.busy) journal.toggle(); }, onMusic: () => toggleMusic(), music });
+const journal = createJournal({ onMusic: C.sound ? () => toggleMusic() : null, isMusic: () => audioInfo().on, onSharp: touch && (devicePixelRatio || 1) > C.render.dprTouch ? v => { setSharp(v); size(); } : null }); input.on('key', c => { if (c === 'KeyJ' && trip.phase === 'idle' && !camping.busy) journal.toggle(); });
+const buttons = createButtons({ onJournal: () => { if (trip.phase === 'idle' && !camping.busy) journal.toggle(); }, onMusic: C.sound ? () => toggleMusic() : null, music });
 function toggleMusic() { const o = toggleAudio(); const s = load(); s.music = o; save(s); buttons.setMusic(o); return o; }
 climb.ui.bind(climb.debug, camera);
 // "Sent" card: shown once the climb has ended and the player is back at the boulder
 let sentId = null; addEventListener('climb:complete', e => { sentId = e.detail.id; });
 modes.listeners.push(m => { if (m === 'walk' && sentId) { journal.showSent(sentId); sentId = null; } });
 initInput(canvas);
-addEventListener('pointerdown', () => { if (load().music !== false) startAudio(); }, { once: true });
-addEventListener('keydown', () => { if (load().music !== false) startAudio(); }, { once: true });
+addEventListener('pointerdown', () => { if (C.sound && load().music !== false) startAudio(); }, { once: true });
+addEventListener('keydown', () => { if (C.sound && load().music !== false) startAudio(); }, { once: true });
 
 function size() { const w = innerWidth, h = innerHeight; post.resize(w, h, pixels()); cam.setAspect(w / h); }
 addEventListener('resize', size); size();

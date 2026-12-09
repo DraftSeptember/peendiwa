@@ -233,3 +233,56 @@ The owner played L1b / L4 and found the lead walls lagging, "loading back and fo
 
 ### L1d Routes on the natural cliff (owner 2026-12-06)
 The owner finds the lead walls unnatural: L1b / L4 lay a generated buttress strip on the front of each pillar / the back massif, so the climbing face sticks out of the rock. Change: put holds, bolts and anchors straight on the natural karst surface (pillar / massif mesh as it is), no buttress strip; where the natural rock is too smooth or too steep for a line, pick another spot on that face or drop the route rather than add rock. Keep routes fixed on the cliff (L1c rules), budgets (hub 100 calls / 120k tris, JS 320 KB), L6 cave lines as they are unless they also stick out. Route hashes will change (new lines): saves keep learning per route id where the id still exists.
+
+## Consolidation (owner 2026-12-09: lead's list items 1-6; sound out for now)
+The climbing systems are all in; this round makes them one simple game. No new climbing systems until C1-C3 are merged (L5, P2, N1, E1, G15b training wait). Suggested order: C6 with L1d, then C3, C1, C4, C5. C2 runs whenever the owner opens iPad access, and its findings can reorder C1 and C3.
+
+**Sound off (owner 2026-12-09):** `C.sound = false` in `src/config.js`. No AudioContext is made; the music pebble and the journal music row are gone. `audio.js` stays (breath, rub and wind counters still count for the checks); `C.sound = true` brings it all back. Until then no card adds sound: P3's synth pad is dropped and the W1 wind loop is silent.
+
+| card | level | scope | depends |
+|---|---|---|---|
+| C1 | 1 | unlock the systems over the first days | C2 if it has run |
+| C2 | 1 | one real touch session (iPad + phone) | owner: iPad access |
+| C3 | 1 | calmer HUD: the body shows pump, bars only when critical | - |
+| C4 | 2 | one day loop: morning plan, evening page | W1, P1 |
+| C5 | 2 | send moment (P3, moved ahead of L5) | W1, P1 |
+| C6 | 1 | fewer routes, each with a name and character | goes with L1d |
+
+### C1 Unlock over the first days
+- A new save starts with walking, bouldering, hold reading / learning and the pump bar only. Locked systems are off, not just hidden: friction f = 1.0, feet placed automatically, no dyno, no lead walls (signs say "Ask Nok").
+- Unlocks, each with one Nok line at camp and a "new page" tick in the journal:
+  - after 3 boulder sends: drag a foot (G14c), with COG hints;
+  - the first time pump passes 60 on the wall: shake out and chalk up (G12b);
+  - the morning of in-game day 2: conditions, the rock-feel leaf and the forecast (W1);
+  - after 3 tries on one problem without a send: projects (P1), using P1's existing rule;
+  - after 5 boulder sends or a V2 send: Nok invites you to the big wall (lead, L1);
+  - after the first lead send: dyno (G16a).
+- An old save that already used a system has it unlocked. The journal settings get "Unlock everything" for players who know climbing.
+- **Pass:** a fresh save at 1180x820 has none of the locked HUD / buttons; scripted steps unlock each one in order with its Nok line; the old test saves load with all systems on; TH and EN.
+
+### C2 Real touch session
+- Before C1 and C3 are built, the owner (or the lead, watching) plays 20 minutes on a real iPad and a phone through the LAN preview (`peendiwa-lan`, port 5189). This needs a firewall rule for that port, which is the owner's to add.
+- Checklist: limb grab and drag, dyno, shake, clip, Look, journal, the Rest pill, portrait and landscape, frame rate (PERF1 readout), text size.
+- Output: a short list of what was hard or wrong, written into C1 / C3 before they are dispatched. No code in this card.
+
+### C3 Calmer HUD
+- On the wall in a normal moment at most 2 HUD items show (the hold the hand would grip counts as part of the world, not HUD).
+- The body shows the state: forearms shake from pump 60 (stronger by 80), chest breathing from 60 (pose only, no sound), chalk-white hands after chalk up, red fingertips on thin skin.
+- The pump bar shows only from 80 and fades out below 70. The rock-feel leaf shows only when the rock is not "ok". The P1 section line shows only during Look and in the journal. The tendon / skin state lives in the journal climber page.
+- Nothing may cover the climber's hands or feet: at 390x844 and 1180x820 no HUD rect overlaps a limb's screen position in a scripted climb (fixes the G14c gauge-over-foot issue).
+- **Pass:** HUD item count and overlap check scripted on drip-3 and one lead route; screenshots at both sizes, TH and EN.
+
+### C4 One day loop
+- **Morning:** wake at the tent; Nok's bubble gives the forecast and one suggestion: a project if today has a good slot for it, otherwise an easy day ("Sticky this evening. Save the arms for that.").
+- **Through the day:** unchanged (W1 slots, G15 fatigue and skin limit the tries); no timer, no penalty.
+- **Evening:** resting into the next day opens a small journal page "Today": routes tried, sends, new high points, skin and tendon state, tomorrow's first slot. One tap to close.
+- **Pass:** a scripted day shows both bubbles and the page with the right counts; nothing appears twice in a day.
+
+### C5 Send moment
+- P3 as written, moved ahead of L5, without the synth pad (sound off). The send gets the 2 s camera orbit, the claps and the "Sent" journal page; add the view: on a lead top-out the camera holds 1.5 s looking out from the anchor before lowering.
+
+### C6 Fewer routes with character (built together with L1d)
+- While moving lead lines onto the natural rock (L1d), keep only the best fits: about 12 lead routes on the ring and back mountain (today 23 + 2), plus the 2 L6 cave lines. Each kept route gets a hand-written name, one line of description in the journal (EN + TH), a named crux and one feature (tufa ladder, slab, roof, crack, ledge rest).
+- Each generated boulder sector gets 1-2 hand-picked "classics" with names and a line from Nok; the rest stay generated as now.
+- Saves keep learning for route ids that remain; dropped routes leave the journal quietly (no error).
+- Fewer routes should also lower draw calls and load time: report both.

@@ -18,8 +18,8 @@ export function pebble(parent, cls, seed, label, fn) {
 export function createButtons({ onJournal, onMusic, music = true }) {
   const ui = document.getElementById('ui'); let on = music;
   const at = (i, label, fn) => { const e = pebble(ui, 'wpeb', 5 + i * 8, label, fn); e.style.right = 'calc(16px + env(safe-area-inset-right))'; e.style.top = `calc(${16 + i * 68}px + env(safe-area-inset-top))`; return e; };
-  const j = at(0, () => t('openBook'), onJournal), m = at(1, () => `${t('music')}: ${t(on ? 'on' : 'off')}`, () => onMusic());
-  j.insertAdjacentHTML('beforeend', icon(ICONS.book)); m.setAttribute('role', 'switch');
-  const api = { journal: j, music: m, setMusic(v) { on = v; m.querySelector('.ic')?.remove(); m.insertAdjacentHTML('beforeend', icon(ICONS.note + (on ? '' : ICONS.mute))); m.setAttribute('aria-checked', on); m.relabel(); } };
+  const j = at(0, () => t('openBook'), onJournal), m = onMusic && at(1, () => `${t('music')}: ${t(on ? 'on' : 'off')}`, () => onMusic());   // no onMusic: sound is off in config, no music pebble
+  j.insertAdjacentHTML('beforeend', icon(ICONS.book)); m?.setAttribute('role', 'switch');
+  const api = { journal: j, music: m, setMusic(v) { on = v; if (!m) return; m.querySelector('.ic')?.remove(); m.insertAdjacentHTML('beforeend', icon(ICONS.note + (on ? '' : ICONS.mute))); m.setAttribute('aria-checked', on); m.relabel(); } };
   api.setMusic(on); return api;
 }
