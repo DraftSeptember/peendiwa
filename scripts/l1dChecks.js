@@ -2,6 +2,7 @@
 // __l1d.surface()   every hold, bolt and anchor of the karst routes against the pillar triangles themselves; the added route skins and rest ledges against the same (nothing may stand more than LIMIT out)
 // __l1d.data()      count, lengths, grades, bolt gaps, names, journal lines, cruxes, features
 // __l1d.crux()      the hard section the project sim picks, against the height the route's crux is named at
+// __l1d.camera()    rock between the camera and the climber at six stances of each route, and over the holds in Look
 (() => {
   const G = () => window.__game, r2 = v => +v.toFixed(2), LIMIT = 0.12;
   const routes = () => [...G().crag.routes, ...G().mount.routes];
@@ -57,5 +58,29 @@
       return { id: r.id, namedAtM: r.crux, simFromM: r2(lo), simToM: r2(hi), near: r.crux >= lo - 0.8 && r.crux <= hi + 0.8, itsOwnSection: cuts.includes(at - 1), sections: cuts.length };
     });
   }
-  window.__l1d = { surface, data, crux };
+  // does the rock come between the camera and the climber (or, in Look, the holds)? Sampled up each route, and every few frames of a lower
+  async function camera() {
+    const g = G(), T = g.THREE, mat = new T.MeshBasicMaterial({ side: T.DoubleSide }), meshes = []; g.scene.traverse(o => { if (o.userData.pillars) for (const { g: q } of [...o.userData.pillars, ...o.userData.massif]) meshes.push(new T.Mesh(q, mat)); });
+    meshes.forEach(m => { m.geometry.computeBoundingSphere(); m.updateMatrixWorld(); });
+    const ray = new T.Raycaster(), d = new T.Vector3();
+    // rock more than 0.35 m in front of the point, seen from the camera
+    const hidden = p => { d.subVectors(p, g.camera.position); const far = d.length() - 0.35; if (far <= 0) return false; ray.set(g.camera.position, d.normalize()); ray.far = far; return ray.intersectObjects(meshes).length > 0; };
+    const rows = [], o = { p: new T.Vector3(), n: new T.Vector3(), t: new T.Vector3() };
+    for (const r of routes()) {
+      const row = { id: r.id, stances: 0, hips: 0, head: 0, hands: 0, lookHolds: 0, lookOf: 0 }, E = r.tall ? window.__l4 : window.__l1b;
+      for (const k of [0.08, 0.25, 0.45, 0.65, 0.85, 1]) {
+        window.__l1.fresh(); await E.enter(r.id); const w = g.climb.walls[r.id], i = Math.max(3, Math.round(k * (w.holds.length - 1))), y = w.holds[i].pos.y;
+        window.__l1b.stance(r.id, i, g.climb.leadMode.walls.get(r.id).bolts.filter(b => !b.anchor && b.pos.y < y - 0.2).map(b => b.i), 90); g.step(30);
+        const z = g.climb.pose; row.stances++; if (hidden(z.hips)) row.hips++; if (hidden(o.t.copy(z.hips).setY(z.hips.y + 0.65))) row.head++; if (hidden(z.lHand) || hidden(z.rHand)) row.hands++;
+        window.__l1.leave();
+      }
+      const w = g.climb.walls[r.id], yaw = Math.atan2(-r.front.x, -r.front.z); g.teleport(r.marker.x, r.marker.z, yaw); g.cam.st.yaw = yaw; g.step(30); g.inspect.enter(r.id); g.step(90);
+      for (const h of r.holds) { w.surf(h.u, h.y, o); o.p.addScaledVector(o.n, 0.1); const s = o.p.clone().project(g.camera); if (Math.abs(s.x) > 1 || Math.abs(s.y) > 1 || s.z > 1) continue; row.lookOf++; if (hidden(o.p)) row.lookHolds++; }
+      g.inspect.exit(); g.step(5);
+      rows.push(row);
+    }
+    const sum = k => rows.reduce((a, r) => a + r[k], 0);
+    return { stances: sum('stances'), hipsHidden: sum('hips'), headHidden: sum('head'), handsHidden: sum('hands'), lookHoldsInView: sum('lookOf'), lookHoldsHidden: sum('lookHolds'), rows };
+  }
+  window.__l1d = { surface, data, crux, camera };
 })();
