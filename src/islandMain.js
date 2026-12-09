@@ -374,7 +374,7 @@ if (C.debug) {
 // trails, birds lift off, butterflies, fireflies, the shore's foam, drifting clouds, and the guiding gust (hold G: the wind turns to the nearest problem not climbed, with a streak of leaves)
 FIELD.height = groundHeight; zones.forEach(Z => groundLook(Z.ground.children[0].material));   // the ground's slope and height tint its texture; its grain comes from the noise texture
 const life = createLife({ scene, camera, hero, sky, sea, D, zones, islandHeight, SEA, here: () => here?.z.id, walking: () => modes.mode === 'walk' && !modes.uiOpen, keys: input.keys,
-  goals: () => { const tk = getTicks(), seen = new Set(); return [...allWalls, ...crags.routes].filter(b => !tk[b.id] && !seen.has(b.id) && seen.add(b.id)).map(b => ({ id: b.id, x: b.marker.x, z: b.marker.z })); } });
+  goals: () => { const tk = getTicks(), seen = new Set(); return [...allWalls, ...XDEF, ...crags.routes].filter(b => !tk[b.id] && !seen.has(b.id) && seen.add(b.id)).map(b => ({ id: b.id, x: b.marker.x, z: b.marker.z })); } });
 const logic0 = logic; logic = (dt, t) => { logic0(dt, t); life.update(dt, t); };   // after the hero has moved
 if (window.__game) window.__game.life = life;
 const saved = load().island?.zone;

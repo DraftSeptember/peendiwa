@@ -11,13 +11,13 @@ if (CASE.name === 'look') {   // a view for the before / after shots: a zone spa
 if (CASE.name === 'life') {   // the life objects exist and move: leaves, butterflies, fireflies, clouds, the wind itself
   const R = {}; g.goto('camp'); sim(3);
   const snap = () => ({ leaves: L.leaves.filter(l => !l.g && l.on).slice(0, 12).map(l => [l.x, l.y, l.z]), fl: L.fireflies.slice(0, 6).map(f => f.ax), cloud: g.scene.children.find(o => o.drift)?.children[1]?.rotation.y, wind: [L.WIND.ang, L.WIND.gust], t: g.scene.children.length });
-  const a = snap(); const ffMesh = L.meshes[3], ffPos = () => [...ffMesh.instanceMatrix.array.slice(0, 48)]; const f0 = ffPos(); sim(2); const b = snap(), f1 = ffPos();
+  const a = snap(); const ffMesh = L.meshes[0], ffPos = () => [...L.verts.slice(L.seg.f * 3, L.seg.f * 3 + 36)]; /* the first two fireflies' corners (all in the one life mesh) */ const f0 = ffPos(); sim(2); const b = snap(), f1 = ffPos();
   R.leaves = { count: a.leaves.length, moved: a.leaves.filter((p, i) => b.leaves[i] && Math.hypot(p[0] - b.leaves[i][0], p[2] - b.leaves[i][2]) > 0.5).length };
-  R.fireflies = { visible: ffMesh.visible, night: L.night.v, moved: f0.some((v, i) => Math.abs(v - f1[i]) > 0.01) };
+  R.fireflies = { visible: ffMesh.visible && L.seg.g > L.seg.f, night: L.night.v, moved: f0.length > 0 && f0.some((v, i) => Math.abs(v - f1[i]) > 0.01) };
   R.cloudTurn = Math.abs(b.cloud - a.cloud); R.windChanged = Math.abs(b.wind[0] - a.wind[0]) + Math.abs(b.wind[1] - a.wind[1]);
-  g.goto('woods'); sim(1); await settle(); sim(5); const bm = L.meshes[2], bpos = () => [...bm.instanceMatrix.array.slice(0, 16 * 12)].filter((_, i) => i % 16 > 11 && i % 16 < 15); const p0 = bpos(); sim(1); const p1 = bpos();
-  R.butterflies = { on: L.butterflies.filter(x => x.on).length, visible: bm.visible, moved: p0.filter((v, i) => Math.abs(v - p1[i]) > 0.05).length };
-  R.meshes = L.meshes.map(m => ({ name: m.name, count: m.count, visible: m.visible, shadow: m.castShadow }));
+  g.goto('woods'); sim(1); await settle(); sim(5); const bm = L.meshes[0], bpos = () => [...L.verts.slice(L.seg.b * 3, Math.min(L.seg.f, L.seg.b + 36) * 3)]; /* the first four butterflies' wing vertices */ const p0 = bpos(); sim(1); const p1 = bpos();
+  R.butterflies = { on: L.butterflies.filter(x => x.on).length, visible: bm.visible && L.seg.f > L.seg.b, moved: p0.filter((v, i) => Math.abs(v - p1[i]) > 0.05).length };
+  R.meshes = L.meshes.map(m => ({ name: m.name, count: m.geometry.drawRange.count, tris: m.geometry.drawRange.count / 3, visible: m.visible, shadow: m.castShadow }));
   return R;
 }
 
@@ -44,7 +44,8 @@ if (CASE.name === 'grass') {   // the grass bends away from the hero: the same f
 
 if (CASE.name === 'guide') {   // hold G: the wind turns to the nearest unclimbed problem and leaves stream that way; after a tick the next one is chosen
   const S = await import('/src/core/save.js'), s0 = S.load(), all = [];
-  for (const id of ['woods', 'crags']) for (const w of g.zones.get(id).walls) all.push({ id: w.id, x: w.marker.x, z: w.marker.z });
+  for (const [, Z] of g.zones) for (const w of Z.walls) all.push({ id: w.id, x: w.marker.x, z: w.marker.z });   // every problem: the walls, the crags' routes and (N2) the boulders (g.XDEF, built or not)
+  for (const w of g.XDEF) if (!all.some(q => q.id === w.id)) all.push({ id: w.id, x: w.marker.x, z: w.marker.z });
   const want = (x, z, ticked) => { let b = null, bd = 1e9; for (const q of all) { if (ticked[q.id]) continue; const d = Math.hypot(q.x - x, q.z - z); if (d < bd) { bd = d; b = q; } } return b && { id: b.id, ang: Math.atan2(b.z - z, b.x - x), d: bd }; };
   const R = { cases: [] }, run = async (zone, x, z, ticked) => {
     const sv = S.load(); sv.ticks = ticked; S.save(sv); g.goto(zone); g.teleport(x, z, 0); sim(0.3);
