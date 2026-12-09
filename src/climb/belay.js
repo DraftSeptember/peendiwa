@@ -41,7 +41,7 @@ export function createBelay({ climb, npcs, hero, camera }) {
     const b = {
       id, w, at, step: 'tie', time: 0, t: 0, out: null, need: 0, slack: K.start, notch: 0, speed: 0, lock: 0, wait: K.pace.wait,
       footU: (w.holds[0].u + w.holds[1].u) / 2, willFall: R() < fallChance(w.b.grade), crux: cruxOf(w.holds), fell: false,
-      move: null, clip: null, second: null, rest: -1, tight: false, blocked: 0, topT: 0, line: null, lineT: 0, said: [], seen: new Set(), self: 0, tugs: 0, easy: 0,
+      move: null, clip: null, second: null, grace: 0, rest: -1, tight: false, blocked: 0, topT: 0, line: null, lineT: 0, said: [], seen: new Set(), self: 0, tugs: 0, easy: 0,
       count: { good: 0, short: 0, soft: 0, hard: 0 },
       anchored() { b.step = 'top'; b.t = 0; b.clip = b.move = b.second = null; say('lower'); },
       bump() { say(S.rd && lead.L.fall?.nok?.ground ? 'scared' : 'hard'); },
@@ -61,7 +61,7 @@ export function createBelay({ climb, npcs, hero, camera }) {
   // ---------- the rope: `out` is what you have paid out, `need` what the line to her takes (a clip pulls clipPull more)
   function rope(dt) {
     const L = lead.L; if (!L) return;
-    B.need = lead.ropeUsed() + (B.clip || L.clip ? K.clipPull : 0);
+    B.need = lead.ropeUsed() + (L.clip || (B.clip && !B.clip.going) ? K.clipPull : 0);   // (once clipped, the pulled loop is in the line itself)
     if (B.out === null) B.out = B.need + K.start;
     if (B.step === 'tie') B.out = B.need + K.start;
     else if (B.step !== 'top' && B.step !== 'lower') {
@@ -88,21 +88,21 @@ export function createBelay({ climb, npcs, hero, camera }) {
     if (S.phase !== 'climb') return;
     const L = lead.L;
     // too tight: she is tugged and slows, then waits; if you leave her like that she pulls the rope through herself
-    const tight = !B.clip && !L.clip && B.slack < K.tugAt; let pace = 1;
+    B.grace -= dt; const tight = !B.clip && !L.clip && B.grace <= 0 && B.slack < K.tugAt; let pace = 1;
     if (tight) { if (!B.tight) { B.tight = true; B.tugs++; say('tight'); } pace = K.slow; if (B.slack < K.stopAt) { pace = 0; B.blocked += dt; if (B.blocked >= K.selfT) { B.blocked = 0; pullsItself(); } } }
     else if (B.slack > K.tugAt + 0.15) { B.tight = false; B.blocked = 0; }
     // a clip: "Clipping!", and she needs clipPull more rope
     if (B.clip) {
       const c = B.clip;
-      if (c.going) { if (!L.clip) B.clip = null; return; }
+      if (c.going) { if (!L.clip) { B.clip = null; B.grace = 1.2; B.wait = K.pace.wait; } return; }
       c.t += dt;
-      if (B.slack >= K.clipOk) { if (lead.startClip()) { c.going = true; if (!c.short) B.count.good++; } else B.clip = null; return; }
+      if (B.slack >= K.clipOk) { if (lead.startClip(c.q)) { c.going = true; if (!c.short) B.count.good++; } else B.clip = null; return; }
       if (!c.short && c.t >= K.shortT) { c.short = true; B.count.short++; say('slack'); S.pump = Math.min(C.climb.pump.max, S.pump + K.shortPump); }
       if (c.t >= K.selfT) { c.t = K.shortT; pullsItself(); }
       return;
     }
     const settled = SIDES.every(k => S.hands[k].state !== 'snap');
-    if (!B.move && settled && lead.clippable()) { B.clip = { t: 0, short: false, going: false }; say('clip'); return; }
+    const q = !B.move && settled && lead.clippable(); if (q) { B.clip = { q, t: 0, short: false, going: false }; say('clip'); return; }
     if (!B.move) {
       if (B.rest >= 0) { B.rest += dt; if (S.pump > K.rest.pump && B.rest < K.rest.max) return; B.rest = -1; }
       B.wait -= dt * pace; if (B.wait > 0 || !settled) return;
@@ -148,18 +148,23 @@ export function createBelay({ climb, npcs, hero, camera }) {
       return;
     }
     B.taken += dt; if (B.taken < K.takeT || L.pull || (S.pump > 20 && B.taken < 12)) return;
-    if (!regrab()) { if (!L.air) { S.fy += 0.6 * dt; S.hy = S.fy; } return; }   // too far below the holds: she hauls up the rope
+    if (L.air || !regrab(dt)) return;
     say('again'); B.step = 'climb'; B.wait = K.pace.wait * 2;
   }
-  function regrab() {
-    const holds = B.w.holds, reach = C.climb.reach - 0.03, near = (k, hd, s) => B.w.gripPos(hd, s, tgt).distanceTo(pose[k === 'L' ? 'lSh' : 'rSh']) <= reach;
-    for (let i = holds.length - 1; i > 0; i--) {
-      const pair = [holds[i - 1], holds[i]].sort((a, b) => a.u - b.u);
-      if (pair[0].y > pose.hips.y - B.w.base.y + 2 && !B.w.dev) continue;
-      if (!near('L', pair[0], 0) || !near('R', pair[1], 0)) continue;
-      nok.grip('L', pair[0], 0); nok.grip('R', pair[1], 0); return true;
+  // the highest pair of holds both arms reach; from too far below them she first hauls herself along to the nearest pair
+  function regrab(dt) {
+    const holds = B.w.holds, reach = C.climb.reach - 0.03, far = (k, hd) => B.w.gripPos(hd, 0, tgt).distanceTo(pose[k === 'L' ? 'lSh' : 'rSh']);
+    let pair = null, near = null, nd = 99;
+    for (let i = holds.length - 1; i > 0 && !pair; i--) {
+      const p = [holds[i - 1], holds[i]].sort((a, b) => a.u - b.u), d = Math.max(far('L', p[0]), far('R', p[1]));
+      if (d <= reach) pair = p; else if (d < nd) { nd = d; near = p; }
     }
-    return false;
+    if (!pair) {
+      const du = (near[0].u + near[1].u) / 2 - S.fu, dy = (near[0].y + near[1].y) / 2 - 0.7 - S.fy, l = Math.hypot(du, dy);
+      if (l > 0.08) { const s = Math.min(1, 0.7 * dt / l); S.fu += du * s; S.fy += dy * s; S.hu = S.fu; S.hy = S.fy; return false; }
+      pair = near;
+    }
+    nok.grip('L', pair[0], 0); nok.grip('R', pair[1], 0); return true;
   }
 
   // ---------- the anchor and the way down: hold S; the longer you hold the faster she goes

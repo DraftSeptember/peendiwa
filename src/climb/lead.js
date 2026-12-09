@@ -62,8 +62,9 @@ export function createLeadMode(c) {
     for (const k of free) { let best = null; for (const b of eligible()) { const d = c.shoulder(k).distanceTo(b.pos); if (d <= clipR(b) && (!best || d < best.d)) best = { k, i: b.i, d }; } if (best) return best; }
     return null;
   }
-  function startClip() {
-    const q = clippable(); if (!q) return false; const h = S.hands[q.k], was = h.state === 'grip' || h.state === 'snap' ? { hold: h.hold, slot: h.slot } : null;
+  // q: B1 starts the clip Nok called, from the reach she had when she called it
+  function startClip(q = clippable()) {
+    if (!q) return false; const h = S.hands[q.k], was = h.state === 'grip' || h.state === 'snap' ? { hold: h.hold, slot: h.slot } : null;
     L.clip = { k: q.k, i: q.i, t: 0, was }; h.state = 'clip'; h.hold = null; h.chalking = -1; h.slideT = h.crimpT = h.slipT = 0; return true;
   }
   function clipped(i) {

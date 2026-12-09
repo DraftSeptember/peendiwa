@@ -24,14 +24,14 @@ if (mobile || process.env.TOUCH) await send('Emulation.setTouchEmulationEnabled'
 if (process.env.FREEZE) await send('Page.addScriptToEvaluateOnNewDocument', { source: `{ try { localStorage.clear(); } catch {} let s = 7; Math.random = () => ((s = s * 16807 % 2147483647) - 1) / 2147483646; const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = f => document.getElementById('load') ? raf(f) : 0; }` });
 await send('Page.navigate', { url: URL });
 await ev(`new Promise(r=>{let n=0;const f=()=>window.__game?r(1):++n>250?r(0):setTimeout(f,100);f()})`);
-for (const s of ['climbDriver', 'climbChecks', 'climbShots', 'uiMeasure', 'sectorChecks', 'climbBudget', 'g12Checks', 'g13Checks', 'g13bChecks', 'g14Checks', 'g9Falls', 'g15Checks', 'g13cChecks', 'l1Checks', 'g7Overlap', 'g12bChecks', 'g16aChecks', 'g14cChecks', 'l1bChecks', 'l4Checks', 'gaugeChecks', 'w1Checks', 'p1Checks', 'l1cChecks', 'perf1Checks', 'l6Checks']) await ev(`import('/scripts/${s}.js')`);
+for (const s of ['climbDriver', 'climbChecks', 'climbShots', 'uiMeasure', 'sectorChecks', 'climbBudget', 'g12Checks', 'g13Checks', 'g13bChecks', 'g14Checks', 'g9Falls', 'g15Checks', 'g13cChecks', 'l1Checks', 'g7Overlap', 'g12bChecks', 'g16aChecks', 'g14cChecks', 'l1bChecks', 'l4Checks', 'gaugeChecks', 'w1Checks', 'p1Checks', 'l1cChecks', 'perf1Checks', 'l6Checks', 'b1Checks']) await ev(`import('/scripts/${s}.js')`);
 await sleep(400);
 if (process.env.THROTTLE) await send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.THROTTLE) });
 const code = fs.readFileSync(jsFile, 'utf8');
 let res; try { res = await ev(`(async()=>{const g=__game;${code}\n})().then(v=>JSON.stringify(v))`); } catch (e) { console.log('EVAL ERROR', e.message); }
 if (res !== undefined) console.log(res);
 if (out !== '-') { await sleep(300); const cl = process.env.CLIP?.split(',').map(Number); const r = await send('Page.captureScreenshot', { format: 'png', ...(cl ? { clip: { x: cl[0], y: cl[1], width: cl[2], height: cl[3], scale: cl[4] || 1 } } : {}) }); fs.writeFileSync(out, Buffer.from(r.result.data, 'base64')); }
-if (process.env.THEN) { await send('Page.reload'); await sleep(800); await ev(`new Promise(r=>{let n=0;const f=()=>window.__game?r(1):++n>250?r(0):setTimeout(f,100);f()})`); for (const s of ['climbDriver', 'climbChecks', 'g13Checks', 'g13cChecks', 'l1Checks', 'l1bChecks', 'l4Checks', 'gaugeChecks', 'w1Checks', 'p1Checks', 'perf1Checks', 'l6Checks']) await ev(`import('/scripts/${s}.js')`); console.log('after reload', await ev(`(async()=>{const g=__game;${fs.readFileSync(process.env.THEN, 'utf8')}\n})().then(v=>JSON.stringify(v))`)); }
+if (process.env.THEN) { await send('Page.reload'); await sleep(800); await ev(`new Promise(r=>{let n=0;const f=()=>window.__game?r(1):++n>250?r(0):setTimeout(f,100);f()})`); for (const s of ['climbDriver', 'climbChecks', 'g13Checks', 'g13cChecks', 'l1Checks', 'l1bChecks', 'l4Checks', 'gaugeChecks', 'w1Checks', 'p1Checks', 'perf1Checks', 'l6Checks', 'b1Checks']) await ev(`import('/scripts/${s}.js')`); console.log('after reload', await ev(`(async()=>{const g=__game;${fs.readFileSync(process.env.THEN, 'utf8')}\n})().then(v=>JSON.stringify(v))`)); }
 console.log('errors:', errs.length ? errs : 'none');
 cleanup();
 process.exit(0);
