@@ -376,3 +376,63 @@ Owner played B1: the player is locked to the slack gauge and key hints instead o
 - **Keyboard stays as a fallback** (S hold = pay out / lower, Space = catch, Esc = stop) but is never shown on screen.
 - Unchanged: no fail state, never a ground fall, learned holds, the journal note, budgets.
 - **Pass (`scripts/b1Checks.js` updated, 1180x820 and 1920x1080):** HUD while belaying = 0 items except Nok's bubble (and the one-time hint); the clip reach pose starts >= 0.5 s before short-rope would count; fall telegraph >= 0.4 s before the drop; a scripted "watching" belay using only those visible cues (pose / telegraph state, not internal timers) gets 0 short-ropes and soft catches on one wall line and one cave line; rope sag differs clearly between tight / good / loop (measured sag depth); auto take-in keeps slack in the good band while she climbs with no input; lazy belay still ends; no ground fall; all existing checks unchanged; 0 errors; JS <= 320 KB.
+
+## เรื่องหลัก: สมุดมีเจ้าของ (เจ้าของ 2026-12-09 "ทำเลย ภาษาไทย" · การ์ด S1a / S1b)
+ที่มา: docs/BRAINSTORM.md ข้อ 2 · ไม่ใช่ระบบปีนใหม่ เป็นเนื้อหา (สมุด บันทึก บทพูด ของหนึ่งชิ้น) ใช้ระบบที่มีอยู่แล้ว
+กฎที่คงไว้: ไม่มีเสียง · ไม่มีภาพพื้นผิวใหม่ · เน้นคอม (1180x820 และ 1920x1080) · งบ hub 100 calls / 120k tris, โซน 70 / 110k, JS <= 320 KB · ข้อความ EN + TH ทุกบรรทัด · ตัวเลขอยู่ที่ `src/config.js` `K.story` · ห้ามใช้ชื่อคน เส้น สถานที่จริง
+
+**แก่นเรื่อง:** ผู้เล่นมาถึงอ่าวเป็นคนแปลกหน้า ได้สมุด topo เก่าของคนที่เคยเปิดเส้นในอ่าวนี้ เส้นดินสอ ชอล์กเก่า เกรดที่เขียนมือ และโน้ตข้างหน้ากระดาษ เป็นของเขา สุดท้ายมีเส้นหนึ่งที่เขาติดหมุดไว้ครึ่งทางแล้วไม่เคยปีนจบ ผู้เล่นปีนมันจบ แล้วเขียนชื่อลงในสมุดเล่มเดียวกัน สมุดกลายเป็นของสองคน เกมยังเล่นต่อได้หลังจากนั้น
+
+**เจ้าของสมุด (ชื่อชั่วคราว "เพียร" / "Pian" รอเจ้าของยืนยัน):** นักปีนรุ่นเก่า แต่งขึ้นเอง ไม่ใช่คนจริง ไม่บอกเพศ อายุ หรือหน้าตา เคยอยู่ที่อ่าวหลายฤดู เปิดเส้นแรก ๆ ส่วนใหญ่ ตอนนี้ไม่อยู่แล้ว (ย้ายไปเมือง ยังมีชีวิต สบายดี) ไม่ปรากฏตัวในเกม รู้จักผ่านลายมือ คำพูดของลุงแดงกับนก และโปสการ์ดตอนจบเท่านั้น
+
+| การ์ด | ระดับ | ขอบเขต | ขึ้นกับ |
+|---|---|---|---|
+| S1a | 1 | สมุดของเพียร: นกให้สมุดวันแรก · โน้ต 12 ข้อ · เกรดที่ขีดฆ่า · บทลุงแดงกับนก · กล่องสังกะสีที่แคมป์ · หน้า "เพียร" ในสมุด | C1 รวมแล้ว (ใช้วันแรกและจังหวะปลดล็อกของ C1) |
+| S1b | 2 | เส้นที่ค้าง: หน้าผาเปิดที่ 4 มีหมุดสนิมของเพียรครึ่งทาง · เปลี่ยนหมุด · เปิดส่วนบน · ปีน FA · ตั้งชื่อ · โปสการ์ด | S1a, F1 |
+
+### S1a สมุดของเพียร
+- **วันแรก:** เซฟใหม่ ตอนเดินเข้าใกล้นกครั้งแรก นกยื่นสมุดให้ (บทพูด 2 บรรทัด เช่น "เจอเล่มนี้ในเพิง ไม่มีใครใช้แล้ว" / "เส้นดินสอในนั้นแม่นกว่าป้ายอีก") ปุ่มสมุดขึ้นหลังจากนั้น (ก่อนหน้านั้นปุ่มสมุดไม่แสดง) ปกสมุดมีลายมือ "เพียร" จาง ๆ
+- **ลายมือสองแบบ:** ของเพียร = ดินสอเทาอ่อน เอียง (เส้นทาง เกรดเดิม โน้ต) · ของผู้เล่น = ดินสอเข้ม ตั้งตรง (ติ๊ก beta ของตัวเอง high point วันที่) ใช้ `ui/ink.js` ที่มีอยู่ ไม่ใช้ฟอนต์ใหม่
+- **โน้ต 12 ข้อ (ยาวไม่เกิน 2 บรรทัด EN + TH):** มีอยู่ในสมุดตั้งแต่แรกแต่ "สังเกตเห็น" เมื่อถึงเงื่อนไข จุดเล็กสีดินสอขึ้นที่ปุ่มสมุด 1 ครั้ง (ไม่มีป๊อปอัป) โน้ตอยู่ที่หน้าที่เกี่ยวข้อง และรวมไว้ที่หน้า "เพียร"
+  1-3. เข้าแต่ละโซน (สวนหินย้อย หาดเปลือกหอย ถ้ำหยดน้ำ) ครั้งแรก: โน้ตที่หน้าแผนที่ของโซนนั้น
+  4. ปีนจบ 3 เส้นแรก (พร้อมจังหวะปลดล็อกเท้าของ C1)
+  5. ปีนจบ classic ของโซนใดก็ได้ครั้งแรก (C6)
+  6. ปีนลีดจบครั้งแรก
+  7. ทำ high point ครั้งแรกในเส้น project (P1)
+  8. วันฝนแรก หรือวันพักแรก (W1b / G15)
+  9. บีเลย์นกครั้งแรก (B1 / B1b)
+  10. ยอดภูเขาหลังแคมป์ครั้งแรก (V1)
+  11. เจอเส้นที่เกรดของเพียรถูกขีดฆ่า (ดูข้อถัดไป) แล้วปีนจบ
+  12. เปิดกล่องสังกะสีที่แคมป์ (ดูข้อถัดไป)
+  ตัวอย่างน้ำเสียง (หัวหน้าร่าง ห้ามลอกจากที่อื่น): "มีนาคมเปียก อย่าแตะรูนี้" · "ลุงแดงเรียกก้อนนี้ว่าควายนอน ฉันว่าเหมือนกาน้ำ" · "ปีนตอนเช้า ก่อนแดดมาถึงหน้านี้"
+- **เกรดที่ขีดฆ่า:** 3 เส้นในอ่าวมีเกรดของเพียรเขียนไว้แล้วถูกขีดฆ่าแก้ (เช่น "6a ~~6a+~~") เกรดจริงยังมาจากการวัดของเกม เกรดของเพียรเป็นแค่ประวัติ ไม่มีผลต่อการเล่น
+- **กล่องสังกะสี:** ของชิ้นเดียวข้างเต็นท์ เปิดด้วย E: หมุดสนิมหนึ่งตัว กับถุงชอล์กเก่า (ภาพนิ่งในหน้า "เพียร" วาดเส้นแบบ topo ไม่ใช่โมเดลใหม่) ตัวกล่องต้องรวมเข้า mesh ของในแคมป์ที่มีอยู่ (ไม่เพิ่ม draw call)
+- **บทลุงแดงและนก:** ลุงแดง 3 บรรทัด เมื่อเจอโน้ตครบ 3 / 6 / 9 ข้อ (เพียรมาเมื่อไร ทำไมตั้งชื่อหินตามที่เห็นจากเรือ เพียรเคยลองเส้นหนึ่งหลังภูเขาหลายฤดู) · นก 2 บรรทัด (ตอนให้สมุด และเมื่อครบ 12) แต่ละบรรทัดพูดครั้งเดียวต่อเซฟ
+- **หน้า "เพียร" ในสมุด:** หน้าก่อนหน้านักปีน แสดงโน้ตที่เจอแล้ว ตามลำดับที่เจอ ช่องที่ยังไม่เจอเป็นเส้นดินสอว่าง "x / 12" มุมล่าง หน้าสุดท้ายเป็น topo ครึ่งเส้นของเส้นที่ค้าง (S1b) เห็นเมื่อเจอโน้ตครบ 8 ข้อ
+- **เซฟ:** `save.story = {book: date, notes: {id: date}, box: bool, lines: {id: true}}` · เซฟเก่า: ได้สมุดทันที (นกพูดบรรทัดให้สมุดเมื่อเจอครั้งถัดไป) และโน้ตที่เงื่อนไขผ่านแล้ว (นับจาก ticks, lead sends, P1, B1 ในเซฟ) ขึ้นพร้อมกัน ไม่มีจุดซ้ำ
+- **ปลดล็อกทุกอย่าง (C1):** ไม่ข้ามเรื่อง โน้ตยังขึ้นตามเงื่อนไขจริง
+- **เกณฑ์ผ่าน (สคริปต์ `scripts/s1aChecks.js` ที่ 1180x820 และ 1920x1080, TH และ EN):** เซฟใหม่ไม่มีปุ่มสมุดจนนกให้ · ทำเงื่อนไขทั้ง 12 ด้วยสคริปต์ ทุกข้อขึ้นครั้งเดียว อยู่ถูกหน้า · โหลดใหม่ยังอยู่ · เซฟเก่าทดสอบ 2 ชุดได้โน้ตย้อนหลังถูกจำนวน · บทลุงแดงขึ้นที่ 3/6/9 ครั้งเดียว · หน้า "เพียร" แสดง x/12 ถูก · draw call hub ไม่เพิ่ม · JS <= 320 KB · 0 error · ภาพหน้าสมุด TH/EN ทั้งสองขนาด
+
+### S1b เส้นที่ค้าง
+- **ที่:** หน้าผาเปิดที่ 4 ตามกฎ F1 บนภูเขาหลังแคมป์ (ฝั่งที่มองไม่เห็นจากแคมป์) เส้นจากตัวสร้างแบบ L1c/L1d เป้าเกรด 6c-7a (วัดจากแรง) ยาวราว 18-22 ม. มีหิ้งพัก 1 จุด
+- **ของเพียร:** หมุดเก่า 5 ตัวถึงราวครึ่งผา สีสนิม (สีต่อ instance ของ mesh หมุด F1 ไม่เพิ่ม draw call) ลูกศรชอล์กเก่าที่ขอบบน และโน้ต "ยังไม่จบ" ในหน้า "เพียร"
+- **เปิดเมื่อ:** โน้ตครบ 8 ข้อ (S1a) และปีนลีดจบแล้ว ก่อนหน้านั้นเห็นหมุดสนิมจากทางเดินได้ แต่ป้ายเขียน "ถามนก"
+- **หมุดสนิม:** นกไม่บีเลย์บนหมุดสนิม ("หมุดพวกนี้อยู่กับลมทะเลมานาน เปลี่ยนก่อน") ตอนโรยตัว (F1) กด B บนหมุดสนิม = เปลี่ยนเป็นหมุดใหม่ 2 วิ ไม่นับในหมุด 14 ตัวของ F1
+- **ส่วนบน:** โรยตัวคลำหาจุดจับ ติดหมุด ตรวจ ตามกฎ F1 ทุกข้อ
+- **FA:** ปีนลีดจบ = first ascent การ์ดตั้งชื่อเปิดพร้อมชื่อที่เพียรเขียนไว้ถูกขีดฆ่า (ชื่อชั่วคราว รอเจ้าของ) ผู้เล่นใช้ชื่อเดิมหรือเขียนใหม่ได้ ป้าย สมุด แผนที่ เขียน "FA <ผู้เล่น> <วันที่> · หมุดแรก เพียร"
+- **ตอนจบ:** หน้า topo ครึ่งเส้นของเพียรเติมเต็มด้วยเส้นของผู้เล่น (ดินสอสองแบบในภาพเดียว) เช้าวันถัดไปลุงแดงเอาโปสการ์ดจากเพียรมาให้ (บับเบิล 2 บรรทัด + หน้าโปสการ์ดในสมุด) ไม่มีเครดิต ไม่ตัดฉาก เล่นต่อได้ สมุดได้หน้าว่าง "เล่ม 2" ไว้รับเส้น FA ของผู้เล่นเอง (หน้าผาเปิด F1 อีก 3 หน้า)
+- **เซฟ:** ใช้ `save.fa['s1']` ตามรูปแบบ F1 บวก `rebolted: [ids]` และ `save.story.postcard`
+- **เกณฑ์ผ่าน (สคริปต์ 1180x820 และ 1920x1080):** ยังไม่ครบ 8 โน้ตเข้าไม่ได้ · นกไม่บีเลย์ถ้ายังมีหมุดสนิม · เปลี่ยนครบ 5 + เปิดส่วนบน + ผ่านตรวจ + ปีนจบ + ตั้งชื่อ · โหลดใหม่ยังอยู่ · โปสการ์ดขึ้นเช้าถัดไปครั้งเดียว · งบไม่เกิน (hub 100 / 120k, JS <= 320 KB) · 0 error · ภาพตอนจบ TH/EN
+
+### B1c Belay with action keys (owner 2026-12-09, replaces B1b's controls)
+Owner played B1b: too easy, no mechanic. Keep B1b's "watch Nok" world cues (no gauge, rope sag in the world, reach pose, fall telegraph, bubbles by Nok, camera on Nok), and give the belayer real actions with timing and consequences. Keyboard only, so the mouse stays free (a later two-player mode on one PC is possible, but the owner said not now).
+- **Keys:** S hold = pay out (1.2 m/s). W hold = take in (1.2 m/s). Space hold = brake / lock (the rope cannot run while held). Shift tap = hop for a soft catch. Esc = stop. Nothing is automatic any more: no auto take-in, no self-lowering.
+- **Climbing up:** as Nok climbs, rope is needed; the belayer must take in the spare (W) to keep a small belly, and pay out (S) when she moves fast or clips. Too much rope in the system shows as a growing loop on the ground.
+- **Clip:** "Clipping!" + the reach pose: pay out ~1 m in time. Too slow = short-rope: she can't make the clip, pump +15, and on a second short-rope in a row she may come off (seeded, 40 %).
+- **"Watch me!":** Nok says it before the crux; a hint to keep the belly small and the brake hand ready. No input needed.
+- **Fall:** telegraph as B1b, then she drops. Space must be held when the rope comes tight, else the rope runs: she drops 1.5 m more before the device locks by itself (never a ground fall, B1 margin stays). Shift tapped in the 0.3 s before the rope comes tight (with Space held) = soft catch; no hop = normal catch; Shift too early = the hero hops for nothing (normal catch). Too much slack = longer fall; a fall with the hips under 2 m from the ground = "near deck" (Nok scared).
+- **"Take!":** take in until tight (W), then hold Space: Nok rests while Space is held; letting go drops her a little and she calls "Take!" again.
+- **Lower:** at the anchor "Lower me!": hold Space and feed with S: lowering speed = S held (0.8 m/s) or Space released while S held (fast, over 2 m/s = "Easy!" and counts against you). Letting go of both = she stops (brake hand assumed).
+- **Belay rating** at the end, shown in Nok's last bubble and in the journal note: Great / OK / Scary, from short-ropes, catch quality, near-decks, lower speed. Learned holds: Great = all she used, OK = 2 in 3, Scary = 1 in 3. Scary = Nok says she is done for today (no more belays for her until the next slot).
+- No fail state beyond that, no injury, never a ground fall.
+- **Pass (`scripts/b1Checks.js` updated, 1180x820 and 1920x1080):** HUD as B1b (0 items but her bubble and the one-time key hint); a scripted good belayer using only visible cues gets Great on one wall and one cave line; no input at all ends safely (she sets herself down after 20 s at the anchor, rating Scary); each mistake gives its consequence (short-rope pump and seeded fall, no-brake extra 1.5 m, early / late / right Shift, near deck, fast lower); never a ground fall from any clip with max slack; rating table and learned-hold share; existing suites unchanged; 0 errors; JS <= 320 KB.
