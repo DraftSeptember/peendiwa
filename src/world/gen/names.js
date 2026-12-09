@@ -20,6 +20,12 @@ export const ROUTES = {
   k176: { feat: 'roof', name: ['Monsoon Chin', 'คางมรสุม'], line: ['Short, steep and blunt, like a chin stuck out into the rain.', 'สั้น ชัน และดื้อ เหมือนคางที่ยื่นออกไปรับฝน'], crux: ['The Jawline', 'สันกราม'] },
   back1: { feat: 'ledge', name: ['Long Lunch', 'มื้อเที่ยงยาว'], line: ['A very long wall. Eat on the ledge before the hard part.', 'ผายาวมาก แวะกินข้าวบนชะง่อนก่อนเจอช่วงยาก'], crux: ['After Lunch', 'หลังมื้อเที่ยง'] },
   back2: { feat: 'crack', name: ['Sea Window', 'หน้าต่างส่องทะเล'], line: ['A long seam climbs the mountain until the whole bay opens behind you.', 'รอยแตกยาวพาขึ้นเขาจนเห็นอ่าวทั้งอ่าวอยู่ข้างหลัง'], crux: ['The Window Frame', 'กรอบหน้าต่าง'] },
+  // G-I3b1: Canopy Crags (island.json cliffs / routes)
+  c1: { feat: 'tufa', name: ['Fig Root Ladder', 'บันไดรากไทร'], line: ['Fig roots hang down the lower wall like rungs. Climb them, then trust the rock.', 'รากไทรห้อยลงมาตามผนังล่างเหมือนขั้นบันได ปีนรากขึ้นไปแล้วค่อยไว้ใจหิน'], crux: ['The Last Root', 'รากสุดท้าย'] },
+  c2: { feat: 'slab', name: ['Hornbill Slab', 'แผ่นนกเงือก'], line: ['A slab that leans back. Hands barely matter here: stand on your feet.', 'แผ่นผาเอนหลัง มือแทบไม่ต้องออกแรง ยืนด้วยเท้าอย่างเดียว'], crux: ['The Hornbill Step', 'ก้าวนกเงือก'] },
+  c3: { feat: 'tufa', name: ['Tufa Rain', 'ฝนหินย้อย'], line: ['A ladder of tufas under a mid-way ledge. Rest there before the rain starts.', 'บันไดหินย้อยใต้หิ้งพักกลางทาง พักตรงนั้นก่อนฝนจะเทลงมา'], crux: ['Drip Line', 'แนวหยด'] },
+  c4: { feat: 'crack', name: ['Long Shade', 'เงายาว'], line: ['One long groove in the shade. Pump it up slowly and do not stop for the view.', 'ร่องยาวเส้นเดียวในร่มเงา ปั๊มขึ้นไปช้า ๆ อย่าเพิ่งหยุดดูวิว'], crux: ['The Dark Seam', 'ตะเข็บมืด'] },
+  c5: { feat: 'roof', name: ['Canopy Roof', 'หลังคาเรือนยอด'], line: ['Leans out over the trees for the last stretch. The top is a roof of leaves.', 'ช่วงบนชะโงกออกเหนือยอดไม้ ปลายทางคือหลังคาใบไม้'], crux: ['Under the Leaves', 'ใต้ใบไม้'] },
   'drip-r1': { feat: 'tufa', name: ['Rain Gutter', 'รางน้ำฝน'], line: ['Tufas lead out of the cave the way the rain comes in.', 'หินย้อยพาออกจากถ้ำ สวนทางกับน้ำฝนที่ไหลเข้ามา'], crux: ['The Bend', 'โค้งราง'] },
   'drip-r2': { feat: 'roof', name: ['Bat Hour', 'ชั่วโมงค้างคาว'], line: ['The full roof, hanging the way the bats do at dusk.', 'เพดานถ้ำเต็ม ๆ ห้อยแบบค้างคาวตอนพลบค่ำ'], crux: ['Upside Down', 'หัวห้อย'] },
 };

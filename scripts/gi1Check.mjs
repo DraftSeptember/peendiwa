@@ -10,6 +10,35 @@ const copy = () => structuredClone(data);
 let fail = 0;
 const ok = (cond, msg) => { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) fail++; };
 
+// G-I3b1: the cliffs and routes in the json (checked here, island.js stays as it is): every cliff inside its zone's rectangle, every route on an existing cliff, no id taken from the saved ones
+const SAVED = ['easy', 'mid', 'hard', 'lead1'];
+function checkCliffs(d) {
+  const e = [], zones = new Map(d.zones.map(z => [z.id, z])), cliffs = new Map();
+  for (const c of d.cliffs || []) {
+    if (cliffs.has(c.id)) e.push(`duplicate cliff id ${c.id}`); cliffs.set(c.id, c);
+    const z = zones.get(c.zone); if (!z) { e.push(`cliff ${c.id}: unknown zone ${c.zone}`); continue; }
+    const [x, q] = c.pos, hw = z.size[0] / 2, hd = z.size[1] / 2;
+    if (Math.abs(x - z.center[0]) > hw || Math.abs(q - z.center[1]) > hd) e.push(`cliff ${c.id} outside zone ${c.zone}`);
+  }
+  const ids = new Set();
+  for (const r of d.routes || []) {
+    if (ids.has(r.id)) e.push(`duplicate route id ${r.id}`); ids.add(r.id);
+    if (SAVED.includes(r.id)) e.push(`route id ${r.id} is a saved id`);
+    if (!cliffs.has(r.cliff)) e.push(`route ${r.id} points at missing cliff ${r.cliff}`);
+    if (SAVED.includes(r.cliff) || (d.cliffs || []).some(c => SAVED.includes(c.id))) e.push(`cliff id equals a saved id`);
+  }
+  return e;
+}
+const cl = checkCliffs(data);
+ok(cl.length === 0 && data.cliffs.length === 4 && data.routes.length === 5, `cliffs/routes in island.json: ${data.cliffs.length} cliffs, ${data.routes.length} routes, ${cl.length} problem(s)${cl.length ? '\n  ' + cl.join('\n  ') : ''}`);
+for (const [name, edit, want] of [
+  ['cliff outside its zone', d => { d.cliffs[0].pos = [-260, 2]; }, /outside zone crags/],
+  ['route on a missing cliff', d => { d.routes[1].cliff = 'nowhere'; }, /missing cliff nowhere/],
+  ['route with a saved id', d => { d.routes[0].id = 'lead1'; }, /saved id/],
+  ['cliff with a saved id', d => { d.cliffs[2].id = 'mid'; }, /saved id/],
+  ['cliff in an unknown zone', d => { d.cliffs[3].zone = 'moon'; }, /unknown zone moon/],
+]) { const d = copy(); edit(d); const e = checkCliffs(d); ok(e.some(x => want.test(x)), `caught: ${name} (${e.find(x => want.test(x)) || 'nothing reported'})`); }
+
 const real = checkIsland(data);
 ok(real.length === 0, `real island.json: ${real.length} problem(s)${real.length ? '\n  ' + real.join('\n  ') : ''}`);
 const M = islandModel(data);

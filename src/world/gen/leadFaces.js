@@ -52,8 +52,13 @@ export function skinGeo(face, r) {
 
 // one line -> one face {id, routes: [problem def]}; rock: world/karst.js pillars and massif; ground: terrain height before the route shelves
 function lay(line, rock, ground, tall) {
-  const [CX, CZ] = C.world.center, seed = C.world.seed + '|v' + C.world.genVersion, B = C.climb.lead.back;
-  const p = rock.find(o => o.deg === line.rock), yaw = (tall ? 0 : Math.atan2(CX - p.x, CZ - p.z)) + line.turn * Math.PI / 180, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = fz, rz = -fx;
+  const [CX, CZ] = C.world.center, p = rock.find(o => o.deg === line.rock);
+  return layOn(line, p, rock, ground, { yaw: (tall ? 0 : Math.atan2(CX - p.x, CZ - p.z)) + line.turn * Math.PI / 180, tall, seed: C.world.seed + '|v' + C.world.genVersion, maxS: tall ? C.climb.lead.back.maxS : 60 });
+}
+// G-I3b1: the same laying, with the pillar, the way it faces and the seed handed in (the island's lines come from src/data/island.json, world/islandCliffs.js).
+// line: {id, u, bolts, gi, crux, ledge, restEvery, grade, oldAs, side, ...}; p: the pillar {x, z}; o: {yaw (rad, the way the face looks out), tall, seed, maxS, chunk}
+export function layOn(line, p, rock, ground, o) {
+  const { yaw, tall, seed, maxS } = o, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = fz, rz = -fx;
   const x = p.x + rx * line.u, z = p.z + rz * line.u, geo = nearRock(p, rock, x, z, yaw), Z = sampler(geo);
   // d: the front-most rock where the climber stands up from; base: the ground a stand's width out from it. Walked in from far out (the ground falls away, so guessing and correcting can
   // jump between two places and leave the marker inside the rock); three heights, since two pillars can cross there
@@ -65,9 +70,9 @@ function lay(line, rock, ground, tall) {
   const steep = lean(2.85 + 1.67 * line.bolts, 1.2), mix = Math.max(0, line.gi - Math.max(0, Math.round((steep - 4) / 5)));
   const gen = genLeadRoute(stream(seed, 'lead', 'natural', line.id), mix, line.bolts, { restEvery: line.restEvery ?? (steep > 9 || mix >= 4 ? 1 : 2), ledge: line.ledge, crux: line.crux, feat: ch.feat });
   if (steep > 9) for (const h of gen.holds) if (h.type === 'sloper') h.type = 'pocket';   // a sloper does not hold on rock leaning that far
-  const face = { id: 'face' + line.id, tall, deg: tall ? line.id : line.rock, x, z, fx, fz, yaw, W: K.width, base, geo, Z: (u, y) => Z(u, base + y), side: line.side, routes: [] };
+  const face = { id: 'face' + line.id, tall, deg: o.deg ?? (tall ? line.id : line.rock), x, z, fx, fz, yaw, W: K.width, base, geo, Z: (u, y) => Z(u, base + y), side: line.side, routes: [] };
   const r = { id: line.id, lead: true, tall, karst: face.id, kind: 'vertical', u0: 0, w: K.width, h: q(gen.anchor[1] + 1.1), d: 3, bolts: gen.bolts, anchor: gen.anchor, holds: gen.holds, ledge: gen.ledge, nBolts: line.bolts, crux: line.crux,
-    maxS: tall ? B.maxS : 60, yaw, name: ch.name[0], nameTh: ch.name[1], grade: line.grade || LEAD_GRADES[line.gi], oldAs: line.oldAs || 'V' + (2 + Math.floor(line.gi / 3)), side: line.side };
+    maxS, yaw, name: ch.name[0], nameTh: ch.name[1], grade: line.grade || LEAD_GRADES[line.gi], oldAs: line.oldAs || 'V' + (2 + Math.floor(line.gi / 3)), side: line.side };
   r.angle = q(Math.atan2(face.Z(0, r.anchor[1]) - face.Z(0, 1.2), r.anchor[1] - 1.2) * 180 / Math.PI);
   r.front = new THREE.Vector3(fx, 0, fz); r.pos = [x, z]; r.base = base;
   const m = d + K.stand; r.marker = new THREE.Vector3(x + fx * m, base + 0.15, z + fz * m);
