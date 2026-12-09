@@ -38,3 +38,6 @@ export function zoneProps(P, rect, skip = () => false) {
   const mesh = new THREE.Mesh(g, mat); mesh.name = 'props'; mesh.castShadow = true; mesh.receiveShadow = true;
   return { mesh, colliders, names: use.map(p => p.name), tris: n / 9 };
 }
+
+// N1: the solid circle of one prop (null for the open ones: decks, ropes, the pier, boats, portaledges, the fire logs, and the big ones that are not a single block)
+export const propCollider = p => OPEN.test(p.name) || p.r >= 9 ? null : { x: p.cx, z: p.cz, r: Math.max(0.4, p.r * 0.8), h: p.y1 - p.y0 + 1 };

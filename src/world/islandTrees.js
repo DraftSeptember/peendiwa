@@ -8,7 +8,7 @@ import { ramp } from '../render/toon.js';
 import { readKits, readTrees } from './island.js';
 import { PART } from './islandBackdrop.js';
 
-export const TREES = { budget: 30000, margin: 30, trail: 5.5, spot: 3.5, zone: { woods: 24000 } };
+export const TREES = { budget: 30000, margin: 30, trail: 5.5, spot: 3.5, zone: { woods: 18500, crags: 26500 } };
 export function loadTrees(kitsBuf, treesBuf) { return { kits: readKits(kitsBuf), trees: readTrees(treesBuf) }; }
 
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), s = new THREE.Vector3();
@@ -62,7 +62,7 @@ export function nearTrees(T, rect, keep = () => true, opt = {}) {
     list.forEach((t, i) => { im.setMatrixAt(i, place(t)); const b = 0.9 + hash(t.x, t.z) * 0.2; im.setColorAt(i, col.setRGB(b, b, b)); });
     im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.castShadow = false; im.receiveShadow = true; group.add(im);
   }
-  for (const t of near) { const kit = T.kits[t.k]; if (!kit.bush && d(t) < 4) colliders.push({ x: t.x, z: t.z, r: Math.max(0.3, kit.trunk * t.sh), h: 99 }); }
+  for (const t of near) { const kit = T.kits[t.k]; if (!kit.bush) colliders.push({ x: t.x, z: t.z, r: Math.max(0.3, kit.trunk * t.sh), h: 99 }); }
   // the shadow proxy: the far shapes of the near trees (bushes too small to matter), drawn only into the sun's shadow map
   const far = farPieces(T, near);
   if (far.pos.length) {
@@ -71,5 +71,9 @@ export function nearTrees(T, rect, keep = () => true, opt = {}) {
     const proxy = new THREE.Mesh(g, proxyMat); proxy.name = 'treeShadows'; proxy.castShadow = true; proxy.receiveShadow = false; group.add(proxy);
   }
   const box = [[rect[0] - margin, -1e4, rect[1] - margin], [rect[2] + margin, 1e4, rect[3] + margin]];
-  return { group, colliders, box, count: near.length, tris, margin, kinds: byKind.size };
+  // N1: every near tree has its trunk collider (the open island: the player can reach all of them); list = the trees drawn near, dropped = the ones `keep` removed
+  return { group, colliders, box, count: near.length, tris, margin, kinds: byKind.size, list: near, dropped: cand.filter(([, t]) => !take.includes(t) && d(t) < margin).map(([, t]) => t) };
 }
+
+// N1: the trunk circle of one tree ({ x, z, r, h }), null for a bush
+export const trunkOf = (T, t) => { const kit = T.kits[t.k]; return kit.bush ? null : { x: t.x, z: t.z, r: Math.max(0.3, kit.trunk * t.sh), h: 99 }; };

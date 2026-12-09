@@ -21,6 +21,7 @@ export const monoName = () => t('mono');
 const cliff = id => D.cliffs.find(c => c.id === id);
 export const PROBS = [
   ...D.problems.map(p => ({ id: p.id, zone: p.zone, pos: p.pos, lead: !!C.leadWalls.find(w => w.id === p.id) })),
+  ...C.karstWalls.filter(b => b.onRock).map(b => ({ id: b.id, zone: b.zone, pos: [b.pos[0], b.pos[1]], lead: false })),   // N2: the problems on the Blender rocks (woods-b3, coast-b1 ...): islandMain puts them in C.karstWalls before this page is loaded
   ...D.routes.map(r => { const c = cliff(r.cliff), a = (c.yaw || 0) * Math.PI / 180; return { id: r.id, zone: c.zone, pos: [c.pos[0] + Math.cos(a) * (r.u || 0), c.pos[1] + Math.sin(a) * (r.u || 0)], lead: true }; }),
 ];
 // the problem as the game holds it (name, grade, holds); a route not built yet is described from the data so the page still reads

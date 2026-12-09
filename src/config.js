@@ -187,4 +187,7 @@ export const C = {
     // G9 falls: let-go push away from the rock (m/s along the face normal), swing back under an overhang (m/s per unit sin(angle)); crash pad: max size, gap kept to the walk marker, base size
     fallPush: 0, fallSwing: 1.5, padMax: [3.0, 2.2], padGap: 0.3, padSize: [2.4, 1.7], padHang: 0.55, padMargin: 0.45,
   },
+  // N1 / N2: the open island. show / hide = metres from a zone's rectangle at which it is built / let go (hide > show: no flicker at the edge); deep = deepest water the player walks into (m);
+  // slope = steepest ground walked on (deg); boulderCam = the boulder climb camera's distance as a multiple of climb.camDist (the whole problem and its pad in the picture)
+  open: { show: 26, hide: 29, deep: 1.0, slope: 65, boulderCam: 1.8, wallShow: 22, wallHide: 26, markShow: 28, markHide: 32 },
 };
