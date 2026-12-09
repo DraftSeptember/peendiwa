@@ -48,3 +48,5 @@
 4. N6 โซนแคมป์ของเรา (แยกโซน) + กองไฟ: นั่ง ก่อไฟ ใส่ฟืน ปิ้งมาชเมลโล่ · แต่งแคมป์
 5. ถ้ายังเหลือ: G-I3b3 Monolith 3 pitch · N9 item/inventory/shop · N10 hiking/POI/wild camp · N8 UI ใหม่
 ต่อยอด: grid surface-detect (N11) ใช้ทั้งวางแคมป์และวาง crash pad · fist bump/cheer (N12) ใช้ npcs ของ N5 · photo mode (N14) ใช้ belayCam orbit ของ N5 เป็นฐาน
+- 00:30 · merge N1+N2 เข้า main (สาขารวม main แล้ว ผ่านตรวจ 7 ชุด, JS เริ่ม 310 KB; vite เห็น start chunk 298 KB + journal lazy 12 KB) · N7 เสร็จบนสาขา claude/zealous-mendeleev-56eb70 (3370830) แต่ **ยังไม่ merge**: เมื่อรวมกับ main แล้ว n1Checks เกินงบ 101 draw calls ที่ land 8 (จำกัด 100) และ JS +8 KB · gi4 first-load 54 วิ ตอนเซิร์ฟเวอร์เย็น (รันซ้ำก่อนตัดสิน) · 5 ชม. 98% → หยุดทุกอย่างจนรีเซต 03:00
+- คิวแรกหลัง 03:00: ส่งข้อความหาเดฟ N7 (local_f6d88a1e) ให้ merge main เข้าสาขา, ลด draw call ≥2 ที่ land 8 และให้ start JS ≤320, รันตรวจ 8 ชุด → แล้วค่อย merge · จากนั้นตามคิวด้านบน (G-I3b2, N6 ...)
