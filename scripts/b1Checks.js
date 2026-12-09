@@ -144,13 +144,24 @@
   function chance() { const f = G().belay.fallChance; const seeds = []; for (const k of ['wall', 'roof']) { const r = route(k); seeds.push([r.grade, r2(f(r.grade))]); } return { c6a: r2(f('6a (5.10a)')), c6c: r2(f('6c (5.11a)')), c7b: r2(f('7b (5.12b)')), c5c: r2(f('5c (5.9)')), here: seeds }; }
 
   // ---------- screenshots
+  function language(l) { const g = G(); if (!l || document.documentElement.lang === l) return; g.journal.show(); g.journal.el.querySelector('[data-k="l"]').click(); g.journal.hide(); step(2); }
+  // the journal on the page of the line you belayed
+  function journalAt(r) {
+    const g = G(), j = () => g.journal.el; g.journal.show(); j().querySelector(`[data-k="p-${g.place.id}"]`)?.dispatchEvent(new MouseEvent('click', { bubbles: true })) ?? j().querySelector(`.mp-${g.place.id}`)?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    for (let i = 0; i < 60; i++) { const row = j().querySelector(`[data-k="r${i}"]`); if (!row) break; row.click(); if (j().querySelector('.bnote')) { j().querySelector(`[data-k="r${i}"]`).scrollIntoView({ block: 'center' }); return j().querySelector('.bnote').innerText; } }
+    return null;
+  }
   function shot(what, lang) {
-    if (lang && G().journal) { const b = document.documentElement.lang !== lang; if (b) G().journal.setLang?.(lang); }
-    if (what === 'clip') { start('wall'); until(() => B().step === 'climb' && B().clip && M().L.clipped.length >= 3 && B().line === 'clip'); release(); B().out = B().need + 0.2; step(12); }
-    else if (what === 'catch') { start('wall'); until(() => B().step === 'climb' && M().L.clipped.length >= 3 && B().move?.going && B().move.t > 0.3); release(); G().belay.forceFall(); step(8); tap('Space'); step(75); }
-    else if (what === 'lower') { start('wall'); until(() => B().step === 'lower'); release(); key('KeyS', true); step(100); }
-    else if (what === 'roof') { start('roof'); until(() => B().step === 'climb' && M().L.clipped.length >= 5 && B().clip); release(); step(10); }
-    G().draw(); return { what, lang: document.documentElement.lang, line: B()?.line, step: B()?.step, calls: G().stats.calls, tris: G().stats.tris };
+    language(lang); let extra = null;
+    if (what === 'pill') { leave(); const g = G(), r = route('wall'), yaw = Math.atan2(-r.front.x, -r.front.z); g.teleport(r.marker.x, r.marker.z, yaw); g.cam.st.yaw = yaw; tap('KeyB'); step(1); leave(); g.teleport(r.marker.x, r.marker.z, yaw); g.cam.st.yaw = yaw; step(60); }
+    else if (what === 'clip') { start('wall'); until(() => B().step === 'climb' && M().L.clipped.length >= 3 && B().clip && !B().clip.going); release(); B().out = B().need - 0.1; step(10); }
+    else if (what === 'catch') { start('wall'); until(() => B().step === 'climb' && M().L.clipped.length >= 3 && B().move?.going && B().move.t > 0.3); release(); B().out = B().need + 0.6; G().belay.forceFall(); step(8); tap('Space'); for (let i = 0; i < 90 && B().line !== 'nice'; i++) step(1); step(4); }
+    else if (what === 'lower') { start('wall'); until(() => B().step === 'lower'); release(); key('KeyS', true); step(110); }
+    else if (what === 'roof') { start('roof'); until(() => B().step === 'climb' && M().L.clipped.length >= 5 && B().clip && !B().clip.going); release(); B().out = B().need - 0.1; step(10); }
+    else if (what === 'tall') { start('tall'); until(() => B().step === 'climb' && M().L.clipped.length >= 10 && B().clip && !B().clip.going); release(); step(30); }
+    else if (what === 'camp') { start('camp'); until(() => B().step === 'climb' && M().L.clipped.length >= 2 && B().clip && !B().clip.going); release(); step(10); }
+    else if (what === 'note') { const { r } = start('wall'); runOut(goodHands); step(30); extra = journalAt(r); }
+    G().draw(); return { what, lang: document.documentElement.lang, line: B()?.line, step: B()?.step, calls: G().stats.calls, tris: G().stats.tris, extra };
   }
 
   async function run() {

@@ -136,7 +136,7 @@ export function createBelay({ climb, npcs, hero, camera }) {
   }
   function caught() {
     const h = S.last.hang; B.count[B.soft ? 'soft' : 'hard']++;
-    say(h.ground ? 'scared' : B.soft ? 'nice' : 'hard');
+    const line = h.ground ? 'scared' : B.soft ? 'nice' : 'hard'; if (B.line !== line) say(line);
     B.step = 'hang'; B.t = 0; B.taken = -1; B.asked = false; B.out = lead.ropeUsed() + 0.4;
   }
   // sitting on the rope: "Take!", you take in, she rests and goes on from the highest pair of holds in reach
@@ -192,7 +192,10 @@ export function createBelay({ climb, npcs, hero, camera }) {
     rope(dt);
     if (B.step === 'tie') { if (S.phase === 'climb') { B.step = 'climb'; say('ready'); } }
     else if (B.step === 'climb') climbing(dt);
-    else if (B.step === 'catch') { if (S.phase === 'climb') caught(); }
+    else if (B.step === 'catch') {
+      const F = lead.L?.fall; if (B.soft && B.line === 'fall' && F && !F.nok?.ground && (F.air ? B.t > 1 : F.caughtAt !== undefined && F.t > F.caughtAt + 0.35)) say('nice');   // she says so as soon as the rope has her
+      if (S.phase === 'climb') caught();
+    }
     else if (B.step === 'hang') hanging(dt);
     else if (B.step === 'top') { const go = input.keys.has('KeyS') || B.notch > 0; if (S.phase === 'climb' && (go || B.t >= K.selfT) && descend()) B.auto = !go; }
     else if (B.step === 'lower') lowering(dt);
