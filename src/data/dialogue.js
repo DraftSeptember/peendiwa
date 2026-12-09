@@ -7,8 +7,8 @@ const L = {
   nok: {
     // B1: what Nok says while you belay her
     client: {
-      en: { ready: 'Tied in. Climbing!', clip: 'Clipping!', slack: 'Slack!', sigh: '*sigh* ...I will pull it myself.', tight: 'Not so tight!', fall: 'Falling!', nice: 'Nice catch. So soft!', hard: 'Ouch. Softer next time.', scared: 'That was close to the ground!', take: 'Take!', again: 'Okay, climbing again.', lower: 'Lower me!', easy: 'Easy!', down: 'Down. Thanks for holding me.', thanks: 'That was a clean belay. Thank you!' },
-      th: { ready: 'ผูกเชือกแล้ว ปีนนะ!', clip: 'จะคลิปแล้ว!', slack: 'ขอเชือกหน่อย!', sigh: 'เฮ้อ... ดึงเองก็ได้', tight: 'อย่าตึงนักสิ!', fall: 'ตกแล้ว!', nice: 'รับดีมาก นุ่มเลย!', hard: 'อูย... คราวหน้ารับนุ่ม ๆ หน่อยนะ', scared: 'เกือบถึงพื้นแล้ว ใจหายหมด!', take: 'ดึงตึง!', again: 'โอเค ปีนต่อนะ', lower: 'หย่อนลงเลย!', easy: 'ช้า ๆ หน่อย!', down: 'ถึงพื้นแล้ว ขอบคุณที่ดูเชือกให้นะ', thanks: 'บีเลย์ดีมากเลย ขอบคุณนะ!' },
+      en: { ready: 'Tied in. Climbing!', clip: 'Clipping!', slack: 'Slack!', sigh: '*sigh* ...I will pull it myself.', fall: 'Falling!', nice: 'Nice catch. So soft!', hard: 'Ouch. Softer next time.', scared: 'That was close to the ground!', take: 'Take!', again: 'Okay, climbing again.', lower: 'Lower me!', easy: 'Easy!', down: 'Down. Thanks for holding me.', thanks: 'That was a clean belay. Thank you!' },
+      th: { ready: 'ผูกเชือกแล้ว ปีนนะ!', clip: 'จะคลิปแล้ว!', slack: 'ขอเชือกหน่อย!', sigh: 'เฮ้อ... ดึงเองก็ได้', fall: 'ตกแล้ว!', nice: 'รับดีมาก นุ่มเลย!', hard: 'อูย... คราวหน้ารับนุ่ม ๆ หน่อยนะ', scared: 'เกือบถึงพื้นแล้ว ใจหายหมด!', take: 'ดึงตึง!', again: 'โอเค ปีนต่อนะ', lower: 'หย่อนลงเลย!', easy: 'ช้า ๆ หน่อย!', down: 'ถึงพื้นแล้ว ขอบคุณที่ดูเชือกให้นะ', thanks: 'บีเลย์ดีมากเลย ขอบคุณนะ!' },
     },
     // L1: what Nok says from the foot of the wall while belaying
     belay: {

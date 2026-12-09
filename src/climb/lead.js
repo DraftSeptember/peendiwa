@@ -64,8 +64,8 @@ export function createLeadMode(c) {
   }
   // q: B1 starts the clip Nok called, from the reach she had when she called it
   function startClip(q = clippable()) {
-    if (!q) return false; const h = S.hands[q.k], was = h.state === 'grip' || h.state === 'snap' ? { hold: h.hold, slot: h.slot } : null;
-    L.clip = { k: q.k, i: q.i, t: 0, was }; h.state = 'clip'; h.hold = null; h.chalking = -1; h.slideT = h.crimpT = h.slipT = 0; return true;
+    if (!q) return false; const h = S.hands[q.k], was = q.was !== undefined ? q.was : h.state === 'grip' || h.state === 'snap' ? { hold: h.hold, slot: h.slot } : null;
+    L.clip = { k: q.k, i: q.i, t: L.nok ? K.pullT * 0.6 : 0, was }; h.state = 'clip'; h.rope = false; h.hold = null; h.chalking = -1; h.slideT = h.crimpT = h.slipT = 0; return true;   // (B1b: Nok has the rope in her hand already)
   }
   function clipped(i) {
     L.clipped.push(i); L.last = { clip: i, t: S.clock, took: L.clip?.t ?? 0 }; c.vibrate(25); c.puff(L.bolts[i].pos);
@@ -333,8 +333,10 @@ export function createLeadMode(c) {
     const n = c.belayer(bp); const free = !L.nok && !L.hang && S.phase !== 'catch' && S.phase !== 'lower';
     while (slack.length < pins.length - 1) slack.push(0);
     slack[slack.length ? slack.length - 1 : 0] = (slack[slack.length - 1] || 0) + (free && L.clipped.length ? K.slack / 2 : 0);
-    pins.push(bp[0]); slack.push(L.nok ? (S.phase === 'climb' && !L.hang ? Math.max(0.02, Math.min(2, L.nok.slack)) : 0.02) : free ? K.slack / 2 : S.phase === 'catch' && L.fall.stage === 0 ? K.slack / 2 : 0.02); if (n > 1) { pins.push(bp[1]); slack.push(0.35); }
-    rope.mesh.visible = true; rope.update(dt, pins, slack, `${L.clipped.length}${pulling ? pulling.k : ''}`, w);
+    pins.push(bp[0]); slack.push(L.nok ? 0.02 : free ? K.slack / 2 : S.phase === 'catch' && L.fall.stage === 0 ? K.slack / 2 : 0.02);
+    const hang = L.nok ? { i: slack.length - 1, slack: S.phase === 'climb' && !L.hang ? L.nok.slack : 0 } : null;   // B1b: the slack you see is the rope from the belayer to the first draw
+    if (n > 1) { pins.push(bp[1]); slack.push(L.nok ? 0.08 : 0.35); }
+    rope.mesh.visible = true; rope.update(dt, pins, slack, `${L.clipped.length}${pulling ? pulling.k : ''}`, w, hang);
   }
   // L4: metres of rope out: from the belayer's hands through the clipped draws to the tie-in
   function ropeUsed() { if (!L) return 0; const n = c.belayer(bp); let m = n > 1 ? bp[0].distanceTo(bp[1]) : 0, at = bp[0]; for (const i of L.clipped) { m += at.distanceTo(L.bolts[i].pos); at = L.bolts[i].pos; } return m + at.distanceTo(tieIn(tmp)); }
