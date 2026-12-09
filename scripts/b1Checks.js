@@ -13,6 +13,7 @@
   const save = () => JSON.parse(localStorage.getItem('peendiwa.v1') || '{}');
   function leave() { release(); if (G().belay.on) { G().belay.stop(); for (let i = 0; i < 60 && G().belay.on; i++) step(1); } step(2); }
   function route(kind) {
+    if (typeof kind === 'object') return kind;
     const g = G(), id = kind === 'roof' ? 'drip' : 'hub'; if (g.place.id !== id) { leave(); g.goTo(id); step(5); }
     return kind === 'roof' ? g.place.cave.routes[0] : kind === 'camp' ? g.leads[0] : kind === 'tall' ? g.mount.routes[0] : g.crag.routes[0];
   }
@@ -141,6 +142,23 @@
     const noted = JSON.stringify(save().belays?.[route('wall').id] ?? null); start('wall'); until(() => M().L.clipped.length >= 1); tap('Escape'); for (let i = 0; i < 60; i++) step(1); const r = route('wall'); out.esc = { on: G().belay.on, mode: G().modes.mode, atMarkerM: r2(Math.hypot(G().state.x - r.marker.x, G().state.z - r.marker.z)), noteUnchanged: JSON.stringify(save().belays?.[r.id] ?? null) === noted, nokStandIn: G().npcs.standing };
     return out;
   }
+  // her own fall (as the seed gives it at the crux): once, with good hands, and with nobody touching anything
+  function ownFall(kind, hands) {
+    const { r } = start(kind, { fall: true }); const b = B(); b.willFall = true; const crux = b.crux;
+    let n = 0, was = 'tie'; const sc = screenAcc();
+    const out = runOut(() => { const q = B(); if (q.step === 'catch' && was !== 'catch') n++; was = q.step; hands?.(); if ((q.step === 'catch' || q.step === 'hang') && q.t > 0.5 && Math.round(q.time * 60) % 15 === 0) lookAtScreen(sc); });
+    return { kind, id: r.id, crux, fellAt: G().belay.last.fallAt, falls: n, ...out, screen: screenOut(sc) };
+  }
+  // every lead line there is (camp wall, ring, long lines, cave), her fall switched on: she gets up, is caught and gets down on all of them
+  function sweep(from = 0, to = 99) {
+    const g = G(); leave(); if (g.place.id !== 'hub') { g.goTo('hub'); step(5); }
+    const hub = [...g.leads, ...g.crag.routes, ...g.mount.routes], rows = [];
+    const one = r => { try { start(r, { fall: true }); B().willFall = true; const o = runOut(goodHands, { max: 60 * 900 }); rows.push({ id: r.id, grade: r.grade, ok: o.ended && o.sent, s: o.seconds, still: o.longestStillS, short: o.count.short, falls: (o.count.soft || 0) + (o.count.hard || 0), hard: o.count.hard, self: o.selfPulls, along: o.lowered?.alongFaceM, marker: o.lowered?.toMarkerM }); } catch (e) { rows.push({ id: r.id, ok: false, err: String(e.message || e) }); leave(); } };
+    hub.slice(from, to).forEach(one);
+    if (to > hub.length) { leave(); g.goTo('drip'); step(5); g.place.cave.routes.slice(Math.max(0, from - hub.length), to - hub.length).forEach(one); }
+    const bad = rows.filter(x => !x.ok || x.short || x.hard || x.falls !== 1);
+    return { lines: rows.length, of: hub.length + 2, ok: rows.filter(x => x.ok).length, bad, longestS: Math.max(...rows.map(x => x.s || 0)), longestStillS: Math.max(...rows.map(x => x.still || 0)), maxAlong: Math.max(...rows.map(x => x.along || 0)) };
+  }
   function chance() { const f = G().belay.fallChance; const seeds = []; for (const k of ['wall', 'roof']) { const r = route(k); seeds.push([r.grade, r2(f(r.grade))]); } return { c6a: r2(f('6a (5.10a)')), c6c: r2(f('6c (5.11a)')), c7b: r2(f('7b (5.12b)')), c5c: r2(f('5c (5.9)')), here: seeds }; }
 
   // ---------- screenshots
@@ -168,15 +186,18 @@
     const out = { size: [innerWidth, innerHeight] };
     out.goodRoof = good('roof'); out.goodWall = good('wall');
     out.lazyWall = lazy('wall'); out.lazyRoof = lazy('roof');
-    out.falls = falls('wall');
+    out.falls = falls('wall'); out.fallsRoof = falls('roof', 5);
+    out.ownGood = ownFall('wall', goodHands); out.ownRoof = ownFall('roof', goodHands); out.ownLazy = ownFall('roof', null);
     out.groundWall = ground('wall'); out.groundRoof = ground('roof');
     out.rules = rules(); out.chance = chance();
     const hub = out.goodWall.budget, cave = out.goodRoof.budget;
     const bothClean = g => g.ended && g.sent && g.count.short === 0 && g.count.hard === 0;
     out.pass = {
       goodRoof: bothClean(out.goodRoof), goodWall: bothClean(out.goodWall),
+      oneFallAtCrux: [out.ownGood, out.ownRoof, out.ownLazy].every(x => x.falls === 1 && x.fellAt > x.crux[0] && x.ended && x.sent) && out.ownGood.count.soft === 1 && out.ownLazy.count.hard === 1 && [out.ownGood, out.ownRoof, out.ownLazy].every(x => x.screen.maxItems <= 2 && x.screen.overNok === 0),
       lazyEnds: [out.lazyWall, out.lazyRoof].every(x => x.ended && x.sent && x.longestStillS < 15),
       catchDiffers: out.falls.onTime.soft && !out.falls.late.soft && !out.falls.early.soft && out.falls.onTime.dropM > out.falls.late.dropM + 0.2 && out.falls.late.wallSpeed > out.falls.onTime.wallSpeed + 0.8 && out.falls.moreSlack.dropM > out.falls.onTime.dropM + 0.5,
+      catchDiffersRoof: out.fallsRoof.onTime.soft && !out.fallsRoof.late.soft && out.fallsRoof.onTime.lowestM > out.fallsRoof.late.lowestM + 0.2 && out.fallsRoof.moreSlack.lowestM > out.fallsRoof.onTime.lowestM + 0.5,
       noGroundFall: [out.groundWall, out.groundRoof].every(x => x.lowestHipsM >= 1 && x.then.ended && x.then.sent && x.fromClips.length >= x.bolts - 1),
       rules: out.rules.shortAfterS >= 1.4 && out.rules.shortAfterS <= 1.7 && out.rules.pumpUp > 5 && out.rules.line === 'slack' && Math.abs(out.rules.selfAfterS - 6) < 0.3 && out.rules.tug.said === 'tight' && out.rules.wheelM[0] > 0.2 && out.rules.wheelM[1] < -0.2 && Math.abs(out.rules.payPerS - 1.2) < 0.1 && out.rules.easyAtSpeed >= 2 && out.rules.stoppedSpeed === 0 && !out.rules.esc.on && out.rules.esc.noteUnchanged && !out.rules.esc.nokStandIn,
       lowerOnSpot: [out.goodWall, out.goodRoof].every(x => x.lowered && x.lowered.alongFaceM !== undefined) && out.goodWall.lowered.alongFaceM < 0.25 && out.goodRoof.lowered.toMarkerM < 1,
@@ -186,5 +207,5 @@
     };
     return out;
   }
-  window.__b1 = { run, good, lazy, falls, ground, rules, chance, shot, start, leave, until, goodHands, runOut, fallAndMeasure, route, key, tap };
+  window.__b1 = { run, good, lazy, falls, ground, rules, chance, ownFall, sweep, shot, start, leave, until, goodHands, runOut, fallAndMeasure, route, key, tap };
 })();

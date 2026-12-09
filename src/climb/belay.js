@@ -1,5 +1,6 @@
 // B1 play as the belayer. Nok climbs the lead route with the climber's own body (climb/climber.js, S.nok) and the check driver's beta; you work the rope.
 // W / wheel up takes in, S / wheel down pays out, Space catches, S lowers her from the anchor. There is no way to fail: the rope always holds.
+import * as THREE from 'three';
 import { C } from '../config.js';
 import { input } from '../core/input.js';
 import { modes } from '../core/modes.js';
@@ -27,7 +28,7 @@ export function fallChance(grade) {
 export function createBelay({ climb, npcs, hero, camera }) {
   const nok = climb.nok, S = nok.S, pose = nok.pose, lead = climb.lead, view = createBelayCam(camera), hud = createBelayHud(camera);
   const outfit = { ...npcs.outfit, climb: true, look: nok.gear.look, fingers: nok.gear.fingers };
-  const standing = newPose(), from = newPose(), tgt = camera.position.clone(), SHOES = { mode: 'feet' };
+  const standing = newPose(), from = newPose(), tgt = new THREE.Vector3(), SHOES = { mode: 'feet' };
   let B = null, last = null;
 
   const say = key => { B.line = key; B.lineT = 2.8; B.said.push([+B.time.toFixed(2), key]); };
@@ -44,7 +45,7 @@ export function createBelay({ climb, npcs, hero, camera }) {
       move: null, clip: null, second: null, grace: 0, rest: -1, tight: false, blocked: 0, topT: 0, line: null, lineT: 0, said: [], seen: new Set(), self: 0, tugs: 0, easy: 0,
       count: { good: 0, short: 0, soft: 0, hard: 0 },
       anchored() { b.step = 'top'; b.t = 0; b.clip = b.move = b.second = null; say('lower'); },
-      bump() { say(S.rd && lead.L.fall?.nok?.ground ? 'scared' : 'hard'); },
+      bump() { say(lead.L.fall?.nok?.ground ? 'scared' : 'hard'); },
     };
     B = b;   // (npcs.js ropeEnd is the stand-in from here on)
     const bolt = q.bolts[0].pos, yaw = Math.atan2(bolt.x - at.x, bolt.z - at.z);
@@ -127,7 +128,7 @@ export function createBelay({ climb, npcs, hero, camera }) {
   // ---------- the fall and the catch
   function fall() {
     if (S.phase !== 'climb' || !lead.L.clipped.length) return false;
-    B.fell = true; B.move = B.clip = B.second = null; B.rest = -1; B.tight = false; B.step = 'catch'; B.t = 0; B.early = input.keys.has('Space'); B.soft = false;
+    B.fell = true; B.fallAt = B.move?.i ?? null; B.move = B.clip = B.second = null; B.rest = -1; B.tight = false; B.step = 'catch'; B.t = 0; B.early = input.keys.has('Space'); B.soft = false;
     say('fall'); nok.fall(); return true;
   }
   function space() {

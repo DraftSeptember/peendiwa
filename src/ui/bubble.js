@@ -81,7 +81,7 @@ function addLook(bub, p, onLook, seed) {
 
 // B1: a third pebble on a lead route, "Belay Nok" (key B): the other side of the label from "Look", else above or below it
 function addSide(bub, p, onBelay, seed) {
-  const b = document.createElement('button'); b.className = 'inked lookpill belaypill'; b.style.display = 'none'; const txt = document.createElement('span'); b.appendChild(txt);
+  const b = document.createElement('button'); b.className = 'inked belaypill'; b.style.display = 'none'; const txt = document.createElement('span'); b.appendChild(txt);
   b.addEventListener('pointerdown', e => e.stopPropagation()); b.addEventListener('click', () => onBelay()); ui().appendChild(b);
   let drawn = '';
   const draw = () => { const key = `${b.offsetWidth}x${b.offsetHeight} ${txt.innerHTML}`; if (b.offsetWidth && key !== drawn) { drawn = key; inkEl(b, { r: 16, fill: '#e9e2cf', seed }); } };
