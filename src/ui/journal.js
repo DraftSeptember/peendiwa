@@ -104,7 +104,7 @@ export function createJournal({ onMusic = () => false, isMusic = () => true, onS
     drawMap(jin.querySelector('.mapbox'), { ticks: tk, tall: !wide, onPick: id => go(id, 'back') });
   }
   // B1: the last time you belayed her on this line
-  const belayNote = p => { const r = getBelay(p.id); return r.n ? `<div class="bnote"><b>${esc(t('belayNote', pname(p)))}</b><small>${esc(t('belayStats', r.good, r.short, r.soft, r.hard))}${r.date ? ' · ' + esc(fmtDate(r.date)) : ''}</small></div>` : ''; };
+  const belayNote = p => { const r = getBelay(p.id); return r.n ? `<div class="bnote"><b>${esc(t('belayNote', pname(p)))}</b><small>${esc(t('belayStats', r.rate, r.good, r.short, r.soft, r.hard))}${r.date ? ' · ' + esc(fmtDate(r.date)) : ''}</small></div>` : ''; };
   function renderList(wide) {
     const tk = getTicks(), at = getAttempts(), list = place === 'hub' ? [...problemsOf(place), ...C.leadWalls, ...C.karstWalls] : place === 'drip' ? [...problemsOf(place), ...C.caveWalls] : problemsOf(place), p = list.find(b => b.id === sel) || list[0], from = place;
     const rows = list.map((b, i) => { const a = Math.max(0, Math.floor(Number(at[b.id]) || 0)); return `<button class="row${b === p ? ' on' : ''}" data-k="r${i}" aria-current="${b === p}">${tick(!!tk[b.id])}<span style="flex:1"><b>${esc(pname(b))}${isProject(b) ? star() : ''}</b><small>${tk[b.id] ? esc(t('sentOn', fmtDate(tk[b.id]))) + ' · ' : ''}${styleOf(b, tk) ? `<em class="sty">${esc(styleOf(b, tk))}</em> · ` : ''}${esc(a ? t('tries', a) : t('noTries'))}</small></span><span class="gr">${esc(b.grade)}</span></button>`; }).join('');

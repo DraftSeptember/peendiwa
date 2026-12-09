@@ -1,42 +1,45 @@
-// B1 / B1b checks (browser, ?debug): you belay Nok by watching her. Real mouse and key events on the page, game time by __game.step. Load by g7Shot.mjs, then e.g.
+// B1 / B1b / B1c checks (browser, ?debug): you belay Nok with the action keys (S pay out, W take in, Space brake, Shift hop, Esc stop). Real key events on the page, game time by __game.step.
+// Load by g7Shot.mjs, then e.g.
 //   return await __b1.run();                      every pass item
 //   return await __b1.watch('wall');              one part
 //   return await __b1.shot('reach', 'en');        set up a screenshot
-// The "watching" belayer below reads only what a player sees: her joints, where the rope hangs, which draws hold it and her bubble. It never reads the belay's own state or timers.
+// The "watching" belayer below reads only what a player sees: her joints, how the rope hangs (its belly, drawn about ten times a second), which draws hold it and her bubble. It never reads the belay's own
+// state or timers. Rule checks (fallAndMeasure and the like) do read the belay: they test what a mistake costs, not how a player finds out.
 // Routes are picked by kind ('wall' = the first line on the karst ring, 'roof' = the first line of the Drip Cave, 'camp' = the camp wall, 'tall' = the first long line), never by id.
 (() => {
   const G = () => window.__game, step = n => G().step(n, 1 / 60), B = () => G().belay.B, C = () => G().climb, M = () => C().leadMode;
   const r2 = x => (typeof x === 'number' ? +x.toFixed(2) : x);
-  // ---------- your hands: the keyboard and the mouse
+  // ---------- your hands: the keyboard (and a mouse, to show it does nothing now)
   const keys = new Set();
   const key = (code, down) => { if (down === keys.has(code)) return; if (down) keys.add(code); else keys.delete(code); dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, bubbles: true })); };
   const tap = code => { dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true })); dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true })); };
+  const hands = ({ S = false, W = false, Space = false }) => { key('KeyS', S); key('KeyW', W); key('Space', Space); };
   const canvas = () => document.querySelector('canvas');
   const mouse = (type, button, buttons, x = 600, y = 400, id = 1) => canvas().dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'mouse', button, buttons, clientX: x, clientY: y, bubbles: true }));
-  let down = false;
-  const hold = on => { if (on === down) return; down = on; mouse(on ? 'pointerdown' : 'pointerup', 0, on ? 1 : 0); };
-  const click = () => { hold(false); hold(true); hold(false); };
-  const release = () => { hold(false); for (const k of [...keys]) key(k, false); };
+  const release = () => { for (const k of [...keys]) key(k, false); };
   const save = () => JSON.parse(localStorage.getItem('peendiwa.v1') || '{}');
+  const untire = () => { const s = save(); delete s.belayTired; localStorage.setItem('peendiwa.v1', JSON.stringify(s)); };
   function leave() { release(); if (G().belay.on) { G().belay.stop(); for (let i = 0; i < 60 && G().belay.on; i++) step(1); } step(2); }
   function route(kind) {
     if (typeof kind === 'object') return kind;
     const g = G(), id = kind === 'roof' ? 'drip' : 'hub'; if (g.place.id !== id) { leave(); g.goTo(id); step(5); }
     return kind === 'roof' ? g.place.cave.routes[0] : kind === 'camp' ? g.leads[0] : kind === 'tall' ? g.mount.routes[0] : g.crag.routes[0];
   }
-  // walk up to the line and press B. fall: true = leave her fall to the seed, 'force' = she will fall, else none
-  function start(kind, { fall = false } = {}) {
-    leave(); const g = G(), r = route(kind), yaw = Math.atan2(-r.front.x, -r.front.z);
+  // walk up to the line and press B. fall: 'force' = she will fall, else she does not
+  function start(kind, { fall = false, keep = false } = {}) {
+    leave(); if (!keep) untire(); const g = G(), r = route(kind), yaw = Math.atan2(-r.front.x, -r.front.z);
     g.teleport(r.marker.x, r.marker.z, yaw); g.cam.st.yaw = yaw; step(40);
     const pill = r.pill.belayEl, shown = pill && pill.style.display !== 'none', label = pill?.textContent;
     tap('KeyB'); step(1);
-    if (!g.belay.on) throw new Error('belay did not start on ' + r.id);
+    if (!g.belay.on) { if (keep) return { r, refused: true }; throw new Error('belay did not start on ' + r.id); }
     if (!fall) B().willFall = false; else if (fall === 'force') B().willFall = true;
     return { r, shown, label };
   }
 
   // ---------- what a belayer sees
-  const bubble = () => { const e = document.getElementById('nokbubble'); return e && getComputedStyle(e).display !== 'none' ? e.querySelector('div')?.textContent ?? '' : ''; };
+  // (in Thai the same words are read through this table of what her bubble says, one line per key, built when the language is switched)
+  const tr = {};
+  const bubble = () => { const e = document.getElementById('nokbubble'), x = e && getComputedStyle(e).display !== 'none' ? e.querySelector('div')?.textContent ?? '' : ''; return tr[x] ?? x; };
   function eyes() {
     const trail = { lHand: [], rHand: [] }; let was = null, drop = 0, armed = 0;
     return () => {
@@ -46,34 +49,45 @@
       const reach = ['lHand', 'rHand'].some(j => p[j].distanceTo(tie) < 0.22);
       // a hand shaking on its hold: it goes to and fro many times in a sixth of a second
       let shake = false;
-      for (const j of ['lHand', 'rHand']) { const l = trail[j]; l.push(p[j].dot(w.right)); if (l.length > 11) l.shift(); let n = 0, was = 0; for (let i = 1; i < l.length; i++) { const d = l[i] - l[i - 1]; if (Math.abs(d) < 0.015) continue; if (was && Math.sign(d) !== was) n++; was = Math.sign(d); } if (n >= 3) shake = true; }
+      for (const j of ['lHand', 'rHand']) { const l = trail[j]; l.push(p[j].dot(w.right)); if (l.length > 11) l.shift(); let n = 0, d0 = 0; for (let i = 1; i < l.length; i++) { const d = l[i] - l[i - 1]; if (Math.abs(d) < 0.015) continue; if (d0 && Math.sign(d) !== d0) n++; d0 = Math.sign(d); } if (n >= 3) shake = true; }
       // coming off: BOTH hands let go and moving fast (climbing, one hand always stays on its hold; on a roof the hips hardly drop, so this is not about height)
-      const now = [p.hips.clone(), p.lHand.clone(), p.rHand.clone()], sp = was ? now.map((q, i) => (was[i].y - q.y) * 60) : [0, 0, 0], vy = was ? (now[0].y - was[0].y) * 60 : 0; was = now; armed = shake ? 120 : Math.max(0, armed - 1); drop = armed && sp[1] > 0.35 && sp[2] > 0.35 ? drop + 1 : 0;   // (sp: how fast each goes DOWN, a shake is sideways) she has shown the foot-slip and shake, and now she comes off
-      return { reach, shake, vy, dropping: drop === 2, draws: M().L.clipped.length, say: bubble() };
+      const now = [p.hips.clone(), p.lHand.clone(), p.rHand.clone()], sp = was ? now.map((q, i) => (was[i].y - q.y) * 60) : [0, 0, 0], vy = was ? (now[0].y - was[0].y) * 60 : 0; was = now;
+      armed = shake ? 120 : Math.max(0, armed - 1); drop = armed && sp[1] > 0.35 && sp[2] > 0.35 ? drop + 1 : 0;   // (sp: how fast each goes DOWN, a shake is sideways) she has shown the foot-slip and shake, and now she comes off
+      const sg = M().rope.sag;
+      return { reach, shake, vy, dropping: drop === 2, draws: M().L.clipped.length, say: bubble(), belly: sg.on ? sg.depth : 0 };
     };
   }
-  // the watching belayer: gives rope when she takes it, until the next draw has it; lets go when a hand shakes, clicks as she comes off; holds to lower when she asks, easing off if she comes down fast
+  // the watching belayer. Brake on whenever nothing else is being done. Gives rope while she reaches for a clip, and when the belly is small; takes in when it is big. A hand shaking = hands off the rope, brake on.
+  // She is off = hop a beat later. After "Take!": takes in until the rope is straight, brake on until she climbs again. At "Lower me!": brake and S, easing off if she comes down fast.
+  // options: idle (no keys at all), missAt [n..] (does not give rope when n draws hold the rope), noBrake, noHop, late (s before the hop), fastLower (S without the brake)
   function watcher(o = {}) {
-    const look = eyes(), log = { reach: [], slip: [], fall: [], slack: [], clicks: 0 }; let f = 0, giving = false, n = 0, since = 0, press = -1, lowering = false, short = false;
+    const look = eyes(), log = { reach: [], slip: [], fall: [], slack: [], hops: 0 }; let f = 0, giving = false, n = 0, since = 0, hopAt = -1, lowering = false, short = false, wasReach = false, missed = 0, afterFall = false, slipT = -9, belly = 0, skip = false;
     const act = () => {
       if (!G().belay.on) return; const s = look(); if (!s) return; f++; const t = f / 60;
+      if (f % 6 === 0) { G().draw(); belly = M().rope.sag.on ? M().rope.sag.depth : 0; }
       if (s.say === 'Slack!' && !short) log.slack.push(t); short = s.say === 'Slack!';
-      if (B().step === 'catch' && log.catchAt === undefined) log.catchAt = t;
-      if (s.say === 'Lower me!' && !lowering) { lowering = true; giving = false; hold(false); return; }   // press afresh
-      if (!lowering) {
-        if (s.reach && !giving) { giving = true; n = s.draws; since = t; if (t - (log.reach.at(-1) ?? -9) > 0.5) log.reach.push(t); }
-        if (giving && (s.draws > n || t - since > 6)) giving = false;
-        if (s.shake && t - (log.slip.at(-1) ?? -9) > 2) { log.slip.push(t); giving = false; hold(false); }
-        if (s.dropping && t - (log.fall.at(-1) ?? -9) > 3) { log.fall.push(t); giving = false; press = t + (o.late ?? 0.1); }
-      }
+      if (B().step === 'catch' && log.catchAt === undefined) log.catchAt = t;   // (measuring only)
+      if (s.say === 'Lower me!') lowering = true;
+      if (s.say === 'Take!') afterFall = true;
+      if (s.say === 'Okay, climbing again.') afterFall = false;
       if (o.idle) return;
-      if (press >= 0 && t >= press) { press = -1; log.clicks++; click(); return; }
-      hold(lowering ? s.vy > -1.9 : giving);
+      const brake = true, atFall = !o.noBrake;   // (noBrake: the hand is off the brake from the slip to the catch)
+      if (lowering) { hands({ Space: !(o.fastLower && s.vy < -0.3), S: o.fastLower ? true : s.vy > -1.5 }); return; }
+      if (s.shake && t - slipT > 2) { slipT = t; log.slip.push(t); giving = false; }
+      if (s.dropping && t - (log.fall.at(-1) ?? -9) > 3) { log.fall.push(t); giving = false; afterFall = true; hopAt = t + (o.late ?? 0.3); }
+      if (hopAt >= 0 && t >= hopAt) { hopAt = -1; if (!o.noHop) { tap('ShiftLeft'); log.hops++; } }
+      if (t - slipT < 1.2 || hopAt >= 0 || B().step === 'catch') { hands({ Space: atFall }); return; }
+      if (afterFall) { hands({ Space: brake, W: belly > 0.04 }); return; }
+      if (s.reach && !wasReach) { n = s.draws; if (o.missAt?.includes(s.draws)) { missed++; skip = true; } else { giving = true; since = t; log.reach.push(t); } }
+      wasReach = s.reach;
+      if (skip && s.draws > n) skip = false;
+      if (skip) { hands({ Space: brake }); return; }
+      if (giving && (s.draws > n || t - since > 6)) giving = false;
+      if (giving) { hands({ S: true }); return; }
+      if (belly < 0.45) hands({ S: true }); else if (belly > 1.4) hands({ W: true, Space: brake }); else hands({ Space: brake });
     };
     act.log = log; return act;
   }
-  // for set-ups only (screenshots in either language, measurements): reads the belay's state
-  const blind = () => { const b = B(); if (b) hold(b.step === 'climb' && !!b.clip); };
 
   // ---------- what is on the screen while belaying: nothing but her bubble (and the hint, once)
   const v = () => new (G().THREE.Vector2)();
@@ -96,19 +110,17 @@
   const screenOut = a => ({ samples: a.samples, other: [...a.other], overNok: a.over, nokOffScreen: a.nokOff, nokLeastPx: a.nokPx, lastClipOffScreen: a.clipOff, belayerOffScreen: a.youOff, ropeLowOffScreen: a.ropeOff });
   function budget(acc) { const g = G(); g.draw(); acc.calls = Math.max(acc.calls, g.stats.calls); acc.tris = Math.max(acc.tris, g.stats.tris); }
 
-  // ---------- run a belay to its end with `hands` every frame -> what happened
-  function runOut(hands, { max = 60 * 600, look = false, draw = false } = {}) {
-    const sc = screenAcc(), bd = { calls: 0, tris: 0 }, band = { frames: 0, out: 0, min: 9, max: -9 }; let f = 0, quiet = 0, worst = 0, mark = '', calm = 0;
-    const rec = { sent: false, lowered: null };
+  // ---------- run a belay to its end with `act` every frame -> what happened
+  function runOut(act, { max = 60 * 900, look = false, draw = false } = {}) {
+    const sc = screenAcc(), bd = { calls: 0, tris: 0 }; let f = 0, quiet = 0, worst = 0, mark = '';
+    const rec = { sent: false, lowered: null, pumpMax: 0, minHips: 99, slackMin: 9, slackMax: -9 };
     while (G().belay.on && f < max) {
-      hands?.(); step(1); f++;
+      act?.(); step(1); f++;
       if (!G().belay.on) break;
       const b = B(), L = M().L, h = C().hands, now = `${b.step}|${h.L.hold?.i}|${h.R.hold?.i}|${L?.clipped.length}|${Math.round(C().pose.hips.y * 2)}`;
       if (now === mark) quiet += 1 / 60; else { quiet = 0; mark = now; } worst = Math.max(worst, quiet);
       if (L?.sent) rec.sent = true;
-      // the belly the belayer keeps by itself: while she climbs, away from clips (and the 2.5 s after one)
-      calm = b.step !== 'climb' || b.clip || b.slip ? 0 : calm + 1 / 60;
-      if (calm > 2.5) { band.frames++; if (b.slack < 0.1 || b.slack > 1.1) band.out++; band.min = Math.min(band.min, b.slack); band.max = Math.max(band.max, b.slack); }
+      rec.pumpMax = Math.max(rec.pumpMax, C().pump);
       if (b.step === 'untie' && !rec.lowered) { const w = b.w, a = w.surf(b.footU, 0.3, { p: new (G().THREE.Vector3)(), n: new (G().THREE.Vector3)(), t: new (G().THREE.Vector3)() }).p, p = C().pose.hips; rec.lowered = { fromFootM: r2(Math.hypot(p.x - (a.x + w.front.x * 0.62), p.z - (a.z + w.front.z * 0.62))), alongFaceM: r2(Math.abs(w.uy(p).u - b.footU)) }; }
       if (look && f % 20 === 0 && f > 90 && b.step !== 'tie') lookAtScreen(sc);
       if (draw && f % 90 === 0) budget(bd);
@@ -116,61 +128,62 @@
     release();
     const b = G().belay.last ?? {};
     return {
-      ended: !G().belay.on, seconds: r2(f / 60), longestStillS: r2(worst), sent: rec.sent, count: { ...b.count }, selfPulls: b.self, easy: b.easy, fell: b.fell, topSpeed: r2(b.top), lowered: rec.lowered,
-      belly: band.frames ? { frames: band.frames, outOfBand: band.out, min: r2(band.min), max: r2(band.max) } : null,
-      said: [...new Set((b.said || []).map(s => s[1]))], mode: G().modes.mode, ...(look ? { screen: screenOut(sc) } : {}), ...(draw ? { budget: bd } : {}),
+      ended: !G().belay.on, seconds: r2(f / 60), longestStillS: r2(worst), sent: rec.sent, count: { ...b.count }, rate: b.rate, run: b.run, deck: b.deck, fast: b.fast, plain: b.plain, alone: b.alone, learnedHolds: b.learned, shortRow: b.shortRow,
+      pumpMax: r2(rec.pumpMax), topSpeed: r2(b.top), lowered: rec.lowered, said: [...new Set((b.said || []).map(s => s[1]))], mode: G().modes.mode, ...(look ? { screen: screenOut(sc) } : {}), ...(draw ? { budget: bd } : {}),
     };
   }
   const learned = r => { const m = save().mastery?.[r.id] || {}, n = Array.isArray(m) ? m.filter(Boolean).length : Object.values(m).filter(Boolean).length; return { holds: n, of: C().walls[r.id].holds.length, maxCount: Math.max(0, ...Object.values(m)) }; };
-  const writes = r => { const s = save(); return { attempts: s.attempts?.[r.id] ?? 0, tick: !!s.ticks?.[r.id], lead: s.lead?.[r.id]?.style ?? null, progress: JSON.stringify(s.progress ?? null), belay: s.belays?.[r.id] ?? null }; };
+  const writes = r => { const s = save(); return { attempts: s.attempts?.[r.id] ?? 0, tick: !!s.ticks?.[r.id], lead: s.lead?.[r.id]?.style ?? null, progress: JSON.stringify(s.progress ?? null), belay: s.belays?.[r.id] ?? null, tired: !!s.belayTired }; };
 
   // a whole belay by the watching belayer, her fall on
-  function watch(kind) {
+  function watch(kind, o = {}, fall = 'force') {
     const before = JSON.stringify(save().progress ?? null);
-    const { r, shown, label } = start(kind, { fall: 'force' }), id = r.id, eye = watcher(), out = runOut(eye, { look: true, draw: true }), w = writes(r), L = eye.log;
-    return { kind, id, grade: r.grade, pill: { shown, label }, ...out, seen: { reaches: L.reach.length, slips: L.slip.length, falls: L.fall.length, clicks: L.clicks, tellS: L.slip.length && L.catchAt ? r2(L.catchAt - L.slip[0]) : null }, learned: learned(r), noXpNoTick: w.progress === before && !w.attempts && !w.tick && !w.lead, note: w.belay };
+    const { r, shown, label } = start(kind, { fall }), id = r.id, eye = watcher(o), out = runOut(eye, { look: true, draw: true }), w = writes(r), L = eye.log;
+    return { kind, id, grade: r.grade, pill: { shown, label }, ...out, seen: { reaches: L.reach.length, slips: L.slip.length, falls: L.fall.length, hops: L.hops, tellS: L.slip.length && L.catchAt ? r2(L.catchAt - L.slip[0]) : null, slackSaid: L.slack.length }, learned: learned(r), noXpNoTick: w.progress === before && !w.attempts && !w.tick && !w.lead, note: w.belay, tired: w.tired };
   }
-  // nobody touches anything: it still ends; how long after she starts reaching does the short-rope come
+  // nobody touches anything: it still ends (safely, Scary); how long after she starts reaching does the short-rope come
   function lazy(kind) {
-    const { r } = start(kind, { fall: 'force' }), eye = watcher({ idle: true }), out = runOut(eye, { look: true }), L = eye.log;
-    const gaps = L.slack.map(t => t - Math.max(...L.reach.filter(q => q < t)));
-    return { kind, id: r.id, ...out, reachToShortS: gaps.length ? [r2(Math.min(...gaps)), r2(Math.max(...gaps))] : null, shorts: gaps.length, learned: learned(r) };
+    const { r } = start(kind, { fall: 'force' }), eye = watcher({ idle: true }), out = runOut(eye, { look: true, max: 60 * 1500 }), L = eye.log;
+    return { kind, id: r.id, ...out, reaches: L.reach.length, slacks: L.slack.length, learned: learned(r), tired: writes(r).tired };
   }
 
   // climb with `eye` on the rope until `when()` says so
-  function until(when, eye = watcher(), max = 60 * 300) { for (let f = 0; f < max && G().belay.on; f++) { if (when()) { release(); return true; } eye(); step(1); } release(); return false; }
+  function until(when, eye = watcher(), max = 60 * 400) { for (let f = 0; f < max && G().belay.on; f++) { if (when()) { release(); return true; } eye(); step(1); } release(); return false; }
   const midMove = clips => () => B().step === 'climb' && M().L.clipped.length >= clips && !B().clip && B().move?.going && B().move.t > 0.1;
-  // her fall at once. how: seconds after it that you click; 'held' = button already down; 'space' = Space instead; null = never
-  function fallAndMeasure(how, slack) {
+  // (when the rule tests tap Shift: a wall fall comes tight after a free fall of its length; under a roof the rope comes tight within a quarter of a second, and the window runs on 0.3 s after)
+  const tightIn = F => (F.air ? 0.25 : Math.sqrt(2 * Math.max(0.1, F.y0 - F.rest) / 9.8));
+  // her fall at once. brake: Space held through it; hop: 'right' (just before the rope comes tight) | 'early' | 'late' | null; slack: set the slack first
+  function fallAndMeasure({ brake = true, hop = null, slack } = {}) {
     release(); const b = B(), w = b.w;
     if (slack !== undefined) { b.out = b.need + slack; b.slack = slack; }
-    if (how === 'held') hold(true);
     const clip = M().L.clipped.at(-1), before = { clip, slack: r2(b.slack), heightM: r2(C().pose.hips.y - w.floor(C().pose.hips.x, C().pose.hips.z)) };
+    if (brake) key('Space', true);
     if (!G().belay.forceFall()) throw new Error('no fall');
-    let minHips = 99, t = 0, hop = 0, done = false; const youY = G().npcs.byId.nok.pose.hips.y;
+    const F = M().L.fall, tT = tightIn(F), at = { right: F.air ? 0.25 : tT - 0.15, early: 0.05, late: tT + (F.air ? 0.8 : 0.25) }[hop] ?? -1;
+    let minHips = 99, t = 0, tapped = false;
     for (let i = 0; i < 60 * 6 && B().step === 'catch'; i++) {
-      if (!done && (typeof how === 'number' && t >= how || how === 'space' && t >= 0.1)) { done = true; if (how === 'space') tap('Space'); else click(); }
-      step(1); t += 1 / 60; const p = C().pose.hips; minHips = Math.min(minHips, p.y - w.floor(p.x, p.z)); hop = Math.max(hop, G().npcs.byId.nok.pose.hips.y - youY);
+      if (!tapped && at >= 0 && t >= at) { tapped = true; tap('ShiftRight'); }
+      step(1); t += 1 / 60; const p = C().pose.hips; minHips = Math.min(minHips, p.y - w.floor(p.x, p.z));
     }
     release(); const h = C().last.hang;
-    return { ...before, soft: h.soft, dropM: r2(h.drop), lowestM: r2(h.low), wallSpeed: r2(h.wallV), hipsMinM: r2(Math.min(minHips, h.minHips)), ground: h.ground, belayerHopM: r2(hop), said: b.line, air: !!h.air };
+    return { ...before, tightAfterS: r2(tT), soft: h.soft, braked: b.braked, run: b.run, dropM: r2(h.drop), lowestM: r2(h.low), hipsMinM: r2(Math.min(minHips, h.minHips)), ground: h.ground, deck: b.deck, said: b.line, air: !!h.air };
   }
   function falls(kind, clips = 3) {
-    const one = (how, slack = 0.5) => { start(kind); if (!until(midMove(clips))) throw new Error('never got there'); return fallAndMeasure(how, slack); };
-    const out = { kind, onTime: one(0.1), late: one(0.7), held: one('held'), space: one('space'), moreSlack: one(0.1, 2.5) };
-    // a click while her foot is still slipping is too early, even if you click again as she falls
-    start(kind, { fall: 'force' }); until(() => !!B().slip); step(6); click(); for (let i = 0; i < 60 && B().step !== 'catch'; i++) step(1); step(6); click(); for (let i = 0; i < 400 && B().step === 'catch'; i++) step(1);
-    out.clickedInTell = { soft: C().last.hang.soft, said: B().line }; leave(); return out;
+    const one = (o, slack = 0.5) => { start(kind); if (!until(midMove(clips))) throw new Error('never got there'); return fallAndMeasure({ slack, ...o }); };
+    const out = { kind, right: one({ hop: 'right' }), noHop: one({}), noBrake: one({ brake: false, hop: 'right' }), early: kind === 'roof' ? null : one({ hop: 'early' }), late: one({ hop: 'late' }), moreSlack: one({ hop: 'right' }, 2.5) };
+    // a hop while her foot is still slipping is too early, even if you hop again as she falls
+    start(kind, { fall: 'force' }); until(() => !!B().slip); step(6); tap('ShiftLeft'); key('Space', true); for (let i = 0; i < 60 && B().step !== 'catch'; i++) step(1); step(20); tap('ShiftLeft'); for (let i = 0; i < 400 && B().step === 'catch'; i++) step(1);
+    out.hopInTell = { soft: C().last.hang.soft, hopEarly: B().hopEarly }; leave(); return out;
   }
-  // from every bolt, with all the slack there is
+  // from every bolt, with all the slack there is and no brake (the worst)
   function ground(kind) {
     const { r } = start(kind), n = M().walls.get(r.id).bolts.length, rows = [];
     for (let k = 1; k < n; k++) {
-      for (const how of [0.1, null]) {
+      for (const o of [{ brake: false }, { brake: true, hop: 'right' }]) {
         if (!until(midMove(k))) break;
         if (M().L.clipped.length > k) break;
-        rows.push(fallAndMeasure(how, 3.5));
-        until(() => B().step !== 'hang');
+        rows.push(fallAndMeasure({ slack: 3.5, ...o }));
+        until(() => B().step !== 'hang' && B().step !== 'catch', watcher({ }), 60 * 120);
       }
     }
     const out = runOut(watcher());
@@ -180,76 +193,120 @@
   // ---------- the rope: the same stance with the line tight, with its belly, with a loop
   const still = () => B().step === 'climb' && !B().clip && !B().move && B().wait > 0.2 && !M().clippable() && Object.values(C().hands).every(h => h.state === 'grip');
   function pose3(slack) { for (let i = 0; i < 45; i++) { B().wait = 9; B().out = B().need + slack; step(1); } }
-  // how far the drawn rope falls from the straight line between its ends, in screen pixels
+  // how far any point of the drawn rope is from the straight line between its ends (the segment), in screen pixels
   function sagPx() {
     const g = G(), s = M().rope.sag, pts = M().rope.pts.slice(s.from, s.to + 1).map(x => g.worldToScreen(x.p, g.camera, v())), a = pts[0], b = pts.at(-1), l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    // (how far any point of it is from the straight line between its ends: the segment, so a belly that hangs below the lower end counts)
     return Math.max(...pts.map(q => { const t = Math.max(0, Math.min(1, ((q.x - a.x) * (b.x - a.x) + (q.y - a.y) * (b.y - a.y)) / (l * l))); return Math.hypot(q.x - (a.x + t * (b.x - a.x)), q.y - (a.y + t * (b.y - a.y))); }));
   }
   function sag(kind, clips) {
     start(kind); if (!until(() => M().L.clipped.length >= clips && still())) throw new Error('no still stance');
     const out = { kind, clips };
-    for (const [name, s] of [['tight', -0.5], ['good', 0.45], ['loop', 2.5]]) { pose3(s); G().draw(); const low = M().rope.sag.low, w = B().w; out[name] = { depthM: r2(M().rope.sag.depth), px: Math.round(sagPx()), lowOverGroundM: r2(low.y - w.floor(low.x, low.z)) }; }
+    for (const [name, s] of [['tight', -0.5], ['good', 0.45], ['loop', 2.5]]) { pose3(s); G().draw(); out[name] = { depthM: r2(M().rope.sag.depth), px: Math.round(sagPx()) }; }
     leave(); return out;
   }
 
-  // ---------- the rules, the hint, the camera drag
+  // ---------- the rules
   function rules() {
     const out = {};
     const s = save(); delete s.belayHint; localStorage.setItem('peendiwa.v1', JSON.stringify(s));
     const hint = () => { const e = document.getElementById('belayhint'); return getComputedStyle(e).display !== 'none' && +e.style.opacity > 0.05 ? e.textContent : ''; };
-    start('wall'); step(30); out.hint = { first: hint() }; step(60 * 4); out.hint.after4s = hint(); leave(); start('wall'); step(30); out.hint.secondTime = hint();
-    // holding the button gives rope; let go and the belayer takes the spare back
-    until(still); B().wait = 99; let o = B().out; hold(true); step(60); out.givePerS = r2(B().out - o); hold(false); step(30); out.keptAfterRelease = r2(B().out - o); step(60 * 4); out.slackBack = r2(B().slack);
-    o = B().out; key('KeyS', true); step(60); out.givePerSKey = r2(B().out - o); key('KeyS', false); B().wait = 0.3;
-    // a clip nobody gives rope for: "Slack!", pump, then she pulls it herself
-    until(() => !!B().clip); const t0 = B().time, pump = C().pump, short = B().count.short, self = B().self;
-    for (let i = 0; i < 60 * 10 && B().clip && B().clip.phase !== 'going'; i++) { step(1); if (B().count.short > short && out.shortAfterS === undefined) { out.shortAfterS = r2(B().time - t0); out.pumpUp = r2(C().pump - pump); step(1); out.line = bubble(); } if (B().self > self && out.selfAfterS === undefined) { out.selfAfterS = r2(B().time - t0); step(1); out.selfLine = bubble(); } }
-    // the camera: a right drag looks round; let go and it comes back to her
-    step(60); const y0 = G().belay.view.yaw; mouse('pointerdown', 2, 2, 600, 400, 5); for (let i = 1; i <= 20; i++) { mouse('pointermove', -1, 2, 600 + i * 12, 400 + i * 3, 5); step(1); } const y1 = G().belay.view.yaw; step(150); const y2 = G().belay.view.yaw; mouse('pointerup', 2, 0, 840, 460, 5); step(60); const y3 = G().belay.view.yaw; step(180);
+    start('wall'); step(30); out.hint = { first: hint() }; step(60 * 7); out.hint.after = hint(); leave(); start('wall'); step(30); out.hint.secondTime = hint();
+    // keys: S gives (not with the brake on), W takes in (as far as tight), nothing moves by itself
+    until(still); B().wait = 99; let o = B().out; step(60); out.byItself = r2(B().out - o);
+    key('KeyS', true); step(60); out.sPerS = r2(B().out - o); key('KeyS', false); o = B().out;
+    key('Space', true); key('KeyS', true); step(60); out.brakeBlocksS = r2(B().out - o); release();
+    o = B().out; key('KeyW', true); step(60); out.wPerS = r2(o - B().out); key('KeyW', false);
+    key('KeyW', true); step(90); out.wStopsAtTight = r2(B().slack); key('KeyW', false);
+    // the left mouse button does nothing now
+    o = B().out; mouse('pointerdown', 0, 1); step(60); mouse('pointerup', 0, 0); out.mouseMoves = r2(B().out - o);
+    // a clip nobody gives rope for: "Slack!" after 1.5 s, pump +15, she pulls it herself after 6 s; the second one in a row, pumped: she comes off if the seed is under 40 %
+    B().wait = 0.3;
+    const reach = (feed) => until(() => !!B().clip, feed ? () => hands({ S: true }) : () => {}, 60 * 240);
+    const shortOne = rand => {
+      B().rand = () => rand; if (!reach(false)) throw new Error('no clip'); B().out = B().need - 1;
+      const t0 = B().time, pump = C().pump, shorts = B().count.short, selfs = B().self, r = {};
+      for (let i = 0; i < 60 * 12 && B().clip && B().clip.phase !== 'going' && !B().slip && B().step === 'climb'; i++) { step(1); if (B().count.short > shorts && r.shortAfterS === undefined) { r.shortAfterS = r2(B().time - t0); r.pumpUp = r2(C().pump - pump); step(1); r.line = bubble(); r.row = B().shortRow; } if (B().self > selfs && r.selfAfterS === undefined) r.selfAfterS = r2(B().time - t0); }
+      step(10); r.slipped = !!B().slip || B().step === 'catch'; return r;
+    };
+    const finish = () => { for (let i = 0; i < 60 * 30 && (B().clip || B().slip || B().step === 'catch' || B().step === 'hang'); i++) { hands({ S: B().step === 'climb', Space: B().step !== 'climb' }); if (B().step === 'hang' && B().slack > 0.02) key('KeyW', true); else key('KeyW', false); step(1); } release(); };
+    const goodOne = () => { B().rand = () => 0.99; reach(true); for (let i = 0; i < 60 * 8 && B().clip && B().clip.phase !== 'going'; i++) { hands({ S: true }); step(1); } release(); const r = { row: B().shortRow, good: B().count.good }; finish(); return r; };
+    out.shorts = { a: shortOne(0.99) }; finish(); out.shorts.b = shortOne(0.99); finish(); out.shorts.c = goodOne(); out.shorts.d = shortOne(0.2); finish(); out.shorts.e = shortOne(0.2); finish();
+    // the camera: left or right drag looks round; let go and it comes back to her
+    step(60); const y0 = G().belay.view.yaw; mouse('pointerdown', 0, 1, 600, 400, 5); for (let i = 1; i <= 20; i++) { mouse('pointermove', -1, 1, 600 + i * 12, 400 + i * 3, 5); step(1); } const y1 = G().belay.view.yaw; step(150); const y2 = G().belay.view.yaw; mouse('pointerup', 0, 0, 840, 460, 5); step(60); const y3 = G().belay.view.yaw; step(180);
     out.orbit = { before: r2(y0), dragged: r2(y1), stillHeld: r2(y2), s1AfterLetGo: r2(y3), later: r2(G().belay.view.yaw) };
-    // the left button while the right one is held arrives as a move: it must still count
-    mouse('pointerdown', 2, 2); mouse('pointermove', 0, 3); step(1); out.leftWhileRight = G().belay.held; mouse('pointermove', 0, 2); step(1); out.leftLetGo = !G().belay.held; mouse('pointerup', 2, 0);
-    // lowering: held it speeds up ("Easy!"), let go it stops and stays
-    until(() => B().step === 'top'); step(20); out.asks = bubble(); hold(true); let top = 0, easy = null; for (let i = 0; i < 150 && B().step !== 'untie'; i++) { step(1); top = Math.max(top, B().speed); if (bubble() === 'Easy!' && !easy) easy = r2(B().speed); } out.lowerTop = r2(top); out.easyAtSpeed = easy; hold(false); step(2); const y = C().pose.hips.y; step(60 * 6); out.stopped = { speed: B().speed, movedM: r2(Math.abs(C().pose.hips.y - y)) };
-    step(60 * 6); out.byItselfLater = r2(B()?.speed ?? 0);
-    // Esc: stop, back at the marker, nothing noted
-    leave(); const noted = JSON.stringify(save().belays ?? null); start('wall'); until(() => M().L.clipped.length >= 1); tap('Escape'); for (let i = 0; i < 60; i++) step(1); const r = route('wall'); out.esc = { on: G().belay.on, mode: G().modes.mode, atMarkerM: r2(Math.hypot(G().state.x - r.marker.x, G().state.z - r.marker.z)), noteUnchanged: JSON.stringify(save().belays ?? null) === noted };
+    leave(); return out;
+  }
+  // "Take!": W until it is tight, Space and she rests; let the brake go and she sinks and calls again
+  function takeRest() {
+    start('wall'); if (!until(midMove(3))) throw new Error('never got there'); B().out = B().need + 0.6; G().belay.forceFall(); for (let i = 0; i < 400 && B().step !== 'hang'; i++) step(1);
+    const out = { slackAtHang: r2(B().slack) }; for (let i = 0; i < 60 * 3 && B().line !== 'take'; i++) step(1); out.calls = B().line;
+    key('Space', true); step(60); out.waitsForW = B().taken < 0;
+    key('KeyW', true); for (let i = 0; i < 60 * 3 && B().taken < 0; i++) step(1); key('KeyW', false); out.restsWhenTightAndBraked = B().taken >= 0 && !!M().L.taking; const p0 = C().pump; step(60 * 3); out.pumpDown = r2(p0 - C().pump);
+    key('Space', false); step(2); out.sinks = { taken: B().taken, slack: r2(B().slack), calls: B().line, taking: !!M().L.taking };
+    leave();
+    // not braked: tight but nothing holds her: after a while she sinks and calls
+    start('wall'); until(midMove(3)); B().out = B().need + 0.6; G().belay.forceFall(); for (let i = 0; i < 400 && B().step !== 'hang'; i++) step(1); for (let i = 0; i < 60 * 3 && B().line !== 'take'; i++) step(1);
+    key('KeyW', true); for (let i = 0; i < 60 * 8 && B().slack > 0.02; i++) step(1); key('KeyW', false); out.tightFirst = B().slack <= 0.02; B().out = B().need; B().looseT = 0; const s0 = B().slack; step(60 * 2); out.unbracedSlipsBack = r2(B().slack - s0);
+    leave(); return out;
+  }
+  // lowering: Space + S slow, S alone fast ("Easy!"), nothing = she stops, Esc
+  function lowerRules() {
+    start('wall'); until(() => B().step === 'top'); step(20); const out = { asks: bubble() }; step(60 * 3); out.stillAtAnchor = B().step === 'top';
+    key('KeyS', true); step(10); out.sAloneDoesNotStart = B().step === 'top'; key('Space', true); step(90); let top = B().speed; out.slowSpeed = r2(top); out.slowOk = B().step === 'lower';
+    key('Space', false); step(70); out.fastSpeed = r2(B().speed); out.easy = bubble(); out.fastCount = B().fast; key('KeyS', false); step(80); out.stopped = r2(B().speed);
+    const y = C().pose.hips.y; step(60 * 3); out.stayedM = r2(Math.abs(C().pose.hips.y - y));
+    hands({ Space: true, S: true }); for (let i = 0; i < 60 * 80 && G().belay.on && B().step !== 'untie'; i++) step(1); release(); for (let i = 0; i < 60 * 8 && G().belay.on; i++) step(1);
+    out.ended = !G().belay.on; out.rate = G().belay.last?.rate; leave();
+    start('wall'); until(() => M().L.clipped.length >= 1); tap('Escape'); for (let i = 0; i < 60; i++) step(1); const r = route('wall'); const noted = JSON.stringify(save().belays ?? null);
+    out.esc = { on: G().belay.on, mode: G().modes.mode, atMarkerM: r2(Math.hypot(G().state.x - r.marker.x, G().state.z - r.marker.z)), noteUnchanged: JSON.stringify(save().belays ?? null) === noted };
     return out;
   }
   function chance() { const f = G().belay.fallChance; return { c6a: r2(f('6a (5.10a)')), c6c: r2(f('6c (5.11a)')), c7b: r2(f('7b (5.12b)')), c5c: r2(f('5c (5.9)')) }; }
+  // the rating table, on the same wall: clean (soft catch) = Great; a missed clip = OK; no brake and a missed clip = Scary; nothing touched = Scary (and she will not belay again this slot, until it moves on)
+  function rating() {
+    const fresh = () => { const s = save(); delete s.mastery; localStorage.setItem('peendiwa.v1', JSON.stringify(s)); };
+    const row = (o, kind = 'wall') => { fresh(); const g = watch(kind, o); return { rate: g.rate, count: g.count, run: g.run, deck: g.deck, fast: g.fast, plain: g.plain, alone: g.alone, held: g.learnedHolds, tired: g.tired }; };
+    const out = { great: row({}), ok: row({ missAt: [2] }), fastLower: row({ fastLower: true }), scary: row({ noBrake: true, missAt: [1, 3] }) };
+    const tiredBefore = save().belayTired; const t = start('wall', { keep: true }); out.refusedWhenTired = !!t.refused && !!tiredBefore; leave();
+    untire(); return out;
+  }
+  function nearDeck() { start('wall'); if (!until(midMove(1))) throw new Error('never got there'); const out = fallAndMeasure({ brake: true, hop: 'right', slack: 0.4 }); out.countedDeck = B().deck; leave(); return out; }
 
   // every lead line there is, belayed by the watching belayer with her fall on
   function sweep(from = 0, to = 99) {
     const g = G(); leave(); if (g.place.id !== 'hub') { g.goTo('hub'); step(5); }
     const hub = [...g.leads, ...g.crag.routes, ...g.mount.routes], rows = [];
-    const one = r => { try { start(r, { fall: 'force' }); const eye = watcher(), o = runOut(eye, { max: 60 * 900, look: true }), L = eye.log; rows.push({ id: r.id, ok: o.ended && o.sent, s: o.seconds, short: o.count.short, soft: o.count.soft, hard: o.count.hard, tellS: L.slip.length && L.catchAt ? r2(L.catchAt - L.slip[0]) : null, reaches: L.reach.length, clips: o.count.good, self: o.selfPulls, belly: o.belly?.outOfBand, along: o.lowered?.alongFaceM, off: o.screen.nokOffScreen, nokPx: o.screen.nokLeastPx, ropeOff: o.screen.ropeLowOffScreen, other: o.screen.other.length, over: o.screen.overNok }); } catch (e) { rows.push({ id: r.id, ok: false, err: String(e.message || e) }); leave(); } };
+    const one = r => { try { start(r, { fall: 'force' }); const eye = watcher(), o = runOut(eye, { max: 60 * 1200, look: true }), L = eye.log; rows.push({ id: r.id, ok: o.ended && o.sent, s: o.seconds, short: o.count.short, soft: o.count.soft, hard: o.count.hard, run: o.run, deck: o.deck, rate: o.rate, tellS: L.slip.length && L.catchAt ? r2(L.catchAt - L.slip[0]) : null, reaches: L.reach.length, clips: o.count.good, along: o.lowered?.alongFaceM, off: o.screen.nokOffScreen, nokPx: o.screen.nokLeastPx, ropeOff: o.screen.ropeLowOffScreen, other: o.screen.other.length, over: o.screen.overNok }); } catch (e) { rows.push({ id: r.id, ok: false, err: String(e.message || e) }); leave(); } };
     hub.slice(from, to).forEach(one);
     if (to > hub.length) { leave(); g.goTo('drip'); step(5); g.place.cave.routes.slice(Math.max(0, from - hub.length), to - hub.length).forEach(one); }
-    const bad = rows.filter(x => !x.ok || x.short || x.hard || x.soft !== 1 || !(x.tellS >= 0.4) || x.off || x.other);
-    return { lines: rows.length, of: hub.length + 2, ok: rows.filter(x => x.ok).length, bad, tellS: [Math.min(...rows.map(x => x.tellS ?? 0)), Math.max(...rows.map(x => x.tellS ?? 0))], longestS: Math.max(...rows.map(x => x.s || 0)), maxAlong: Math.max(...rows.map(x => x.along || 0)), leastNokPx: Math.min(...rows.map(x => x.nokPx ?? 999)), overNok: rows.reduce((s, x) => s + (x.over || 0), 0), rows };
+    const bad = rows.filter(x => !x.ok || x.short || x.run || x.rate === 'scary' || !(x.tellS >= 0.4) || x.off || x.other);
+    return { lines: rows.length, of: hub.length + 2, ok: rows.filter(x => x.ok).length, bad, ratings: rows.reduce((m, x) => (m[x.rate] = (m[x.rate] || 0) + 1, m), {}), tellS: [Math.min(...rows.map(x => x.tellS ?? 0)), Math.max(...rows.map(x => x.tellS ?? 0))], longestS: Math.max(...rows.map(x => x.s || 0)), maxAlong: Math.max(...rows.map(x => x.along || 0)), leastNokPx: Math.min(...rows.map(x => x.nokPx ?? 999)), overNok: rows.reduce((s, x) => s + (x.over || 0), 0), rows };
   }
 
   // ---------- screenshots
-  function language(l) { const g = G(); if (!l || document.documentElement.lang === l) return; g.journal.show(); g.journal.el.querySelector('[data-k="l"]').click(); g.journal.hide(); step(2); }
+  // the language of the page: the game's own lang.js (Vite serves it with a ?t= stamp once it has been edited, so take its URL from the page, not a bare path)
+  async function language(l) {
+    const at = re => performance.getEntriesByType('resource').map(e => e.name).find(n => re.test(n)), lg = await import(at(/data\/lang\.js/) || '/src/data/lang.js'), dl = await import(at(/data\/dialogue\.js/) || '/src/data/dialogue.js');
+    const keys = ['ready', 'clip', 'slack', 'sigh', 'fall', 'nice', 'hard', 'scared', 'take', 'again', 'lower', 'easy', 'down', 'thanks', 'watch', 'rateGreat', 'rateOk', 'rateScary'], was = lg.lang;
+    lg.setLang('en'); const en = keys.map(k => dl.clientLine(k)); lg.setLang('th'); keys.forEach((k, i) => { tr[dl.clientLine(k)] = en[i]; }); lg.setLang(l === 'th' ? 'th' : 'en'); step(2); return was;
+  }
   function journalAt(r) {
     const g = G(), j = () => g.journal.el; g.journal.show(); j().querySelector(`[data-k="p-${g.place.id}"]`)?.dispatchEvent(new MouseEvent('click', { bubbles: true })) ?? j().querySelector(`.mp-${g.place.id}`)?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     for (let i = 0; i < 60; i++) { const row = j().querySelector(`[data-k="r${i}"]`); if (!row) break; row.click(); if (j().querySelector('.bnote')) { j().querySelector(`[data-k="r${i}"]`).scrollIntoView({ block: 'center' }); return j().querySelector('.bnote').innerText; } }
     return null;
   }
-  function shot(what, lang, kind = 'wall') {
-    language(lang); let extra = null;
-    const climbTo = clips => until(() => M().L.clipped.length >= clips && still(), blind);
-    if (what === 'pill') { leave(); const g = G(), r = route(kind), yaw = Math.atan2(-r.front.x, -r.front.z); g.teleport(r.marker.x, r.marker.z, yaw); g.cam.st.yaw = yaw; step(60); }
-    else if (what === 'hint') { const s = save(); delete s.belayHint; localStorage.setItem('peendiwa.v1', JSON.stringify(s)); start(kind); step(90); }
-    else if (what === 'reach') { start(kind); climbTo(2); until(() => !!B().clip, blind); for (let i = 0; i < 30; i++) step(1); }
-    else if (what === 'tell') { start(kind, { fall: 'force' }); until(() => !!B().slip, blind); for (let i = 0; i < 24; i++) step(1); }
+  async function shot(what, lang, kind = 'wall') {
+    if (lang) await language(lang); let extra = null; const eye = watcher();
+    const climbTo = clips => until(() => M().L.clipped.length >= clips && still(), eye);
+    if (what === 'hint') { const s = save(); delete s.belayHint; localStorage.setItem('peendiwa.v1', JSON.stringify(s)); start(kind); step(90); }
+    else if (what === 'reach') { start(kind); climbTo(2); until(() => !!B().clip, eye); for (let i = 0; i < 30; i++) step(1); }
+    else if (what === 'tell') { start(kind, { fall: 'force' }); until(() => !!B().slip, eye); for (let i = 0; i < 24; i++) step(1); }
     else if (what === 'tight' || what === 'good' || what === 'loop') { start(kind); climbTo(3); pose3({ tight: -0.5, good: 0.45, loop: 2.5 }[what]); }
-    else if (what === 'catch') { start(kind); climbTo(2); until(midMove(3), blind); B().out = B().need + 0.6; G().belay.forceFall(); step(8); click(); for (let i = 0; i < 90 && B().line !== 'nice'; i++) step(1); step(4); }
-    else if (what === 'lower') { start(kind); until(() => B().step === 'lower', blind); hold(true); step(110); }
-    else if (what === 'high') { start(kind); climbTo(8); until(() => !!B().clip, blind); for (let i = 0; i < 30; i++) step(1); }
-    else if (what === 'note') { const { r } = start(kind); runOut(blind); step(30); extra = journalAt(r); }
-    G().draw(); return { what, kind, lang: document.documentElement.lang, line: B()?.line, step: B()?.step, sag: r2(M().rope?.sag.depth), calls: G().stats.calls, tris: G().stats.tris, extra };
+    else if (what === 'hop') { start(kind); climbTo(2); until(midMove(3), eye); key('Space', true); B().out = B().need + 0.6; G().belay.forceFall(); const F = M().L.fall, tT = tightIn(F); let t = 0, tapped = false; for (let i = 0; i < 200 && B().step === 'catch'; i++) { if (!tapped && t >= tT - 0.15) { tapped = true; tap('ShiftRight'); } if (tapped && t >= tT - 0.15 + 0.27) break; step(1); t += 1 / 60; } }
+    else if (what === 'take') { start(kind); climbTo(2); until(midMove(3), eye); key('Space', true); B().out = B().need + 0.4; G().belay.forceFall(); for (let i = 0; i < 400 && B().step !== 'hang'; i++) step(1); key('KeyW', true); for (let i = 0; i < 60 * 4 && B().taken < 0; i++) step(1); key('KeyW', false); step(30); }
+    else if (what === 'lower') { start(kind); until(() => B().step === 'lower', eye); hands({ Space: true, S: true }); step(110); }
+    else if (what === 'rate' || what === 'note') { const { r } = start(kind, { fall: 'force' }); const e2 = watcher(); while (G().belay.on && B().step !== 'untie') { e2(); step(1); } if (what === 'rate') { step(30); } else { runOut(e2); step(30); extra = journalAt(r); } }
+    G().draw(); return { what, kind, lang: document.documentElement.lang, line: B()?.line, step: B()?.step, belly: r2(M().rope?.sag.depth), calls: G().stats.calls, tris: G().stats.tris, extra };
   }
 
   async function run() {
@@ -258,31 +315,39 @@
     out.lazyWall = lazy('wall'); out.lazyRoof = lazy('roof');
     out.falls = falls('wall'); out.fallsRoof = falls('roof', 5);
     out.groundWall = ground('wall'); out.groundRoof = ground('roof');
-    out.sagWall = sag('wall', 3); out.sagRoof = sag('roof', 3); out.sagFirst = sag('wall', 1);
-    out.rules = rules(); out.chance = chance();
-    const W = [out.watchWall, out.watchRoof], Z = [out.lazyWall, out.lazyRoof], R = out.rules, screens = [...W, ...Z].map(x => x.screen);
-    const clean = g => g.ended && g.sent && g.count.short === 0 && g.count.soft === 1 && g.count.hard === 0;
-    const reads = q => q.tight.depthM < 0.08 && q.good.depthM > 0.25 && q.loop.depthM > q.good.depthM + 0.5 && q.tight.px < 3 && q.good.px > 8 && q.loop.px > q.good.px * 1.8;
+    out.sagWall = sag('wall', 3); out.sagRoof = sag('roof', 3);
+    out.rules = rules(); out.take = takeRest(); out.lower = lowerRules(); out.rating = rating(); out.deck = nearDeck(); out.chance = chance();
+    const W = [out.watchWall, out.watchRoof], Z = [out.lazyWall, out.lazyRoof], R = out.rules, T = out.take, Lw = out.lower, RT = out.rating, screens = [...W, ...Z].map(x => x.screen);
+    const reads = q => q.tight.px < 3 && q.good.px > 8 && q.loop.px > q.good.px * 1.8 && q.tight.depthM < 0.08 && q.good.depthM > 0.25 && q.loop.depthM > q.good.depthM + 0.5;
+    const F = out.falls, FR = out.fallsRoof;
     out.pass = {
-      hudOnlyBubble: screens.every(s => !s.other.length) && !!R.hint.first && !R.hint.after4s && !R.hint.secondTime,
-      bubbleNotOverNok: screens.every(s => s.overNok <= s.samples * 0.02),   // (a hand or a foot is under the bubble in a few samples of a long climb)
+      hudOnlyBubble: screens.every(s => !s.other.length) && !!R.hint.first && !R.hint.after && !R.hint.secondTime,
+      bubbleNotOverNok: screens.every(s => s.overNok <= s.samples * 0.02),
       nokInFrame: screens.every(s => s.nokOffScreen === 0),
-      reachBeforeShort: Z.every(x => x.reachToShortS && x.reachToShortS[0] >= 0.5),
+      goodBelayGreatWall: out.watchWall.ended && out.watchWall.sent && out.watchWall.rate === 'great' && out.watchWall.count.short === 0 && out.watchWall.count.soft === 1 && out.watchWall.run === 0,
+      goodBelayGreatCave: out.watchRoof.ended && out.watchRoof.sent && out.watchRoof.rate === 'great' && out.watchRoof.count.short === 0 && out.watchRoof.count.soft === 1 && out.watchRoof.run === 0,
       tellBeforeDrop: W.every(x => x.seen.tellS >= 0.4),
-      watchingWall: clean(out.watchWall), watchingRoof: clean(out.watchRoof),
+      reachBeforeNeed: W.every(x => x.seen.reaches >= 3),
+      noInputEnds: Z.every(x => x.ended && x.sent && x.rate === 'scary' && x.alone && x.longestStillS < 40 && x.mode === 'walk'),
       ropeReads: reads(out.sagWall) && reads(out.sagRoof),
-      autoBelly: [...W, ...Z].every(x => x.belly && x.belly.outOfBand <= x.belly.frames * 0.01),
-      lazyEnds: Z.every(x => x.ended && x.sent && x.longestStillS < 15),
-      catchWall: out.falls.onTime.soft && out.falls.space.soft && !out.falls.late.soft && !out.falls.held.soft && !out.falls.clickedInTell.soft && out.falls.onTime.dropM > out.falls.late.dropM + 0.2 && out.falls.late.wallSpeed > out.falls.onTime.wallSpeed + 0.8 && out.falls.moreSlack.dropM > out.falls.onTime.dropM + 0.5,
-      catchRoof: out.fallsRoof.onTime.soft && !out.fallsRoof.late.soft && !out.fallsRoof.held.soft && out.fallsRoof.onTime.lowestM > out.fallsRoof.late.lowestM + 0.2 && out.fallsRoof.moreSlack.lowestM > out.fallsRoof.onTime.lowestM + 0.5,
+      keysRule: R.byItself === 0 && Math.abs(R.sPerS - 1.2) < 0.1 && R.brakeBlocksS === 0 && Math.abs(R.wPerS - 1.2) < 0.1 && R.wStopsAtTight <= 0.02 && R.mouseMoves === 0,
+      shortRopeRule: R.shorts.a.shortAfterS >= 1.4 && R.shorts.a.pumpUp >= 14 && R.shorts.a.line === 'Slack!' && R.shorts.a.selfAfterS >= 5.5 && !R.shorts.a.slipped && R.shorts.b.row === 2 && !R.shorts.b.slipped && R.shorts.c.row === 0 && R.shorts.d.row === 1 && !R.shorts.d.slipped && R.shorts.e.row === 2 && R.shorts.e.slipped,
+      noBrakeRule: F.noBrake.run === 1 && F.noHop.run === 0 && F.noBrake.lowestM > F.noHop.lowestM + 1.0 && FR.noBrake.run === 1 && FR.noBrake.lowestM > FR.noHop.lowestM + 1.0,
+      hopRule: F.right.soft && !F.noHop.soft && !F.early.soft && !F.late.soft && !F.hopInTell.soft && F.hopInTell.hopEarly && FR.right.soft && !FR.noHop.soft && !FR.late.soft && !FR.hopInTell.soft && F.right.dropM > F.noHop.dropM - 0.01 && F.noHop.dropM > 0,
+      slackRule: F.moreSlack.lowestM > F.right.lowestM + 0.5 && FR.moreSlack.lowestM > FR.right.lowestM + 0.5,
+      nearDeckRule: out.deck.hipsMinM < 2 && out.deck.countedDeck >= 1 && out.deck.said === 'scared',
       noGroundFall: [out.groundWall, out.groundRoof].every(x => x.lowestHipsM >= 1 && x.falls >= 5 && x.then.sent),
-      rules: Math.abs(R.givePerS - 1.2) < 0.1 && Math.abs(R.givePerSKey - 1.2) < 0.1 && R.slackBack > 0.1 && R.slackBack < 1.1 && R.shortAfterS >= 2 && R.selfAfterS > R.shortAfterS && R.easyAtSpeed > 2 && R.stopped.speed === 0 && R.stopped.movedM < 0.1 && R.byItselfLater > 0 && Math.abs(R.orbit.dragged) > 0.5 && Math.abs(R.orbit.stillHeld - R.orbit.dragged) < 0.05 && Math.abs(R.orbit.s1AfterLetGo - R.orbit.dragged) < 0.05 && Math.abs(R.orbit.later) < 0.05 && R.leftWhileRight && R.leftLetGo && !R.esc.on && R.esc.noteUnchanged,
+      takeRule: T.waitsForW && T.restsWhenTightAndBraked && T.pumpDown > 0 && T.sinks.taken < 0 && T.sinks.calls === 'take' && !T.sinks.taking && T.unbracedSlipsBack > 0.2,
+      lowerRule: Lw.asks === 'Lower me!' && Lw.stillAtAnchor && Lw.sAloneDoesNotStart && Lw.slowOk && Math.abs(Lw.slowSpeed - 0.8) < 0.1 && Lw.fastSpeed > 2 && Lw.easy === 'Easy!' && Lw.fastCount >= 1 && Lw.stopped === 0 && Lw.stayedM < 0.1 && Lw.ended && !Lw.esc.on && Lw.esc.noteUnchanged,
+      orbitRule: Math.abs(R.orbit.dragged) > 0.5 && Math.abs(R.orbit.stillHeld - R.orbit.dragged) < 0.05 && Math.abs(R.orbit.later) < 0.05,
+      ratingTable: RT.great.rate === 'great' && RT.ok.rate === 'ok' && RT.scary.rate === 'scary' && RT.fastLower.fast >= 1 && RT.refusedWhenTired,
+      learnShare: RT.great.held.got === RT.great.held.of && RT.ok.held.got === Math.round(RT.ok.held.of * 2 / 3) && RT.scary.held.got === Math.round(RT.scary.held.of / 3) && RT.great.held.of >= 10,
       lowerOnSpot: W.every(x => x.lowered && x.lowered.alongFaceM < 0.3),
-      learned: W.every(x => x.learned.holds >= x.learned.of * 0.85 && x.learned.maxCount === 1 && x.noXpNoTick && x.note?.soft === 1),
+      learned: W.every(x => x.learned.maxCount === 1 && x.noXpNoTick && x.note?.rate === 'great'),
       budgetHub: out.watchWall.budget.calls <= 100 && out.watchWall.budget.tris <= 120000,
       budgetSector: out.watchRoof.budget.calls <= 70 && out.watchRoof.budget.tris <= 110000,
     };
     return out;
   }
-  window.__b1 = { run, watch, lazy, falls, ground, sag, rules, chance, sweep, shot, start, leave, until, watcher, eyes, runOut, fallAndMeasure, route, key, tap, hold, click };
+  window.__b1 = { run, watch, lazy, falls, ground, sag, rules, takeRest, lowerRules, rating, nearDeck, chance, sweep, shot, start, leave, until, watcher, eyes, runOut, fallAndMeasure, route, key, tap, hands, release };
 })();

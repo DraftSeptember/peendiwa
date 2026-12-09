@@ -20,7 +20,7 @@ export function initInput(canvas) {
   canvas.addEventListener('pointerdown', e => {
     const w = canvas.clientWidth; let role = 'raw';
     if (modes.mode === 'walk') role = (e.pointerType !== 'mouse' && e.clientX < w / 2) ? (input.stick.active ? 'none' : 'stick') : 'orbit';
-    else if (modes.mode === 'belay') role = e.button === 0 ? 'rope' : 'orbit';   // B1b: the left button is the rope (climb/belay.js), the others look round
+    else if (modes.mode === 'belay') role = 'orbit';   // B1: drag to look round while you belay (B1c: the keyboard belays, the mouse is free)
     const p = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, button: e.button, type: e.pointerType, role };
     P.set(e.pointerId, p);
     if (role === 'stick') Object.assign(input.stick, { active: true, id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0, mag: 0 });
@@ -32,7 +32,7 @@ export function initInput(canvas) {
     const p = P.get(e.pointerId); if (!p) return;
     const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; p.dx = dx; p.dy = dy;
     if (p.role === 'stick') { const s = input.stick, vx = p.x - s.ox, vy = p.y - s.oy, l = Math.hypot(vx, vy), m = Math.min(1, l / STICK_R); s.mag = m; s.x = l ? vx / l * m : 0; s.y = l ? -vy / l * m : 0; }
-    else if (p.role === 'orbit' || (p.role === 'rope' && (p.dragging ||= Math.hypot(p.x - p.sx, p.y - p.sy) > 24))) { input.orbit.dx += dx; input.orbit.dy += dy; input.lastOrbitT = performance.now() / 1000; }
+    else if (p.role === 'orbit') { input.orbit.dx += dx; input.orbit.dy += dy; input.lastOrbitT = performance.now() / 1000; }
     input.hooks.move.forEach(f => f(p, e));
   });
   const up = e => {

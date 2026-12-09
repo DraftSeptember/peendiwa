@@ -149,6 +149,14 @@ export function createLeadMode(c) {
     q.last = out; q.minOut = Math.min(q.minOut, out); if (!q.soft && !q.bumped && out < -0.1) { q.bumped = true; c.puff(pose.hips); L.nok.bump(); }
     return out;
   }
+  // B1c: no brake when the rope came tight: it runs through the device, she falls `extra` m more (the floor margin stays)
+  function runOut(extra) {
+    const F = L?.fall; if (!F?.nok || F.nok.run) return false; F.nok.run = true;
+    if (F.air) { const a = L.air; a.len = Math.min(F.nok.max, a.len + extra); return true; }
+    F.rest = Math.max(F.floor + BY.minRest, F.nok.sill + 1.05, F.rest - extra); F.low = Math.max(F.floor + BY.minHips, F.nok.sill + 0.75, F.rest - BY.hardStretch); F.rest = Math.max(F.rest, F.low);
+    if (F.stage) F.a = F.v * F.v / (2 * Math.max(0.05, F.y - F.low));
+    return true;
+  }
   // B1: you caught it in time: she falls a little further and the rope gives
   function softCatch() {
     const F = L?.fall; if (!F?.nok || F.nok.soft) return false; F.nok.soft = true;
@@ -241,7 +249,7 @@ export function createLeadMode(c) {
     L.pull = null; L.steer = 0; L.low = { stage: 'settle', t: 0, len: L.air.len, from: V(), minC: 9, guarded: 0, y0: L.air.p.y }; L.air.minC = 9; L.air.guarded = 0;
   }
   function airLowerStep(dt) {
-    const a = L.air, q = L.low, w = L.wall, by = L.nok; q.t += by && q.stage === 'steer' ? dt * Math.min(1.6, by.speed / BY.lower.v0) : dt; S.pump = Math.max(0, S.pump - K.take * dt);   // B1: your hands set the pace of the way down
+    const a = L.air, q = L.low, w = L.wall, by = L.nok; q.t += by && q.stage === 'steer' ? dt * Math.min(1.6, by.speed / BY.lower.slow) : dt; S.pump = Math.max(0, S.pump - K.take * dt);   // B1: your hands set the pace of the way down
     const fl = w.floor(a.p.x, a.p.z);
     if (q.stage === 'settle') { a.len = q.len + (AIR.drop - q.len) * sstep(q.t / AIR.settleT); airStep(dt, 1.4); if (q.t >= AIR.settleT) { q.stage = 'down'; q.t = 0; } }
     else if (q.stage === 'down') {
@@ -334,7 +342,7 @@ export function createLeadMode(c) {
     while (slack.length < pins.length - 1) slack.push(0);
     slack[slack.length ? slack.length - 1 : 0] = (slack[slack.length - 1] || 0) + (free && L.clipped.length ? K.slack / 2 : 0);
     pins.push(bp[0]); slack.push(L.nok ? 0.02 : free ? K.slack / 2 : S.phase === 'catch' && L.fall.stage === 0 ? K.slack / 2 : 0.02);
-    const hang = L.nok ? { i: slack.length - 1, slack: S.phase === 'climb' && !L.hang ? L.nok.slack : 0 } : null;   // B1b: the slack you see is the rope from the belayer to the first draw
+    const hang = L.nok ? { i: slack.length - 1, slack: S.phase === 'climb' ? L.nok.slack : 0 } : null;   // B1b: the slack you see is the rope from the belayer to the first draw
     if (n > 1) { pins.push(bp[1]); slack.push(L.nok ? 0.08 : 0.35); }
     rope.mesh.visible = true; rope.update(dt, pins, slack, `${L.clipped.length}${pulling ? pulling.k : ''}`, w, hang);
   }
@@ -360,7 +368,7 @@ export function createLeadMode(c) {
     focus: () => L?.air?.p ?? null,   // L6: where the camera looks while the climber hangs in space
     next: () => (L && !L.air ? L.bolts.find(b => b.i > (L.clipped.at(-1) ?? -1))?.pos ?? null : null),
     frame() { const n = this.next(), out = [pose.head, pose.hips, pose.lHand, pose.rHand]; if (n) out.push(n); return out; },
-    startAt, stand, onLedge, ropeUsed, clippable, startClip, release, catchFall, softCatch, forceClip: i => { L.clip = null; clipped(i); }, take, lower, lowerStep, handTarget, sit, gauges, draw,
+    startAt, stand, onLedge, ropeUsed, clippable, startClip, release, catchFall, softCatch, runOut, forceClip: i => { L.clip = null; clipped(i); }, take, lower, lowerStep, handTarget, sit, gauges, draw,
     cancel(h) { if (L?.clip && L.clip.k === h.k) L.clip = null; h.rope = false; },
     fallUpdate(dt) { fallStep(dt); S.rd.update(dt, pose); if (L.fall.air) upright(); if (L.fall.t >= (L.fall.air ? AIR.catchT : K.catchT)) toHang(); },
     // HUD: height of the hips above the foot of the wall, clips made / draws on the route
