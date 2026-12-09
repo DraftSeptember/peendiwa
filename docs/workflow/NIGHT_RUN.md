@@ -62,3 +62,8 @@
 3. G-I3b3 Monolith 3 pitch · N10 hiking/POI/wild camp · N8 UI ใหม่ · N11 grid surface (ต่อจาก placer ของ N6) · N12 fist bump/cheer (ต่อจาก Cheer ของ G-I3b2) · N14 photo mode (ต่อจาก belayCam) · N13 event ประจำฤดู · N15 announcement board · N16 rappel ถ่ายรูป/ไปกับกลุ่ม
 - 06:40 · ชุดตรวจ main ครบ 10 ชุด: gi1, gi2 ผ่าน · ทุกชุดที่วัด JS ตก JS 329.6 KB (เกิน 320) · gi4 woods move 1200 ms ที่ 1920 (เครื่องโหลดหนัก มีเดฟรันตรวจพร้อมกัน) · n4 ป้ายแผนที่ EN ที่ 1920 (เคยพบว่าเป็นค่าภาษาไทยค้างใน profile Edge) · ข้ออื่นผ่านหมด (crags 68 calls/118k, woods 96 calls/116k) → คิวแรกรอบหน้า: ลด JS แล้วรันตรวจซ้ำตอนเครื่องว่าง
 - 06:50 · merge N9 อุปกรณ์ 8 ช่อง + inventory (I) + ร้านในแคมป์ + เหรียญชอล์กจากการส่งเส้น เข้า main (f436362) · ตรวจบนสาขาผ่าน (n9, gi3b2, n3) · JS ตอนเริ่มของ main ยังเกิน 320 → การ์ดแรกรอบหน้า
+
+## สรุปรอบกลางคืน (หยุดตามคำสั่งเจ้าของ 06:47)
+เข้า main: G-I4 · N4 · N3+N5 · N1+N2 · G-I3b2 · N6 · N7 · N9 (8 งาน) · ไม่มี push
+ค้าง/ต้องแก้: JS ตอนเริ่ม ~330 KB เกิน 320 · gi4 woods move/first-load ช้าเมื่อเครื่องโหลดหนัก (รันซ้ำตอนเครื่องว่าง) · n4 ป้าย EN ที่ 1920 (สงสัยค่าภาษาค้างใน profile) · ใครสักคนเขียนไฟล์ลงโฟลเดอร์ main ตอน 05:32 (node_modules เสีย ซ่อมแล้ว)
+ยังไม่ทำ: G-I3b3 Monolith · N8 UI ใหม่ · N10 hiking/POI · N11 grid เต็มรูป · N12 fist bump · N13 event · N14 photo mode · N15 announcement board · N16 rappel ถ่ายรูป/กลุ่ม · ร้านนวด/โซนเทรนนิ่ง · hub ลานกลางหมู่บ้าน
