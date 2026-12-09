@@ -36,6 +36,7 @@ import { createNpcs } from './world/npcs.js';
 import { createJournal } from './ui/journal.js';
 import { createClimb } from './climb/climber.js';
 import { createInspect } from './climb/inspect.js';
+import { createBelay } from './climb/belay.js';
 import { trainSession, modifiers } from './climb/progress.js';
 
 const facesRead = readFaces();   // PERF1: faces kept from the last load of this build
@@ -86,7 +87,8 @@ for (const b of campWalls) {
 }
 // boulder labels: one per problem, made on first visit and kept for the session
 const pills = new Map();
-const pillFor = b => { let p = pills.get(b.id); if (!p) { p = makeLabel(b, () => modes.enterClimb(b.id), 11 + pills.size, () => { if (inspect.enter(b.id) && b.lead) recordLook(b.id); }); pills.set(b.id, p); } return p; };
+let belay = null;   // B1 (made after Nok)
+const pillFor = b => { let p = pills.get(b.id); if (!p) { p = makeLabel(b, () => modes.enterClimb(b.id), 11 + pills.size, () => { if (inspect.enter(b.id) && b.lead) recordLook(b.id); }, b.lead ? () => belay.start(b.id) : null); pills.set(b.id, p); } return p; };
 campWalls.forEach(b => { b.pill = pillFor(b); });
 const active = [...boulders]; // boulders of the location you stand in
 const hubSpots = [...campWalls, ...karst.routes, ...back.routes];
@@ -114,6 +116,8 @@ input.on('key', c => { if (c !== 'KeyL') return; if (modes.mode === 'inspect') i
 
 // ui
 npcs = createNpcs(camera, hero); hubGroup.add(npcs.group);
+belay = createBelay({ climb, npcs, hero, camera });
+input.on('key', c => { if (c === 'KeyB' && near?.lead && modes.mode === 'walk' && !modes.uiOpen) belay.start(near.id); });
 const hubColliders = colliders.slice();
 
 // ---- locations: the hub stays built (hidden while away); a sector is built on entry and disposed on leaving
@@ -196,7 +200,7 @@ const stats = { calls: 0, tris: 0, fps: 0 }; const dbg = document.getElementById
 if (C.debug) {
   dbg.style.display = 'block';
   window.__game = { faceCache: cacheInfo, post, leads, crag, mount, cliff, spots, shoes: shoes.S, climb: climb.debug, inspect, trails, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, boulders, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
-    npcs, journal, buttons, audioInfo, cond, camping, look: () => look(ENV[place.id]), sway: SWAY, sun, amb, sunDir, goTo, trip, buildMs, active, hubGates, get place() { return place; }, trainSession, progress: modifiers, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null };
+    npcs, belay: belay.debug, journal, buttons, audioInfo, cond, camping, look: () => look(ENV[place.id]), sway: SWAY, sun, amb, sunDir, goTo, trip, buildMs, active, hubGates, get place() { return place; }, trainSession, progress: modifiers, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null };
 }
 
 // L1b: Nok belays where you are about to climb: the lead marker you come near (or the route you are on); at the start of a climb she is never far behind
@@ -213,13 +217,13 @@ const NOMOVE = { x: 0, y: 0, mag: 0, run: false };
 let fa = 0, fn = 0;
 let T0 = 0;
 function logic(dt, t) {
-  if (modes.mode === 'walk') { hero.update(dt, modes.uiOpen ? NOMOVE : input.move(), cam.st.yaw); const tk = place.id === 'hub' ? npcs.list.find(n => n.talking) : null; cam.update(dt, hero, t, tk && { x: tk.x, z: tk.z, head: tk.pose.head }); } else if (modes.mode === 'inspect') inspect.update(dt); else climb.update(dt, t);
+  if (modes.mode === 'walk') { hero.update(dt, modes.uiOpen ? NOMOVE : input.move(), cam.st.yaw); const tk = place.id === 'hub' ? npcs.list.find(n => n.talking) : null; cam.update(dt, hero, t, tk && { x: tk.x, z: tk.z, head: tk.pose.head }); } else if (modes.mode === 'inspect') inspect.update(dt); else if (belay.on) belay.update(dt, t); else climb.update(dt, t);
   gates(dt); camping.update(dt);
   if (!reduced()) SWAY.value += dt * C.cond.sway.rate * (cond.windy() ? C.cond.sway.windMul : 1);
   const home = place.id === 'hub';
   const nokHere = home || !!place.cave; npcs.haul(climb.debug.leadMode.L?.steer ?? 0);
   if (nokHere) npcs.update(dt, t);
-  rig.begin(); shoes.update(); if (modes.mode !== 'inspect') rig.draw(hero.pose, climb.outfit, 1, shoes.S); if (nokHere) npcs.draw(rig); rig.end();
+  rig.begin(); shoes.update(); if (belay.on) rig.draw(hero.pose, belay.outfit, belay.scale, belay.shoes); else if (modes.mode !== 'inspect') rig.draw(hero.pose, climb.outfit, 1, shoes.S); if (nokHere) npcs.draw(rig, shoes.S); rig.end();
   sky.position.set(camera.position.x, 0, camera.position.z); sea.update(camera.position, t);
   // sun/shadow follows the hero
   const c = new THREE.Vector3(Math.round(hero.s.x), hero.s.y, Math.round(hero.s.z)); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 55); sun.target.updateMatrixWorld();
@@ -228,7 +232,7 @@ function logic(dt, t) {
   if (home) for (const set of [crag, mount]) set.update(hero.s, modes.mode === 'walk', t);
   const lookAt = modes.mode === 'walk' ? null : modes.mode === 'inspect' ? inspect.S.id : modes.lastProblem;
   cliff.update(home ? lookAt : null); place.cave?.cliff.update(lookAt);   // L1c: the 3D holds of the lead route you look at or climb
-  if (nokHere) callNok(onWall);
+  if (nokHere && !belay.on) callNok(onWall);
   // markers
   near = modes.mode === 'walk' && !modes.uiOpen ? nearestMarker() : null;
   place.sector?.markers(near, t, modes.mode === 'walk');

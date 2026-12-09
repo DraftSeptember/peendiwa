@@ -69,6 +69,14 @@ export function setSector(id) { const s = load(); s.sector = id; s.genVersion = 
 // G4 language: 'en' | 'th' | null (not chosen yet)
 export const getLang = () => { const l = load().lang; return l === 'en' || l === 'th' ? l : null; };
 export function setSavedLang(l) { const s = load(); s.lang = l; save(s); }
+// B1 belaying Nok: belays {id: {n: belays on this line, good: clips given in time, short: short-ropes, soft, hard: catches, date}} (the last belay's counts). Missing or corrupt reads as none.
+export function getBelay(id) {
+  const m = load().belays, r = isObj(m) && isObj(m[id]) ? m[id] : {};
+  return { n: count(r.n), good: count(r.good), short: count(r.short), soft: count(r.soft), hard: count(r.hard), date: typeof r.date === 'string' ? r.date : '' };
+}
+export function recordBelay(id, { good, short, soft, hard }) { const s = load(), m = isObj(s.belays) ? s.belays : {}; m[id] = { n: getBelay(id).n + 1, good, short, soft, hard, date: today() }; s.belays = m; save(s); }
+// a hold Nok used is a hold you have seen: stage 1 on that line (G13c), never more than that
+export function recordSeen(id, i) { if (getMastery(id)[i]) return false; recordMastery(id, [i]); return true; }
 // L1 lead ticks: lead {id: {style: 'onsight' | 'flash' | 'redpoint', date, looked}}. A clean ascent (no fall, no take) on the first try is an onsight, or a flash with beta (looked at it, chalk ticks);
 // a clean one after earlier tries is a redpoint. A send with rests on the rope gets no style yet. The first style earned is kept. Corrupt values read as none.
 export const LEAD_STYLES = ['onsight', 'flash', 'redpoint'];

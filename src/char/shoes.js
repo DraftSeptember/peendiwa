@@ -11,7 +11,7 @@ export function createShoes(hero, boulders) {
     S,
     reset() { S.mode = 'belt'; prev = modes.mode; }, // new location: the pair travels on the belt
     update() {
-      const m = modes.mode === 'inspect' ? 'walk' : modes.mode;   // looking at a face (G13) changes nothing about the shoes
+      const m = modes.mode === 'inspect' || modes.mode === 'belay' ? 'walk' : modes.mode;   // looking at a face (G13) or belaying (B1) changes nothing about your shoes
       if (m !== 'walk') S.mode = 'feet';
       else if (prev !== 'walk') { // climb over: leave the pair beside the pad of this boulder
         const b = boulders.find(q => q.id === modes.lastProblem) ?? boulders[0], sx = -b.front.z, sz = b.front.x;

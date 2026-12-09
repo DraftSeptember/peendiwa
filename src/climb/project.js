@@ -6,21 +6,29 @@ import { getProj, updateProj, getAttempts, getTicks, today } from '../core/save.
 const K = C.climb.proj;
 export function hardGrade(grade) {
   const v = /^V(\d+)/.exec(grade); if (v) return +v[1] >= K.vGrade;
-  const f = /^(\d)([abc])(\+?)/.exec(grade); return !!f && f[1] * 10 + 'abc'.indexOf(f[2]) * 2 + (f[3] ? 1 : 0) >= K.french;
+  return frenchN(grade) >= K.french;
 }
 export const triesOf = id => Math.max(getProj(id).tries, Math.floor(Number(getAttempts()[id]) || 0));
 export const isProject = b => hardGrade(b.grade) || (!getTicks()[b.id] && triesOf(b.id) >= K.tries);
 // a hand-grip height (face y) as metres up from the foot of the wall
 export const metres = y => Math.max(0, y - 0.15);
 
-// -> the first hold of each section, in route order ([1, ...]; 1 = the upper start hold). A section ends on the next one's first hold, the last one at the top (or the anchor).
-export function sections(holds, ledge) {
+// a French grade as a number: 6a = 60, 6c+ = 65, 7b = 72 (0 = not French)
+export const frenchN = grade => { const f = /^(\d)([abc])(\+?)/.exec(grade); return f ? f[1] * 10 + 'abc'.indexOf(f[2]) * 2 + (f[3] ? 1 : 0) : 0; };
+// the crux: the run of holds that drains most in the force sim -> [a, b] = the hold you leave, the last hold of it
+export function cruxOf(holds) {
   const N = holds.length, drain = i => C.climb.drain[holds[i].type], jugs = i => holds[i].type === 'jug' && holds[i - 1].type === 'jug';
   const move = i => (jugs(i - 1) ? 0 : (drain(i - 1) + drain(i - 2)) / 2);   // the sim: cost of the move to hold i, with the hands on the two holds under it
   const len = Math.min(K.cruxLen[1], Math.max(K.cruxLen[0], Math.round(N / K.cruxShare)));
   let at = 2, worst = -1; for (let s = 2; s + len <= N; s++) { let sum = 0; for (let i = s; i < s + len; i++) sum += move(i); if (sum > worst + 1e-9) { worst = sum; at = s; } }
+  return [at - 1, at - 1 + len];
+}
+
+// -> the first hold of each section, in route order ([1, ...]; 1 = the upper start hold). A section ends on the next one's first hold, the last one at the top (or the anchor).
+export function sections(holds, ledge) {
+  const N = holds.length, jugs = i => holds[i].type === 'jug' && holds[i - 1].type === 'jug';
   const min = Math.max(K.minLen, Math.floor(N / 10)), fits = c => c - 1 >= min && N - 1 - c >= min;
-  const a = at - 1, b = a + len, cuts = [a, b].filter(fits);   // the crux is its own section: from the hold you leave to the last hold of it
+  const [a, b] = cruxOf(holds), cuts = [a, b].filter(fits);   // the crux is its own section: from the hold you leave to the last hold of it
   // rests = where the sim lets pump drop (a rest jug, or two jugs in hand); take the ones farthest from the cuts there are, a rest ledge first
   const rests = holds.map((h, i) => i).filter(i => i > 1 && (holds[i].rest || jugs(i)) && fits(i) && !(i > a && i < b));
   const first = ledge && rests.find(i => holds[i].rest && holds[i].y > ledge.y && holds[i].y < ledge.y + 1.8);

@@ -5,6 +5,11 @@ import { lang } from './lang.js';
 
 const L = {
   nok: {
+    // B1: what Nok says while you belay her
+    client: {
+      en: { ready: 'Tied in. Climbing!', clip: 'Clipping!', slack: 'Slack!', sigh: '*sigh* ...I will pull it myself.', tight: 'Not so tight!', fall: 'Falling!', nice: 'Nice catch. So soft!', hard: 'Ouch. Softer next time.', scared: 'That was close to the ground!', take: 'Take!', again: 'Okay, climbing again.', lower: 'Lower me!', easy: 'Easy!', down: 'Down. Thanks for holding me.', thanks: 'That was a clean belay. Thank you!' },
+      th: { ready: 'ผูกเชือกแล้ว ปีนนะ!', clip: 'จะคลิปแล้ว!', slack: 'ขอเชือกหน่อย!', sigh: 'เฮ้อ... ดึงเองก็ได้', tight: 'อย่าตึงนักสิ!', fall: 'ตกแล้ว!', nice: 'รับดีมาก นุ่มเลย!', hard: 'อูย... คราวหน้ารับนุ่ม ๆ หน่อยนะ', scared: 'เกือบถึงพื้นแล้ว ใจหายหมด!', take: 'ดึงตึง!', again: 'โอเค ปีนต่อนะ', lower: 'หย่อนลงเลย!', easy: 'ช้า ๆ หน่อย!', down: 'ถึงพื้นแล้ว ขอบคุณที่ดูเชือกให้นะ', thanks: 'บีเลย์ดีมากเลย ขอบคุณนะ!' },
+    },
     // L1: what Nok says from the foot of the wall while belaying
     belay: {
       en: { steer: 'Hang still, I will swing you in!', lowerRoof: 'Lowering. Just hang there.', ready: 'On belay! Climb when you like.', fall: 'Got you! Nice catch, if I say so.', take: 'Taking in. Sit and shake those arms.', top: 'You clipped the anchor! Lowering you.', lower: 'Lowering. Feet on the wall!', ledge: 'Nice ledge! Hands off, shake it out.', view: 'Top! Take a look at that sea.' },
@@ -116,3 +121,4 @@ export function pageInfo(id, text) {
 }
 
 export const belayLine = k => L.nok.belay[lang]?.[k] ?? L.nok.belay.en[k] ?? '';
+export const clientLine = k => L.nok.client[lang]?.[k] ?? L.nok.client.en[k] ?? '';

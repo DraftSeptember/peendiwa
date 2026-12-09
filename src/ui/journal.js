@@ -2,7 +2,7 @@
 // walking input is blocked while one is open (modes.uiOpen). Rows read ticks/attempts from core/save.js; the topo is drawn from the real hold data (climb/problems.js).
 import { C } from '../config.js';
 import { modes } from '../core/modes.js';
-import { getSharp, getTicks, getAttempts, holdTiers, getBeta, getProj, load, getLead, getClipMode, setClipMode, getKeepRings, setKeepRings } from '../core/save.js';
+import { getSharp, getTicks, getAttempts, holdTiers, getBeta, getProj, load, getLead, getClipMode, setClipMode, getKeepRings, setKeepRings, getBelay } from '../core/save.js';
 import { routeLine } from '../climb/topo.js';
 import { PROBLEMS } from '../climb/problems.js';
 import { inkEl, INK, HI, TYPES } from './ink.js';
@@ -99,10 +99,12 @@ export function createJournal({ onMusic = () => false, isMusic = () => true, onS
     settings();
     drawMap(jin.querySelector('.mapbox'), { ticks: tk, tall: !wide, onPick: id => go(id, 'back') });
   }
+  // B1: the last time you belayed her on this line
+  const belayNote = p => { const r = getBelay(p.id); return r.n ? `<div class="bnote"><b>${esc(t('belayNote', pname(p)))}</b><small>${esc(t('belayStats', r.good, r.short, r.soft, r.hard))}${r.date ? ' · ' + esc(fmtDate(r.date)) : ''}</small></div>` : ''; };
   function renderList(wide) {
     const tk = getTicks(), at = getAttempts(), list = place === 'hub' ? [...problemsOf(place), ...C.leadWalls, ...C.karstWalls] : place === 'drip' ? [...problemsOf(place), ...C.caveWalls] : problemsOf(place), p = list.find(b => b.id === sel) || list[0], from = place;
     const rows = list.map((b, i) => { const a = Math.max(0, Math.floor(Number(at[b.id]) || 0)); return `<button class="row${b === p ? ' on' : ''}" data-k="r${i}" aria-current="${b === p}">${tick(!!tk[b.id])}<span style="flex:1"><b>${esc(pname(b))}${isProject(b) ? star() : ''}</b><small>${tk[b.id] ? esc(t('sentOn', fmtDate(tk[b.id]))) + ' · ' : ''}${styleOf(b, tk) ? `<em class="sty">${esc(styleOf(b, tk))}</em> · ` : ''}${esc(a ? t('tries', a) : t('noTries'))}</small></span><span class="gr">${esc(b.grade)}</span></button>`; }).join('');
-    const pic = `<div class="tp">${topo(p, 'jt')}${tk[p.id] ? `<span class="stamp" style="left:-26px;top:20px">${esc(t('stamp'))}</span>` : isProject(p) && getProj(p.id).fresh ? `<span class="stamp hpnew" style="left:-14px;top:12px">${esc(t('hpStamp'))}</span>` : ''}</div>${projLine(p)}<div class="leg">${TYPES.map((k, i) => `<span>${shape(i)}${esc(t('h_' + k))}</span>`).join('')}</div>`;
+    const pic = `<div class="tp">${topo(p, 'jt')}${tk[p.id] ? `<span class="stamp" style="left:-26px;top:20px">${esc(t('stamp'))}</span>` : isProject(p) && getProj(p.id).fresh ? `<span class="stamp hpnew" style="left:-14px;top:12px">${esc(t('hpStamp'))}</span>` : ''}</div>${projLine(p)}${belayNote(p)}<div class="leg">${TYPES.map((k, i) => `<span>${shape(i)}${esc(t('h_' + k))}</span>`).join('')}</div>`;
     jin.className = 'jin listv' + (wide ? ' wide' : '');
     jin.innerHTML = `<div class="pg"><div class="top"><span class="bk"></span><h2>${esc(placeName(place))}</h2></div><div class="sub">${esc(t('tally', list.filter(b => tk[b.id]).length, list.length))}</div>${rows}</div>${wide ? '<div class="sep"></div>' : ''}<div class="pg pic">${pic}</div>`;
     backTo('p-' + from); if (isProject(p)) seenHp(p.id);

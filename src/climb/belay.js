@@ -1,0 +1,213 @@
+// B1 play as the belayer. Nok climbs the lead route with the climber's own body (climb/climber.js, S.nok) and the check driver's beta; you work the rope.
+// W / wheel up takes in, S / wheel down pays out, Space catches, S lowers her from the anchor. There is no way to fail: the rope always holds.
+import { C } from '../config.js';
+import { input } from '../core/input.js';
+import { modes } from '../core/modes.js';
+import { recordSeen, recordBelay, getBelay } from '../core/save.js';
+import { cruxOf, frenchN } from './project.js';
+import { createBelayCam } from './climbCam.js';
+import { createBelayHud } from '../ui/belayHud.js';
+import { rng } from '../world/noise.js';
+import { hashStr } from '../world/gen/rng.js';
+import { newPose, JOINTS } from '../char/rig.js';
+import { walkPose } from '../char/walk.js';
+import { clientLine } from '../data/dialogue.js';
+
+const K = C.belay, SIDES = ['L', 'R'];
+const sstep = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+const isOn = h => h.state === 'grip' || h.state === 'snap';
+
+// the chance of her one fall, by grade
+export function fallChance(grade) {
+  const g = frenchN(grade), p = K.fall; if (g <= p[0][0]) return p[0][1];
+  for (let i = 1; i < p.length; i++) if (g <= p[i][0]) return p[i - 1][1] + (p[i][1] - p[i - 1][1]) * (g - p[i - 1][0]) / (p[i][0] - p[i - 1][0]);
+  return p.at(-1)[1];
+}
+
+export function createBelay({ climb, npcs, hero, camera }) {
+  const nok = climb.nok, S = nok.S, pose = nok.pose, lead = climb.lead, view = createBelayCam(camera), hud = createBelayHud(camera);
+  const outfit = { ...npcs.outfit, climb: true, look: nok.gear.look, fingers: nok.gear.fingers };
+  const standing = newPose(), from = newPose(), tgt = camera.position.clone(), SHOES = { mode: 'feet' };
+  let B = null, last = null;
+
+  const say = key => { B.line = key; B.lineT = 2.8; B.said.push([+B.time.toFixed(2), key]); };
+  function learn(hold) { if (B.seen.has(hold.i)) return; B.seen.add(hold.i); if (recordSeen(B.id, hold.i)) B.w.learn(); }
+
+  function start(id) {
+    if (B || modes.mode !== 'walk' || modes.uiOpen) return false;
+    const w = climb.walls[id], q = lead.walls.get(id); if (!w || !q) return false;
+    npcs.belayAt(w.b.belay || null); npcs.hurry(0); const at = npcs.nokSpot;
+    const R = rng(hashStr(`${C.world.seed}|belay|${id}|${getBelay(id).n}`));
+    const b = {
+      id, w, at, step: 'tie', time: 0, t: 0, out: null, need: 0, slack: K.start, notch: 0, speed: 0, lock: 0, wait: K.pace.wait,
+      footU: (w.holds[0].u + w.holds[1].u) / 2, willFall: R() < fallChance(w.b.grade), crux: cruxOf(w.holds), fell: false,
+      move: null, clip: null, second: null, rest: -1, tight: false, blocked: 0, topT: 0, line: null, lineT: 0, said: [], seen: new Set(), self: 0, tugs: 0, easy: 0,
+      count: { good: 0, short: 0, soft: 0, hard: 0 },
+      anchored() { b.step = 'top'; b.t = 0; b.clip = b.move = b.second = null; say('lower'); },
+      bump() { say(S.rd && lead.L.fall?.nok?.ground ? 'scared' : 'hard'); },
+    };
+    B = b;   // (npcs.js ropeEnd is the stand-in from here on)
+    const bolt = q.bolts[0].pos, yaw = Math.atan2(bolt.x - at.x, bolt.z - at.z);
+    if (!nok.start(id, b)) { B = null; return false; }
+    npcs.standIn({ x: at.x, z: at.z, yaw }); hero.teleport(at.x, at.z, yaw); hero.s.speed = 0;
+    for (const k of SIDES) learn(S.hands[k].hold);
+    document.querySelectorAll('.wpeb').forEach(e => { e.style.display = 'none'; });
+    input.orbit.dx = input.orbit.dy = 0; view.begin(); hud.show(true);
+    return true;
+  }
+  function finish() { last = B; B = null; npcs.standIn(null); hud.show(false); }
+  const stop = () => { if (B && B.step !== 'done') { B.step = 'done'; nok.stop(); } };
+
+  // ---------- the rope: `out` is what you have paid out, `need` what the line to her takes (a clip pulls clipPull more)
+  function rope(dt) {
+    const L = lead.L; if (!L) return;
+    B.need = lead.ropeUsed() + (B.clip || L.clip ? K.clipPull : 0);
+    if (B.out === null) B.out = B.need + K.start;
+    if (B.step === 'tie') B.out = B.need + K.start;
+    else if (B.step !== 'top' && B.step !== 'lower') {
+      let d = ((input.keys.has('KeyS') ? 1 : 0) - (input.keys.has('KeyW') ? 1 : 0)) * K.rate * dt + B.notch * K.notch; B.notch = 0;
+      if (B.lock > 0) { B.lock -= dt; d = Math.max(0, d); }   // she has just pulled rope through: you cannot take it straight back
+      if (d < 0) B.out = Math.max(Math.min(B.out, B.need - K.tight), B.out + d);
+      else if (d > 0) B.out = Math.min(Math.max(B.out, B.need + K.max), B.out + d);
+    }
+    B.slack = B.out - B.need;
+  }
+  function pullsItself() { say('sigh'); B.out = B.need + K.selfSlack; B.slack = K.selfSlack; B.lock = 3; B.self++; }
+
+  // ---------- climbing: the driver's beta. The lower hand moves to the next hold; on a rest both hands, then shake; clip whenever a draw is in reach
+  const slotOf = (hold, k) => { const sl = hold.slots; if (sl.length < 2) return 0; if (sl[0][0] !== sl[1][0]) return k === 'L' ? 0 : 1; const o = S.hands[k === 'L' ? 'R' : 'L']; return o.hold === hold && o.slot === 0 ? 1 : 0; };
+  function plan() {
+    const holds = B.w.holds;
+    if (B.second) { const m = B.second; B.second = null; return { ...m, t: 0, on: 0, going: false }; }
+    const top = Math.max(...SIDES.map(k => (isOn(S.hands[k]) ? S.hands[k].hold.i : -1))), i = top + 1; if (i >= holds.length) return null;
+    const y = k => (isOn(S.hands[k]) ? S.hands[k].hold.y : -1), u = k => (isOn(S.hands[k]) ? S.hands[k].hold.u : holds[i].u);
+    const k = y('L') < y('R') - 0.01 ? 'L' : y('R') < y('L') - 0.01 ? 'R' : holds[i].u < (u('L') + u('R')) / 2 ? 'L' : 'R';
+    return { k, i, t: 0, on: 0, going: false };
+  }
+  function climbing(dt) {
+    if (S.phase !== 'climb') return;
+    const L = lead.L;
+    // too tight: she is tugged and slows, then waits; if you leave her like that she pulls the rope through herself
+    const tight = !B.clip && !L.clip && B.slack < K.tugAt; let pace = 1;
+    if (tight) { if (!B.tight) { B.tight = true; B.tugs++; say('tight'); } pace = K.slow; if (B.slack < K.stopAt) { pace = 0; B.blocked += dt; if (B.blocked >= K.selfT) { B.blocked = 0; pullsItself(); } } }
+    else if (B.slack > K.tugAt + 0.15) { B.tight = false; B.blocked = 0; }
+    // a clip: "Clipping!", and she needs clipPull more rope
+    if (B.clip) {
+      const c = B.clip;
+      if (c.going) { if (!L.clip) B.clip = null; return; }
+      c.t += dt;
+      if (B.slack >= K.clipOk) { if (lead.startClip()) { c.going = true; if (!c.short) B.count.good++; } else B.clip = null; return; }
+      if (!c.short && c.t >= K.shortT) { c.short = true; B.count.short++; say('slack'); S.pump = Math.min(C.climb.pump.max, S.pump + K.shortPump); }
+      if (c.t >= K.selfT) { c.t = K.shortT; pullsItself(); }
+      return;
+    }
+    const settled = SIDES.every(k => S.hands[k].state !== 'snap');
+    if (!B.move && settled && lead.clippable()) { B.clip = { t: 0, short: false, going: false }; say('clip'); return; }
+    if (!B.move) {
+      if (B.rest >= 0) { B.rest += dt; if (S.pump > K.rest.pump && B.rest < K.rest.max) return; B.rest = -1; }
+      B.wait -= dt * pace; if (B.wait > 0 || !settled) return;
+      B.move = plan();
+      if (!B.move) { B.topT += dt; if (B.topT > 2) lead.forceClip(L.bolts.length - 1); return; }   // on the last hold: the anchor, from wherever she can reach it
+    }
+    const m = B.move, hold = B.w.holds[m.i], h = S.hands[m.k];
+    if (!m.going) { if (!nok.reach(m.k)) return; m.going = true; }
+    if (h.state !== 'drag') { B.move = null; return; }
+    B.w.gripPos(hold, slotOf(hold, m.k), tgt);
+    const d = h.aim.distanceTo(tgt), step = K.pace.speed * dt * pace; h.aim.lerp(tgt, d > step ? step / d : 1);
+    m.t += dt * pace;
+    if (B.willFall && !B.fell && L.clipped.length && m.i > B.crux[0] && m.t >= 0.3) { fall(); return; }
+    if (h.pos.distanceTo(tgt) < 0.1 || m.t > 1.4) m.on += dt * pace;
+    if (m.on < K.pace.feel) return;
+    nok.grip(m.k, hold, slotOf(hold, m.k)); learn(hold); B.move = null; B.wait = K.pace.wait;
+    const o = m.k === 'L' ? 'R' : 'L', joined = S.hands[o].hold === hold;
+    if (!joined && hold.slots.length > 1 && (hold.rest || m.i === B.w.holds.length - 1)) B.second = { k: o, i: m.i };
+    else if (hold.rest) B.rest = 0;
+  }
+
+  // ---------- the fall and the catch
+  function fall() {
+    if (S.phase !== 'climb' || !lead.L.clipped.length) return false;
+    B.fell = true; B.move = B.clip = B.second = null; B.rest = -1; B.tight = false; B.step = 'catch'; B.t = 0; B.early = input.keys.has('Space'); B.soft = false;
+    say('fall'); nok.fall(); return true;
+  }
+  function space() {
+    if (!B || B.step !== 'catch' || B.early || B.soft || B.t > K.catchT) return;
+    if (lead.softCatch()) { B.soft = true; npcs.hop(); }
+  }
+  function caught() {
+    const h = S.last.hang; B.count[B.soft ? 'soft' : 'hard']++;
+    say(h.ground ? 'scared' : B.soft ? 'nice' : 'hard');
+    B.step = 'hang'; B.t = 0; B.taken = -1; B.asked = false; B.out = lead.ropeUsed() + 0.4;
+  }
+  // sitting on the rope: "Take!", you take in, she rests and goes on from the highest pair of holds in reach
+  function hanging(dt) {
+    const L = lead.L;
+    if (B.taken < 0) {
+      if (!B.asked && B.t > 1.8) { B.asked = true; B.t = 0; say('take'); }
+      if (B.asked && (B.slack <= 0.05 || B.t > K.selfT)) { if (B.slack > 0.05) { say('sigh'); B.self++; B.out = B.need; } lead.take(); B.taken = 0; }
+      return;
+    }
+    B.taken += dt; if (B.taken < K.takeT || L.pull || (S.pump > 20 && B.taken < 12)) return;
+    if (!regrab()) { if (!L.air) { S.fy += 0.6 * dt; S.hy = S.fy; } return; }   // too far below the holds: she hauls up the rope
+    say('again'); B.step = 'climb'; B.wait = K.pace.wait * 2;
+  }
+  function regrab() {
+    const holds = B.w.holds, reach = C.climb.reach - 0.03, near = (k, hd, s) => B.w.gripPos(hd, s, tgt).distanceTo(pose[k === 'L' ? 'lSh' : 'rSh']) <= reach;
+    for (let i = holds.length - 1; i > 0; i--) {
+      const pair = [holds[i - 1], holds[i]].sort((a, b) => a.u - b.u);
+      if (pair[0].y > pose.hips.y - B.w.base.y + 2 && !B.w.dev) continue;
+      if (!near('L', pair[0], 0) || !near('R', pair[1], 0)) continue;
+      nok.grip('L', pair[0], 0); nok.grip('R', pair[1], 0); return true;
+    }
+    return false;
+  }
+
+  // ---------- the anchor and the way down: hold S; the longer you hold the faster she goes
+  function descend() { if (!lead.lower()) return false; B.step = 'lower'; B.t = 0; B.held = 0; B.idle = 0; B.burst = 0; B.auto = false; B.cool = 0; B.top = 0; return true; }
+  function lowering(dt) {
+    const w = B.w, W = K.lower, held = input.keys.has('KeyS');
+    if (B.notch > 0) { B.burst = Math.min(1.2, B.burst + B.notch * 0.35); B.auto = false; } B.notch = 0;
+    B.held = held ? B.held + dt : 0; B.burst = Math.max(0, B.burst - dt); if (held) B.auto = false;
+    B.idle = held || B.burst > 0 ? 0 : B.idle + dt; if (B.idle >= K.selfT) B.auto = true;
+    B.speed = held ? W.v0 + (W.v1 - W.v0) * Math.min(1, Math.max(0, (B.held - W.after) / W.ramp)) : B.burst > 0 || B.auto ? W.v0 : 0;
+    B.cool -= dt; B.top = Math.max(B.top, B.speed); if (B.speed > W.easy && B.cool <= 0) { B.cool = 4; B.easy++; say('easy'); }
+    if (S.phase !== 'landed') return;
+    B.step = 'untie'; B.t = 0; B.speed = 0; for (const j of JOINTS) from[j].copy(pose[j]);
+    const x = pose.hips.x, z = pose.hips.z; walkPose({ x, y: w.floor(x, z), z, yaw: Math.atan2(B.at.x - x, B.at.z - z), phase: 0, speed: 0, t: 0 }, standing);
+    nok.gear.look.set(B.at.x - x, 0, B.at.z - z).normalize();
+    recordBelay(B.id, B.count); say(!B.count.short && !B.count.hard ? 'thanks' : 'down');
+  }
+
+  // ---------- per frame (instead of climb.update while mode is 'belay')
+  function update(dt, t) {
+    if (!B) return;
+    climb.update(dt, t);
+    if (S.phase === 'idle') { finish(); return; }
+    dt = Math.min(dt, 0.05); B.time += dt; B.t += dt; B.lineT -= dt;
+    rope(dt);
+    if (B.step === 'tie') { if (S.phase === 'climb') { B.step = 'climb'; say('ready'); } }
+    else if (B.step === 'climb') climbing(dt);
+    else if (B.step === 'catch') { if (S.phase === 'climb') caught(); }
+    else if (B.step === 'hang') hanging(dt);
+    else if (B.step === 'top') { const go = input.keys.has('KeyS') || B.notch > 0; if (S.phase === 'climb' && (go || B.t >= K.selfT) && descend()) B.auto = !go; }
+    else if (B.step === 'lower') lowering(dt);
+    else if (B.step === 'untie') { const e = sstep(B.t / 0.8); for (const j of JOINTS) pose[j].lerpVectors(from[j], standing[j], e); if (B.t >= K.untieT) stop(); }
+    const L = lead.L; if (!L) return;
+    const next = L.clipped.length ? L.bolts[L.clipped.at(-1)].pos : L.bolts[0].pos;
+    view.update(dt, { wall: B.w, belayer: npcs.byId.nok, hips: pose.hips, head: pose.head, feet: [pose.lFoot, pose.rFoot], clip: next });
+    hud.update({ slack: B.slack, step: B.step, speed: B.speed, line: B.lineT > 0 && B.line ? clientLine(B.line) : '' }, pose);
+  }
+
+  input.on('key', code => { if (!B || modes.mode !== 'belay') return; if (code === 'Space') space(); else if (code === 'Escape') stop(); });
+  let wheel = 0;
+  addEventListener('wheel', e => {
+    if (!B || modes.mode !== 'belay' || !e.deltaY) return;
+    wheel += e.deltaY * (e.deltaMode === 1 ? 33 : 1); const n = Math.trunc(wheel / 60); if (!n) return; wheel -= n * 60; B.notch += Math.sign(n) * Math.min(3, Math.abs(n));
+  }, { passive: true });
+
+  const debug = {
+    get on() { return !!B; }, get B() { return B; }, get last() { return last; }, start, stop, forceFall: () => (B ? fall() : false), space, view: view.st, hud,
+    get zone() { return B ? (B.slack < K.good[0] ? 'tight' : B.slack > K.good[1] ? 'much' : 'good') : null; }, fallChance,
+  };
+  return { start, stop, update, debug, outfit, shoes: SHOES, scale: K.scale, get on() { return !!B; } };
+}
