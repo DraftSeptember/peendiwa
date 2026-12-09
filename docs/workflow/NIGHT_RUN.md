@@ -55,3 +55,8 @@
 - 05:27 · ยังไม่มีงานเสร็จ · N7 ค้างที่รอบตรวจ ส่งข้อความให้ปิดงาน · G-I3b2 และ N6 กำลังทำ · 5 ชม. 67% · สัปดาห์ 62%
 - 05:31 · merge G-I3b2 DWS + เรือ + ดู Nok ปีน + Cheer เข้า main · N7 ส่ง aa0f6ea (draw call 99, JS 318) กำลังรันชุดตรวจสุดท้าย · N6 กำลังลดหญ้าและรันตรวจ
 - 05:45 · merge N6 แคมป์ของเรา + กองไฟ + แต่งแคมป์ด้วยกริด เข้า main (2b8718f, แก้ชนกับ G-I3b2 ใน islandMain) · node_modules ของ main เสียตอน 05:32 (มีสคริปต์ของเดฟรันในโฟลเดอร์ main) → npm install (three/vite) ซ่อมแล้ว build ผ่าน · เตือนเดฟแล้ว · เดฟ N3 รับการ์ด N9 gear/inventory/shop (สาขา n9-gear) ส่งภายใน 07:45 · N7 กำลังรันชุดตรวจสุดท้าย
+- 06:27 · merge N7 เข้า main (f57f2b1) · ชุดตรวจบน main ที่รวมแล้ว (G-I3b2 + N6 + N7): gi1, gi2 ผ่าน · gi3b1/gi3b2/n1/n3 ตกข้อเดียวกันคือ **JS ตอนเริ่ม 329.6 KB เกิน 320** (ข้ออื่นผ่าน) · 5 ชม. 90% → ไม่เปิดงานใหม่ · สัปดาห์ 65%
+### คิวรอบหน้า (เริ่มทันที)
+1. **ลด JS ตอนเริ่ม ≤320** (ด่วน): แยก dws/boat, myCamp/campfire/placer, life เป็น lazy chunk ที่โหลดเมื่อเข้าใกล้โซน · เดฟ N7 (local_f6d88a1e) รู้ขนาดแต่ละส่วนดี
+2. รีวิว/merge N9 gear/inventory/shop (สาขา n9-gear) ถ้าส่งมา
+3. G-I3b3 Monolith 3 pitch · N10 hiking/POI/wild camp · N8 UI ใหม่ · N11 grid surface (ต่อจาก placer ของ N6) · N12 fist bump/cheer (ต่อจาก Cheer ของ G-I3b2) · N14 photo mode (ต่อจาก belayCam) · N13 event ประจำฤดู · N15 announcement board · N16 rappel ถ่ายรูป/ไปกับกลุ่ม
