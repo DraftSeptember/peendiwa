@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { C } from './config.js';
 import { createPost } from './render/post.js';
-import { toon } from './render/toon.js';
+import { toon, ramp } from './render/toon.js';
 import { lens, screenToRay, worldToScreen, distort, undistort } from './render/lens.js';
 import { createCam } from './render/cam.js';
 import { makeBoulders, boulderColliders, coarseShadow } from './world/boulders.js';
@@ -29,7 +29,7 @@ import { createInspect } from './climb/inspect.js';
 import { createCliff } from './climb/cliff.js';
 import D from './data/island.json';
 import { islandModel, EDGE } from './world/island.js';
-import { makeBackdrop, islandHeight, ISLAND_FOG } from './world/islandBackdrop.js';
+import { makeBackdrop, islandHeight } from './world/islandBackdrop.js';
 
 const M = islandModel(D), SEA = C.world.seaLevel, mono = M.monolith;
 const LAND = D.zones.filter(z => z.id !== 'summit').map(z => M.zone(z.id)),   // the summit comes with the pitches (G-I3b)
@@ -38,8 +38,8 @@ const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false;
 const post = createPost(renderer);
-const scene = new THREE.Scene(); scene.background = new THREE.Color(C.pal.skyHor);
-scene.fog = new THREE.Fog(C.pal.skyHor, ISLAND_FOG.near, ISLAND_FOG.far);
+const L = C.light, scene = new THREE.Scene(); scene.background = new THREE.Color(C.pal.skyHor);
+scene.fog = new THREE.FogExp2(L.haze, L.hazeDensity);   // A1 air haze: far cliffs and backdrop lighter and bluer, near things keep full colour
 
 // ---- ground: the island's own height (the backdrop is made from it too, so the seams meet); Azure gets a flat ledge above the sea
 const inRect = (z, x, q, m = 0) => x > z.rect[0] - m && x < z.rect[2] + m && q > z.rect[1] - m && q < z.rect[3] + m;
@@ -56,7 +56,7 @@ function zoneGround(z) {   // one heightfield per zone over its cut-out; the out
     tmp.copy(h - SEA < 1.8 ? SAND : GRASS).lerp(DIRT, 0.25 * Math.max(0, Math.sin(x * 0.37) * Math.cos(q * 0.29))); tmp.toArray(col, i * 3);
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, new THREE.MeshToonMaterial({ vertexColors: true })); m.receiveShadow = true; m.visible = false; m.name = 'ground-' + z.id; return m;
+  const m = new THREE.Mesh(g, new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp() })); m.receiveShadow = true; m.visible = false; m.name = 'ground-' + z.id; return m;
 }
 const zones = new Map();   // id -> { z, ground, group, walls, colliders, gates }
 const world = new THREE.Group(); scene.add(world);
@@ -82,10 +82,11 @@ for (const [id, defs] of Object.entries(PLACE)) {
   Z.colliders = boulderColliders(list).map(c => ({ ...c }));
 }
 
-const sky = makeSky(); scene.add(sky); const sea = makeSea(); scene.add(sea);
+const sunDir = new THREE.Vector3(...L.dir).normalize();
+const sky = makeSky(sunDir); scene.add(sky); const sea = makeSea(); scene.add(sea);
 const backdrop = makeBackdrop(D); scene.add(backdrop);
-const amb = new THREE.AmbientLight('#e4f3ec', 1.5); scene.add(amb);
-const sun = new THREE.DirectionalLight('#fff0d0', 2.0), sunDir = new THREE.Vector3(-30, 26, 18).normalize();
+const amb = new THREE.HemisphereLight(L.sky, L.bounce, L.hemiI); scene.add(amb);   // A1: cool blue-grey fill from the sky, warm bounce from the ground
+const sun = new THREE.DirectionalLight(L.sun, L.sunI);   // warm golden sun, high left of the start views
 sun.castShadow = true; sun.shadow.mapSize.set(C.shadow.size, C.shadow.size); const sc = sun.shadow.camera, H = C.shadow.half;
 Object.assign(sc, { left: -H, right: H, top: H, bottom: -H, near: 1, far: 110 }); sun.shadow.bias = C.shadow.bias; sun.shadow.normalBias = C.shadow.normalBias; sun.shadow.radius = C.shadow.radius;
 scene.add(sun, sun.target);

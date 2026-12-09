@@ -1,12 +1,16 @@
 // All tunables. Units: metres, Y up.
 export const C = {
-  pal: { skyTop:'#57bdb5', skyHor:'#bfe6d8', sea:'#2f9c9a', seaFar:'#6cc3b4', sand:'#f0dfb8', lime:'#e9e2cf', limeShade:'#a9aca0', stain:'#8a6f55',
+  pal: { skyTop:'#3f86cf', skyHor:'#cfe2ea', sea:'#2f9c9a', seaFar:'#6cc3b4', sand:'#f0dfb8', lime:'#e9e2cf', limeShade:'#a9aca0', stain:'#8a6f55',
     leaf:'#5f9b4c', leafDark:'#3f7a45', terracotta:'#d9683c', marigold:'#f2b441', ink:'#26312f', skin:'#b9805a', teal:'#2fa3a0', dirt:'#c9a56e' },
   sound: false,   // owner 2026-12-09: sound out for now. true brings back the music button, the journal row and all sound
   render: { dpr: 2, dprTouch: 1.5 },   // PERF1: picture pixels a screen pixel, at most; touch screens get dprTouch unless the journal's picture setting asks for sharp
   lens: { k: 1.0 },
   cam: { fov: 117, minHFov: 70, dist: 3.6, up: 1.9, near: 0.3, far: 3000, followDelay: 1.5, orbitSpeed: 0.005, distPortrait: 3.1, talkAngle: 0.9, talkEase: 3.2 },
-  ink: { width: 1.0, crease: 0.1, pos: 0.05, neg: 0.3, fadeA: 70, fadeB: 300 },
+  ink: { width: 1.0, crease: 0.1, pos: 0.05, neg: 0.3, fadeA: 70, fadeB: 300 },   // unused since A1 (no black ink); kept for the old world's files
+  // A1 light (island): warm golden sun from high left of the start views, cool blue-grey sky fill with a warm ground bounce (shade never black),
+  // blue air haze by distance (exp2: near things keep full colour, far cliffs and the backdrop go lighter and bluer)
+  light: { sun: '#ffe0b6', sunI: 2.1, dir: [-30, 34, 18], sky: '#bad2f2', bounce: '#c0bab2', hemiI: 2.45, haze: '#c6dce8', hazeDensity: 0.0016 },
+  grade: { sat: 1.2, tint: [1.04, 1.0, 0.95], lift: 0.05 },   // post.js: saturation, warm tint, cool lift of the darkest tones
   walk: { speed: 3.2, run: 5, runStick: 0.85, accel: 12, turn: 10, radius: 0.35 },
   world: { seed: 'peendiwa-1', genVersion: 1, size: 90, center: [0, -6], bound: 34, maxZ: 22, seaLevel: -0.12, camp: [0, 1], markerRange: 1.6, gateFade: 0.35, gateLabelRange: 17 },
   shadow: { size: 2048, half: 26, radius: 0, bias: -0.0008, normalBias: 0.1 },
