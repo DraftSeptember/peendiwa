@@ -61,6 +61,24 @@ export function hideBoxFor(model, id) {
   if (id === 'summit') return { ground: null, mono: [[x0 - m, z.groundY - HIDE_UP, z0 - m], [x1 + m, 1e4, z1 + m]] };
   return { ground: [[x0 - m, -1e4, z0 - m], [x1 + m, 1e4, z1 + m]], mono: [[x0 - m, -1e4, z0 - m], [x1 + m, z.groundY + HIDE_UP, z1 + m]] };
 }
+// A3: the backdrop terrain's own height at a point (its 20 m grid, the same two triangles per cell as buildBackdropGeometry draws), or null where it has no cell (open sea).
+// The zone ground tucks under it at the cut, so no sea or sky shows between the two. BACKDROP_COL: its colours, so the zone ground's edge fades into them.
+export const BACKDROP_COL = COL;
+const grids = new WeakMap();
+export function backdropHeight(D, x, z) {
+  let G = grids.get(D);
+  if (!G) {
+    const xs = D.outline.map(p => p[0]), zs = D.outline.map(p => p[1]), X0 = Math.min(...xs) - MARGIN, Z0 = Math.min(...zs) - MARGIN;
+    G = { X0, Z0, NX: Math.ceil((Math.max(...xs) + MARGIN - X0) / CELL), NZ: Math.ceil((Math.max(...zs) + MARGIN - Z0) / CELL), cache: new Map() }; grids.set(D, G);
+  }
+  const fx = (x - G.X0) / CELL, fz = (z - G.Z0) / CELL, i = Math.floor(fx), j = Math.floor(fz);
+  if (i < 0 || j < 0 || i >= G.NX || j >= G.NZ) return null;
+  const hv = (a, b) => { const k = b * (G.NX + 1) + a; let h = G.cache.get(k); if (h === undefined) { h = islandHeight(D, G.X0 + a * CELL, G.Z0 + b * CELL); G.cache.set(k, h); } return h; };
+  const ha = hv(i, j), hb = hv(i + 1, j), hc = hv(i + 1, j + 1), hd = hv(i, j + 1);
+  if (Math.max(ha, hb, hc, hd) < -2.5) return null;
+  const u = fx - i, w = fz - j;
+  return u + w <= 1 ? ha + u * (hb - ha) + w * (hd - ha) : hc + (1 - u) * (hd - hc) + (1 - w) * (hb - hc);
+}
 export const inBox = (q, b) => !!b && q[0] > b[0][0] && q[0] < b[1][0] && q[1] > b[0][1] && q[1] < b[1][1] && q[2] > b[0][2] && q[2] < b[1][2];
 // is an island point cut out of the backdrop for this scene (part: 'mono' for the Monolith, anything else for the rest)
 export const hiddenAt = (h, q, part) => !!h && inBox(q, part === 'mono' ? h.mono : h.ground);
