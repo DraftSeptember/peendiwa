@@ -26,6 +26,10 @@ export const S = {
     nokNow: (w, f) => `${w} is ${f}.`, nokWhen: { today: { afternoon: 'This afternoon', evening: 'This evening' }, tomorrow: { morning: 'Tomorrow morning', afternoon: 'Tomorrow afternoon', evening: 'Tomorrow evening' } }, nokSlot: { morning: 'This morning', afternoon: 'This afternoon', evening: 'This evening' }, nokFeel: { sticky: 'sticky', ok: 'all right', greasy: 'greasy' }, nokGood: (w, why) => `${w}, ${why}, that's the one.`, nokWhy: { land: 'wind from the land', cool: 'cool air', dry: 'dry air' }, nokNone: w => `Nothing sticky in the next three. ${w} is the kindest.`,
     hT: ['Drag a hand, foot or hips. Elsewhere, each thumb moves a hand', 'Slide over the rock. Let go once your hand feels a hold', 'Rest both hands on big holds to recover'],
     hM: ['Drag a hand, foot or hips. Elsewhere, left or right button moves that hand', 'Slide over the rock. Release once your hand feels a hold', 'Rest both hands on big holds to recover'],
+    // N4: the journal on the island (ui/map.js, ui/journal.js)
+    tabRoutes: 'Routes', routesT: 'All routes', noRoutes: 'No routes here yet', islandT: 'The island', mono: 'The Monolith', boulderK: 'Boulder', leadK: 'Lead route', viewK: 'Viewpoint', boatK: 'Boat stop', trailK: 'Trail', ropeK: 'Rope shortcut',
+    zoneNotes: { coast: 'A pale beach with grey rocks. Boats come in here.', camp: 'Basecamp: tents, the board and the shop.', woods: 'Moss-covered boulders in the shade: easy, medium and hard.', crags: 'Limestone pillars in the canopy with lead routes. A rope goes down to the east coast.', azure: 'A long sea cliff on the east side. Reached by rope or by boat.', wallbase: 'The foot of the Monolith. Three pitches go up from here.', summit: 'The top of the Monolith.' },
+    pitchesN: (n, a, b) => `${n} pitches, ${a} m to ${b} m`, soon: 'Coming soon', zoneHas: 'Here', youHere: 'You are here',
   },
   th: {
     ...ty('จั๊ก', 'ทูฟา', 'พ็อกเก็ต', 'พินช์', 'สโลเปอร์', 'คริมป์'),
@@ -52,5 +56,9 @@ export const S = {
     nokNow: (w, f) => `${w}หิน${f}`, nokWhen: { today: { afternoon: 'บ่ายนี้', evening: 'เย็นนี้' }, tomorrow: { morning: 'พรุ่งนี้เช้า', afternoon: 'พรุ่งนี้บ่าย', evening: 'พรุ่งนี้เย็น' } }, nokSlot: { morning: 'เช้านี้', afternoon: 'บ่ายนี้', evening: 'เย็นนี้' }, nokFeel: { sticky: 'หนึบดี', ok: 'ใช้ได้', greasy: 'ลื่นมือ' }, nokGood: (w, why) => `${w} ${why} รอบนั้นแหละ`, nokWhy: { land: 'ลมมาจากฝั่ง', cool: 'อากาศเย็น', dry: 'อากาศแห้ง' }, nokNone: w => `สามรอบข้างหน้าไม่มีรอบไหนหนึบเลย ${w}ดีที่สุดแล้ว`,
     hT: ['ลากมือ เท้า หรือสะโพกได้ ถ้าแตะที่อื่น นิ้วโป้งแต่ละข้างจะขยับมือข้างนั้น', 'ลูบไปบนผา พอมือสัมผัสเจอปุ่มหินแล้วค่อยปล่อยนิ้ว', 'จับหินใหญ่สองมือเพื่อพัก'],
     hM: ['ลากมือ เท้า หรือสะโพกได้ ถ้าคลิกที่อื่น ปุ่มซ้ายหรือขวาจะขยับมือข้างนั้น', 'ลูบไปบนผา พอมือสัมผัสเจอปุ่มหินแล้วค่อยปล่อยเมาส์', 'จับหินใหญ่สองมือเพื่อพัก'],
+    // N4: สมุดบนเกาะ
+    tabRoutes: 'เส้นทาง', routesT: 'เส้นทางทั้งหมด', noRoutes: 'ที่นี่ยังไม่มีเส้นทาง', islandT: 'เกาะ', mono: 'ผายักษ์', boulderK: 'โบลเดอร์', leadK: 'เส้นลีด', viewK: 'จุดชมวิว', boatK: 'ท่าเรือ', trailK: 'ทางเดิน', ropeK: 'ทางลัดเชือก',
+    zoneNotes: { coast: 'หาดสีซีดกับหินสีเทา เรือเข้าจอดที่นี่', camp: 'แคมป์หลัก มีเต็นท์ บอร์ดและร้านเล็ก ๆ', woods: 'โบลเดอร์หุ้มมอสใต้ร่มไม้ มีง่าย กลาง ยาก', crags: 'เสาหินปูนในเรือนยอดไม้ มีเส้นลีด มีเชือกโรยลงไปฝั่งตะวันออก', azure: 'หน้าผายาวริมทะเลฝั่งตะวันออก ไปได้ด้วยเชือกหรือเรือ', wallbase: 'ตีนผายักษ์ ปีนขึ้นไปได้สามช่วง', summit: 'ยอดของผายักษ์' },
+    pitchesN: (n, a, b) => `${n} ช่วง สูง ${a} ถึง ${b} ม.`, soon: 'เร็ว ๆ นี้', zoneHas: 'ที่นี่', youHere: 'คุณอยู่ที่นี่',
   },
 };

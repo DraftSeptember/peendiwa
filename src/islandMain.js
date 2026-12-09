@@ -23,6 +23,7 @@ import { load, save, recordLook } from './core/save.js';
 import { updateJoystick } from './ui/joystick.js';
 import { makeLabel } from './ui/bubble.js';
 import { createButtons } from './ui/buttons.js';
+import { createJournal } from './ui/journal.js';   // N4
 import { startAudio, toggleAudio, setAudio, audioInfo } from './audio.js';
 import { createClimb } from './climb/climber.js';
 import { createInspect } from './climb/inspect.js';
@@ -216,7 +217,13 @@ function gates(dt) {
 // ui
 const music = C.sound && load().music !== false; setAudio(music);
 const touch = matchMedia('(pointer: coarse)').matches, pixels = () => Math.min(devicePixelRatio || 1, touch ? C.render.dprTouch : C.render.dpr);
-const buttons = createButtons({ onJournal: () => {}, onMusic: C.sound ? () => toggleMusic() : null, music }); buttons.journal.style.display = 'none';   // the journal comes back with the island map (G-I4)
+// ---- N4: the journal on the island (Map, Routes, Climber): the pebble and J open and close it; the "Sent" card comes after a top-out. The map page draws from island.json; the hat is where the hero stands.
+const journal = createJournal({ onMusic: C.sound ? () => toggleMusic() : null, isMusic: () => audioInfo().on, here: () => ({ id: here.z.id, pos: [hero.s.x, hero.s.z] }) });
+const openBook = () => { if (trip.phase === 'idle') journal.toggle(); };
+const buttons = createButtons({ onJournal: openBook, onMusic: C.sound ? () => toggleMusic() : null, music });
+C.karstWalls.splice(0, C.karstWalls.length, ...routeSet.faces.flatMap(f => f.routes));   // the Crags' routes (name, grade, holds) are found by findProblem: the journal, the Sent card and the climb chip read them there
+input.on('key', c => { if (c === 'KeyJ') openBook(); });
+let sentId = null; addEventListener('climb:complete', e => { sentId = e.detail.id; }); modes.listeners.push(m => { if (m === 'walk' && sentId) { journal.showSent(sentId); sentId = null; } });
 function toggleMusic() { const o = toggleAudio(); const s = load(); s.music = o; save(s); buttons.setMusic(o); return o; }
 climb.ui.bind(climb.debug, camera);
 initInput(canvas);
@@ -264,7 +271,7 @@ function draw(dt) {
 }
 if (C.debug) {
   dbg.style.display = 'block';
-  window.__game = { active: spots, crag: routeSet, leads: allWalls.filter(b => b.lead), journal: { hideSent() {}, hide() {}, show() {} }, post, spots, crags, routeSet, rappel, azWall, unlocked, get rappelLog() { return rappelLog; }, shoes: shoes.S, climb: climb.debug, inspect, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
+  window.__game = { active: spots, crag: routeSet, leads: allWalls.filter(b => b.lead), journal, post, spots, crags, routeSet, rappel, azWall, unlocked, get rappelLog() { return rappelLog; }, shoes: shoes.S, climb: climb.debug, inspect, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
     audioInfo, sun, amb, sunDir, trip, island: null, zones, backdrop, loadMs, heroView, islandFiles: BIN, dataMs, get firstLoadMs() { return firstLoadMs; }, goto: id => goTo(id), get here() { return here.z.id; }, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null, draw: () => draw(0),
     step: (k = 1, dt = 1 / 60) => { for (let i = 0; i < k; i++) { T0 += dt; logic(dt, T0); } } };
 }
