@@ -436,3 +436,14 @@ Owner played B1b: too easy, no mechanic. Keep B1b's "watch Nok" world cues (no g
 - **Belay rating** at the end, shown in Nok's last bubble and in the journal note: Great / OK / Scary, from short-ropes, catch quality, near-decks, lower speed. Learned holds: Great = all she used, OK = 2 in 3, Scary = 1 in 3. Scary = Nok says she is done for today (no more belays for her until the next slot).
 - No fail state beyond that, no injury, never a ground fall.
 - **Pass (`scripts/b1Checks.js` updated, 1180x820 and 1920x1080):** HUD as B1b (0 items but her bubble and the one-time key hint); a scripted good belayer using only visible cues gets Great on one wall and one cave line; no input at all ends safely (she sets herself down after 20 s at the anchor, rating Scary); each mistake gives its consequence (short-rope pump and seeded fall, no-brake extra 1.5 m, early / late / right Shift, near deck, fast lower); never a ground fall from any clip with max slack; rating table and learned-hold share; existing suites unchanged; 0 errors; JS <= 320 KB.
+
+### B1d Quick-time prompts by Nok (owner 2026-12-09, on top of B1c)
+Owner asked for QTE at belay moments (brake, catch). Keep the eyes on Nok: prompts sit by her body, never at screen edges or centre.
+- **Where:** a small inked key cap (the letter, our pebble style) next to Nok's hips, or a ring round her. Nothing else on screen changes.
+- **Clip:** when the reach pose starts, an "S" cap shows by her; it fills while S is held and goes away when she has clipped.
+- **Fall:** when the telegraph starts, a "Space" cap shows; it turns solid while Space is held.
+- **Soft catch:** as the rope is about to come tight, a ring closes onto Nok over 0.6 s; tap Shift when the ring meets her outline (the B1c 0.3 s window, centred on the meeting). Hit = "Perfect!" in her bubble and a soft catch; early / late = normal catch as B1c.
+- **No prompt** for taking in, "Take!" and lowering: those stay read from the rope and her calls.
+- **Setting:** the journal settings get "Belay prompts: on / off" (default on). Off = B1c exactly. A Great rating with prompts off adds a small star to the journal note.
+- **Tired Nok (B1c follow-up):** after a Scary belay the pill says "Nok is resting" (TH: นกขอพัก) and is greyed until the next slot.
+- **Pass (`scripts/b1Checks.js`, 1180x820 and 1920x1080):** prompts appear only at the three moments and always within 120 px of Nok's screen box, never over her; scripted taps on the ring meeting give Perfect and soft catches; off = no prompt and B1c results unchanged; the tired pill; the prompt-off star; existing suites unchanged; 0 errors; JS <= 320 KB.
