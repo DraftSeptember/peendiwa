@@ -36,7 +36,7 @@ export const routeZone = id => PROBS.find(p => p.id === id)?.zone;
 
 // ---- the drawing
 const SEA = '#b5ddd0', SHALLOW = '#d5efe4', LAND = '#e3e0b6', MONO = '#cdb9ae';
-const FILL = { coast: '#f2d99f', camp: '#f0c48a', woods: '#b9d49c', crags: '#d9d6c4', azure: '#a9d3e4', wallbase: '#d8bdb4', summit: '#ebcfc6' };
+const FILL = { coast: '#f2d99f', camp: '#f0c48a', home: '#f4d9a6', woods: '#b9d49c', crags: '#d9d6c4', azure: '#a9d3e4', wallbase: '#d8bdb4', summit: '#ebcfc6' };
 const f = v => v.toFixed(1);
 const O = D.outline, PAD = 42;
 const X0 = Math.min(...O.map(p => p[0]), 254) - PAD, Z0 = Math.min(...O.map(p => p[1])) - PAD, X1 = Math.max(...O.map(p => p[0]), 254) + PAD, Z1 = Math.max(...O.map(p => p[1])) + PAD;
@@ -99,7 +99,7 @@ function svg(ticks) {
 export const hat = (s = 30) => `<svg class="hat" viewBox="0 0 32 22" width="${s}" height="${s * 22 / 32}" aria-hidden="true" fill="#f2b441" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"><path d="M7 15q0-13 9-13t9 13z"/><path d="M2 16q14-4 28 0-2 4-14 4T2 16z"/><path d="M8 11q8 2 16 0" fill="none" stroke="#a94722"/></svg>`;
 
 // where each paper tag hangs from its zone: [dx, dz in metres from the zone's centre, side]  (c: centred below, u: centred above, l: tag to the right, r: tag to the left)
-const TAG = { coast: [0, 28, 'c'], camp: [0, 26, 'c'], woods: [48, -10, 'l'], crags: [0, 42, 'c'], azure: [-16, 58, 'r'], wallbase: [34, 4, 'l'], summit: [16, -2, 'l'] };
+const TAG = { coast: [0, 28, 'c'], camp: [0, 26, 'c'], home: [0, 24, 'c'], woods: [48, -10, 'l'], crags: [0, 42, 'c'], azure: [-16, 58, 'r'], wallbase: [34, 4, 'l'], summit: [16, -2, 'l'] };
 const pct = (v, i) => ((v - VB[i]) / VB[i + 2] * 100).toFixed(2) + '%';
 
 // fills `host` with the drawing, one real button per zone (its patch; the paper name tag belongs to it), the Monolith's name and the hat. `here`: { id, pos } or null
