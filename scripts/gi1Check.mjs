@@ -32,7 +32,7 @@ function checkCliffs(d) {
 const cl = checkCliffs(data);
 ok(cl.length === 0 && data.cliffs.length === 4 && data.routes.length === 5, `cliffs/routes in island.json: ${data.cliffs.length} cliffs, ${data.routes.length} routes, ${cl.length} problem(s)${cl.length ? '\n  ' + cl.join('\n  ') : ''}`);
 for (const [name, edit, want] of [
-  ['cliff outside its zone', d => { d.cliffs[0].pos = [-260, 2]; }, /outside zone crags/],
+  ['cliff outside its zone', d => { d.cliffs[0].pos = [-260, 22]; }, /outside zone crags/],
   ['route on a missing cliff', d => { d.routes[1].cliff = 'nowhere'; }, /missing cliff nowhere/],
   ['route with a saved id', d => { d.routes[0].id = 'lead1'; }, /saved id/],
   ['cliff with a saved id', d => { d.cliffs[2].id = 'mid'; }, /saved id/],
@@ -45,11 +45,11 @@ const M = islandModel(data);
 console.log(`     ${M.zones.size} scenes, ${data.links.length} links, ${fs.statSync(new URL('../src/data/island.json', import.meta.url)).size} bytes`);
 
 const broken = [
-  ['link end outside its zone', d => { d.links[0].a.pos = [-200, 262]; }, /outside zone/],
-  ['trail end too far from the edge', d => { d.links[0].a.pos = [-60, 262]; d.trails[0].points[0] = [-60, 262]; }, /from edge/],
+  ['link end outside its zone', d => { d.links[0].a.pos = [-240, 172]; }, /outside zone/],
+  ['trail end too far from the edge', d => { d.links[0].a.pos = [-100, 172]; d.trails[0].points[0] = [-100, 172]; }, /from edge/],
   ['zone nobody can reach', d => { d.links = d.links.filter(l => l.id !== 'woods-crags'); }, /unreachable zone crags/],
   ['duplicate id', d => { d.zones.push({ ...d.zones[1] }); }, /duplicate zone id camp/],
-  ['gap between pitches', d => { d.pitches[3].base += 1; }, /pitch gap/],
+  ['gap between pitches', d => { d.pitches[1].base += 1; }, /pitch gap/],
   ['malformed unlock rule', d => { d.links[1].unlock = 'sends:woods>3'; }, /bad unlock rule/],
   ['unlock naming nobody', d => { d.links[5].unlock = 'met:nobody'; }, /unknown npc nobody/],
 ];

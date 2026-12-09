@@ -9,7 +9,7 @@ import { ramp } from '../render/toon.js';
 import { smoothstep, lerp } from './noise.js';
 import { groundHeight } from './terrain.js';
 import { colliders } from './colliders.js';
-import { backdropHeight } from './islandBackdrop.js';
+import { backdropHeight, backdropColor } from './islandBackdrop.js';
 import { makeField, fieldNew, groundColor } from './islandField.js';
 import { makeScatter } from './islandScatter.js';
 
@@ -45,14 +45,17 @@ export function zoneGround(z) {   // z: islandModel zone (has rect). Returns a h
 
 // the colour texture of a zone's heightfield (sRGB bytes, mipmapped)
 function paint(field, x0, z0, Wm, Hm, hRel, nx, nz) {
-  const TW = Math.min(TEX_MAX, Math.ceil(Wm / TEXEL)), TH = Math.min(TEX_MAX, Math.ceil(Hm / TEXEL)), data = new Uint8Array(TW * TH * 4), F = fieldNew(), c = [0, 0, 0];
+  const TW = Math.min(TEX_MAX, Math.ceil(Wm / TEXEL)), TH = Math.min(TEX_MAX, Math.ceil(Hm / TEXEL)), data = new Uint8Array(TW * TH * 4), F = fieldNew(), c = [0, 0, 0], bc = [0, 0, 0];
   const hAt = (x, q) => {   // bilinear height (m above the sea) from the heightfield's own vertices
     const fx = Math.min(nx - 1e-6, Math.max(0, (x - x0) / CELL)), fz = Math.min(nz - 1e-6, Math.max(0, (q - z0) / CELL)), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, w = fz - j, k = j * (nx + 1) + i;
     return (hRel[k] * (1 - u) + hRel[k + 1] * u) * (1 - w) + (hRel[k + nx + 1] * (1 - u) + hRel[k + nx + 2] * u) * w;
   };
   for (let j = 0; j < TH; j++) for (let i = 0; i < TW; i++) {
     const x = x0 + (i + 0.5) / TW * Wm, q = z0 + (j + 0.5) / TH * Hm;
-    field.sample(x, q, hAt(x, q), F); groundColor(F, field.style, x, q, c);
+    field.sample(x, q, hAt(x, q), F);
+    // G-I4: the seam fades into the backdrop's own colour there (Blender's terrain colour), not a fixed one
+    const seam = F.seam; F.seam = 0; groundColor(F, field.style, x, q, c);
+    if (seam > 0 && backdropColor(x, q, bc)) for (let a = 0; a < 3; a++) c[a] += (bc[a] - c[a]) * seam;
     const o = (j * TW + i) * 4; data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]; data[o + 3] = 255;
   }
   const t = new THREE.DataTexture(data, TW, TH, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace;

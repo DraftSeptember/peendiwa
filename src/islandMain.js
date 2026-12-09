@@ -28,10 +28,12 @@ import { createClimb } from './climb/climber.js';
 import { createInspect } from './climb/inspect.js';
 import { createCliff } from './climb/cliff.js';
 import D from './data/island.json';
-import { islandModel, EDGE, parseUnlock } from './world/island.js';
-import { makeBackdrop, islandHeight } from './world/islandBackdrop.js';
+import { islandModel, EDGE, parseUnlock, ISLAND_FILES } from './world/island.js';
+import { makeBackdrop, islandHeight, setIslandData, islandData } from './world/islandBackdrop.js';
 import { zoneGround } from './world/islandGround.js';   // A3: the zone ground (heightfield, painted texture, trails) and its scatter
-import { planCliffs, makeRamp, rappelWall, RAMP } from './world/islandCliffs.js';
+import { planCliffs, rappelWall } from './world/islandCliffs.js';
+import { loadTrees, farPieces as farTrees, nearTrees, TREES } from './world/islandTrees.js';
+import { loadProps, farPieces as farProps, zoneProps } from './world/islandProps.js';
 import { createKarstRoutes } from './climb/leadRoutes.js';
 import { createRappel } from './climb/rappel.js';
 import { makeBubble } from './ui/bubble.js';
@@ -39,6 +41,10 @@ import { getTicks } from './core/save.js';
 import { t as tr, onLang } from './data/lang.js';
 import { setNokHere } from './data/dialogue.js';
 
+// G-I4: the island's own data (blender/export_island.py -> public/island/): ground height, far mesh, trees, props. Fetched before anything is built.
+const BIN = Object.fromEntries(await Promise.all(ISLAND_FILES.map(async f => { const r = await fetch(`${import.meta.env.BASE_URL}island/${f}.bin`); if (!r.ok) throw new Error('island data ' + f + ': ' + r.status); return [f, await r.arrayBuffer()]; })));
+setIslandData({ height: BIN.height, backdrop: BIN.backdrop });
+const TR = loadTrees(BIN.kits, BIN.trees), PR = loadProps(BIN.props), dataMs = Math.round(performance.now());
 setNokHere(false);   // G-I3b1: Nok is not on the island until G-I3c: the belay line says "On belay", with no name
 const M = islandModel(D), SEA = C.world.seaLevel, mono = M.monolith;
 const LAND = D.zones.filter(z => z.id !== 'summit').map(z => M.zone(z.id)),   // the summit comes with the pitches (G-I3b)
@@ -54,10 +60,8 @@ scene.fog = new THREE.FogExp2(L.haze, L.hazeDensity);   // A1 air haze: far clif
 const inRect = (z, x, q, m = 0) => x > z.rect[0] - m && x < z.rect[2] + m && q > z.rect[1] - m && q < z.rect[3] + m;
 const ledges = LAND.filter(z => z.water && z.groundY <= 0);
 function ground(x, q) { let h = islandHeight(D, x, q); for (const z of ledges) if (inRect(z, x, q)) h = Math.max(h, z.groundY + 0.4); return h + SEA; }
-// G-I3b1: the ramp up to the rim ledge of the Crags is walkable (its own mesh below; the zone's ground mesh is made from `ground`, without it)
-const rimRamp = makeRamp(ground(-160, 15));
-const walk = (x, q) => Math.max(ground(x, q), rimRamp.yAt(x, q));
-setGround(walk);
+// G-I4: the Crags are Blender's terraces now: the rim (the top of the rappel) is walked up to on the ground itself, so the G-I3b1 ramp is not built
+setGround(ground);
 const zones = new Map();   // id -> { z, ground, group, walls, colliders, gates }
 const world = new THREE.Group(); scene.add(world);
 for (const z of LAND) { const gr = zoneGround(z), group = new THREE.Group(); group.visible = false; group.add(gr); world.add(group); zones.set(z.id, { z, ground: gr, group, walls: [], colliders: [], gates: [] }); }
@@ -73,8 +77,9 @@ for (const L of D.links.filter(l => l.kind === 'trail')) for (const [here, there
 }
 
 // ---- rock to climb: the old problems, moved onto the island (ids, holds and saves unchanged)
-const at = (id, x, z, yaw) => ({ ...[...C.boulders, ...C.leadWalls].find(b => b.id === id), pos: [x, z], ...(yaw !== undefined && { yaw }) });
-const PLACE = { woods: [at('easy', -17, 100), at('mid', 15, 93), at('hard', -3, 81)], crags: [at('lead1', -152, -12)] };
+// G-I4: where they stand is island.json `problems` (the woods three by Blender's moss boulders, measured from the M_problem_* markers)
+const at = p => ({ ...[...C.boulders, ...C.leadWalls].find(b => b.id === p.id), pos: p.pos, ...(p.yaw !== undefined && { yaw: p.yaw }) });
+const PLACE = {}; for (const p of D.problems) (PLACE[p.zone] ||= []).push(at(p));
 const allWalls = [];
 for (const [id, defs] of Object.entries(PLACE)) {
   const Z = zones.get(id), list = makeBoulders(groundHeight, defs);
@@ -84,15 +89,29 @@ for (const [id, defs] of Object.entries(PLACE)) {
 
 // ---- G-I3b1: Canopy Crags: the cliffs (limestone pillars, one mesh), the ramp to the rim ledge, and the lead routes laid on the cliffs (built once, below, after the climbing systems)
 const crags = planCliffs(D, 'crags', ground), CZ = zones.get('crags');
-CZ.group.add(crags.mesh, rimRamp.mesh); CZ.colliders.push(...crags.colliders, ...rimRamp.colliders); CZ.walls.push(...crags.routes);
-const ropeLink = D.links.find(l => l.id === 'crags-azure'), AZ = zones.get('azure'), azZone = D.zones.find(z => z.id === 'azure'), azLedge = azZone.groundY + 0.4 + SEA, azWall = rappelWall(ropeLink, azLedge, azZone.center[1] - 9);
+CZ.group.add(crags.mesh); CZ.colliders.push(...crags.colliders); CZ.walls.push(...crags.routes);
+// the rappel: from the rim of the Crags (link end a) down the wall at the azure ledge (end b); the wall faces downhill there (the sea)
+const ropeLink = D.links.find(l => l.id === 'crags-azure'), AZ = zones.get('azure'), azZone = D.zones.find(z => z.id === 'azure'), azLedge = azZone.groundY + 0.4 + SEA;
+const seaward = ([x, z]) => Math.atan2(islandHeight(D, x - 8, z) - islandHeight(D, x + 8, z), islandHeight(D, x, z - 8) - islandHeight(D, x, z + 8));
+const azWall = rappelWall(ropeLink, azLedge, seaward(ropeLink.b.pos)), ropeY = ground(...ropeLink.a.pos);
 AZ.group.add(azWall.mesh); AZ.colliders.push(azWall.collider);
-{ const [px, pz] = ropeLink.a.pos; for (const s of [-1.4, 1.4]) { const m = new THREE.Mesh(postGeo, postMat); m.position.set(px + s, RAMP.top, pz); m.castShadow = true; CZ.group.add(m); } }
-CZ.gates.push({ id: ropeLink.id, rappel: true, pos: ropeLink.a.pos, to: 'azure', unlock: ropeLink.unlock, minY: RAMP.top - 3, arrive: ropeLink.b.pos });
+{ const [px, pz] = ropeLink.a.pos; for (const s of [-1.4, 1.4]) { const m = new THREE.Mesh(postGeo, postMat); m.position.set(px + s, ground(px + s, pz), pz); m.castShadow = true; CZ.group.add(m); } }
+CZ.gates.push({ id: ropeLink.id, rappel: true, pos: ropeLink.a.pos, to: 'azure', unlock: ropeLink.unlock, minY: ropeY - 3, arrive: ropeLink.b.pos });
+
+// ---- G-I4: what Blender built in each zone: the props (one mesh), colliders for them and for Blender's rocks; the near trees go in after the climbing (below)
+const { backdrop: BKD } = islandData();
+const rectDist = (r, x, z, m = 0) => Math.max(r[0] - m - x, x - r[2] - m, r[1] - m - z, z - r[3] - m);
+for (const Z of zones.values()) {
+  const r = Z.z.rect, probs = D.problems.filter(p => p.zone === Z.z.id);
+  const pr = zoneProps(PR, r, p => /^MossBoulder/.test(p.name) && probs.some(q => Math.hypot(q.pos[0] - p.cx, q.pos[1] - p.cz) < p.r + 3));   // a climbing boulder stands there
+  if (pr.mesh) Z.group.add(pr.mesh);
+  Z.props = pr; Z.colliders.push(...pr.colliders);
+  for (const [x, z, rad, top] of BKD.feet) if (rectDist(r, x, z, rad + EDGE) < 0 && top > ground(x, z) + 1.5) Z.colliders.push({ x, z, r: rad * 0.8, h: 99 });
+}
 
 const sunDir = new THREE.Vector3(...L.dir).normalize();
 const sky = makeSky(sunDir); scene.add(sky); const sea = makeSea(); scene.add(sea);
-const backdrop = makeBackdrop(D); scene.add(backdrop);
+const backdrop = makeBackdrop(D, [farTrees(TR), farProps(PR)]); scene.add(backdrop);
 const amb = new THREE.HemisphereLight(L.sky, L.bounce, L.hemiI); scene.add(amb);   // A1: cool blue-grey fill from the sky, warm bounce from the ground
 const sun = new THREE.DirectionalLight(L.sun, L.sunI);   // warm golden sun, high left of the start views
 sun.castShadow = true; sun.shadow.mapSize.set(C.shadow.size, C.shadow.size); const sc = sun.shadow.camera, H = C.shadow.half;
@@ -123,6 +142,17 @@ const routeSet = createKarstRoutes({ faces: crags.faces, climb, group: CZ.group,
   onBuilt: f => f.routes.forEach(r => { r.pill = makeLabel(r, () => modes.enterClimb(r.id), 31 + labelN++, () => { if (inspect.enter(r.id)) recordLook(r.id); }, null); }) });
 for (const f of routeSet.faces) routeSet.build(f);   // every face once, now (L1c): nothing is shown or hidden by distance
 cliff.finish(); allWalls.forEach(b => coarseShadow(b.mesh));
+// ---- G-I4: the near trees of each zone (islandTrees.js): clear of the trails, the gates and spawn, the climbing spots, the rock and the buildings
+const segDist = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0; return Math.hypot(x - ax - dx * t, z - az - dz * t); };
+for (const Z of zones.values()) {
+  const id = Z.z.id, sp = Z.z.spawn.pos, segs = [];
+  for (const t of D.trails) if (t.id !== 'crags-azure') for (let i = 1; i < t.points.length; i++) segs.push([t.points[i - 1], t.points[i]]);
+  for (const g of Z.gates) segs.push([g.pos, sp]);
+  const spots = [...Z.walls.map(b => [b.marker.x, b.marker.z]), ...(id === 'crags' ? routeSet.faces.flatMap(f => f.routes.map(r => [r.marker.x, r.marker.z])) : [])];
+  const solid = Z.colliders.filter(c => c.r > 0.35);
+  const keep = t => !(segs.some(([a, b]) => segDist(t.x, t.z, a, b) < TREES.trail) || spots.some(([x, z]) => Math.hypot(t.x - x, t.z - z) < TREES.spot + 2) || solid.some(c => Math.hypot(t.x - c.x, t.z - c.z) < c.r + 1.2) || (Z.z.water && Z.z.groundY <= 0 && t.y < 2));
+  const nt = nearTrees(TR, Z.z.rect, keep, { budget: TREES.zone[id] ?? TREES.budget }); Z.group.add(nt.group); Z.colliders.push(...nt.colliders); Z.trees = nt; Z.treeBox = nt.box;
+}
 let near = null;
 function nearestMarker() { let best = null, bd = C.world.markerRange; for (const b of spots) { const d = Math.hypot(hero.s.x - b.marker.x, hero.s.z - b.marker.z); if (d < bd) { bd = d; best = b; } } return best; }
 input.on('key', c => { if (c === 'KeyE' && near && modes.mode === 'walk') modes.enterClimb(near.id); });
@@ -139,7 +169,7 @@ function goTo(id, arrive) {
   for (const b of spots) b.pill?.show(false);
   routeSet.hideSign(); ropeLb.show(false);
   here = Z; Z.group.visible = true; Z.ground.visible = true; climb.walls && allWalls.forEach(b => { const w = climb.walls[b.id]; if (w) w.group.visible = Z.walls.includes(b); });
-  backdrop.cutFor(id, SEA);
+  backdrop.cutFor(id, SEA, Z.treeBox);
   setColliders(Z.colliders); setBounds((x, q, rad) => [Math.min(Math.max(x, Z.z.rect[0] - EDGE + rad), Z.z.rect[2] + EDGE - rad), Math.min(Math.max(q, Z.z.rect[1] - EDGE + rad), Z.z.rect[3] + EDGE - rad)]);
   spots.splice(0, spots.length, ...Z.walls); shoes.reset(); modes.lastProblem = null; near = null;
   const [x, z] = arrive?.pos ?? Z.z.spawn.pos, yaw = arrive?.yaw ?? faceMonolith(x, z);
@@ -161,8 +191,8 @@ const ropeLb = makeBubble('', { seed: 83 }); ropeLb.el.classList.add('gatelb');
 const ropeText = () => `<div class="t1">${tr(unlocked(ropeLink.unlock) ? 'ropeOpen' : 'ropeLocked')}</div>`; onLang(() => { if (ropeLb.visible) ropeLb.set(ropeText()); });
 const bubV = new THREE.Vector3();
 function ropeSign() {
-  const [px, pz] = ropeLink.a.pos, d = Math.hypot(hero.s.x - px, hero.s.z - pz), on = here === CZ && modes.mode === 'walk' && !modes.uiOpen && d < 14 && Math.abs(hero.s.y - RAMP.top) < 6;
-  if (on) { bubV.set(px, RAMP.top + 2.9, pz); ropeLb.set(ropeText()); ropeLb.show(true); ropeLb.place(bubV, camera); } else ropeLb.show(false);
+  const [px, pz] = ropeLink.a.pos, d = Math.hypot(hero.s.x - px, hero.s.z - pz), on = here === CZ && modes.mode === 'walk' && !modes.uiOpen && d < 14 && Math.abs(hero.s.y - ropeY) < 6;
+  if (on) { bubV.set(px, ropeY + 2.9, pz); ropeLb.set(ropeText()); ropeLb.show(true); ropeLb.place(bubV, camera); } else ropeLb.show(false);
 }
 function startRappel(g) {
   rappel.start({ wall: azWall, top: azWall.topY, bottom: azWall.ledgeY + 0.95, onEnd: r => { rappelLog = r; shoes.reset(); } });
@@ -214,20 +244,34 @@ function logic(dt, t) {
   if (modes.mode === 'climb' || modes.mode === 'fall') climb.ui.update(dt);
   updateJoystick();
 }
+// G-I4 debug: the view of Blender's Cam_Hero (Blender (-30, -610, 150), 30 mm on 36 mm, looking along (0.0815, 0.9933, -0.0815)) over the whole island, for
+// the side-by-side with blender/island_world_hero.png. No zone is shown, nothing is cut out of the backdrop; the haze is thinned (the render has none at 600 m);
+// the wide-lens bend is off (lens.k = 0: Blender's camera is a plain 30 mm, the bend would zoom the middle by 1 + k).
+let heroCam = null;
+function heroView(on = true) {
+  if (on && !heroCam) { heroCam = { fog: scene.fog.density, k: lens.k }; here.group.visible = false; backdrop.setHide(null); scene.fog.density = L.hazeDensity * 0.3; lens.k = 0; }
+  else if (!on && heroCam) { scene.fog.density = heroCam.fog; lens.k = heroCam.k; heroCam = null; here.group.visible = true; backdrop.cutFor(here.z.id, SEA, here.treeBox); size(); }
+  return !!heroCam;
+}
 function draw(dt) {
+  if (heroCam) {
+    camera.position.set(-30, 150 + SEA, 610); camera.fov = 2 * Math.atan(Math.tan(Math.atan(18 / 30)) / camera.aspect) * 180 / Math.PI; camera.updateProjectionMatrix();
+    camera.lookAt(-30 + 0.0815, 150 + SEA - 0.0815, 610 - 0.9933); sky.position.set(camera.position.x, 0, camera.position.z); sea.update(camera.position, T0);
+  }
   cliff.cull(camera); renderer.info.reset(); post.render(scene, camera);
   stats.calls = renderer.info.render.calls; stats.tris = renderer.info.render.triangles;
   fa += dt; fn++; if (fa > 0.5) { stats.fps = Math.round(fn / fa); fa = fn = 0; if (C.debug) dbg.textContent = `${stats.fps}fps ${stats.calls} calls ${(stats.tris / 1000).toFixed(1)}k tris · ${here.z.id}`; }
 }
 if (C.debug) {
   dbg.style.display = 'block';
-  window.__game = { active: spots, crag: routeSet, leads: allWalls.filter(b => b.lead), journal: { hideSent() {}, hide() {}, show() {} }, post, spots, crags, ramp: rimRamp, routeSet, rappel, azWall, unlocked, get rappelLog() { return rappelLog; }, shoes: shoes.S, climb: climb.debug, inspect, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
-    audioInfo, sun, amb, sunDir, trip, island: null, zones, backdrop, loadMs, goto: id => goTo(id), get here() { return here.z.id; }, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null, draw: () => draw(0),
+  window.__game = { active: spots, crag: routeSet, leads: allWalls.filter(b => b.lead), journal: { hideSent() {}, hide() {}, show() {} }, post, spots, crags, routeSet, rappel, azWall, unlocked, get rappelLog() { return rappelLog; }, shoes: shoes.S, climb: climb.debug, inspect, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
+    audioInfo, sun, amb, sunDir, trip, island: null, zones, backdrop, loadMs, heroView, islandFiles: BIN, dataMs, get firstLoadMs() { return firstLoadMs; }, goto: id => goTo(id), get here() { return here.z.id; }, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null, draw: () => draw(0),
     step: (k = 1, dt = 1 / 60) => { for (let i = 0; i < k; i++) { T0 += dt; logic(dt, T0); } } };
 }
 const saved = load().island?.zone;
 goTo(zones.has(saved) ? saved : D.start);
 { logic(0.001, 0); const was = []; scene.traverse(o => { if (o.isMesh) { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; } }); draw(0); for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } }   // every shader on the GPU before the card goes
 document.getElementById('load')?.remove();
+const firstLoadMs = Math.round(performance.now());   // G-I4: from navigation start to the first frame ready, island files included
 startLoop((dt, t) => { T0 = t; logic(dt, t); draw(dt); });
 if (import.meta.env.DEV && C.debug) import(/* @vite-ignore */ '/src/world/islandDebug.js').then(m => m.initIslandDebug(window.__game));

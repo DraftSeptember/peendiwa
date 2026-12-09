@@ -1,15 +1,18 @@
 // G-I2 checks (node, no browser): node scripts/gi2Check.mjs   (browser part: sh scripts/gi2Shots.sh)
 // the island backdrop: triangle budget, one mesh, ground height at every land spawn, the Monolith's top, a hide box for every scene that holds its spawn
+// G-I4: the backdrop is Blender's (public/island/backdrop.bin, <= 10000 triangles: design BLENDER_ISLAND.md 3), the ground height is height.bin
 import fs from 'fs';
 import { execFileSync } from 'child_process';
 import { islandModel } from '../src/world/island.js';
-import { buildBackdropGeometry, islandHeight, hideBoxFor, hiddenAt, makeBackdrop } from '../src/world/islandBackdrop.js';
+import { buildBackdropGeometry, islandHeight, hideBoxFor, hiddenAt, makeBackdrop, setIslandData } from '../src/world/islandBackdrop.js';
 
 const D = JSON.parse(fs.readFileSync(new URL('../src/data/island.json', import.meta.url), 'utf8')), M = islandModel(D);
+const bin = f => { const b = fs.readFileSync(new URL(`../public/island/${f}.bin`, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+setIslandData({ height: bin('height'), backdrop: bin('backdrop') });
 let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail++; };
 
 const t0 = performance.now(), { geometry, stats } = buildBackdropGeometry(D), ms = Math.round(performance.now() - t0);
-ok(stats.tris <= 6000, `backdrop ${stats.tris} triangles (terrain ${stats.terrain}, monolith ${stats.monolith}, trees ${stats.trees} = ${stats.treeCount} trees, islets ${stats.islets}) <= 6000 · built in ${ms} ms`);
+ok(stats.backdrop <= 10000, `backdrop ${stats.backdrop} triangles (terrain ${stats.terrain}, monolith ${stats.monolith}, rocks ${stats.rocks}) <= 10000 · built in ${ms} ms (far trees and props join it in the game)`);
 const mesh = makeBackdrop(D); let meshes = 0; mesh.traverse(o => { if (o.isMesh) meshes++; });
 ok(meshes === 1 && mesh.geometry.groups.length === 0 && !Array.isArray(mesh.material), `one mesh, one material (${meshes})`);
 
@@ -33,7 +36,9 @@ ok(boxes === M.zones.size, `hide boxes of all ${M.zones.size} scenes hold their 
 const strips = D.zones.filter(z => z.id !== 'summit').filter(z => { const h = hideBoxFor(M, z.id); return !hiddenAt(h, [z.center[0], 500, z.center[1]], 'ground') || !hiddenAt(h, [z.center[0], -20, z.center[1]], 'ground'); });
 ok(strips.length === 0, `land zones cut their ground top to bottom${strips.length ? ': not ' + strips.map(z => z.id) : ''}`);
 // pitches leave the ground of the wall's foot alone
-ok(!hiddenAt(hideBoxFor(M, 'pitch1'), [30, 31, 45], 'ground'), 'pitch scenes do not cut the ground at the wall foot');
+{ const wb = M.zone('wallbase'); ok(!hiddenAt(hideBoxFor(M, 'pitch1'), [wb.spawn.pos[0], wb.groundY + 1, wb.spawn.pos[1]], 'ground'), 'pitch scenes do not cut the ground at the wall foot'); }
+// G-I4: no land scene cuts the Monolith (no zone builds its own part of it yet), so it stands whole behind every one
+ok(D.zones.filter(z => z.id !== 'summit').every(z => !hideBoxFor(M, z.id).mono), 'land scenes leave the Monolith whole');
 
 try { execFileSync(process.execPath, [new URL('./gi1Check.mjs', import.meta.url).pathname.replace(/^\/(\w:)/, '$1')], { stdio: 'pipe' }); ok(true, 'G-I1 checks still pass'); }
 catch (e) { ok(false, 'G-I1 checks: ' + e.stdout); }

@@ -5,3 +5,4 @@ ArtRef.mp4
 .env*
 .claude/worktrees/
 .cache/
+*.blend1

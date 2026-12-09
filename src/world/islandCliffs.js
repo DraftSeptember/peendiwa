@@ -98,17 +98,19 @@ export function makeRamp(floorY) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------------------
-// the wall of the rappel in Azure: one pillar over the ledge. depth(y) = how far in front of (x, z) the rock is at height y (along the way the wall faces: yaw 0 = rock in -z, azure turns it by PI), in the shape the rappel feet bounce on
-export function rappelWall(link, ledgeY, landZ, height = 24) {
-  // the rock of azure's back wall is SOUTH of the ledge (the sea is north), so the wall faces north: yaw PI. Built in its own frame (landing at 0,0, rock in -z) and turned.
-  const lx = link.b.pos[0], R = 13, y0 = ledgeY - BURY, H = height + BURY + CAP, g = pillar(0, -12, y0, R, H, 3.1, true, 20, 16, 1);
+// the wall of the rappel in Azure: one pillar behind the landing (link end b). depth(y) = how far in front of the landing the rock is at height y (along the way the
+// wall faces: `yaw`, as (sin, cos); yaw 0 = the wall faces +z), in the shape the rappel feet bounce on. G-I4: the azure ledge is on the east coast, the wall faces the sea there.
+export function rappelWall(link, ledgeY, yaw = Math.PI, height = 24) {
+  // built in its own frame (landing at 0,0, rock in -z, facing +z) and turned by yaw
+  const [lx, lz] = link.b.pos, R = 13, y0 = ledgeY - BURY, H = height + BURY + CAP, g = pillar(0, -12, y0, R, H, 3.1, true, 20, 16, 1);
   // where the rock stands at the foot: 3 m in front of the landing, whatever the pillar's own shape did to its radius
   const probe = geo => {   // front-most rock along +z at the landing's x, by height
     const ny = Math.ceil((H + 2) / 0.25), ys = y0 - 1, Z = frontZ(geo, 3, ny, 0.3, ys, 0.3, 0.25);
     return y => { const j = Math.min(ny - 1, Math.max(0, Math.round((y - ys) / 0.25))); let z = Z[j * 3 + 1]; for (let k = 1; z < -1e8 && k < 8; k++) z = Z[Math.min(ny - 1, j + k) * 3 + 1]; return z; };
   };
   const dz = -3.0 - probe(g)(ledgeY + 1.2); g.translate(0, 0, dz);
-  const at = probe(g); g.rotateY(Math.PI); g.translate(lx, 0, landZ);
+  const at = probe(g); g.rotateY(yaw); g.translate(lx, 0, lz);
   const mesh = new THREE.Mesh(g, toon('vc', { pal: 'rock' })); mesh.name = 'rappel-wall'; mesh.receiveShadow = true;
-  return { mesh, x: lx, z: landZ, yaw: Math.PI, depth: y => at(y), ledgeY, topY: ledgeY + height, collider: { x: lx, z: landZ + 12 - dz, r: R * 0.7, h: 99 } };
+  const back = -12 + dz;   // the pillar's centre in its own frame (0, back), turned
+  return { mesh, x: lx, z: lz, yaw, depth: y => at(y), ledgeY, topY: ledgeY + height, collider: { x: lx + back * Math.sin(yaw), z: lz + back * Math.cos(yaw), r: R * 0.7, h: 99 } };
 }
