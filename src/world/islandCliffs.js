@@ -1,0 +1,114 @@
+// G-I3b1: the rock on the island. Cliffs (island.json `cliffs`) are limestone pillars from world/karst.js; the lead routes on them (island.json `routes`) are laid by the
+// same code as the old ring (world/gen/leadFaces.js layOn), built once at load. Also here: the graybox ramp from the Crags floor up to the rim ledge (crags-top, end of the
+// rappel link) and the wall the rappel to Azure goes down. Pure data + geometry: islandMain.js puts them in the scenes.
+import * as THREE from 'three';
+import { pillar } from './karst.js';
+import { layOn } from './gen/leadFaces.js';
+import { frontZ } from './gen/raster.js';
+import { hashStr } from './gen/rng.js';
+import { toon } from '../render/toon.js';
+import { C } from '../config.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+const RAD = Math.PI / 180, CAP = 3, BURY = 4;   // a pillar stands CAP m over the top of its tallest route and BURY m in the ground
+
+// the limestone pillars of a zone's cliffs: [{ deg: id, x, z, rad, top, g, cliff }] (deg: the id leadFaces.js finds the pillar by)
+export function cliffRock(D, zoneId, ground) {
+  return (D.cliffs || []).filter(c => c.zone === zoneId).map(c => {
+    const [x, z] = c.pos, R = c.w / 2, y0 = ground(x, z) - BURY, seed = (hashStr(c.seed || c.id) % 1000) / 37;
+    return { deg: c.id, x, z, rad: R, top: y0 + c.h + BURY + CAP, g: pillar(x, z, y0, R, c.h + BURY + CAP, seed, true, 20, 16, 1), cliff: c };
+  });
+}
+
+// the routes of a zone: faces laid on the pillars. -> { rock, mesh (all the pillars, one mesh), faces, routes, colliders: [{x, z, r, h}] }
+export function planCliffs(D, zoneId, ground) {
+  const rock = cliffRock(D, zoneId, ground), mesh = new THREE.Mesh(mergeGeometries(rock.map(p => p.g.clone())), toon('vc', { pal: 'rock' }));
+  mesh.name = 'cliffs-' + zoneId; mesh.receiveShadow = true;
+  const faces = [], routes = [], colliders = rock.map(p => ({ x: p.x, z: p.z, r: p.rad * 0.75, h: 99 }));
+  for (const r of (D.routes || [])) {
+    const cl = D.cliffs.find(c => c.id === r.cliff); if (!cl || cl.zone !== zoneId) continue;
+    const p = rock.find(q => q.deg === cl.id), tall = true;
+    const face = layOn({ ...r, side: r.side }, p, rock, ground, { yaw: (cl.yaw + (r.turn || 0)) * RAD, tall, seed: D.seed + '|v1', maxS: C.climb.lead.back.maxS });
+    face.routes.forEach(q => { q.zone = zoneId; q.cliff = cl.id; });
+    for (const [x, z, rad] of face.colliders) colliders.push({ x, z, r: rad, h: 99 });
+    colliders.push({ x: face.sign.x, z: face.sign.z, r: 0.12, h: 2 });
+    faces.push(face); routes.push(...face.routes);
+  }
+  return { rock, mesh, faces, routes, colliders };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------
+// the ramp: a zigzag of straight legs (deck HW m each side of its line) from the floor up to a rim ledge. Walkable: yAt(x, z) is the deck height or -Infinity.
+export const RAMP = {
+  hw: 1.9, top: 35,
+  pts: [[-148, 22], [-176, 22], [-176, 15], [-148, 15], [-148, 8], [-176, 8], [-171, -25]],
+  ledge: [-176, -31.5, -166, -25],   // the rim ledge (x0, z0, x1, z1), flat at `top`
+};
+export function makeRamp(floorY) {
+  const { hw, pts, top, ledge } = RAMP, n = pts.length;
+  const len = [0]; for (let i = 1; i < n; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const y0 = floorY + 0.04, hs = len.map(l => y0 + (top - y0) * l / len[n - 1]);
+  const segs = []; for (let i = 0; i < n - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], L = len[i + 1] - len[i], dx = (bx - ax) / L, dz = (bz - az) / L; segs.push({ ax, az, dx, dz, nx: -dz, nz: dx, L, ya: hs[i], yb: hs[i + 1] }); }
+  const [lx0, lz0, lx1, lz1] = ledge;
+  const bx0 = Math.min(lx0, ...pts.map(q => q[0])) - hw - 1, bx1 = Math.max(lx1, ...pts.map(q => q[0])) + hw + 1, bz0 = Math.min(lz0, ...pts.map(q => q[1])) - hw - 1, bz1 = Math.max(lz1, ...pts.map(q => q[1])) + hw + 1;
+  function yAt(x, z) {
+    if (x < bx0 || x > bx1 || z < bz0 || z > bz1) return -Infinity;
+    let best = -Infinity;
+    if (x >= lx0 && x <= lx1 && z >= lz0 && z <= lz1) best = top;
+    for (const s of segs) {
+      const t = (x - s.ax) * s.dx + (z - s.az) * s.dz, w = (x - s.ax) * s.nx + (z - s.az) * s.nz;
+      if (Math.abs(w) > hw || t < -hw || t > s.L + hw) continue;
+      const y = s.ya + (s.yb - s.ya) * Math.min(1, Math.max(0, t / s.L)); if (y > best) best = y;
+    }
+    return best;
+  }
+  // geometry: top quads (lead-in, slope, lead-out) of every leg and the ledge, and a wall down to the floor under each edge
+  const pos = [], col = [], FL = floorY - 0.3, THICK = 0.45, DECK = new THREE.Color('#d8c08f'), SIDE = new THREE.Color('#c9a56e'), POST = new THREE.Color('#8a6f55'), tmp = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+  // one triangle, wound so that it faces nrm
+  const tri = (a, b, c, color, nrm) => { tmp.fromArray(b).sub(e1.fromArray(a)); e2.fromArray(c).sub(e1.fromArray(a)); tmp.cross(e2); const o = tmp.x * nrm[0] + tmp.y * nrm[1] + tmp.z * nrm[2] < 0 ? [a, c, b] : [a, b, c]; for (const v of o) { pos.push(...v); col.push(color.r, color.g, color.b); } };
+  const quad = (a, b, c, d) => { tri(a, b, c, DECK, [0, 1, 0]); tri(a, c, d, DECK, [0, 1, 0]); };
+  const wall = (a, b, outX, outZ) => {   // a, b: deck points [x, y, z] on one edge; the deck's fascia, THICK down, facing (outX, outZ)
+    const A = [a[0], a[1] - THICK, a[2]], B = [b[0], b[1] - THICK, b[2]], nrm = [outX, 0, outZ]; tri(a, b, B, SIDE, nrm); tri(a, B, A, SIDE, nrm);
+  };
+  const post = (x, z, yTop) => {   // a square post from the floor up to the deck's underside
+    const h = 0.3, y = yTop - THICK; if (y - FL < 0.3) return;
+    const c = [[x - h, z - h], [x + h, z - h], [x + h, z + h], [x - h, z + h]];
+    for (let i = 0; i < 4; i++) { const [p, q] = [c[i], c[(i + 1) % 4]], nx = (p[0] + q[0]) / 2 - x, nz = (p[1] + q[1]) / 2 - z, a = [p[0], y, p[1]], b = [q[0], y, q[1]]; tri(a, b, [q[0], FL, q[1]], POST, [nx, 0, nz]); tri(a, [q[0], FL, q[1]], [p[0], FL, p[1]], POST, [nx, 0, nz]); }
+  };
+  for (const s of segs) {
+    for (const [t0, t1, ya, yb] of [[-hw, 0, s.ya, s.ya], [0, s.L, s.ya, s.yb], [s.L, s.L + hw, s.yb, s.yb]]) {
+      const at = (t, w, y) => [s.ax + s.dx * t + s.nx * w, y, s.az + s.dz * t + s.nz * w];
+      quad(at(t0, -hw, ya), at(t1, -hw, yb), at(t1, hw, yb), at(t0, hw, ya));
+      wall(at(t0, hw, ya), at(t1, hw, yb), s.nx, s.nz); wall(at(t0, -hw, ya), at(t1, -hw, yb), -s.nx, -s.nz);
+    }
+  }
+  for (const s of segs) for (let t = 0; t <= s.L + 1e-6; t += 8) post(s.ax + s.dx * t, s.az + s.dz * t, yAt(s.ax + s.dx * t, s.az + s.dz * t));
+  post((lx0 + lx1) / 2, (lz0 + lz1) / 2, top);
+  quad([lx0, top, lz0], [lx1, top, lz0], [lx1, top, lz1], [lx0, top, lz1]);
+  wall([lx0, top, lz0], [lx1, top, lz0], 0, -1); wall([lx0, top, lz0], [lx0, top, lz1], -1, 0); wall([lx1, top, lz0], [lx1, top, lz1], 1, 0);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+  const mesh = new THREE.Mesh(g, toon('vc')); mesh.name = 'crags-ramp'; mesh.castShadow = true; mesh.receiveShadow = true;
+  // the walk area: circles along the open edges where the deck is more than 1.2 m up, none where another leg (or the ledge) continues the deck
+  const colliders = [], inDeck = (x, z, m) => { if (x > lx0 + m && x < lx1 - m && z > lz0 + m && z < lz1 - m) return true; return segs.some(s => { const t = (x - s.ax) * s.dx + (z - s.az) * s.dz, w = (x - s.ax) * s.nx + (z - s.az) * s.nz; return Math.abs(w) < hw - m && t > -hw + m && t < s.L + hw - m; }); };
+  const put = (x, z, y) => { if (y - floorY > 1.2 && !inDeck(x, z, -0.2)) colliders.push({ x, z, r: 0.5, h: y + 0.5 }); };
+  for (const s of segs) for (let t = -hw; t <= s.L + hw + 1e-6; t += 1.4) for (const sd of [-1, 1]) { const x = s.ax + s.dx * t + s.nx * sd * (hw + 0.5), z = s.az + s.dz * t + s.nz * sd * (hw + 0.5); put(x, z, yAt(s.ax + s.dx * t, s.az + s.dz * t)); }
+  for (let x = lx0 - 0.5; x <= lx1 + 0.5; x += 1.4) put(x, lz0 - 0.5, top);
+  for (let z = lz0; z <= lz1; z += 1.4) { put(lx0 - 0.5, z, top); put(lx1 + 0.5, z, top); }
+  return { mesh, colliders, yAt, floorY, end: [(lx0 + lx1) / 2, (lz0 + lz1) / 2], length: len[n - 1], slope: (top - y0) / len[n - 1] };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------
+// the wall of the rappel in Azure: one pillar over the ledge. depth(y) = how far in front of (x, z) the rock is at height y (along the way the wall faces: yaw 0 = rock in -z, azure turns it by PI), in the shape the rappel feet bounce on
+export function rappelWall(link, ledgeY, landZ, height = 24) {
+  // the rock of azure's back wall is SOUTH of the ledge (the sea is north), so the wall faces north: yaw PI. Built in its own frame (landing at 0,0, rock in -z) and turned.
+  const lx = link.b.pos[0], R = 13, y0 = ledgeY - BURY, H = height + BURY + CAP, g = pillar(0, -12, y0, R, H, 3.1, true, 20, 16, 1);
+  // where the rock stands at the foot: 3 m in front of the landing, whatever the pillar's own shape did to its radius
+  const probe = geo => {   // front-most rock along +z at the landing's x, by height
+    const ny = Math.ceil((H + 2) / 0.25), ys = y0 - 1, Z = frontZ(geo, 3, ny, 0.3, ys, 0.3, 0.25);
+    return y => { const j = Math.min(ny - 1, Math.max(0, Math.round((y - ys) / 0.25))); let z = Z[j * 3 + 1]; for (let k = 1; z < -1e8 && k < 8; k++) z = Z[Math.min(ny - 1, j + k) * 3 + 1]; return z; };
+  };
+  const dz = -3.0 - probe(g)(ledgeY + 1.2); g.translate(0, 0, dz);
+  const at = probe(g); g.rotateY(Math.PI); g.translate(lx, 0, landZ);
+  const mesh = new THREE.Mesh(g, toon('vc', { pal: 'rock' })); mesh.name = 'rappel-wall'; mesh.receiveShadow = true;
+  return { mesh, x: lx, z: landZ, yaw: Math.PI, depth: y => at(y), ledgeY, topY: ledgeY + height, collider: { x: lx, z: landZ + 12 - dz, r: R * 0.7, h: 99 } };
+}

@@ -113,6 +113,19 @@
     { "id": "pitch8", "index": 8, "base": 292.5, "length": 37.5, "after": "summit" }
   ],
   "pitchFace": { "center": [30, 30], "width": 30 },
+  "cliffs": [
+    { "id": "crags-w", "zone": "crags", "rock": "limestone", "pos": [-203, 2], "yaw": 90, "w": 18, "h": 25, "seed": "crags-w" },
+    { "id": "crags-sw", "zone": "crags", "rock": "limestone", "pos": [-202, 22], "yaw": 80, "w": 14, "h": 16, "seed": "crags-sw" },
+    { "id": "crags-nw", "zone": "crags", "rock": "limestone", "pos": [-189, -22], "yaw": 25, "w": 16, "h": 22, "seed": "crags-nw" },
+    { "id": "crags-n", "zone": "crags", "rock": "limestone", "pos": [-143, -26], "yaw": -8, "w": 16, "h": 18, "seed": "crags-n" }
+  ],
+  "routes": [
+    { "id": "c1", "cliff": "crags-sw", "kind": "lead", "u": 0, "gi": 0, "bolts": 7, "crux": 11, "height": 15 },
+    { "id": "c2", "cliff": "crags-n", "kind": "lead", "u": -1, "gi": 2, "bolts": 8, "crux": 12, "height": 17 },
+    { "id": "c3", "cliff": "crags-nw", "kind": "lead", "u": 0, "gi": 3, "bolts": 10, "ledge": 5, "crux": 15, "height": 20 },
+    { "id": "c4", "cliff": "crags-w", "kind": "lead", "u": 4.5, "gi": 5, "bolts": 12, "crux": 17, "height": 23 },
+    { "id": "c5", "cliff": "crags-w", "kind": "lead", "u": -4.5, "gi": 7, "bolts": 13, "crux": 20, "height": 25 }
+  ],
   "links": [
     { "id": "coast-camp", "kind": "trail", "a": { "zone": "coast", "pos": [-22, 262] }, "b": { "zone": "camp", "pos": [32, 245] }, "look": "dune-gap", "oneWay": false, "unlock": "always" },
     { "id": "camp-woods", "kind": "trail", "a": { "zone": "camp", "pos": [45, 212] }, "b": { "zone": "woods", "pos": [20, 153] }, "look": "bridge", "oneWay": false, "unlock": "tutorial:coast" },
@@ -144,7 +157,7 @@
   ],
   "viewpoints": [
     { "id": "coast-rock", "zone": "coast", "pos": [-125, 265], "reveals": ["coast", "camp", "woods"] },
-    { "id": "crags-top", "zone": "crags", "pos": [-195, -25], "reveals": ["crags", "woods", "wallbase"] },
+    { "id": "crags-top", "zone": "crags", "pos": [-170, -28], "reveals": ["crags", "woods", "wallbase"] },
     { "id": "portaledge-p4", "zone": "pitch4", "reveals": ["coast", "camp", "woods", "crags", "wallbase"] },
     { "id": "summit", "zone": "summit", "pos": [30, -70], "reveals": ["*"] },
     { "id": "boat-north", "zone": "azure", "pos": [0, -303], "reveals": ["azure"] }

@@ -120,5 +120,12 @@ export function pageInfo(id, text) {
   return { i: 0, n: 1 };
 }
 
-export const belayLine = k => L.nok.belay[lang]?.[k] ?? L.nok.belay.en[k] ?? '';
+// G-I3b1: the lines of the belay keys with nobody saying them (Nok is not on the island until G-I3c): no speaker, plain words. `ready` is the plain "On belay".
+const NEUTRAL = {
+  en: { steer: 'Hang still, swinging you in', lowerRoof: 'Lowering', ready: 'On belay', fall: 'Caught', take: 'Taking in', top: 'Anchor clipped. Lowering', lower: 'Lowering', ledge: 'Ledge. Shake it out', view: 'Top! Look at that sea' },
+  th: { steer: 'ห้อยไว้นิ่ง ๆ กำลังดึงเข้ามา', lowerRoof: 'กำลังหย่อนลง', ready: 'พร้อมแล้ว', fall: 'รับแล้ว', take: 'ดึงเชือกให้แล้ว', top: 'คลิปแองเคอร์แล้ว กำลังหย่อนลง', lower: 'กำลังหย่อนลง', ledge: 'ชะง่อนพัก สะบัดแขนได้', view: 'ถึงยอดแล้ว! ดูทะเลสิ' },
+};
+export let nokHere = true;   // false on the island: belayLine() speaks without a name (stamina.js shows "Nok: ..." only while someone is there)
+export const setNokHere = v => { nokHere = v; };
+export const belayLine = k => (nokHere ? L.nok.belay[lang]?.[k] ?? L.nok.belay.en[k] ?? '' : NEUTRAL[lang]?.[k] ?? NEUTRAL.en[k] ?? '');
 export const clientLine = k => L.nok.client[lang]?.[k] ?? L.nok.client.en[k] ?? '';
