@@ -7,7 +7,7 @@ import { ramp } from '../render/toon.js';
 import { islandModel, readHeight, readBackdrop } from './island.js';
 
 export const ISLAND_FOG = { near: 250, far: 1400 };   // the G-I2 debug view's fog; the game's air haze is C.light (A1)
-const HIDE_MARGIN = 10, HIDE_UP = 25, SEA_CELL = -2.5;
+const HIDE_MARGIN = 10, HIDE_UP = 25, SEA_CELL = -2.5, BOXES = 4;   // N1: up to BOXES zones are cut out at once (the open island streams its zones)
 // parts of the far mesh: what cuts each one out (cut point = the vertex for the ground and the Monolith, the base of a tree, the foot of a prop)
 export const PART = { ground: 0, mono: 1, tree: 2, rock: 3, prop: 4 };
 // A3 colour keys the zone ground fades into at the cut (islandField STYLE.edge); G-I4: the ground's seam now takes the backdrop's own colour (backdropColor)
@@ -90,25 +90,37 @@ export function buildBackdropGeometry(D, extra = []) {
 // the mesh: flat soft-ramp toon shading, vertex colours, the scene fog, and the scene's hide boxes (setHide) cut out in the fragment shader
 export function makeBackdrop(D, extra) {
   const model = islandModel(D), { geometry, stats } = buildBackdropGeometry(D, extra), v3 = () => ({ value: new THREE.Vector3() });
-  const U = { gMin: v3(), gMax: v3(), mMin: v3(), mMax: v3(), tMin: v3(), tMax: v3() };
+  const arr = () => ({ value: Array.from({ length: BOXES }, () => new THREE.Vector3()) });
+  const U = { gMin: arr(), gMax: arr(), mMin: v3(), mMax: v3(), tMin: arr(), tMax: arr() };
   const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp() });   // A1: the same soft ramp, lights and haze as the zone ground
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = 'attribute float part; attribute vec3 cutp; varying vec3 vCut; varying float vPart;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCut = cutp; vPart = part;');
-    sh.fragmentShader = 'uniform vec3 gMin, gMax, mMin, mMax, tMin, tMax; varying vec3 vCut; varying float vPart;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
- vec3 lo = gMin, hi = gMax;
- if (vPart > 0.5 && vPart < 1.5) { lo = mMin; hi = mMax; } else if (vPart > 1.5 && vPart < 2.5) { lo = tMin; hi = tMax; } else if (vPart > 2.5 && vPart < 3.5) { lo = vec3(1.0); hi = vec3(0.0); }
- if (all(greaterThan(vCut, lo)) && all(lessThan(vCut, hi))) discard;`);
+    sh.fragmentShader = `uniform vec3 gMin[${BOXES}], gMax[${BOXES}], tMin[${BOXES}], tMax[${BOXES}], mMin, mMax; varying vec3 vCut; varying float vPart;\n` + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+ if (vPart > 0.5 && vPart < 1.5) { if (all(greaterThan(vCut, mMin)) && all(lessThan(vCut, mMax))) discard; }
+ else if (vPart < 2.5 || vPart > 3.5) {
+   for (int i = 0; i < ${BOXES}; i++) {
+     vec3 lo = vPart > 1.5 && vPart < 2.5 ? tMin[i] : gMin[i], hi = vPart > 1.5 && vPart < 2.5 ? tMax[i] : gMax[i];
+     if (all(greaterThan(vCut, lo)) && all(lessThan(vCut, hi))) discard;
+   }
+ }`);
   };
-  mat.customProgramCacheKey = () => 'island-backdrop-gi4';
+  mat.customProgramCacheKey = () => 'island-backdrop-n1';
   const mesh = new THREE.Mesh(geometry, mat);
   mesh.name = 'islandBackdrop'; mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = false;
   mesh.userData.stats = stats;
   const put = (lo, hi, b) => { if (b) { lo.value.set(...b[0]); hi.value.set(...b[1]); } else { lo.value.set(0, 0, 0); hi.value.set(0, 0, 0); } };   // an empty box hides nothing
-  mesh.setHide = (h, trees) => { put(U.gMin, U.gMax, h?.ground); put(U.mMin, U.mMax, h?.mono); put(U.tMin, U.tMax, trees || h?.ground); };
+  const putN = (lo, hi, boxes) => { for (let i = 0; i < BOXES; i++) { const b = boxes[i]; if (b) { lo.value[i].set(...b[0]); hi.value[i].set(...b[1]); } else { lo.value[i].set(0, 0, 0); hi.value[i].set(0, 0, 0); } } };
+  mesh.setHide = (h, trees) => { putN(U.gMin, U.gMax, h?.ground ? [h.ground] : []); put(U.mMin, U.mMax, h?.mono); putN(U.tMin, U.tMax, (trees || h?.ground) ? [trees || h.ground] : []); };
   // place the island for a scene: the zone centre goes to the scene origin, sea level to seaY, and that scene's own part is cut out
   mesh.showFor = (id, seaY = 0) => { const z = model.zone(id); mesh.position.set(-z.center[0], seaY, -z.center[1]); mesh.setHide(hideBoxFor(model, id)); };
   // the game (islandMain.js) keeps island coords in the scene: only sea level moves, and the scene's own part is cut out (trees: the zone's tree box)
   mesh.cutFor = (id, seaY = 0, trees) => { mesh.position.set(0, seaY, 0); mesh.setHide(hideBoxFor(model, id), trees); };
+  // N1: several zones at once: list = [{ id, trees }] (the zones that are built for real right now; at most BOXES, the rest is ignored)
+  mesh.cutMany = (list, seaY = 0) => {
+    mesh.position.set(0, seaY, 0); const g = [], t = [];
+    for (const { id, trees } of list.slice(0, BOXES)) { const h = hideBoxFor(model, id); if (h?.ground) { g.push(h.ground); t.push(trees || h.ground); } }
+    putN(U.gMin, U.gMax, g); putN(U.tMin, U.tMax, t); put(U.mMin, U.mMax, null);
+  };
   return mesh;
 }

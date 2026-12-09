@@ -29,7 +29,7 @@ export function createClimbCam(camera) {
   }
   function desired(pos, quat) {
     if (st.wall.dev) return under(pos, quat);
-    const w = st.wall, D = st.dist || (camera.aspect < 1 ? C.climb.camDistPortrait : C.climb.camDist);
+    const w = st.wall, D = st.dist || (camera.aspect < 1 ? C.climb.camDistPortrait : C.climb.camDist) * (w.b.lead ? 1 : C.open.boulderCam);   // N2: a boulder is framed from further off, so the whole problem and its pad are in the picture
     pos.copy(st.focus).addScaledVector(w.front, D); pos.y = st.focus.y + 0.15; pos.y = Math.max(pos.y, groundHeight(pos.x, pos.z) + 0.5);
     _t.copy(st.focus); _t.y += st.aimUp;
     _m.lookAt(pos, _t, UP); quat.setFromRotationMatrix(_m);

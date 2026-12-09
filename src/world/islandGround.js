@@ -18,13 +18,13 @@ const SEAT = 0.05;   // the ground at the seam sits this far under the backdrop'
 const rectDist = (x, q, r) => Math.hypot(Math.max(r[0] - x, 0, x - r[2]), Math.max(r[1] - q, 0, q - r[3]));
 const seedOf = id => { let h = 2166136261; for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
 
-export function zoneGround(z) {   // z: islandModel zone (has rect). Returns a hidden Group: the ground mesh ('ground-<id>') and the scatter meshes
+export function zoneGround(z, rawHeight = groundHeight) {   // N1: rawHeight = the island's own height (the open island's walk height blends to the backdrop outside the zones)   // z: islandModel zone (has rect). Returns a hidden Group: the ground mesh ('ground-<id>') and the scatter meshes
   const field = makeField(D, z.id), [x0, z0] = [z.rect[0] - MARGIN, z.rect[1] - MARGIN];
   const nx = Math.ceil((z.rect[2] - z.rect[0] + 2 * MARGIN) / CELL), nz = Math.ceil((z.rect[3] - z.rect[1] + 2 * MARGIN) / CELL), Wm = nx * CELL, Hm = nz * CELL;
   const g = new THREE.PlaneGeometry(Wm, Hm, nx, nz).rotateX(-Math.PI / 2), p = g.attributes.position, uv = new Float32Array(p.count * 2), hRel = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i) + x0 + Wm / 2, q = p.getZ(i) + z0 + Hm / 2, t = smoothstep(5, 10, rectDist(x, q, z.rect)), hb = t > 0 ? backdropHeight(D, x, q) : null;
-    let h = groundHeight(x, q);
+    let h = rawHeight(x, q);
     if (t > 0) h = hb === null ? h - 0.3 * t : lerp(h, hb + SEA - SEAT, t);   // no backdrop cell here (open sea): the old 0.3 m drop
     p.setXYZ(i, x, h, q); hRel[i] = h - SEA; uv[i * 2] = (x - x0) / Wm; uv[i * 2 + 1] = (q - z0) / Hm;
   }
@@ -38,7 +38,8 @@ export function zoneGround(z) {   // z: islandModel zone (has rect). Returns a h
     if (m.material.map === hold) m.material.map = paint(field, x0, z0, Wm, Hm, hRel, nx, nz);   // the texture is painted when the zone is first drawn, not at load
     if (sc.filled) return;
     const markers = []; group.parent?.children.forEach(o => { if (o.isMesh && o.geometry?.type === 'RingGeometry') markers.push([o.position.x, o.position.z]); });
-    sc.fill({ height: groundHeight, sea: SEA, colliders: colliders.map(c => ({ x: c.x, z: c.z, r: c.r, h: c.h })), markers, seed: seedOf(z.id) });
+    // N1: the island's colliders are one list; only the zone's own matter
+    sc.fill({ height: groundHeight, sea: SEA, colliders: colliders.filter(c => c.x > z.rect[0] - 24 && c.x < z.rect[2] + 24 && c.z > z.rect[1] - 24 && c.z < z.rect[3] + 24).map(c => ({ x: c.x, z: c.z, r: c.r, h: c.h })), markers, seed: seedOf(z.id) });
   };
   return group;
 }
