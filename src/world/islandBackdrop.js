@@ -2,12 +2,15 @@
 // Geometry is in island coordinates (docs/world/ISLAND.md: m, Y up, +X east, +Z south, sea y = 0); a scene moves the mesh by minus its zone centre.
 // The part of the island that the current scene builds for real is cut out in the shader with one box (setHide), so the mesh is never rebuilt.
 import * as THREE from 'three';
+import { ramp } from '../render/toon.js';
 import { vnoise, smoothstep, lerp, rng } from './noise.js';
 import { inPolygon, islandModel } from './island.js';
 
-export const ISLAND_FOG = { near: 250, far: 1400 };
+export const ISLAND_FOG = { near: 250, far: 1400 };   // the G-I2 debug view's fog; the game's air haze is C.light (A1)
 const CELL = 20, MARGIN = 40, TREE_SPACING = 15, PAD = 25, HIDE_MARGIN = 10, HIDE_UP = 25;
-const COL = { sand: '#f0dfb8', grass: '#7db25a', forest: '#5f9b4c', rock: '#d9d2bc', rockShade: '#a9aca0', granite: '#b9a49c', graniteShade: '#8f7f7a', graniteTop: '#cfc4bc', tree: '#3f7a45', tree2: '#4f8a48', islet: '#d9d2bc' };
+// A1: sand and grass are the zone ground's own colours (islandMain.js zoneGround, grass with its average dirt), so the seam at the cut shows no colour jump;
+// the rest moved with them: forest a darker grass, limestone golden-cream, the Monolith a little warmer granite, trees the near trees' greens
+const COL = { sand: '#d9c79b', grass: '#829a5f', forest: '#6a8a4c', rock: '#dccfb0', rockShade: '#a6a08e', granite: '#bba596', graniteShade: '#908077', graniteTop: '#d0c4b8', tree: '#3f7a45', tree2: '#4f8a48', islet: '#dccfb0' };
 const C3 = Object.fromEntries(Object.entries(COL).map(([k, v]) => [k, new THREE.Color(v)]));
 
 // distance from p to a polyline, and how far along it (0..1) the nearest point is
@@ -136,11 +139,11 @@ export function buildBackdropGeometry(D) {
   return { geometry: g, stats };
 }
 
-// the mesh: flat toon shading, vertex colours, the scene fog, and the scene's hide boxes (setHide) cut out in the fragment shader
+// the mesh: flat soft-ramp toon shading, vertex colours, the scene fog, and the scene's hide boxes (setHide) cut out in the fragment shader
 export function makeBackdrop(D) {
   const model = islandModel(D), { geometry, stats } = buildBackdropGeometry(D);
   const U = { gMin: { value: new THREE.Vector3() }, gMax: { value: new THREE.Vector3() }, mMin: { value: new THREE.Vector3() }, mMax: { value: new THREE.Vector3() } };
-  const mat = new THREE.MeshToonMaterial({ vertexColors: true });
+  const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp() });   // A1: the same soft ramp, lights and haze as the zone ground
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = 'attribute float mono; varying vec3 vIsl; varying float vMono;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vIsl = transformed; vMono = mono;');

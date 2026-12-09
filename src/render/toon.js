@@ -1,11 +1,17 @@
 import * as THREE from 'three';
 import { C } from '../config.js';
 let grad;
-function gradient() {
+// A1 soft painterly ramp (replaces the hard 3 steps 170/215/255): sun light by n.l as two soft bands, each blended over a short width,
+// so the turn into shade reads as a brush edge, not a hard toon step or a full smooth gradient. Floor > 0: shade is never only ambient.
+// Used by toon() and by the island ground and backdrop (same ramp, so zone and backdrop meet without a shading seam).
+export function ramp() {
   if (grad) return grad;
-  grad = new THREE.DataTexture(new Uint8Array([170,170,170,255, 215,215,215,255, 255,255,255,255]), 3, 1, THREE.RGBAFormat);
-  grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true; return grad;
+  const N = 64, d = new Uint8Array(N * 4), ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (let i = 0; i < N; i++) { const c = (i + 0.5) / N, v = 0.08 + 0.42 * ss(0.44, 0.53, c) + 0.5 * ss(0.58, 0.7, c); d.fill(Math.round(v * 255), i * 4, i * 4 + 3); d[i * 4 + 3] = 255; }
+  grad = new THREE.DataTexture(d, N, 1, THREE.RGBAFormat);
+  grad.minFilter = grad.magFilter = THREE.LinearFilter; grad.needsUpdate = true; return grad;
 }
+const gradient = ramp;
 const cache = new Map();
 export const SWAY = { value: 0 };   // W1: phase of the palm sway (main.js runs it, faster in wind)
 // Flat-cel palette: vertex colours are snapped to the nearest entry per fragment (hard edges between ground types).
@@ -14,8 +20,10 @@ const ROCK = ['#e9e2cf','#a9aca0','#8a6f55','#3f7a45','#5f9b4c'];
 // biome variants: vertex colours are classified by the base list, then painted with the swapped colour
 const swap = (base, m) => ({ in: base, out: base.map(h => m[h] ?? h) });
 const DRIP = { '#a9aca0': '#8f93a8' }; // only the shade side of rock turns cool; limestone, stain, floor and foliage keep the base colours
+// A1: limestone in sun reads golden-cream, not white (the warm sun does most of it; the base colour moves a little towards ochre)
+const WARM = { '#e9e2cf': '#ebdfc2' };
 const PALS = {
-  rock: swap(ROCK, {}),
+  rock: swap(ROCK, WARM),
   ground: swap(PALL, {}),
   garden: swap(PALL, { '#5f9b4c': '#6ba642', '#3f7a45': '#397833', '#7db25a': '#a6c653', '#c9a56e': '#bb915b' }),
   rockGarden: swap(ROCK, { '#e9e2cf': '#e8e3c8', '#a9aca0': '#8fa877', '#3f7a45': '#397833', '#5f9b4c': '#6ba642' }),
@@ -40,7 +48,7 @@ function swayPatch(sh) {
   sh.vertexShader = 'uniform float uSway;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
  { float h = clamp(position.y / 4.6, 0.0, 1.2), ph = uSway + instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 0.4; transformed.x += sin(ph) * ${C.cond.sway.amp.toFixed(3)} * h * h; transformed.z += sin(ph * 0.8 + 1.3) * ${(C.cond.sway.amp / 2).toFixed(3)} * h * h; }`);
 }
-// 3-step toon material; colour string or 'vc' for vertex colours (white base).
+// soft-ramp toon material (A1); colour string or 'vc' for vertex colours (white base).
 export function toon(color = '#ffffff', opts = {}) {
   const key = color + JSON.stringify(opts); const pal = opts.pal || 'ground', sway = opts.sway; opts = { ...opts }; delete opts.pal; delete opts.sway;
   let m = cache.get(key); if (m) return m;
