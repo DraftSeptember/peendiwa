@@ -114,8 +114,10 @@ for (const f of ['gi1Check.mjs', 'gi2Check.mjs']) { const r = run([`scripts/${f}
 {
   const vite = path.join(path.dirname(req.resolve('vite/package.json')), 'bin', 'vite.js'), out = fs.mkdtempSync(path.join(os.tmpdir(), 'gi4-build-')), r = run([vite, 'build', '--outDir', out, '--emptyOutDir', '--logLevel', 'warn']);
   const dir = path.join(out, 'assets'), js = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.js')) : [];
-  const kb = js.reduce((a, f) => a + zlib.gzipSync(fs.readFileSync(path.join(dir, f)), { level: 9 }).length, 0) / 1024;
-  ok(r.status === 0 && js.length > 0 && kb <= 320, `JS ${kb.toFixed(2)} KB gzip in ${js.length} file(s) (limit 320)${r.status ? '\n' + r.stderr : ''}`);
+  // N1: the journal and the map are a lazy chunk: the limit is for the JS loaded at start (index.html's script and its static imports); the lazy chunks are printed beside it
+  const html = fs.existsSync(path.join(out, 'index.html')) ? fs.readFileSync(path.join(out, 'index.html'), 'utf8') : '', startJs = new Set([...html.matchAll(/assets\/([^"]+\.js)/g)].map(m => m[1])), gzk = fs_ => fs_.reduce((a, f) => a + zlib.gzipSync(fs.readFileSync(path.join(dir, f)), { level: 9 }).length, 0) / 1024;
+  const kb = gzk(js.filter(f => startJs.has(f))), lazyKb = gzk(js.filter(f => !startJs.has(f))), lazyN = js.filter(f => !startJs.has(f)).length;
+  ok(r.status === 0 && js.length > 0 && kb <= 320, `JS at start ${kb.toFixed(2)} KB gzip in ${js.length - lazyN} file(s), lazy ${lazyKb.toFixed(2)} KB in ${lazyN} (limit 320)${r.status ? '\n' + r.stderr : ''}`);
   fs.rmSync(out, { recursive: true, force: true });
 }
 

@@ -62,20 +62,26 @@ export const C = {
     sag: { k: 1.25, over: 0.6, ease: 7, weight: 4 },
     pace: { wait: 0.6, speed: 1.2, feel: 0.35 }, rest: { pump: 15, max: 6 }, takeT: 4, lower: { slow: 0.8, fast: 2.4, easy: 2 }, untieT: 2.6,
     scale: 0.92,
-    // camera: follows her. Out from the belayer (or from her, if she is further out) and well to the side, so the belly of the rope shows; height over the ground; orbit limit (rad);
-    // back: s after you let go of a drag before it returns to her; margin: [sides, top and bottom] of the screen kept free
-    cam: { dist: 1.5, side: 3.2, up: 1.05, yaw: 1.3, back: 1.5, margin: [0.1, 0.17] } },
+    // N5 camera (climb/belayCam.js): a free orbit round the point between you and her last clip. dist: first distance (it grows to fit a long line), min / max: the wheel's limits (m); pitch: first height angle and its limits (rad);
+    // yaw0: first angle off the wall's normal to your side; assist: the most it backs off by itself while she falls. rope: the rope's colour by its slack (tight, good, loose).
+    cam: { dist: 6, min: 2.5, max: 40, pitch: 0.3, pitchMin: -0.15, pitchMax: 1.3, yaw0: 0.85, assist: 9 }, rope: { tight: '#d23b30', good: '#2f9d62', loose: '#f2b441' } },
   // climb (G2)
   climb: {
     reach: 0.78, solveReach: 0.74, lean: 0.35, snapT: 0.12, offT: 0.35, handSpeed: 3.8,
     // G12: two gauges. stamina / rest / drain below are only the route generator's grade model (world/gen/problem.js), not the live climb.
     stamina: 100, rest: 10,
     pump: { max: 100, drop: 85, rate: { jug: 1, tufa: 2, pocket: 2.6, sloper: 3.2, pinch: 3.6, crimp: 4.5 }, oneHand: 1.3, slab: 0.6, angleDiv: 35,
-      smearDeg: 20, smear: 1.25, ground: 0.2, rest: 10, shake: 14, chalkT: 1.2, chalk: 8, chalkMul: 0.85, chalkDur: 8,
+      smearDeg: 20, smear: 1.25, ground: 0.2, rest: 10, shake: 14, chalkT: 0.6, chalk: 8, chalkMul: 0.85, chalkDur: 30,
       warn: 80, breathe: 60, tremorAt: 4.5, popAt: 6, jitter: 0.003, vibMs: 15, vibEvery: 0.3, sloperHips: 0.25, sloperDeg: 70, sloperDelay: 0.4, pinchLean: 0.45 },
     // G12b shake out (climb/shake.js). rate: pump drop /s by the gripping hold's type, 0 = cannot (jug = pump.shake, the base that endurance raises); the free arm swings amp m at hz;
     // delay: s a hand must hang before a jug shakes by itself. hint: pump at which the one-time card shows, for hintSec; whySec: the "cannot here" line.
     shake: { rate: { jug: 14, tufa: 6, pocket: 6, pinch: 3, sloper: 3, crimp: 0 }, amp: 0.06, hz: 3, delay: 0.5, hint: 60, hintSec: 7, whySec: 3 },
+    // N3 (owner 2026-12-09): match = both hands on one hold. rest: pump drop /s while matched on a big hold of that type (jug = a shake-out), none = a hold too small to rest on (crimp, sloper, small hold: pump x smallMul);
+    // gap: how far apart the two hands are drawn on one slot (m, side by side). tag: the "Match" tag shows on the first `tagClimbs` climbs, once each, for tagSec s.
+    match: { rest: { jug: 8, tufa: 4, pocket: 3, pinch: 1.5 }, smallMul: 1.3, gap: 0.05, tagClimbs: 3, tagSec: 2.4 },
+    // N3 chalk and shake you can see. chalk: the hand dips to the bag at the hip and back (pump.chalkT s), `puff` white specks at the hand, `bag` at the hip; the hand is white and fades over `moves` grips; the friction badge shows while it lasts.
+    // shake: the free arm swings `amp` m across and `lift` m up/down at `hz` (a big wide swing), `trail` dots of `trailSec` s follow the hand; the pump gauge shows a green tick and a drain pulse while it falls.
+    fx: { moves: 3, puff: 14, bag: 6, puffSec: 1.1, amp: 0.2, lift: 0.1, hz: 2.2, trail: 16, trailSec: 0.6 },
     // G13 / G13c hold mastery, by stage 0 never found / 1 found / 2 Familiar / 3 Dialed-in (counts = learning of G13b; found = 1 count; a tick mark = stage 3)
     mastery: { familiar: 2, dialed: 3, radius: [0.18, 0.22, 0.28, 0.34], pump: [1.4, 1.4, 1.15, 1], feelT: 0.3,
       // G13b: how much of its type shape a hold shows by stage (0 and 1 are flush with the rock), the ease to a new look (s), and the vibrate pattern [on, off, on, ...] ms that a feel gives by type

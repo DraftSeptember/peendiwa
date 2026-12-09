@@ -13,7 +13,7 @@ export function createRope() {
   for (let i = 0; i < N - 1; i++) for (let s = 0; s < SIDES; s++) { const a = i * SIDES + s, b = i * SIDES + (s + 1) % SIDES, c = a + SIDES, d = b + SIDES; ix.push(a, b, c, b, d, c); }
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(N * SIDES * 2), 2)); geo.setIndex(ix);
   const mesh = new THREE.Mesh(geo, toon(C.pal.terracotta)); mesh.frustumCulled = false; mesh.visible = false; mesh.name = 'rope';
-  let pinAt = [], key = '', depth = 0;
+  let pinAt = [], key = '', depth = 0; const base = new THREE.Color(C.pal.terracotta);
   const sag = { on: false, depth: 0, want: 0, from: 0, to: 0, low: new THREE.Vector3(), dir: new THREE.Vector3() };   // B1b: the hanging span as drawn (depth: measured below its chord)
   const chord = new THREE.Vector3(), belly = new THREE.Vector3(), out = new THREE.Vector3(), t = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), o = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, UP = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
   // which chain point sits on which pin: spans share the N - 1 segments by length, at least one each
@@ -55,7 +55,9 @@ export function createRope() {
       }
       draw();
     },
-    reset() { key = ''; pinAt = []; mesh.visible = false; depth = 0; sag.on = false; },
+    // N5: the belay paints the rope by its slack (a THREE.Color, or null for the plain rope colour)
+    tint(c) { mesh.material.color.copy(c ?? base); },
+    reset() { key = ''; pinAt = []; mesh.visible = false; depth = 0; sag.on = false; mesh.material.color.copy(base); },
   };
   function draw() {
     for (let i = 0; i < N; i++) {

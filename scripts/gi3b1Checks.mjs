@@ -22,8 +22,10 @@ for (const f of ['gi1Check.mjs', 'gi2Check.mjs']) { const r = run([`scripts/${f}
 {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'gi3b1-build-')), r = run([vite, 'build', '--outDir', out, '--emptyOutDir', '--logLevel', 'warn']);
   const dir = path.join(out, 'assets'), js = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.js')) : [];
-  const kb = js.reduce((a, f) => a + zlib.gzipSync(fs.readFileSync(path.join(dir, f)), { level: 9 }).length, 0) / 1024;
-  ok(r.status === 0 && js.length > 0 && kb <= 320, `JS ${kb.toFixed(2)} KB gzip in ${js.length} file(s) (limit 320, was 281.85)${r.status ? '\n' + r.stderr : ''}`);
+  // N1: the journal and the map are a lazy chunk: the limit is for the JS loaded at start (index.html's script and its static imports); the lazy chunks are printed beside it
+  const html = fs.existsSync(path.join(out, 'index.html')) ? fs.readFileSync(path.join(out, 'index.html'), 'utf8') : '', startJs = new Set([...html.matchAll(/assets\/([^"]+\.js)/g)].map(m => m[1])), gzk = fs_ => fs_.reduce((a, f) => a + zlib.gzipSync(fs.readFileSync(path.join(dir, f)), { level: 9 }).length, 0) / 1024;
+  const kb = gzk(js.filter(f => startJs.has(f))), lazyKb = gzk(js.filter(f => !startJs.has(f))), lazyN = js.filter(f => !startJs.has(f)).length;
+  ok(r.status === 0 && js.length > 0 && kb <= 320, `JS at start ${kb.toFixed(2)} KB gzip in ${js.length - lazyN} file(s), lazy ${lazyKb.toFixed(2)} KB in ${lazyN} (limit 320, was 281.85)${r.status ? '\n' + r.stderr : ''}`);
   fs.rmSync(out, { recursive: true, force: true });
 }
 
@@ -42,7 +44,7 @@ if (R) {
   ok(R.ids.join() === 'c1,c2,c3,c4,c5', 'routes c1..c5: ' + R.routes.map(r => `${r.id} ${r.grade.split(' ')[0]} ${r.bolts} bolts`).join(' · '));
   ok(R.allBuiltAtLoad, 'every face built once at load (5 routes + lead1 in the crags before the first step)');
   ok(R.noDistanceCulling, `no show/hide by distance: visible/hidden meshes at 5 spots across the zone ${JSON.stringify(R.visibleMeshes[0])} (all equal)`);
-  ok(R.textOk && R.hudOk, `EN/TH text; belay line "${R.hud_en}" / "${R.hud_th}" (no name)`);
+  ok(R.textOk && R.hudOk, `EN/TH text; belay line "${R.hud_en}" / "${R.hud_th}" (Nok is there)`);
   ok(R.lockedAtStart && R.lockedHolds && R.noteGoneAway, `link locked at the start: on the rim ledge y ${R.onLedge.y}, note "${R.onLedge.note_en[0]}" / "${R.onLedge.note_th[0]}", no trip, note gone away from the ledge`);
   for (const c of R.climbs) ok(c.done && c.phase === 'idle' && c.mode === 'walk' && c.groundErr < 0.6, `${c.id} ${c.grade}: climbed to the anchor (${c.style}, clips ${c.clips}, ${c.tries} ${c.tries > 1 ? 'tries' : 'try'}), lowered to the ground`);
   ok(R.unlockedAfter, 'link open after a sent lead route (lead:crags>=1)');

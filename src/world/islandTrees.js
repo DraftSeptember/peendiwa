@@ -8,7 +8,7 @@ import { ramp } from '../render/toon.js';
 import { readKits, readTrees } from './island.js';
 import { PART } from './islandBackdrop.js';
 
-export const TREES = { budget: 30000, margin: 30, trail: 5.5, spot: 3.5, zone: { woods: 18500 } };
+export const TREES = { budget: 30000, margin: 30, trail: 5.5, spot: 3.5, zone: { woods: 18500, crags: 26500 } };
 export function loadTrees(kitsBuf, treesBuf) { return { kits: readKits(kitsBuf), trees: readTrees(treesBuf) }; }
 
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), s = new THREE.Vector3();

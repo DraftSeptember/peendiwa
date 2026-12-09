@@ -6,7 +6,7 @@
 //   rand    200 random land points: reachable from the camp spawn, or reported (blocked by slope when they join the rest once the slope rule is off)
 //   collide the hero is walked into 300 colliders (trees, rocks, props, buildings) from 3 m away and may not end inside or beyond them
 //   budget  40 sample spots (spawns, centres, corners, the corridors between zones): <= 100 draw calls and <= 120k triangles (shadows included), 4 headings each
-//   climb   every problem of src/data/islandBoulders.json is climbed to its top by scripts/climbDriver.js
+//   climb   every problem of public/island/boulders.json is climbed to its top by scripts/climbDriver.js
 //   cam     at the start of a boulder climb the top hold, the start holds and the pad are all in the picture
 // Also: JS <= 320 KB gzip, gi1Check, gi2Check ALL OK. (gi3b1Checks and gi4Checks are run by their own scripts.)
 const fs = await import('node:fs'), { spawn, spawnSync } = await import('node:child_process'), { createRequire } = await import('node:module'), os = await import('node:os'), path = await import('node:path'), zlib = await import('node:zlib');
@@ -16,7 +16,7 @@ const run = (args, opt = {}) => spawnSync(process.execPath, args, { cwd: root, e
 const only = (process.argv.find(a => a === '--only') && process.argv[process.argv.indexOf('--only') + 1]) || null, want = k => !only || only === k;
 
 const BODY = `
-const { C } = await import('/src/config.js'), D = (await import('/src/data/island.json')).default, B = (await import('/src/data/islandBoulders.json')).default;
+const { C } = await import('/src/config.js'), D = (await import('/src/data/island.json')).default, B = await (await fetch('/island/boulders.json')).json();
 const SEA = C.world.seaLevel, TAN = Math.tan(C.open.slope * Math.PI / 180), HR = C.walk.radius, R = {}, only = ONLY, want = k => !only || only === k, DT = 1 / 60;
 const X0 = -330, Z0 = -330, N = 660, ground = g.ground, cols = g.colliders;
 // collider hash (8 m cells)
@@ -190,8 +190,10 @@ if (!only) {
   for (const f of ['gi1Check.mjs', 'gi2Check.mjs']) { const r = run([`scripts/${f}`]); ok(r.status === 0 && /ALL OK\s*$/.test(r.stdout), `${f}: ${(r.stdout.trim().split('\n').pop() || r.stderr).trim()}`); }
   const vite = path.join(path.dirname(req.resolve('vite/package.json')), 'bin', 'vite.js'), out = fs.mkdtempSync(path.join(os.tmpdir(), 'n1-build-')), r = run([vite, 'build', '--outDir', out, '--emptyOutDir', '--logLevel', 'warn']);
   const dir = path.join(out, 'assets'), js = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.js')) : [];
-  const kb = js.reduce((a, f) => a + zlib.gzipSync(fs.readFileSync(path.join(dir, f)), { level: 9 }).length, 0) / 1024;
-  ok(r.status === 0 && js.length > 0 && kb <= 320, `JS ${kb.toFixed(2)} KB gzip in ${js.length} file(s) (limit 320)${r.status ? '\n' + r.stderr : ''}`);
+  // N1: the journal and the map are a lazy chunk: the limit is for the JS loaded at start (index.html's script and its static imports); the lazy chunks are printed beside it
+  const html = fs.existsSync(path.join(out, 'index.html')) ? fs.readFileSync(path.join(out, 'index.html'), 'utf8') : '', startJs = new Set([...html.matchAll(/assets\/([^"]+\.js)/g)].map(m => m[1])), gzk = fs_ => fs_.reduce((a, f) => a + zlib.gzipSync(fs.readFileSync(path.join(dir, f)), { level: 9 }).length, 0) / 1024;
+  const kb = gzk(js.filter(f => startJs.has(f))), lazyKb = gzk(js.filter(f => !startJs.has(f))), lazyN = js.filter(f => !startJs.has(f)).length;
+  ok(r.status === 0 && js.length > 0 && kb <= 320, `JS at start ${kb.toFixed(2)} KB gzip in ${js.length - lazyN} file(s), lazy ${lazyKb.toFixed(2)} KB in ${lazyN} (limit 320)${r.status ? '\n' + r.stderr : ''}`);
   fs.rmSync(out, { recursive: true, force: true });
 }
 console.log(fail ? `${fail} FAILED` : 'ALL OK');

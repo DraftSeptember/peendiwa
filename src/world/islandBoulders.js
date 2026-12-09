@@ -1,4 +1,4 @@
-// N2: the problems on Blender's rocks (src/data/islandBoulders.json, written by scripts/n2Gen.mjs). defs(data) -> boulder definitions as the climbing systems read them
+// N2: the problems on Blender's rocks (public/island/boulders.json, written by scripts/n2Gen.mjs). defs(data) -> boulder definitions as the climbing systems read them
 // (id, holds, w, h, yaw, grade, name ...); the mesh of each is the rock itself (a hidden copy of its triangles in the face's frame: the wall raycasts it).
 const TYPES = ['jug', 'pocket', 'tufa', 'pinch', 'sloper', 'crimp'];
 export const holdsOf = a => a.map(([t, u, y, f], i) => ({ i, type: TYPES[t], u, y, rest: !!(f & 1), wide: !!(f & 2) }));

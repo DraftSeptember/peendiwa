@@ -1,6 +1,6 @@
 // N2: the problems on the rocks of the Blender island. node scripts/n2Gen.mjs [--write]
 // Reads public/island/*.bin and src/data/island.json, finds the faces of every boulder-sized rock (src/world/boulderRocks.js), lays a problem on each with the old
-// generator (world/gen/problem.js genProblem, seeded: the same files give the same ids, holds and names) and writes src/data/islandBoulders.json.
+// generator (world/gen/problem.js genProblem, seeded: the same files give the same ids, holds and names) and writes public/island/boulders.json.
 // Prints every rock that got a problem and every rock or face that was rejected, with the reason.
 import fs from 'node:fs';
 import { C } from '../src/config.js';
@@ -66,5 +66,5 @@ const data = { version: 1, seed, boulders: out };
 console.log(`${rocks.length} rocks: ${out.length} problems on ${new Set(out.map(b => b.rock)).size} rocks (${Object.entries(per).map(([k, v]) => k + ' ' + v).join(', ')}); ${rejected.length} rejected`);
 for (const b of out) console.log(`  ${b.id.padEnd(10)} ${b.rock.padEnd(14)} ${b.grade} ${b.kind.padEnd(8)} lean ${String(b.angle).padStart(5)} h ${b.h} yaw ${b.yaw} ${b.name}`);
 for (const [k, w] of rejected) console.log(`  REJECTED ${k}: ${w}`);
-if (process.argv.includes('--write')) { fs.writeFileSync(new URL('src/data/islandBoulders.json', ROOT), formatBoulders(data)); console.log('src/data/islandBoulders.json written'); }
-else { const cur = fs.existsSync(new URL('src/data/islandBoulders.json', ROOT)) ? fs.readFileSync(new URL('src/data/islandBoulders.json', ROOT), 'utf8') : ''; console.log(cur === formatBoulders(data) ? 'islandBoulders.json is up to date' : 'islandBoulders.json differs: run with --write'); }
+if (process.argv.includes('--write')) { fs.writeFileSync(new URL('public/island/boulders.json', ROOT), formatBoulders(data)); console.log('public/island/boulders.json written'); }
+else { const cur = fs.existsSync(new URL('public/island/boulders.json', ROOT)) ? fs.readFileSync(new URL('public/island/boulders.json', ROOT), 'utf8') : ''; console.log(cur === formatBoulders(data) ? 'islandBoulders.json is up to date' : 'islandBoulders.json differs: run with --write'); }
