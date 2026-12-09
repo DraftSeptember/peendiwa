@@ -11,6 +11,19 @@ export const C = {
   // blue air haze by distance (exp2: near things keep full colour, far cliffs and the backdrop go lighter and bluer)
   light: { sun: '#ffe0b6', sunI: 2.1, dir: [-30, 34, 18], sky: '#bad2f2', bounce: '#c0bab2', hemiI: 2.45, haze: '#c6dce8', hazeDensity: 0.0016 },
   grade: { sat: 1.2, tint: [1.04, 1.0, 0.95], lift: 0.05 },   // post.js: saturation, warm tint, cool lift of the darkest tones
+  // N7 (night run 2026-12-09, owner: "lifeless: texture, shader, lighting, ambient, nature that moves and answers"). Look: ramp = colour of the toon bands (shade cool, key warm); rim = warm edge light on the
+  // sun side of the hero / rock / the rest (render/toon.js); fog = the A1 haze x (lo + hi x e^(-height / h)): denser low over the sea; rock = strata (per metre, warped), mottle / band strengths, lichen spots
+  // (threshold range, colour, share); ground = grain / mid / broad colour drift of the zone ground; edge = soft ink-free edge in the post pass (k strength, px width at 820 px high; 0 = off); sun = the sun disc
+  // and its glow (sky.js). Wind (world/wind.js): dir rad (0 = +x, towards +z), base / gust strength, guide = extra strength while the guiding gust (G) blows; pushR = m round the hero where grass parts.
+  // Life (world/life.js): counts; the guiding gust sends guide.n leaves, guide.speed m/s for guide.life s; birds rise when the hero is within birds.scare m, stay away birds.away s, come back when the hero is
+  // farther than birds.back m; fireflies glow in these zones (night 0..1 = how dark the evening is there).
+  n7: {
+    ramp: { shade: [0.72, 0.92, 1.5], key: [1.07, 1.0, 0.86] }, rim: { col: '#ffd9a0', pow: 2.6, hero: 0.55, rock: 0.3, other: 0.18 }, fog: { lo: 0.55, hi: 1.1, h: 55 },
+    rock: { strata: 2.4, mottle: 0.55, band: 0.3, lichen: [0.57, 0.7], lichenCol: '#8fa046', lichenAmt: 0.7 }, ground: { grain: 0.3, mid: 0.22, broad: 0.2 },
+    edge: { k: 0.3, px: 1.0, col: '#2c3a36' }, sun: { disc: [0.9985, 0.9992], glow: 0.45, halo: 0.22 },
+    pushR: 2.6, wind: { dir: 0.55, base: 0.8, gust: 0.45, guide: 1.8 }, clouds: 0.0016,
+    life: { leaves: 90, butterflies: 12, birds: 7, fireflies: 36, range: 34, guide: { n: 40, speed: 7.5, life: 3.2 }, flock: { scare: 9, away: 14, back: 34 }, night: { camp: 1 } },
+  },
   walk: { speed: 3.2, run: 5, runStick: 0.85, accel: 12, turn: 10, radius: 0.35 },
   world: { seed: 'peendiwa-1', genVersion: 1, size: 90, center: [0, -6], bound: 34, maxZ: 22, seaLevel: -0.12, camp: [0, 1], markerRange: 1.6, gateFade: 0.35, gateLabelRange: 17 },
   shadow: { size: 2048, half: 26, radius: 0, bias: -0.0008, normalBias: 0.1 },

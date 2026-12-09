@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { C } from './config.js';
 import { createPost } from './render/post.js';
-import { toon, ramp } from './render/toon.js';
+import { toon, ramp, groundLook } from './render/toon.js';
 import { lens, screenToRay, worldToScreen, distort, undistort } from './render/lens.js';
 import { createCam } from './render/cam.js';
 import { makeBoulders, boulderColliders, coarseShadow } from './world/boulders.js';
@@ -43,6 +43,7 @@ import { t as tr, onLang } from './data/lang.js';
 import { setNokHere } from './data/dialogue.js';
 import { createNpcs, wallSpot, routeSpot } from './world/npcs.js';   // N5
 import { createBelay } from './climb/belay.js';   // N5
+import { createLife } from './world/life.js'; import { FIELD } from './world/islandField.js';   // N7
 
 // G-I4: the island's own data (blender/export_island.py -> public/island/): ground height, far mesh, trees, props. Fetched before anything is built.
 const BIN = Object.fromEntries(await Promise.all(ISLAND_FILES.map(async f => { const r = await fetch(`${import.meta.env.BASE_URL}island/${f}.bin`); if (!r.ok) throw new Error('island data ' + f + ': ' + r.status); return [f, await r.arrayBuffer()]; })));
@@ -295,6 +296,13 @@ if (C.debug) {
     audioInfo, sun, amb, sunDir, trip, island: null, zones, backdrop, loadMs, heroView, islandFiles: BIN, dataMs, get firstLoadMs() { return firstLoadMs; }, goto: id => goTo(id), get here() { return here.z.id; }, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null, draw: () => draw(0),
     step: (k = 1, dt = 1 / 60) => { for (let i = 0; i < k; i++) { T0 += dt; logic(dt, T0); } } };
 }
+// ---- N7 (night run): wind, life and the look. render/toon.js (ramp, rim, height fog, rock and ground noise), world/wind.js, world/life.js: grass and trees sway and part round the hero, leaves blow along the
+// trails, birds lift off, butterflies, fireflies, the shore's foam, drifting clouds, and the guiding gust (hold G: the wind turns to the nearest problem not climbed, with a streak of leaves)
+FIELD.height = groundHeight; zones.forEach(Z => groundLook(Z.ground.children[0].material));   // the ground's slope and height tint its texture; its grain comes from the noise texture
+const life = createLife({ scene, camera, hero, sky, sea, D, zones, islandHeight, SEA, here: () => here?.z.id, walking: () => modes.mode === 'walk' && !modes.uiOpen, keys: input.keys,
+  goals: () => { const tk = getTicks(), seen = new Set(); return [...allWalls, ...crags.routes].filter(b => !tk[b.id] && !seen.has(b.id) && seen.add(b.id)).map(b => ({ id: b.id, x: b.marker.x, z: b.marker.z })); } });
+const logic0 = logic; logic = (dt, t) => { logic0(dt, t); life.update(dt, t); };   // after the hero has moved
+if (window.__game) window.__game.life = life;
 const saved = load().island?.zone;
 goTo(zones.has(saved) ? saved : D.start);
 { logic(0.001, 0); const was = []; scene.traverse(o => { if (o.isMesh) { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; } }); draw(0); for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } }   // every shader on the GPU before the card goes
