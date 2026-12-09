@@ -1,4 +1,4 @@
-// B1 / B1b / B1c checks (browser, ?debug): you belay Nok with the action keys (S pay out, W take in, Space brake, Shift hop, Esc stop). Real key events on the page, game time by __game.step.
+// B1 / B1b / B1c / B1d checks (browser, ?debug): you belay Nok with the action keys (S pay out, W take in, Space brake, Shift hop, Esc stop). Real key events on the page, game time by __game.step.
 // Load by g7Shot.mjs, then e.g.
 //   return await __b1.run();                      every pass item
 //   return await __b1.watch('wall');              one part
@@ -19,6 +19,7 @@
   const release = () => { for (const k of [...keys]) key(k, false); };
   const save = () => JSON.parse(localStorage.getItem('peendiwa.v1') || '{}');
   const untire = () => { const s = save(); delete s.belayTired; localStorage.setItem('peendiwa.v1', JSON.stringify(s)); };
+  const setPrompts = on => { const s = save(); s.belayPrompts = on; localStorage.setItem('peendiwa.v1', JSON.stringify(s)); };
   function leave() { release(); if (G().belay.on) { G().belay.stop(); for (let i = 0; i < 60 && G().belay.on; i++) step(1); } step(2); }
   function route(kind) {
     if (typeof kind === 'object') return kind;
@@ -26,10 +27,11 @@
     return kind === 'roof' ? g.place.cave.routes[0] : kind === 'camp' ? g.leads[0] : kind === 'tall' ? g.mount.routes[0] : g.crag.routes[0];
   }
   // walk up to the line and press B. fall: 'force' = she will fall, else she does not
-  function start(kind, { fall = false, keep = false } = {}) {
+  function start(kind, { fall = false, keep = false, prompts } = {}) {
     leave(); if (!keep) untire(); const g = G(), r = route(kind), yaw = Math.atan2(-r.front.x, -r.front.z);
     g.teleport(r.marker.x, r.marker.z, yaw); g.cam.st.yaw = yaw; step(40);
     const pill = r.pill.belayEl, shown = pill && pill.style.display !== 'none', label = pill?.textContent;
+    if (prompts !== undefined) setPrompts(prompts);
     tap('KeyB'); step(1);
     if (!g.belay.on) { if (keep) return { r, refused: true }; throw new Error('belay did not start on ' + r.id); }
     if (!fall) B().willFall = false; else if (fall === 'force') B().willFall = true;
@@ -57,11 +59,34 @@
       return { reach, shake, vy, dropping: drop === 2, draws: M().L.clipped.length, say: bubble(), belly: sg.on ? sg.depth : 0 };
     };
   }
+  // ---------- B1d: what the prompts look like on the page (the key cap, the ring) and where she is on the screen
+  const capEl = () => { const e = document.getElementById('belaycap'); return e && getComputedStyle(e).display !== 'none' ? { key: e.querySelector('b').textContent, r: e.getBoundingClientRect(), fill: e.querySelector('i').style.display !== 'none' ? e.querySelector('i').style.width : null, ink: e.querySelector('svg path:last-child')?.getAttribute('fill') } : null; };
+  const ringEl = () => { const e = document.getElementById('belayring'); return e && getComputedStyle(e).display !== 'none' ? { r: e.getBoundingClientRect(), hit: e.classList.contains('hit') } : null; };
+  const JN = ['head', 'chest', 'hips', 'lSh', 'rSh', 'lEl', 'rEl', 'lHand', 'rHand', 'lKnee', 'rKnee', 'lFoot', 'rFoot'];
+  function nokBox() { const g = G(), p = C().pose, q = v(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const j of JN) { g.worldToScreen(p[j], g.camera, q); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); } return { x0, y0, x1, y1 }; }
+  // how far a rect is from her box (0 = touching or over it), and whether they overlap
+  const apart = (r, b) => { const dx = Math.max(b.x0 - r.right, r.left - b.x1, 0), dy = Math.max(b.y0 - r.bottom, r.top - b.y1, 0); return { px: Math.hypot(dx, dy), over: r.left < b.x1 && r.right > b.x0 && r.top < b.y1 && r.bottom > b.y0 }; };
+  const ringGap = (r, b) => Math.min(b.x0 - r.left, r.right - b.x1, b.y0 - r.top, r.bottom - b.y1);   // how far the ring still is from her (negative: it is crossing her)
+  // what the prompts do over a whole belay: where they show, and where they are
+  function promptAcc() { return { frames: 0, caps: { S: 0, Space: 0 }, ring: 0, capEps: { S: 0, Space: 0 }, ringEps: 0, wrongMoment: 0, overHer: 0, farPx: 0, ringCrosses: 0, ringFarPx: 0, capOff: 0, overBubble: 0, solidWhenHeld: 0, fills: [], was: { cap: '', ring: false } }; }
+  function promptLook(a) {
+    const b = B(), c = capEl(), r = ringEl(), cl = b.clip, moment = { S: !!cl && (cl.phase === 'reach' || cl.phase === 'wait'), fall: (b.step === 'climb' && !!b.slip) || (b.step === 'catch' && !b.checked) }; a.frames++;
+    const box = nokBox();
+    if (c) {
+      a.caps[c.key]++; if (c.key !== a.was.cap) a.capEps[c.key]++; if (!(c.key === 'S' ? moment.S : c.key === 'Space' ? moment.fall : false)) a.wrongMoment++;
+      const d = apart(c.r, box); if (d.over) a.overHer++; a.farPx = Math.max(a.farPx, d.px); if (c.r.left < 0 || c.r.top < 0 || c.r.right > innerWidth || c.r.bottom > innerHeight) a.capOff++;
+      const bb = document.getElementById('nokbubble'); if (bb && getComputedStyle(bb).display !== 'none') { const q = bb.getBoundingClientRect(); if (c.r.left < q.right && c.r.right > q.left && c.r.top < q.bottom && c.r.bottom > q.top) a.overBubble++; }
+      if (c.key === 'S' && c.fill) a.fills.push(parseFloat(c.fill.replace(/.*\* /, '')) || 0);
+    }
+    if (r) { a.ring++; if (!a.was.ring) a.ringEps++; if (!moment.fall) a.wrongMoment++; if (ringGap(r.r, box) < 0) a.ringCrosses++; a.ringFarPx = Math.max(a.ringFarPx, ringGap(r.r, box)); }
+    a.was.cap = c ? c.key : ''; a.was.ring = !!r;
+  }
+  const promptOut = a => ({ frames: a.frames, capFramesS: a.caps.S, capFramesSpace: a.caps.Space, ringFrames: a.ring, capEpisodesS: a.capEps.S, capEpisodesSpace: a.capEps.Space, ringEpisodes: a.ringEps, wrongMoment: a.wrongMoment, capOverHer: a.overHer, capFarthestPx: r2(a.farPx), capOffScreen: a.capOff, capOverBubble: a.overBubble, ringCrossesHer: a.ringCrosses, ringFarthestPx: r2(a.ringFarPx) });
   // the watching belayer. Brake on whenever nothing else is being done. Gives rope while she reaches for a clip, and when the belly is small; takes in when it is big. A hand shaking = hands off the rope, brake on.
   // She is off = hop a beat later. After "Take!": takes in until the rope is straight, brake on until she climbs again. At "Lower me!": brake and S, easing off if she comes down fast.
   // options: idle (no keys at all), missAt [n..] (does not give rope when n draws hold the rope), noBrake, noHop, late (s before the hop), fastLower (S without the brake)
   function watcher(o = {}) {
-    const look = eyes(), log = { reach: [], slip: [], fall: [], slack: [], hops: 0 }; let f = 0, giving = false, n = 0, since = 0, hopAt = -1, lowering = false, short = false, wasReach = false, missed = 0, afterFall = false, slipT = -9, belly = 0, skip = false;
+    const look = eyes(), log = { reach: [], slip: [], fall: [], slack: [], hops: 0 }; let f = 0, giving = false, n = 0, since = 0, hopAt = -1, lowering = false, short = false, wasReach = false, missed = 0, afterFall = false, slipT = -9, belly = 0, skip = false, ringTapped = false;
     const act = () => {
       if (!G().belay.on) return; const s = look(); if (!s) return; f++; const t = f / 60;
       if (f % 6 === 0) { G().draw(); belly = M().rope.sag.on ? M().rope.sag.depth : 0; }
@@ -71,10 +96,12 @@
       if (s.say === 'Take!') afterFall = true;
       if (s.say === 'Okay, climbing again.') afterFall = false;
       if (o.idle) return;
+      // the ring: Shift as it meets her (its edge within 17 px of her), once per ring
+      if (!o.offPrompts) { const rg = ringEl(); if (rg && !ringTapped) { if (ringGap(rg.r, nokBox()) <= (o.ringGap ?? 17)) { ringTapped = true; if (!o.noHop) { tap('ShiftLeft'); log.hops++; } } } if (!rg) ringTapped = false; }
       const brake = true, atFall = !o.noBrake;   // (noBrake: the hand is off the brake from the slip to the catch)
       if (lowering) { hands({ Space: !(o.fastLower && s.vy < -0.3), S: o.fastLower ? true : s.vy > -1.5 }); return; }
       if (s.shake && t - slipT > 2) { slipT = t; log.slip.push(t); giving = false; }
-      if (s.dropping && t - (log.fall.at(-1) ?? -9) > 3) { log.fall.push(t); giving = false; afterFall = true; hopAt = t + (o.late ?? 0.3); }
+      if (s.dropping && t - (log.fall.at(-1) ?? -9) > 3) { log.fall.push(t); giving = false; afterFall = true; if (o.offPrompts) hopAt = t + (o.late ?? 0.3); }
       if (hopAt >= 0 && t >= hopAt) { hopAt = -1; if (!o.noHop) { tap('ShiftLeft'); log.hops++; } }
       if (t - slipT < 1.2 || hopAt >= 0 || B().step === 'catch') { hands({ Space: atFall }); return; }
       if (afterFall) { hands({ Space: brake, W: belly > 0.04 }); return; }
@@ -98,7 +125,8 @@
     const g = G(), els = shownEls(), p = C().pose, at = q => g.worldToScreen(q, g.camera, v()), pts = ['head', 'chest', 'hips', 'lHand', 'rHand', 'lFoot', 'rFoot'].map(j => at(p[j]));
     acc.samples++;
     for (const e of els) {
-      if (e.id !== 'nokbubble' && e.id !== 'belayhint') acc.other.add(e.id || e.className);
+      if (!['nokbubble', 'belayhint', 'belaycap', 'belayring'].includes(e.id)) acc.other.add(e.id || e.className);
+      if (e.id === 'belaycap' || e.id === 'belayring') continue;   // (they have their own check: promptLook)
       const r = e.getBoundingClientRect(); if (pts.some(q => q.x >= r.left && q.x <= r.right && q.y >= r.top && q.y <= r.bottom)) acc.over++;
     }
     if (!on(pts[0]) || !on(pts[2])) acc.nokOff++;
@@ -112,7 +140,7 @@
 
   // ---------- run a belay to its end with `act` every frame -> what happened
   function runOut(act, { max = 60 * 900, look = false, draw = false } = {}) {
-    const sc = screenAcc(), bd = { calls: 0, tris: 0 }; let f = 0, quiet = 0, worst = 0, mark = '';
+    const sc = screenAcc(), pa = promptAcc(), bd = { calls: 0, tris: 0 }; let f = 0, quiet = 0, worst = 0, mark = '';
     const rec = { sent: false, lowered: null, pumpMax: 0, minHips: 99, slackMin: 9, slackMax: -9 };
     while (G().belay.on && f < max) {
       act?.(); step(1); f++;
@@ -120,6 +148,7 @@
       const b = B(), L = M().L, h = C().hands, now = `${b.step}|${h.L.hold?.i}|${h.R.hold?.i}|${L?.clipped.length}|${Math.round(C().pose.hips.y * 2)}`;
       if (now === mark) quiet += 1 / 60; else { quiet = 0; mark = now; } worst = Math.max(worst, quiet);
       if (L?.sent) rec.sent = true;
+      promptLook(pa);
       rec.pumpMax = Math.max(rec.pumpMax, C().pump);
       if (b.step === 'untie' && !rec.lowered) { const w = b.w, a = w.surf(b.footU, 0.3, { p: new (G().THREE.Vector3)(), n: new (G().THREE.Vector3)(), t: new (G().THREE.Vector3)() }).p, p = C().pose.hips; rec.lowered = { fromFootM: r2(Math.hypot(p.x - (a.x + w.front.x * 0.62), p.z - (a.z + w.front.z * 0.62))), alongFaceM: r2(Math.abs(w.uy(p).u - b.footU)) }; }
       if (look && f % 20 === 0 && f > 90 && b.step !== 'tie') lookAtScreen(sc);
@@ -129,7 +158,7 @@
     const b = G().belay.last ?? {};
     return {
       ended: !G().belay.on, seconds: r2(f / 60), longestStillS: r2(worst), sent: rec.sent, count: { ...b.count }, rate: b.rate, run: b.run, deck: b.deck, fast: b.fast, plain: b.plain, alone: b.alone, learnedHolds: b.learned, shortRow: b.shortRow,
-      pumpMax: r2(rec.pumpMax), topSpeed: r2(b.top), lowered: rec.lowered, said: [...new Set((b.said || []).map(s => s[1]))], mode: G().modes.mode, ...(look ? { screen: screenOut(sc) } : {}), ...(draw ? { budget: bd } : {}),
+      pumpMax: r2(rec.pumpMax), topSpeed: r2(b.top), lowered: rec.lowered, said: [...new Set((b.said || []).map(s => s[1]))], mode: G().modes.mode, perfect: b.perfect, prompts: b.prompts, prompt: promptOut(pa), ...(look ? { screen: screenOut(sc) } : {}), ...(draw ? { budget: bd } : {}),
     };
   }
   const learned = r => { const m = save().mastery?.[r.id] || {}, n = Array.isArray(m) ? m.filter(Boolean).length : Object.values(m).filter(Boolean).length; return { holds: n, of: C().walls[r.id].holds.length, maxCount: Math.max(0, ...Object.values(m)) }; };
@@ -138,7 +167,7 @@
   // a whole belay by the watching belayer, her fall on
   function watch(kind, o = {}, fall = 'force') {
     const before = JSON.stringify(save().progress ?? null);
-    const { r, shown, label } = start(kind, { fall }), id = r.id, eye = watcher(o), out = runOut(eye, { look: true, draw: true }), w = writes(r), L = eye.log;
+    const { r, shown, label } = start(kind, { fall, prompts: o.prompts ?? true }), id = r.id, eye = watcher({ ...o, offPrompts: o.prompts === false }), out = runOut(eye, { look: true, draw: true }), w = writes(r), L = eye.log;
     return { kind, id, grade: r.grade, pill: { shown, label }, ...out, seen: { reaches: L.reach.length, slips: L.slip.length, falls: L.fall.length, hops: L.hops, tellS: L.slip.length && L.catchAt ? r2(L.catchAt - L.slip[0]) : null, slackSaid: L.slack.length }, learned: learned(r), noXpNoTick: w.progress === before && !w.attempts && !w.tick && !w.lead, note: w.belay, tired: w.tired };
   }
   // nobody touches anything: it still ends (safely, Scary); how long after she starts reaching does the short-rope come
@@ -159,20 +188,21 @@
     const clip = M().L.clipped.at(-1), before = { clip, slack: r2(b.slack), heightM: r2(C().pose.hips.y - w.floor(C().pose.hips.x, C().pose.hips.z)) };
     if (brake) key('Space', true);
     if (!G().belay.forceFall()) throw new Error('no fall');
-    const F = M().L.fall, tT = tightIn(F), at = { right: F.air ? 0.25 : tT - 0.15, early: 0.05, late: tT + (F.air ? 0.8 : 0.25) }[hop] ?? -1;
+    const F = M().L.fall, tT = tightIn(F), meetIn = b.prompts && b.meet !== null ? b.meet - b.time : null;   // (with the ring: the taps are timed on where it meets her; without, on the B1c window)
+    const at = (meetIn !== null ? { right: meetIn, early: Math.max(0, meetIn - 0.3), late: meetIn + 0.3 } : { right: F.air ? 0.25 : tT - 0.15, early: 0.05, late: tT + (F.air ? 0.8 : 0.25) })[hop] ?? -1;
     let minHips = 99, t = 0, tapped = false;
     for (let i = 0; i < 60 * 6 && B().step === 'catch'; i++) {
       if (!tapped && at >= 0 && t >= at) { tapped = true; tap('ShiftRight'); }
       step(1); t += 1 / 60; const p = C().pose.hips; minHips = Math.min(minHips, p.y - w.floor(p.x, p.z));
     }
     release(); const h = C().last.hang;
-    return { ...before, tightAfterS: r2(tT), soft: h.soft, braked: b.braked, run: b.run, dropM: r2(h.drop), lowestM: r2(h.low), hipsMinM: r2(Math.min(minHips, h.minHips)), ground: h.ground, deck: b.deck, said: b.line, air: !!h.air };
+    return { ...before, tightAfterS: r2(tT), meetInS: meetIn === null ? null : r2(meetIn), perfect: b.perfect, soft: h.soft, braked: b.braked, run: b.run, dropM: r2(h.drop), lowestM: r2(h.low), hipsMinM: r2(Math.min(minHips, h.minHips)), ground: h.ground, deck: b.deck, said: b.line, air: !!h.air };
   }
-  function falls(kind, clips = 3) {
-    const one = (o, slack = 0.5) => { start(kind); if (!until(midMove(clips))) throw new Error('never got there'); return fallAndMeasure({ slack, ...o }); };
-    const out = { kind, right: one({ hop: 'right' }), noHop: one({}), noBrake: one({ brake: false, hop: 'right' }), early: kind === 'roof' ? null : one({ hop: 'early' }), late: one({ hop: 'late' }), moreSlack: one({ hop: 'right' }, 2.5) };
+  function falls(kind, clips = 3, prompts = true) {
+    const one = (o, slack = 0.5) => { start(kind, { prompts }); if (!until(midMove(clips))) throw new Error('never got there'); return fallAndMeasure({ slack, ...o }); };
+    const out = { kind, right: one({ hop: 'right' }), noHop: one({}), noBrake: one({ brake: false, hop: 'right' }), early: kind === 'roof' && !prompts ? null : one({ hop: 'early' }), late: one({ hop: 'late' }), moreSlack: one({ hop: 'right' }, 2.5) };
     // a hop while her foot is still slipping is too early, even if you hop again as she falls
-    start(kind, { fall: 'force' }); until(() => !!B().slip); step(6); tap('ShiftLeft'); key('Space', true); for (let i = 0; i < 60 && B().step !== 'catch'; i++) step(1); step(20); tap('ShiftLeft'); for (let i = 0; i < 400 && B().step === 'catch'; i++) step(1);
+    start(kind, { fall: 'force', prompts }); until(() => !!B().slip); step(6); tap('ShiftLeft'); key('Space', true); for (let i = 0; i < 60 && B().step !== 'catch'; i++) step(1); step(20); tap('ShiftLeft'); for (let i = 0; i < 400 && B().step === 'catch'; i++) step(1);
     out.hopInTell = { soft: C().last.hang.soft, hopEarly: B().hopEarly }; leave(); return out;
   }
   // from every bolt, with all the slack there is and no brake (the worst)
@@ -272,22 +302,48 @@
   }
   function nearDeck() { start('wall'); if (!until(midMove(1))) throw new Error('never got there'); const out = fallAndMeasure({ brake: true, hop: 'right', slack: 0.4 }); out.countedDeck = B().deck; leave(); return out; }
 
+  // ---------- B1d: the setting row, the star, the resting pill
+  function settingRow() {
+    const g = G(), out = {}; g.journal.show(); const row = () => g.journal.el.querySelector('[data-k="bp"]');
+    out.text = row()?.textContent; out.default = save().belayPrompts !== false;
+    row()?.click(); out.afterClick = row()?.textContent; out.saved = save().belayPrompts; row()?.click(); out.back = row()?.textContent; out.savedBack = save().belayPrompts;
+    g.journal.hide(); return out;
+  }
+  // a Great belay with the prompts on, and one with them off: the note of the second has the star
+  function starNotes() {
+    const out = {}; const r = route('wall');
+    const on = watch('wall', { prompts: true }); out.on = { rate: on.rate, star: !!on.note?.star, text: journalAt(r) }; G().journal.hide();
+    const off = watch('wall', { prompts: false }); out.off = { rate: off.rate, star: !!off.note?.star, text: journalAt(r), shown: off.prompt }; G().journal.hide();
+    const scary = watch('wall', { prompts: false, noBrake: true, missAt: [1, 3] }); out.offScary = { rate: scary.rate, star: !!scary.note?.star }; untire();
+    setPrompts(true); return out;
+  }
+  // a Scary belay: the pill by the line says Nok is resting (greyed) until the next slot, and the belay will not start
+  function tiredPill(stay = false) {
+    const out = {}, s0 = save(); s0.cond = { day: 3, slot: 0 }; delete s0.belayTired; localStorage.setItem('peendiwa.v1', JSON.stringify(s0));
+    const g = G(), r = route('wall'), yaw = Math.atan2(-r.front.x, -r.front.z), pill = r.pill.belayEl, look = () => ({ text: pill.textContent, rest: pill.classList.contains('rest'), opacity: +getComputedStyle(pill).opacity, shown: getComputedStyle(pill).display !== 'none', aria: pill.getAttribute('aria-disabled') });
+    const at = () => { leave(); g.teleport(r.marker.x, r.marker.z, yaw); g.cam.st.yaw = yaw; step(70); };
+    at(); out.before = look(); const was = JSON.stringify(look()); out.scary = watch('wall', { noBrake: true, missAt: [1, 3] }).rate;
+    at(); out.rested = look(); if (stay) return out; const t = start('wall', { keep: true }); out.refused = !!t.refused; leave();
+    const s1 = save(); s1.cond = { day: 3, slot: 1 }; localStorage.setItem('peendiwa.v1', JSON.stringify(s1)); at(); out.next = look();
+    const t2 = start('wall', { keep: true }); out.startsAgain = !t2.refused && G().belay.on; leave(); untire(); return out;
+  }
+
   // every lead line there is, belayed by the watching belayer with her fall on
   function sweep(from = 0, to = 99) {
     const g = G(); leave(); if (g.place.id !== 'hub') { g.goTo('hub'); step(5); }
     const hub = [...g.leads, ...g.crag.routes, ...g.mount.routes], rows = [];
-    const one = r => { try { start(r, { fall: 'force' }); const eye = watcher(), o = runOut(eye, { max: 60 * 1200, look: true }), L = eye.log; rows.push({ id: r.id, ok: o.ended && o.sent, s: o.seconds, short: o.count.short, soft: o.count.soft, hard: o.count.hard, run: o.run, deck: o.deck, rate: o.rate, tellS: L.slip.length && L.catchAt ? r2(L.catchAt - L.slip[0]) : null, reaches: L.reach.length, clips: o.count.good, along: o.lowered?.alongFaceM, off: o.screen.nokOffScreen, nokPx: o.screen.nokLeastPx, ropeOff: o.screen.ropeLowOffScreen, other: o.screen.other.length, over: o.screen.overNok }); } catch (e) { rows.push({ id: r.id, ok: false, err: String(e.message || e) }); leave(); } };
+    const one = r => { try { start(r, { fall: 'force' }); const eye = watcher(), o = runOut(eye, { max: 60 * 1200, look: true }), L = eye.log; rows.push({ id: r.id, ok: o.ended && o.sent, s: o.seconds, short: o.count.short, soft: o.count.soft, hard: o.count.hard, run: o.run, deck: o.deck, rate: o.rate, tellS: L.slip.length && L.catchAt ? r2(L.catchAt - L.slip[0]) : null, reaches: L.reach.length, clips: o.count.good, along: o.lowered?.alongFaceM, off: o.screen.nokOffScreen, nokPx: o.screen.nokLeastPx, ropeOff: o.screen.ropeLowOffScreen, other: o.screen.other.length, over: o.screen.overNok, perfect: o.perfect, pr: o.prompt }); } catch (e) { rows.push({ id: r.id, ok: false, err: String(e.message || e) }); leave(); } };
     hub.slice(from, to).forEach(one);
     if (to > hub.length) { leave(); g.goTo('drip'); step(5); g.place.cave.routes.slice(Math.max(0, from - hub.length), to - hub.length).forEach(one); }
-    const bad = rows.filter(x => !x.ok || x.short || x.run || x.rate === 'scary' || !(x.tellS >= 0.4) || x.off || x.other);
-    return { lines: rows.length, of: hub.length + 2, ok: rows.filter(x => x.ok).length, bad, ratings: rows.reduce((m, x) => (m[x.rate] = (m[x.rate] || 0) + 1, m), {}), tellS: [Math.min(...rows.map(x => x.tellS ?? 0)), Math.max(...rows.map(x => x.tellS ?? 0))], longestS: Math.max(...rows.map(x => x.s || 0)), maxAlong: Math.max(...rows.map(x => x.along || 0)), leastNokPx: Math.min(...rows.map(x => x.nokPx ?? 999)), overNok: rows.reduce((s, x) => s + (x.over || 0), 0), rows };
+    const bad = rows.filter(x => !x.ok || x.short || x.run || x.rate === 'scary' || !(x.tellS >= 0.4) || x.off || x.other || !x.perfect || x.pr.wrongMoment || x.pr.capOverHer || x.pr.capFarthestPx > 120 || x.pr.capOffScreen || x.pr.ringCrossesHer || x.pr.ringFarthestPx > 120 || x.pr.capOverBubble);
+    return { lines: rows.length, of: hub.length + 2, ok: rows.filter(x => x.ok).length, bad, ratings: rows.reduce((m, x) => (m[x.rate] = (m[x.rate] || 0) + 1, m), {}), tellS: [Math.min(...rows.map(x => x.tellS ?? 0)), Math.max(...rows.map(x => x.tellS ?? 0))], longestS: Math.max(...rows.map(x => x.s || 0)), maxAlong: Math.max(...rows.map(x => x.along || 0)), leastNokPx: Math.min(...rows.map(x => x.nokPx ?? 999)), overNok: rows.reduce((s, x) => s + (x.over || 0), 0), prompts: { perfect: rows.filter(x => x.perfect).length, capFarthestPx: Math.max(...rows.map(x => x.pr?.capFarthestPx ?? 0)), ringFarthestPx: Math.max(...rows.map(x => x.pr?.ringFarthestPx ?? 0)), overHer: rows.reduce((s, x) => s + (x.pr?.capOverHer ?? 0) + (x.pr?.ringCrossesHer ?? 0), 0), capOverBubble: rows.reduce((s, x) => s + (x.pr?.capOverBubble ?? 0), 0) }, rows };
   }
 
   // ---------- screenshots
   // the language of the page: the game's own lang.js (Vite serves it with a ?t= stamp once it has been edited, so take its URL from the page, not a bare path)
   async function language(l) {
     const at = re => performance.getEntriesByType('resource').map(e => e.name).find(n => re.test(n)), lg = await import(at(/data\/lang\.js/) || '/src/data/lang.js'), dl = await import(at(/data\/dialogue\.js/) || '/src/data/dialogue.js');
-    const keys = ['ready', 'clip', 'slack', 'sigh', 'fall', 'nice', 'hard', 'scared', 'take', 'again', 'lower', 'easy', 'down', 'thanks', 'watch', 'rateGreat', 'rateOk', 'rateScary'], was = lg.lang;
+    const keys = ['ready', 'clip', 'slack', 'sigh', 'fall', 'nice', 'hard', 'scared', 'take', 'again', 'lower', 'easy', 'down', 'thanks', 'watch', 'perfect', 'rateGreat', 'rateOk', 'rateScary'], was = lg.lang;
     lg.setLang('en'); const en = keys.map(k => dl.clientLine(k)); lg.setLang('th'); keys.forEach((k, i) => { tr[dl.clientLine(k)] = en[i]; }); lg.setLang(l === 'th' ? 'th' : 'en'); step(2); return was;
   }
   function journalAt(r) {
@@ -304,6 +360,12 @@
     else if (what === 'tight' || what === 'good' || what === 'loop') { start(kind); climbTo(3); pose3({ tight: -0.5, good: 0.45, loop: 2.5 }[what]); }
     else if (what === 'hop') { start(kind); climbTo(2); until(midMove(3), eye); key('Space', true); B().out = B().need + 0.6; G().belay.forceFall(); const F = M().L.fall, tT = tightIn(F); let t = 0, tapped = false; for (let i = 0; i < 200 && B().step === 'catch'; i++) { if (!tapped && t >= tT - 0.15) { tapped = true; tap('ShiftRight'); } if (tapped && t >= tT - 0.15 + 0.27) break; step(1); t += 1 / 60; } }
     else if (what === 'take') { start(kind); climbTo(2); until(midMove(3), eye); key('Space', true); B().out = B().need + 0.4; G().belay.forceFall(); for (let i = 0; i < 400 && B().step !== 'hang'; i++) step(1); key('KeyW', true); for (let i = 0; i < 60 * 4 && B().taken < 0; i++) step(1); key('KeyW', false); step(30); }
+    else if (what === 'cap') { start(kind); climbTo(2); until(() => !!B().clip, eye); for (let i = 0; i < 30; i++) step(1); }
+    else if (what === 'space') { start(kind, { fall: 'force' }); until(() => !!B().slip, eye); key('Space', true); for (let i = 0; i < 20; i++) step(1); }
+    else if (what === 'ring') { start(kind, { fall: 'force' }); until(() => !!B().slip, eye); key('Space', true); for (let i = 0; i < 200; i++) { step(1); const rg = ringEl(); if (rg && ringGap(rg.r, nokBox()) <= 46) break; } }
+    else if (what === 'perfect') { start(kind, { fall: 'force' }); until(() => bubble() === 'Perfect!', eye); step(8); }
+    else if (what === 'pill') { tiredPill(true); }
+    else if (what === 'setting') { const g = G(); g.journal.show(); g.journal.el.querySelector('[data-k="bp"]')?.scrollIntoView({ block: 'center' }); step(2); }
     else if (what === 'lower') { start(kind); until(() => B().step === 'lower', eye); hands({ Space: true, S: true }); step(110); }
     else if (what === 'rate' || what === 'note') { const { r } = start(kind, { fall: 'force' }); const e2 = watcher(); while (G().belay.on && B().step !== 'untie') { e2(); step(1); } if (what === 'rate') { step(30); } else { runOut(e2); step(30); extra = journalAt(r); } }
     G().draw(); return { what, kind, lang: document.documentElement.lang, line: B()?.line, step: B()?.step, belly: r2(M().rope?.sag.depth), calls: G().stats.calls, tris: G().stats.tris, extra };
@@ -316,11 +378,22 @@
     out.falls = falls('wall'); out.fallsRoof = falls('roof', 5);
     out.groundWall = ground('wall'); out.groundRoof = ground('roof');
     out.sagWall = sag('wall', 3); out.sagRoof = sag('roof', 3);
+    out.prompt = { wall: out.watchWall.prompt, roof: out.watchRoof.prompt };
     out.rules = rules(); out.take = takeRest(); out.lower = lowerRules(); out.rating = rating(); out.deck = nearDeck(); out.chance = chance();
+    out.offWall = watch('wall', { prompts: false }); out.offRoof = watch('roof', { prompts: false }); out.fallsOff = falls('wall', 3, false); out.fallsOffRoof = falls('roof', 5, false); setPrompts(true);
+    out.setting = settingRow(); out.stars = starNotes(); out.pill = tiredPill();
     const W = [out.watchWall, out.watchRoof], Z = [out.lazyWall, out.lazyRoof], R = out.rules, T = out.take, Lw = out.lower, RT = out.rating, screens = [...W, ...Z].map(x => x.screen);
     const reads = q => q.tight.px < 3 && q.good.px > 8 && q.loop.px > q.good.px * 1.8 && q.tight.depthM < 0.08 && q.good.depthM > 0.25 && q.loop.depthM > q.good.depthM + 0.5;
     const F = out.falls, FR = out.fallsRoof;
+    const PR = [out.watchWall.prompt, out.watchRoof.prompt, out.lazyWall.prompt, out.lazyRoof.prompt], OF = [out.offWall, out.offRoof], FO = out.fallsOff, FOR = out.fallsOffRoof, ST = out.stars, PL = out.pill, SR = out.setting;
     out.pass = {
+      promptMoments: PR.every(p => p.wrongMoment === 0) && out.watchWall.prompt.capEpisodesS === out.watchWall.count.good && out.watchRoof.prompt.capEpisodesS === out.watchRoof.count.good && [out.watchWall.prompt, out.watchRoof.prompt].every(p => p.capEpisodesSpace === 1 && p.ringEpisodes === 1) && out.lazyWall.prompt.capEpisodesS >= 5,
+      promptPlace: PR.every(p => p.capOverHer === 0 && p.capFarthestPx <= 120 && p.capOffScreen === 0 && p.ringCrossesHer === 0 && p.ringFarthestPx <= 120 && p.capOverBubble === 0),
+      perfectRule: W.every(x => x.perfect && x.count.soft === 1 && x.said.includes('perfect')) && F.right.perfect && F.right.soft && !F.noHop.perfect && !F.early.perfect && !F.late.perfect && !F.hopInTell.soft && FR.right.perfect && FR.right.soft && !FR.noHop.perfect && !FR.early.soft && !FR.late.soft && !FR.hopInTell.soft && !F.noBrake.soft,
+      promptsOff: OF.every(x => x.ended && x.sent && x.rate === 'great' && x.count.soft === 1 && !x.perfect && !x.said.includes('perfect') && x.prompt.capFramesS + x.prompt.capFramesSpace + x.prompt.ringFrames === 0 && !x.prompts) && FO.right.soft && !FO.noHop.soft && !FO.early.soft && !FO.late.soft && !FO.hopInTell.soft && FO.hopInTell.hopEarly && FOR.right.soft && !FOR.noHop.soft && !FOR.late.soft && !FOR.hopInTell.soft && FO.noBrake.run === 1 && FOR.noBrake.run === 1 && FO.right.dropM === F.right.dropM && FO.noHop.dropM === F.noHop.dropM && FO.noBrake.dropM === F.noBrake.dropM && FOR.right.dropM === FR.right.dropM && FOR.noBrake.dropM === FR.noBrake.dropM,
+      settingRow: SR.text === 'Belay prompts: on' && SR.default && SR.afterClick === 'Belay prompts: off' && SR.saved === false && SR.back === 'Belay prompts: on' && SR.savedBack === true,
+      starRule: ST.on.rate === 'great' && !ST.on.star && !ST.on.text.includes('★') && ST.off.rate === 'great' && ST.off.star && ST.off.text.includes('★') && !ST.offScary.star,
+      tiredPill: PL.before.text.startsWith('Belay Nok') && !PL.before.rest && PL.scary === 'scary' && PL.rested.text === 'Nok is resting' && PL.rested.rest && PL.rested.opacity < 1 && PL.refused && PL.next.text.startsWith('Belay Nok') && !PL.next.rest && PL.next.opacity === 1 && PL.startsAgain,
       hudOnlyBubble: screens.every(s => !s.other.length) && !!R.hint.first && !R.hint.after && !R.hint.secondTime,
       bubbleNotOverNok: screens.every(s => s.overNok <= s.samples * 0.02),
       nokInFrame: screens.every(s => s.nokOffScreen === 0),
@@ -333,7 +406,7 @@
       keysRule: R.byItself === 0 && Math.abs(R.sPerS - 1.2) < 0.1 && R.brakeBlocksS === 0 && Math.abs(R.wPerS - 1.2) < 0.1 && R.wStopsAtTight <= 0.02 && R.mouseMoves === 0,
       shortRopeRule: R.shorts.a.shortAfterS >= 1.4 && R.shorts.a.pumpUp >= 14 && R.shorts.a.line === 'Slack!' && R.shorts.a.selfAfterS >= 5.5 && !R.shorts.a.slipped && R.shorts.b.row === 2 && !R.shorts.b.slipped && R.shorts.c.row === 0 && R.shorts.d.row === 1 && !R.shorts.d.slipped && R.shorts.e.row === 2 && R.shorts.e.slipped,
       noBrakeRule: F.noBrake.run === 1 && F.noHop.run === 0 && F.noBrake.lowestM > F.noHop.lowestM + 1.0 && FR.noBrake.run === 1 && FR.noBrake.lowestM > FR.noHop.lowestM + 1.0,
-      hopRule: F.right.soft && !F.noHop.soft && !F.early.soft && !F.late.soft && !F.hopInTell.soft && F.hopInTell.hopEarly && FR.right.soft && !FR.noHop.soft && !FR.late.soft && !FR.hopInTell.soft && F.right.dropM > F.noHop.dropM - 0.01 && F.noHop.dropM > 0,
+      hopRule: F.right.soft && !F.noHop.soft && !F.early.soft && !F.late.soft && !F.hopInTell.soft && F.hopInTell.hopEarly && FR.right.soft && !FR.noHop.soft && !FR.early.soft && !FR.late.soft && !FR.hopInTell.soft && F.right.dropM > F.noHop.dropM - 0.01 && F.noHop.dropM > 0,
       slackRule: F.moreSlack.lowestM > F.right.lowestM + 0.5 && FR.moreSlack.lowestM > FR.right.lowestM + 0.5,
       nearDeckRule: out.deck.hipsMinM < 2 && out.deck.countedDeck >= 1 && out.deck.said === 'scared',
       noGroundFall: [out.groundWall, out.groundRoof].every(x => x.lowestHipsM >= 1 && x.falls >= 5 && x.then.sent),
@@ -349,5 +422,5 @@
     };
     return out;
   }
-  window.__b1 = { run, watch, lazy, falls, ground, sag, rules, takeRest, lowerRules, rating, nearDeck, chance, sweep, shot, start, leave, until, watcher, eyes, runOut, fallAndMeasure, route, key, tap, hands, release };
+  window.__b1 = { run, settingRow, starNotes, tiredPill, journalAt, promptLook, promptAcc, promptOut, capEl, ringEl, nokBox, apart, ringGap, setPrompts, watch, lazy, falls, ground, sag, rules, takeRest, lowerRules, rating, nearDeck, chance, sweep, shot, start, leave, until, watcher, eyes, runOut, fallAndMeasure, route, key, tap, hands, release };
 })();

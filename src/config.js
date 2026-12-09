@@ -52,7 +52,7 @@ export const C = {
     // B1c, action keys, nothing automatic: S pays out, W takes in (both `rate` m/s), Space brakes, Shift hops. shortFall: the chance of a fall after a second short-rope in a row; run: m she drops more with no brake;
     // hopT: Shift counts when tapped in the last `hopT` s before the rope comes tight; deck: lowest hips under this height over the ground = near deck; idleT: s without any key before she sets herself down;
     // rating: penalty points (short, run, deck, fast lower, normal catch, set down alone); great/ok: most points for each rating; learn: the share of the holds she used that you learn
-    target: 0.45, reachT: 0.7, slipT: 0.7, hintSec: 6, shortFall: 0.4, run: 1.5, hopT: 0.3, deck: 2, fallHigh: 2.8, idleT: 20,
+    target: 0.45, reachT: 0.7, slipT: 0.7, hintSec: 6, shortFall: 0.4, run: 1.5, hopT: 0.3, deck: 2, fallHigh: 2.8, idleT: 20, ring: 0.6, gap: 14, near: 120,
     rating: { short: 2, run: 3, deck: 3, fast: 2, plain: 1, alone: 3, great: 1, ok: 5 }, learn: { great: 1, ok: 2 / 3, scary: 1 / 3 },
     // the rope from the belayer to the first draw hangs k x the true sag of its slack, plus `over` per metre past the good band (a loop on the ground); it eases at `ease` /s and gets `weight` x the points
     sag: { k: 1.25, over: 0.6, ease: 7, weight: 4 },

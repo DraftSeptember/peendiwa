@@ -158,6 +158,14 @@ export function createLeadMode(c) {
     return true;
   }
   // B1: you caught it in time: she falls a little further and the rope gives
+  // B1d: how long after she comes off the rope comes tight (s), worked out from her place now with the rope as it is now (the ring that closes onto Nok). On a wall: a free fall of the drop it will have
+  function tightIn() {
+    if (!L || !L.clipped.length) return null; const b = top(), N = L.nok, slack = N ? Math.max(0, N.slack) : K.slack;
+    if (L.wall.dev) return 0;   // under a roof she already hangs at the rope's length: it is tight as she lets go
+    const w = L.wall, y0 = pose.hips.y, fl = w.floor(pose.hips.x, pose.hips.z), above = y0 - b.pos.y, drop = Math.max(0.8, 2 * Math.max(0, above) + slack + 0.2);
+    const u0 = w.uy(pose.hips).u, g = w.b.ledge, sill = g && y0 > w.base.y + g.y + 0.9 && Math.abs(u0 - g.u) < 1.2 ? w.base.y + g.y : -99;
+    return Math.sqrt(2 * Math.max(0.05, y0 - Math.min(y0 - 0.05, Math.max(fl + BY.minRest, sill + 1.05, y0 - drop))) / 9.8);
+  }
   function softCatch() {
     const F = L?.fall; if (!F?.nok || F.nok.soft) return false; F.nok.soft = true;
     if (F.air) { const a = L.air; a.len = Math.max(a.len, Math.min(F.nok.max, a.len + BY.hop)); a.k = 24; return true; }
@@ -368,7 +376,7 @@ export function createLeadMode(c) {
     focus: () => L?.air?.p ?? null,   // L6: where the camera looks while the climber hangs in space
     next: () => (L && !L.air ? L.bolts.find(b => b.i > (L.clipped.at(-1) ?? -1))?.pos ?? null : null),
     frame() { const n = this.next(), out = [pose.head, pose.hips, pose.lHand, pose.rHand]; if (n) out.push(n); return out; },
-    startAt, stand, onLedge, ropeUsed, clippable, startClip, release, catchFall, softCatch, runOut, forceClip: i => { L.clip = null; clipped(i); }, take, lower, lowerStep, handTarget, sit, gauges, draw,
+    startAt, stand, onLedge, ropeUsed, clippable, startClip, release, catchFall, softCatch, runOut, tightIn, forceClip: i => { L.clip = null; clipped(i); }, take, lower, lowerStep, handTarget, sit, gauges, draw,
     cancel(h) { if (L?.clip && L.clip.k === h.k) L.clip = null; h.rope = false; },
     fallUpdate(dt) { fallStep(dt); S.rd.update(dt, pose); if (L.fall.air) upright(); if (L.fall.t >= (L.fall.air ? AIR.catchT : K.catchT)) toHang(); },
     // HUD: height of the hips above the foot of the wall, clips made / draws on the route

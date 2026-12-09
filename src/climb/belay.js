@@ -3,11 +3,12 @@
 // rope up before a clip (pay out in time), a foot slips and her body swings out before a fall (brake on, hop just before the rope comes tight), "Take!" (take in, then brake), "Lower me!" (Space + S).
 // Mistakes cost: a short-rope (pump, and a second one in a row may drop her), no brake (she drops 1.5 m more), near the ground, a fast lower. At the end she rates the belay: Great, OK or Scary.
 // There is no injury and never a ground fall: the rope always holds.
+// B1d: with the prompts setting on, small key caps and a ring by Nok say when (S at a clip, Space as she comes off, Shift when the ring meets her = "Perfect!" and a soft catch). Off = B1c exactly.
 import * as THREE from 'three';
 import { C } from '../config.js';
 import { input } from '../core/input.js';
 import { modes } from '../core/modes.js';
-import { recordSeen, recordBelay, getBelay, setBelayTired, isBelayTired } from '../core/save.js';
+import { recordSeen, recordBelay, getBelay, setBelayTired, isBelayTired, getPrompts } from '../core/save.js';
 import { cruxOf, frenchN } from './project.js';
 import { createBelayCam } from './climbCam.js';
 import { createBelayHud } from '../ui/belayHud.js';
@@ -59,7 +60,7 @@ export function createBelay({ climb, npcs, hero, camera }) {
     const R = rng(hashStr(`${C.world.seed}|belay|${id}|${getBelay(id).n}`));
     const b = {
       id, w, at, step: 'tie', time: 0, t: 0, out: null, need: 0, slack: K.target, free: 9, work: 0, speed: 0, wait: K.pace.wait,
-      footU: (w.holds[0].u + w.holds[1].u) / 2, willFall: R() < fallChance(w.b.grade), rand: R, crux: cruxOf(w.holds), fell: false, warned: false, shortRow: 0, tightT: 0, idle: 0, alone: false, hopAt: null, hopEarly: false, checked: false, tightAt: null, braked: null, run: 0, deck: 0, fast: 0, plain: 0, looseT: 0, rate: '',
+      footU: (w.holds[0].u + w.holds[1].u) / 2, willFall: R() < fallChance(w.b.grade), rand: R, crux: cruxOf(w.holds), fell: false, warned: false, shortRow: 0, tightT: 0, idle: 0, alone: false, hopAt: null, hopEarly: false, prompts: getPrompts(), meet: null, tapAt: null, perfect: false, sHeld: 0, checked: false, tightAt: null, braked: null, run: 0, deck: 0, fast: 0, plain: 0, looseT: 0, rate: '',
       move: null, clip: null, second: null, slip: null, rest: -1, topT: 0, line: null, lineT: 0, said: [], seen: new Set(), self: 0, easy: 0,
       count: { good: 0, short: 0, soft: 0, hard: 0 }, shape,
       anchored() { b.step = 'top'; b.t = 0; b.idle = 0; b.clip = b.move = b.second = null; say('lower', 99); },
@@ -90,6 +91,9 @@ export function createBelay({ climb, npcs, hero, camera }) {
     }
     B.slack = B.out - B.need;
   }
+  // she comes off: the tell starts. With prompts, the ring is timed now: it meets her `hopT`/2 s before the rope comes tight on a wall (the tap counts until the rope has her) and after it under a roof (as in B1c)
+  const ringAt = () => { const t = lead.tightIn(); return t === null ? null : B.time + Math.max(0, K.slipT - (B.slip?.t ?? K.slipT)) + t + (lead.L.wall.dev ? K.hopT / 2 : -K.hopT / 2); };
+  function startSlip(k) { B.slip = { t: 0, k, early: false }; if (B.prompts) { B.hopEarly = false; B.tapAt = null; B.meet = ringAt(); } }
   function pullsItself() { say('sigh'); B.out = B.need + K.selfSlack; B.slack = K.selfSlack; B.free = 0; B.self++; }
 
   // ---------- climbing: the driver's beta. The lower hand moves to the next hold; on a rest both hands, then shake; clip whenever a draw is in reach
@@ -106,7 +110,7 @@ export function createBelay({ climb, npcs, hero, camera }) {
   function reachFor(q) {
     const h = S.hands[q.k], was = isOn(h) ? { hold: h.hold, slot: h.slot } : null;
     if (!nok.reach(q.k)) return;
-    h.rope = true; h.aim.copy(h.pos); B.clip = { q: { ...q, was }, k: q.k, phase: 'reach', t: 0, short: false }; say('clip');
+    h.rope = true; h.aim.copy(h.pos); B.clip = { q: { ...q, was }, k: q.k, phase: 'reach', t: 0, short: false }; B.sHeld = 0; say('clip');
   }
   // the hand lets the reach go (nok.reach took it: it is nobody's again)
   const drop = h => { h.rope = false; h.src = null; };
@@ -124,7 +128,7 @@ export function createBelay({ climb, npcs, hero, camera }) {
     }
     if (!c.short && c.t >= K.shortT) {
       c.short = true; B.count.short++; B.shortRow++; say('slack', 99); S.pump = Math.min(C.climb.pump.max, S.pump + K.shortPump);
-      if (B.shortRow >= 2 && L.clipped.length && B.rand() < K.shortFall) { drop(h); B.clip = null; B.fell = true; B.slip = { t: 0, k: c.k }; return; }   // the second one in a row, pumped: she may come off
+      if (B.shortRow >= 2 && L.clipped.length && B.rand() < K.shortFall) { drop(h); B.clip = null; B.fell = true; startSlip(c.k); return; }   // the second one in a row, pumped: she may come off
     }
     if (c.t >= K.selfT) { c.t = K.shortT; pullsItself(); }
   }
@@ -150,7 +154,7 @@ export function createBelay({ climb, npcs, hero, camera }) {
     B.w.gripPos(hold, slotOf(hold, m.k), tgt);
     const d = h.aim.distanceTo(tgt), step = K.pace.speed * dt; h.aim.lerp(tgt, d > step ? step / d : 1);
     m.t += dt;
-    if (B.willFall && !B.fell && L.clipped.length && m.i > B.crux[0] && m.t >= 0.3 && pose.hips.y - B.w.floor(pose.hips.x, pose.hips.z) >= K.deck + K.fallHigh) { B.fell = true; B.slip = { t: 0, k: m.k, early: false }; return; }   // (her seeded fall comes high enough that a fall is not near the ground by itself)
+    if (B.willFall && !B.fell && L.clipped.length && m.i > B.crux[0] && m.t >= 0.3 && pose.hips.y - B.w.floor(pose.hips.x, pose.hips.z) >= K.deck + K.fallHigh) { B.fell = true; startSlip(m.k); return; }   // (her seeded fall comes high enough that a fall is not near the ground by itself)
     if (h.pos.distanceTo(tgt) < 0.1 || m.t > 1.4) m.on += dt;
     if (m.on < K.pace.feel) return;
     nok.grip(m.k, hold, slotOf(hold, m.k)); learn(hold); B.move = null; B.wait = K.pace.wait;
@@ -163,14 +167,18 @@ export function createBelay({ climb, npcs, hero, camera }) {
   // `hopT` s before). No brake = the rope runs, she drops `run` m more. A hop with the brake on = a soft catch. A hop too early only makes you jump.
   function fall() {
     if (S.phase !== 'climb' || !lead.L.clipped.length) return false;
-    B.fell = true; B.fallAt = B.move?.i ?? null; B.move = B.clip = B.second = B.slip = null; B.rest = -1; B.step = 'catch'; B.t = 0; B.soft = false; B.checked = false; B.braked = null; B.hopAt = null; B.tightAt = null;
+    B.fell = true; B.fallAt = B.move?.i ?? null; B.move = B.clip = B.second = B.slip = null; B.rest = -1; if (B.prompts && B.meet === null) { B.meet = ringAt(); B.tapAt = null; }
+    B.step = 'catch'; B.t = 0; B.soft = false; B.perfect = false; B.checked = false; B.braked = null; B.hopAt = null; B.tightAt = null;
     for (const k of SIDES) drop(S.hands[k]);
     say('fall'); nok.fall(); return true;
   }
   // Shift: the belayer hops
   function hop() {
     if (!B) return; npcs.hop();
-    if (B.step === 'climb' && B.slip) B.hopEarly = true;
+    if (B.prompts && B.meet !== null && (B.slip || B.step === 'catch')) {   // the ring: the first tap after it shows counts, one before it is a hop for nothing
+      if (B.time < B.meet - K.ring) B.hopEarly = true; else if (B.tapAt === null) B.tapAt = B.time;
+    }
+    else if (B.step === 'climb' && B.slip) B.hopEarly = true;
     else if (B.step === 'catch' && B.hopAt === null) B.hopAt = lead.L?.fall?.t ?? 0;
   }
   // the rope comes tight: on a wall when the free fall ends (F.caughtAt), under a roof when the harness has run out the rope's length. The brake is read then; the hop counts if it was tapped in the `hopT` s
@@ -180,14 +188,15 @@ export function createBelay({ climb, npcs, hero, camera }) {
     if (B.tightAt === null && tightNow(F)) { B.tightAt = F.air ? F.t : F.caughtAt; B.braked = brake(); if (!B.braked) { lead.runOut(K.run); B.run++; } }
     if (B.tightAt !== null && !B.checked && F.t >= B.tightAt + (F.air ? K.hopT : 0) - 1e-6) {
       B.checked = true;
-      if (B.braked && B.hopAt !== null && B.hopAt >= B.tightAt - K.hopT && !B.hopEarly && lead.softCatch()) B.soft = true;
+      const hit = B.prompts && B.meet !== null ? B.tapAt !== null && Math.abs(B.tapAt - B.meet) <= K.hopT / 2 : B.hopAt !== null && B.hopAt >= B.tightAt - K.hopT;
+      if (B.braked && hit && !B.hopEarly && lead.softCatch()) { B.soft = true; if (B.prompts && B.meet !== null) { B.perfect = true; say('perfect'); } }
     }
   }
   function caught() {
     const h = S.last.hang; B.count[B.soft ? 'soft' : 'hard']++;
     const deck = h.ground || h.minHips < K.deck; if (deck) B.deck++; if (!B.soft && B.braked) B.plain++;
-    const line = deck ? 'scared' : B.soft ? 'nice' : 'hard'; if (B.line !== line) say(line);
-    B.step = 'hang'; B.t = 0; B.taken = -1; B.asked = false; B.looseT = 0; B.out = lead.ropeUsed() + 0.4;
+    const line = deck ? 'scared' : B.perfect ? 'perfect' : B.soft ? 'nice' : 'hard'; if (B.line !== line) say(line);
+    B.meet = null; B.step = 'hang'; B.t = 0; B.taken = -1; B.asked = false; B.looseT = 0; B.out = lead.ropeUsed() + 0.4;
   }
   // sitting on the rope: "Take!": W takes in until it is tight, then Space holds her and she rests. Let the brake go and she sinks a little and calls again. Left alone she sets herself on the rope in the end.
   function hanging(dt) {
@@ -245,7 +254,19 @@ export function createBelay({ climb, npcs, hero, camera }) {
     B.step = 'untie'; B.t = 0; B.speed = 0; for (const j of JOINTS) from[j].copy(pose[j]);
     const x = pose.hips.x, z = pose.hips.z; walkPose({ x, y: w.floor(x, z), z, yaw: Math.atan2(B.at.x - x, B.at.z - z), phase: 0, speed: 0, t: 0 }, standing);
     nok.gear.look.set(B.at.x - x, 0, B.at.z - z).normalize();
-    const rate = B.rate = rating(); B.learned = learnShare(rate); recordBelay(B.id, B.count, rate); setBelayTired(rate === 'scary'); say({ great: 'rateGreat', ok: 'rateOk', scary: 'rateScary' }[rate], 3.2);
+    const rate = B.rate = rating(); B.learned = learnShare(rate); recordBelay(B.id, B.count, rate, rate === 'great' && !B.prompts); setBelayTired(rate === 'scary'); say({ great: 'rateGreat', ok: 'rateOk', scary: 'rateScary' }[rate], 3.2);
+  }
+
+  // ---------- B1d: what the prompts show now. Three moments only: the reach for a clip, the telegraph and fall, and the closing ring. Nothing for taking in, "Take!" or lowering.
+  function cue(dt) {
+    if (!B.prompts || B.step === 'done') return null;
+    let cap = null, ring = null; const c = B.clip, held = brake();
+    if (c && (c.phase === 'reach' || c.phase === 'wait')) { if (pay() && !held) B.sHeld += dt; cap = { key: 'S', solid: pay() && !held, fill: Math.min(1, B.sHeld / (K.clipPull / K.rate)) }; }
+    else if ((B.step === 'climb' && B.slip) || (B.step === 'catch' && !B.checked)) {
+      cap = { key: 'Space', solid: held };
+      if (B.meet !== null) { const r = B.meet - B.time; if (r <= K.ring && r >= -K.hopT / 2) ring = { p: 1 - Math.max(0, Math.min(1, r / K.ring)), hit: B.tapAt !== null && Math.abs(B.tapAt - B.meet) <= K.hopT / 2 && !B.hopEarly }; }
+    }
+    return { cap, ring };
   }
 
   // ---------- per frame (instead of climb.update while mode is 'belay')
@@ -259,7 +280,7 @@ export function createBelay({ climb, npcs, hero, camera }) {
     else if (B.step === 'climb') climbing(dt);
     else if (B.step === 'catch') {
       const F = lead.L?.fall; if (F && !B.checked) watchTight(F);
-      if (B.soft && B.line === 'fall' && F && !F.nok?.ground && (F.air ? B.t > 1 : F.caughtAt !== undefined && F.t > F.caughtAt + 0.35)) say('nice');   // she says so as soon as the rope has her
+      if (B.soft && !B.perfect && B.line === 'fall' && F && !F.nok?.ground && (F.air ? B.t > 1 : F.caughtAt !== undefined && F.t > F.caughtAt + 0.35)) say('nice');   // she says so as soon as the rope has her
       if (S.phase === 'climb') caught();
     }
     else if (B.step === 'hang') hanging(dt);
@@ -270,7 +291,7 @@ export function createBelay({ climb, npcs, hero, camera }) {
     const L = lead.L; if (!L) return;
     const clip = L.clipped.length ? L.bolts[L.clipped.at(-1)].pos : L.bolts[0].pos, sag = lead.rope.sag;
     view.update(dt, { wall: B.w, belayer: npcs.byId.nok, hips: pose.hips, head: pose.head, feet: [pose.lFoot, pose.rFoot], clip, loop: sag.on ? sag.low : null, drag: [...input.pointers.values()].some(p => p.role === 'orbit') });
-    hud.update(dt, B.lineT > 0 && B.line ? clientLine(B.line) : '', pose.head, pose.lHand, pose.rHand);
+    hud.update(dt, B.lineT > 0 && B.line ? clientLine(B.line) : '', pose.head, pose.lHand, pose.rHand, cue(dt), pose);
   }
 
   input.on('key', code => { if (!B || modes.mode !== 'belay') return; if (code === 'ShiftLeft' || code === 'ShiftRight') hop(); else if (code === 'Escape') stop(); });
