@@ -244,7 +244,7 @@ export function makeWall(b, groundHeight) {
   let rays = null; const cast = (o, d) => (rays ||= rayMesh(mesh))(o, d);   // PERF1: binned rays on the rock
   if (was) P.set(was.P);
   else if (dev) { const v = new THREE.Vector3(); for (let j = 0; j < ny; j++) for (let i = 0; i < nu; i++) dev.point(-hw + i * du, y0 + j * dy, v).applyMatrix4(mesh.matrixWorld).toArray(P, (j * nu + i) * 3); }
-  else if (b.sector || b.lead) faceGrid(mesh.geometry, P, { nu, ny, hw, y0, du, dy, base, right, front }); // generated boulders: same surface, no per-ray pass over every triangle
+  else if (b.sector || b.lead || b.dws) faceGrid(mesh.geometry, P, { nu, ny, hw, y0, du, dy, base, right, front }); // generated boulders: same surface, no per-ray pass over every triangle
   else for (let j = 0; j < ny; j++) for (let i = 0; i < nu; i++) {
     const u = -hw + i * du, y = y0 + j * dy;
     org.copy(base).addScaledVector(right, u).addScaledVector(front, 9); org.y = base.y + y;
@@ -395,13 +395,14 @@ export function makeWall(b, groundHeight) {
   const uc = (Math.min(...hu) + Math.max(...hu)) / 2, PD = z1 - z0, PW = Math.min(K.padMax[0], Math.max(K.padSize[0], Math.max(...hu) - Math.min(...hu) + 1.8)), zc = (z0 + z1) / 2;
   const cx = ref.x + front.x * zc + right.x * uc, cz = ref.z + front.z * zc + right.z * uc, gh = groundHeight(cx, cz);
   const padGeo = new THREE.BoxGeometry(PW, C.climb.padH, PD), side = toon('#2fa3a0');
-  const vcPad = b.sector || b.lead; if (vcPad) { // generated pads are vertex coloured so a sector's pads merge into one draw call
+  const vcPad = b.sector || b.lead || b.dws; if (vcPad) { // generated pads are vertex coloured so a sector's pads merge into one draw call
     const cl = [], a = new THREE.Color('#2fa3a0'), t = new THREE.Color('#f2b441'); for (let i = 0; i < padGeo.attributes.position.count; i++) { const c = padGeo.attributes.normal.getY(i) > 0.5 ? t : a; cl.push(c.r, c.g, c.b); }
     padGeo.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); padGeo.deleteAttribute('uv'); padGeo.clearGroups();
   }
   const pad = new THREE.Mesh(padGeo, vcPad ? toon('vc') : [side, side, toon('#f2b441'), side, side, side]);
   pad.position.set(cx, gh + C.climb.padH / 2 - 0.01, cz); pad.rotation.y = b.yaw; pad.castShadow = true; pad.receiveShadow = false; wall.group.add(pad);
-  wall.pad = { x: cx, z: cz, hw: PW / 2, hd: PD / 2, top: gh + C.climb.padH - 0.01, mesh: pad };
+  if (b.dws) pad.visible = false;   // G-I3b2: no crash pad over the sea (the water is the pad)
+  wall.pad = { x: cx, z: cz, hw: PW / 2, hd: PD / 2, top: b.dws ? -99 : gh + C.climb.padH - 0.01, mesh: pad };
   // floor under (x,z): pad top inside the pad, else terrain
   wall.floor = (x, z) => { const dx = x - cx, dz = z - cz, lu = dx * right.x + dz * right.z, lf = dx * front.x + dz * front.z; return (Math.abs(lu) < PW / 2 && Math.abs(lf) < PD / 2) ? Math.max(groundHeight(x, z), wall.pad.top) : groundHeight(x, z); };
   wall.onPad = (x, z) => wall.floor(x, z) > groundHeight(x, z) + 0.01;

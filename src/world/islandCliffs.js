@@ -1,4 +1,4 @@
-// G-I3b1: the rock on the island. Cliffs (island.json `cliffs`) are limestone pillars from world/karst.js; the lead routes on them (island.json `routes`) are laid by the
+// G-I3b1: the rock on the island. Cliffs (island.json `cliffs`) are limestone pillars from world/karst.js; the lead routes on them (island.json `routes`; G-I3b2: kind 'dws' too) are laid by the
 // same code as the old ring (world/gen/leadFaces.js layOn), built once at load. Also here: the graybox ramp from the Crags floor up to the rim ledge (crags-top, end of the
 // rappel link) and the wall the rappel to Azure goes down. Pure data + geometry: islandMain.js puts them in the scenes.
 import * as THREE from 'three';
@@ -29,7 +29,7 @@ export function planCliffs(D, zoneId, ground) {
     const cl = D.cliffs.find(c => c.id === r.cliff); if (!cl || cl.zone !== zoneId) continue;
     const p = rock.find(q => q.deg === cl.id), tall = true;
     const face = layOn({ ...r, side: r.side }, p, rock, ground, { yaw: (cl.yaw + (r.turn || 0)) * RAD, tall, seed: D.seed + '|v1', maxS: C.climb.lead.back.maxS });
-    face.routes.forEach(q => { q.zone = zoneId; q.cliff = cl.id; });
+    face.routes.forEach(q => { q.zone = zoneId; q.cliff = cl.id; if (r.kind === 'dws') Object.assign(q, { lead: false, dws: true, bolts: null }); });   // G-I3b2: deep water solo: the same rock and holds, no bolts, no rope (the climbing is the boulder mode; the sea is the floor: climb/dws.js)
     for (const [x, z, rad] of face.colliders) colliders.push({ x, z, r: rad, h: 99 });
     colliders.push({ x: face.sign.x, z: face.sign.z, r: 0.12, h: 2 });
     faces.push(face); routes.push(...face.routes);

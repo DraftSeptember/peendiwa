@@ -30,7 +30,8 @@ function checkCliffs(d) {
   return e;
 }
 const cl = checkCliffs(data);
-ok(cl.length === 0 && data.cliffs.length === 4 && data.routes.length === 5, `cliffs/routes in island.json: ${data.cliffs.length} cliffs, ${data.routes.length} routes, ${cl.length} problem(s)${cl.length ? '\n  ' + cl.join('\n  ') : ''}`);
+ok(cl.length === 0 && data.cliffs.length === 8 && data.routes.length === 12 && data.routes.filter(r => r.kind === 'dws').length === 7,   // G-I3b2: + 4 Azure cliffs, the 7 DWS routes d1..d7
+   `cliffs/routes in island.json: ${data.cliffs.length} cliffs, ${data.routes.length} routes, ${cl.length} problem(s)${cl.length ? '\n  ' + cl.join('\n  ') : ''}`);
 for (const [name, edit, want] of [
   ['cliff outside its zone', d => { d.cliffs[0].pos = [-260, 22]; }, /outside zone crags/],
   ['route on a missing cliff', d => { d.routes[1].cliff = 'nowhere'; }, /missing cliff nowhere/],

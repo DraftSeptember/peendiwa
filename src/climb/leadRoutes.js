@@ -106,7 +106,7 @@ export function createKarstRoutes({ faces, climb, group, camera, cliff, ringMat,
     group.add(climb.addWalls(f.routes).group);
     const chunk = f.tall ? 'back' : 'ring' + Math.min(2, Math.max(0, Math.floor((f.deg + 22) / 75)));
     f.walls = f.routes.map(r => climb.walls[r.id]);
-    f.walls.forEach((w, i) => { const h = w.hardware, r = f.routes[i]; h.removeFromParent(); w.hardware = null; cliff.add(w, r.mesh, chunk, [asHold(h.geometry), ...(i ? [] : signGeos(f)), ...(r.ledge ? ledgeGeos(f, r) : [])]); });
+    f.walls.forEach((w, i) => { const h = w.hardware, r = f.routes[i]; h?.removeFromParent(); w.hardware = null; cliff.add(w, r.mesh, chunk, [...(h ? [asHold(h.geometry)] : []), ...(i ? [] : signGeos(f)), ...(r.ledge ? ledgeGeos(f, r) : [])]); });   // (G-I3b2: a deep water route has no bolts, so no hardware)
     onBuilt(f);
   }
 

@@ -26,6 +26,14 @@ export const ROUTES = {
   c3: { feat: 'tufa', name: ['Tufa Rain', 'ฝนหินย้อย'], line: ['A ladder of tufas under a mid-way ledge. Rest there before the rain starts.', 'บันไดหินย้อยใต้หิ้งพักกลางทาง พักตรงนั้นก่อนฝนจะเทลงมา'], crux: ['Drip Line', 'แนวหยด'] },
   c4: { feat: 'crack', name: ['Long Shade', 'เงายาว'], line: ['One long groove in the shade. Pump it up slowly and do not stop for the view.', 'ร่องยาวเส้นเดียวในร่มเงา ปั๊มขึ้นไปช้า ๆ อย่าเพิ่งหยุดดูวิว'], crux: ['The Dark Seam', 'ตะเข็บมืด'] },
   c5: { feat: 'roof', name: ['Canopy Roof', 'หลังคาเรือนยอด'], line: ['Leans out over the trees for the last stretch. The top is a roof of leaves.', 'ช่วงบนชะโงกออกเหนือยอดไม้ ปลายทางคือหลังคาใบไม้'], crux: ['Under the Leaves', 'ใต้ใบไม้'] },
+  // G-I3b2: Azure Cliffs, deep water solo (island.json cliffs / routes, kind 'dws': no bolts, no rope; a fall is a swim)
+  d1: { feat: 'slab', name: ['Splash Morning', 'เช้าน้ำกระเซ็น'], line: ['The gentle one to start with. Big holds, and a splash at worst.', 'เส้นใจดีไว้เริ่มต้น มือจับใหญ่ ตกก็แค่น้ำกระเซ็น'], crux: ['The Wet Wall', 'ผนังเปียก'] },
+  d2: { feat: 'ledge', name: ['Gull Ledge', 'หิ้งนางนวล'], line: ['Climb up to the gulls\' ledge. They will not share it.', 'ปีนขึ้นไปหิ้งของนางนวล แต่พวกมันไม่แบ่งที่ให้'], crux: ['The Gull Step', 'ก้าวนางนวล'] },
+  d3: { feat: 'tufa', name: ['Blue Step', 'ขั้นสีคราม'], line: ['Tufas make steps up the blue wall. Keep your feet on them.', 'หินย้อยเรียงเป็นขั้นบันไดบนผาสีคราม เกี่ยวเท้าไว้ให้ดี'], crux: ['The Top Step', 'ขั้นบนสุด'] },
+  d4: { feat: 'crack', name: ['Salt Fingers', 'นิ้วเกลือ'], line: ['Small, salty holds. The lower wall is a little slick.', 'มือจับเล็กและเค็ม ผนังล่างลื่นนิด ๆ'], crux: ['The Salt Seam', 'ตะเข็บเกลือ'] },
+  d5: { feat: 'roof', name: ['Lantern Arch', 'ซุ้มตะเกียง'], line: ['Follow the arch out over the water. The lamp hangs at the top.', 'ไต่ตามซุ้มโค้งออกไปเหนือน้ำ ตะเกียงแขวนอยู่บนยอด'], crux: ['Under the Lamp', 'ใต้ตะเกียง'] },
+  d6: { feat: 'slab', name: ['Low Tide Song', 'เพลงน้ำลง'], line: ['A long way across, then up. Sing while the tide is out.', 'เดินยาวไปทางข้างก่อนแล้วจึงขึ้น ร้องเพลงไปตอนน้ำลง'], crux: ['The Last Verse', 'ท่อนสุดท้าย'] },
+  d7: { feat: 'roof', name: ['Big Blue', 'น้ำเงินใหญ่'], line: ['The tall one. It leans out at the top, and the fall is a long one.', 'เส้นสูงที่สุด ช่วงบนชะโงกออก ตกทีก็ตกไกล'], crux: ['The Blue Roof', 'หลังคาสีคราม'] },
   'drip-r1': { feat: 'tufa', name: ['Rain Gutter', 'รางน้ำฝน'], line: ['Tufas lead out of the cave the way the rain comes in.', 'หินย้อยพาออกจากถ้ำ สวนทางกับน้ำฝนที่ไหลเข้ามา'], crux: ['The Bend', 'โค้งราง'] },
   'drip-r2': { feat: 'roof', name: ['Bat Hour', 'ชั่วโมงค้างคาว'], line: ['The full roof, hanging the way the bats do at dusk.', 'เพดานถ้ำเต็ม ๆ ห้อยแบบค้างคาวตอนพลบค่ำ'], crux: ['Upside Down', 'หัวห้อย'] },
 };

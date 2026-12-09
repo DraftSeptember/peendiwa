@@ -30,6 +30,9 @@ export const S = {
     tabRoutes: 'Routes', routesT: 'All routes', noRoutes: 'No routes here yet', islandT: 'The island', mono: 'The Monolith', boulderK: 'Boulder', leadK: 'Lead route', viewK: 'Viewpoint', boatK: 'Boat stop', trailK: 'Trail', ropeK: 'Rope shortcut',
     zoneNotes: { coast: 'A pale beach with grey rocks. Boats come in here.', camp: 'Basecamp: tents, the board and the shop.', woods: 'Moss-covered boulders in the shade: easy, medium and hard.', crags: 'Limestone pillars in the canopy with lead routes. A rope goes down to the east coast.', azure: 'A long sea cliff on the east side. Reached by rope or by boat.', wallbase: 'The foot of the Monolith. Three pitches go up from here.', summit: 'The top of the Monolith.' },
     pitchesN: (n, a, b) => `${n} pitches, ${a} m to ${b} m`, soon: 'Coming soon', zoneHas: 'Here', youHere: 'You are here',
+    // G-I3b2: deep water solo at Azure, the rowboat, the cheer
+    oofSea: 'Splash!', dwsBoat: 'Take the boat', dwsWatch: 'Watch', dwsSwim: 'Swim to the wall', dwsBack: 'Row back', dwsCheer: 'Cheer', dwsStop: 'Done watching', dwsGo: 'Go, go!', dwsThanks: 'Thanks!', dwsJumpBtn: 'Let go',
+    dwsSwimHint: 'Swim to a rope ladder and climb out', dwsOut: 'Up the ladder, dripping', dwsOutHint: 'Watch Nok climb from here, or swim to the wall yourself', dwsJump: 'You topped out. Space (or Let go) to jump into the sea', dwsWatching: 'Nok is climbing. Drag to orbit',
   },
   th: {
     ...ty('จั๊ก', 'ทูฟา', 'พ็อกเก็ต', 'พินช์', 'สโลเปอร์', 'คริมป์'),
@@ -60,5 +63,8 @@ export const S = {
     tabRoutes: 'เส้นทาง', routesT: 'เส้นทางทั้งหมด', noRoutes: 'ที่นี่ยังไม่มีเส้นทาง', islandT: 'เกาะ', mono: 'ผายักษ์', boulderK: 'โบลเดอร์', leadK: 'เส้นลีด', viewK: 'จุดชมวิว', boatK: 'ท่าเรือ', trailK: 'ทางเดิน', ropeK: 'ทางลัดเชือก',
     zoneNotes: { coast: 'หาดสีซีดกับหินสีเทา เรือเข้าจอดที่นี่', camp: 'แคมป์หลัก มีเต็นท์ บอร์ดและร้านเล็ก ๆ', woods: 'โบลเดอร์หุ้มมอสใต้ร่มไม้ มีง่าย กลาง ยาก', crags: 'เสาหินปูนในเรือนยอดไม้ มีเส้นลีด มีเชือกโรยลงไปฝั่งตะวันออก', azure: 'หน้าผายาวริมทะเลฝั่งตะวันออก ไปได้ด้วยเชือกหรือเรือ', wallbase: 'ตีนผายักษ์ ปีนขึ้นไปได้สามช่วง', summit: 'ยอดของผายักษ์' },
     pitchesN: (n, a, b) => `${n} ช่วง สูง ${a} ถึง ${b} ม.`, soon: 'เร็ว ๆ นี้', zoneHas: 'ที่นี่', youHere: 'คุณอยู่ที่นี่',
+    // G-I3b2: deep water solo at Azure, the rowboat, the cheer
+    oofSea: 'ตูม!', dwsBoat: 'ลงเรือ', dwsWatch: 'ดู', dwsSwim: 'ว่ายไปที่ผา', dwsBack: 'พายกลับ', dwsCheer: 'เชียร์', dwsStop: 'พอแล้ว', dwsGo: 'สู้ ๆ!', dwsThanks: 'ขอบใจ!', dwsJumpBtn: 'ปล่อยตัว',
+    dwsSwimHint: 'ว่ายไปที่บันไดเชือก แล้วปีนขึ้นฝั่ง', dwsOut: 'ขึ้นมาแล้ว เปียกหมดเลย', dwsOutHint: 'ดูนกปีนก็ได้ หรือว่ายไปปีนเอง', dwsJump: 'ถึงยอดแล้ว กด Space หรือปุ่ม ปล่อยตัว เพื่อโดดลงน้ำ', dwsWatching: 'นกกำลังปีน ลากเพื่อหมุนดู',
   },
 };

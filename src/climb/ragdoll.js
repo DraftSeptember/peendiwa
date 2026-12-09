@@ -37,7 +37,8 @@ export function createRagdoll(pose, prev, dt, ctx) {
     }
     const faceSide = Math.abs(q.u) <= wall.b.w / 2 + 0.3 && (p.x - wall.base.x) * wall.front.x + (p.z - wall.base.z) * wall.front.z > 0;
     if (faceSide) for (const c of own) { c.keep = c.r; c.r = -9; }
-    const [rx, rz] = ctx.air !== undefined && p.y > fl + 1.6 ? [p.x, p.z] : resolve(p.x, p.z, x.r * 0.6);   // L6: high in the air under a roof, the walk circles mean nothing
+    const [rx, rz] = (ctx.air !== undefined && p.y > fl + 1.6) || wall.b.dws ? [p.x, p.z] : resolve(p.x, p.z, x.r * 0.6);   // (G-I3b2: over the sea only the rock face stops the body: the pillar's footprint circles would throw it out)
+      // L6: high in the air under a roof, the walk circles mean nothing
     if (faceSide) for (const c of own) c.r = c.keep; if (rx !== p.x || rz !== p.z) { p.x = rx; p.z = rz; x.q.lerp(p, 0.3); }
   }
   function step() {

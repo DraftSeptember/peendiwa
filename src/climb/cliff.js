@@ -40,7 +40,7 @@ export function createCliff(group, pal = 'rock', receive = false) {
     const e = { wall, rock, extra, base: wall.holdMesh.geometry.attributes.position.count, ticks: 0, wid: list.length };
     list.push(e); if (!chunks.has(chunk)) chunks.set(chunk, []); chunks.get(chunk).push(e);
     wall.holdMesh.visible = false; wall.paint(true);
-    if (rock) { const p = wall.pad.mesh; p.removeFromParent(); p.updateMatrix(); pads.push(p.geometry.applyMatrix4(p.matrix)); wall.pad.mesh = null; }
+    if (rock) { const p = wall.pad.mesh; p.removeFromParent(); p.updateMatrix(); if (!wall.b.dws) pads.push(p.geometry.applyMatrix4(p.matrix)); wall.pad.mesh = null; }   // (G-I3b2: no pad over the sea)
     return e;
   }
   let tex = null, data = null, H = 0;
