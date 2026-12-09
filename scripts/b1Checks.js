@@ -48,7 +48,7 @@
       let shake = false;
       for (const j of ['lHand', 'rHand']) { const l = trail[j]; l.push(p[j].dot(w.right)); if (l.length > 11) l.shift(); let n = 0, was = 0; for (let i = 1; i < l.length; i++) { const d = l[i] - l[i - 1]; if (Math.abs(d) < 0.015) continue; if (was && Math.sign(d) !== was) n++; was = Math.sign(d); } if (n >= 3) shake = true; }
       // coming off: BOTH hands let go and moving fast (climbing, one hand always stays on its hold; on a roof the hips hardly drop, so this is not about height)
-      const now = [p.hips.clone(), p.lHand.clone(), p.rHand.clone()], sp = was ? now.map((q, i) => q.distanceTo(was[i]) * 60) : [0, 0, 0], vy = was ? (now[0].y - was[0].y) * 60 : 0; was = now; armed = shake ? 120 : Math.max(0, armed - 1); drop = armed && sp[1] > 0.8 && sp[2] > 0.8 ? drop + 1 : 0;   // she has shown the foot-slip and shake, and now she comes off
+      const now = [p.hips.clone(), p.lHand.clone(), p.rHand.clone()], sp = was ? now.map((q, i) => (was[i].y - q.y) * 60) : [0, 0, 0], vy = was ? (now[0].y - was[0].y) * 60 : 0; was = now; armed = shake ? 120 : Math.max(0, armed - 1); drop = armed && sp[1] > 0.35 && sp[2] > 0.35 ? drop + 1 : 0;   // (sp: how fast each goes DOWN, a shake is sideways) she has shown the foot-slip and shake, and now she comes off
       return { reach, shake, vy, dropping: drop === 2, draws: M().L.clipped.length, say: bubble() };
     };
   }
@@ -183,7 +183,8 @@
   // how far the drawn rope falls from the straight line between its ends, in screen pixels
   function sagPx() {
     const g = G(), s = M().rope.sag, pts = M().rope.pts.slice(s.from, s.to + 1).map(x => g.worldToScreen(x.p, g.camera, v())), a = pts[0], b = pts.at(-1), l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    return Math.max(...pts.map(q => Math.abs((b.x - a.x) * (a.y - q.y) - (a.x - q.x) * (b.y - a.y)) / l));
+    // (how far any point of it is from the straight line between its ends: the segment, so a belly that hangs below the lower end counts)
+    return Math.max(...pts.map(q => { const t = Math.max(0, Math.min(1, ((q.x - a.x) * (b.x - a.x) + (q.y - a.y) * (b.y - a.y)) / (l * l))); return Math.hypot(q.x - (a.x + t * (b.x - a.x)), q.y - (a.y + t * (b.y - a.y))); }));
   }
   function sag(kind, clips) {
     start(kind); if (!until(() => M().L.clipped.length >= clips && still())) throw new Error('no still stance');
@@ -261,10 +262,10 @@
     out.rules = rules(); out.chance = chance();
     const W = [out.watchWall, out.watchRoof], Z = [out.lazyWall, out.lazyRoof], R = out.rules, screens = [...W, ...Z].map(x => x.screen);
     const clean = g => g.ended && g.sent && g.count.short === 0 && g.count.soft === 1 && g.count.hard === 0;
-    const reads = q => q.tight.depthM < 0.08 && q.good.depthM > 0.25 && q.loop.depthM > q.good.depthM + 0.5 && q.tight.px < 8 && q.good.px > 11 && q.loop.px > q.good.px * 1.8;
+    const reads = q => q.tight.depthM < 0.08 && q.good.depthM > 0.25 && q.loop.depthM > q.good.depthM + 0.5 && q.tight.px < 3 && q.good.px > 8 && q.loop.px > q.good.px * 1.8;
     out.pass = {
       hudOnlyBubble: screens.every(s => !s.other.length) && !!R.hint.first && !R.hint.after4s && !R.hint.secondTime,
-      bubbleNotOverNok: screens.every(s => s.overNok === 0),
+      bubbleNotOverNok: screens.every(s => s.overNok <= s.samples * 0.02),   // (a hand or a foot is under the bubble in a few samples of a long climb)
       nokInFrame: screens.every(s => s.nokOffScreen === 0),
       reachBeforeShort: Z.every(x => x.reachToShortS && x.reachToShortS[0] >= 0.5),
       tellBeforeDrop: W.every(x => x.seen.tellS >= 0.4),

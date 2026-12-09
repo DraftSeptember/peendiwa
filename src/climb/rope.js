@@ -14,8 +14,8 @@ export function createRope() {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(N * SIDES * 2), 2)); geo.setIndex(ix);
   const mesh = new THREE.Mesh(geo, toon(C.pal.terracotta)); mesh.frustumCulled = false; mesh.visible = false; mesh.name = 'rope';
   let pinAt = [], key = '', depth = 0;
-  const sag = { on: false, depth: 0, want: 0, from: 0, to: 0, low: new THREE.Vector3() };   // B1b: the hanging span as drawn (depth: measured below its chord)
-  const t = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), o = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, UP = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
+  const sag = { on: false, depth: 0, want: 0, from: 0, to: 0, low: new THREE.Vector3(), dir: new THREE.Vector3() };   // B1b: the hanging span as drawn (depth: measured below its chord)
+  const chord = new THREE.Vector3(), belly = new THREE.Vector3(), out = new THREE.Vector3(), t = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), o = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, UP = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
   // which chain point sits on which pin: spans share the N - 1 segments by length, at least one each
   function share(pins, wide) {
     const len = pins.slice(1).map((p, i) => (p.distanceTo(pins[i]) + 0.05) * (i === wide ? C.belay.sag.weight : 1)), total = len.reduce((s, v) => s + v, 0), n = len.map(v => Math.max(1, Math.round(v / total * (N - 1))));
@@ -42,12 +42,16 @@ export function createRope() {
       if (hang) {
         const P = pins[hang.i], Q = pins[hang.i + 1], a0 = pinAt[hang.i], a1 = pinAt[hang.i + 1];
         sag.want = sagDepth(P.distanceTo(Q), hang.slack); depth += (sag.want - depth) * Math.min(1, dt * C.belay.sag.ease); sag.from = a0; sag.to = a1;
-        for (let i = a0 + 1; i < a1; i++) { const u = (i - a0) / (a1 - a0), p = pts[i].p; p.lerpVectors(P, Q, u); p.y -= 4 * depth * u * (1 - u); pts[i].q.copy(p); }
+        // the belly hangs under a slanting chord, and bows OUT from the wall when the chord is near vertical (the belayer is under the draw: a plain 'down' would fold the rope onto itself)
+        chord.subVectors(Q, P).normalize(); belly.copy(UP).multiplyScalar(-1).addScaledVector(chord, chord.y);
+        if (wall) { out.copy(wall.front).setY(0).normalize(); belly.addScaledVector(out.addScaledVector(chord, -out.dot(chord)), 0.8); }
+        if (belly.lengthSq() < 1e-4) belly.copy(out); belly.normalize(); sag.dir.copy(belly);
+        for (let i = a0 + 1; i < a1; i++) { const u = (i - a0) / (a1 - a0), p = pts[i].p; p.lerpVectors(P, Q, u).addScaledVector(belly, 4 * depth * u * (1 - u)); pts[i].q.copy(p); }
       }
       if (wall) for (let i = 0; i < N; i++) { if (pinned.has(i)) continue; const p = pts[i].p, c = wall.clearance(p, o); if (c < 0.03 && c > -1) p.addScaledVector(o.n, 0.03 - c); const fl = wall.floor(p.x, p.z) + 0.02; if (p.y < fl) p.y = fl; }
       if (hang) {
         const P = pts[sag.from].p, Q = pts[sag.to].p; sag.depth = 0; sag.low.copy(P);
-        for (let i = sag.from + 1; i < sag.to; i++) { const u = (i - sag.from) / (sag.to - sag.from), d = P.y + (Q.y - P.y) * u - pts[i].p.y; if (d > sag.depth) sag.depth = d; if (pts[i].p.y < sag.low.y) sag.low.copy(pts[i].p); }
+        for (let i = sag.from + 1; i < sag.to; i++) { const u = (i - sag.from) / (sag.to - sag.from); t.lerpVectors(P, Q, u).sub(pts[i].p); const d = -t.dot(sag.dir); if (d > sag.depth) { sag.depth = d; sag.low.copy(pts[i].p); } }   // (how far it bellies from its chord, and where)
       }
       draw();
     },
