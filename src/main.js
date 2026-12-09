@@ -260,4 +260,6 @@ document.getElementById('load')?.remove();
 setTimeout(saveFaces, 2500);
 startLoop((dt, t) => { T0 = t; logic(dt, t); draw(dt); });
 if (C.debug) window.__game.draw = () => draw(0);
+// G-I1 island map (M): dev server + ?debug only; the path is left to the dev server so the build carries no preload helper (+0.8 KB gzip otherwise)
+if (import.meta.env.DEV && C.debug) import(/* @vite-ignore */ '/src/world/islandDebug.js').then(m => m.initIslandDebug(window.__game));
 if (C.debug) window.__game.step = (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { T0 += dt; logic(dt, T0); } };

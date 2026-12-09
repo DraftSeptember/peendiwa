@@ -119,7 +119,7 @@ ${NOISE}`).replace('#include <dithering_fragment>', `#include <dithering_fragmen
       for (const e of es) { const b = e.wall; geo.boundingBox.expandByPoint(b.base).expandByPoint(b.base.clone().setY(b.base.y + b.h)); }   // the empty tick slots lie on their walls once filled
       geo.boundingBox.getBoundingSphere(geo.boundingSphere); geo.boundingSphere.radius += 1;
     }
-    const pm = new THREE.Mesh(mergeGeometries(pads), toon('vc')); pm.name = 'karst-pads'; group.add(pm); pads.forEach(g => g.dispose());
+    if (pads.length) { const pm = new THREE.Mesh(mergeGeometries(pads), toon('vc')); pm.name = 'karst-pads'; group.add(pm); pads.forEach(g => g.dispose()); }   // the island's lead wall brings no pads
     for (const e of list) sync(e);
   }
   // bring a wall's ticks and painted chalk up to its present state, in place
