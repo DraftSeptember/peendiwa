@@ -10,7 +10,7 @@ import { input } from '../core/input.js';
 import { modes } from '../core/modes.js';
 import { recordSeen, recordBelay, getBelay, setBelayTired, isBelayTired, getPrompts } from '../core/save.js';
 import { cruxOf, frenchN } from './project.js';
-import { createBelayCam } from './climbCam.js';
+import { createBelayCam } from './belayCam.js';   // N5: the free orbit camera (the old one in climbCam.js stays, unused)
 import { createBelayHud } from '../ui/belayHud.js';
 import { rng } from '../world/noise.js';
 import { hashStr } from '../world/gen/rng.js';
@@ -33,7 +33,8 @@ export function createBelay({ climb, npcs, hero, camera }) {
   const nok = climb.nok, S = nok.S, pose = nok.pose, lead = climb.lead, view = createBelayCam(camera), hud = createBelayHud(camera);
   const outfit = { ...npcs.outfit, climb: true, look: nok.gear.look, fingers: nok.gear.fingers };
   const standing = newPose(), from = newPose(), tgt = new THREE.Vector3(), v = new THREE.Vector3(), SHOES = { mode: 'feet' };
-  let B = null, last = null;
+  let B = null, last = null, lastCue = null;
+  const ropeCol = new THREE.Color(K.rope.good), ropeTo = new THREE.Color();
   const key = c => input.keys.has(c), pay = () => key('KeyS'), takeIn = () => key('KeyW'), brake = () => key('Space'), anyKey = () => pay() || takeIn() || brake() || key('ShiftLeft') || key('ShiftRight');
 
   const say = (key, secs = 2.8) => { B.line = key; B.lineT = secs; B.said.push([+B.time.toFixed(2), key]); };
@@ -75,7 +76,7 @@ export function createBelay({ climb, npcs, hero, camera }) {
     input.orbit.dx = input.orbit.dy = 0; view.begin(); hud.begin();
     return true;
   }
-  function finish() { last = B; B = null; npcs.standIn(null); hud.end(); }
+  function finish() { last = B; B = null; npcs.standIn(null); hud.end(); view.end(); lead.rope.tint(null); }
   const stop = () => { if (B && B.step !== 'done') { B.step = 'done'; B.slip = null; nok.stop(); } };
 
   // ---------- the rope: `out` is what the belayer has paid out, `need` what the line to her takes (the rope she pulls up for a clip is clipPull more). B1c: only your keys move it:
@@ -266,7 +267,7 @@ export function createBelay({ climb, npcs, hero, camera }) {
       cap = { key: 'Space', solid: held };
       if (B.meet !== null) { const r = B.meet - B.time; if (r <= K.ring && r >= -K.hopT / 2) ring = { p: 1 - Math.max(0, Math.min(1, r / K.ring)), hit: B.tapAt !== null && Math.abs(B.tapAt - B.meet) <= K.hopT / 2 && !B.hopEarly }; }
     }
-    return { cap, ring };
+    return (lastCue = { cap, ring });
   }
 
   // ---------- per frame (instead of climb.update while mode is 'belay')
@@ -288,9 +289,11 @@ export function createBelay({ climb, npcs, hero, camera }) {
     else if (B.step === 'lower') lowering(dt);
     else if (B.step === 'untie') { const e = sstep(B.t / 0.8); for (const j of JOINTS) pose[j].lerpVectors(from[j], standing[j], e); if (B.t >= K.untieT) stop(); }
     npcs.work(B.work);
+    // N5: the rope shows how much slack there is: red = too tight, green = good, gold = too much (only while she climbs on it)
+    ropeTo.set(B.step === 'climb' ? (B.slack < K.good[0] ? K.rope.tight : B.slack > K.good[1] ? K.rope.loose : K.rope.good) : K.rope.good); ropeCol.lerp(ropeTo, Math.min(1, dt * 8)); lead.rope.tint(B.step === 'climb' || B.step === 'catch' ? ropeCol : null);
     const L = lead.L; if (!L) return;
     const clip = L.clipped.length ? L.bolts[L.clipped.at(-1)].pos : L.bolts[0].pos, sag = lead.rope.sag;
-    view.update(dt, { wall: B.w, belayer: npcs.byId.nok, hips: pose.hips, head: pose.head, feet: [pose.lFoot, pose.rFoot], clip, loop: sag.on ? sag.low : null, drag: [...input.pointers.values()].some(p => p.role === 'orbit') });
+    view.update(dt, { wall: B.w, belayer: npcs.byId.nok, hips: pose.hips, head: pose.head, feet: [pose.lFoot, pose.rFoot], clip, fall: B.step === 'catch' || !!B.slip, drag: [...input.pointers.values()].some(p => p.role === 'orbit') });
     hud.update(dt, B.lineT > 0 && B.line ? clientLine(B.line) : '', pose.head, pose.lHand, pose.rHand, cue(dt), pose);
   }
 
@@ -298,7 +301,7 @@ export function createBelay({ climb, npcs, hero, camera }) {
 
   const debug = {
     get on() { return !!B; }, get B() { return B; }, get last() { return last; }, start, stop, forceFall: () => (B ? fall() : false), view: view.st, hud,
-    get zone() { return B ? (B.slack < K.good[0] ? 'tight' : B.slack > K.good[1] ? 'much' : 'good') : null; }, fallChance,
+    get cue() { return lastCue; }, get zone() { return B ? (B.slack < K.good[0] ? 'tight' : B.slack > K.good[1] ? 'much' : 'good') : null; }, fallChance,
   };
   return { start, stop, update, debug, outfit, shoes: SHOES, scale: K.scale, get on() { return !!B; } };
 }

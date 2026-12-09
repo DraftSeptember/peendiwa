@@ -20,8 +20,9 @@ R.visibleMeshes = seen; R.noDistanceCulling = seen.every(s => s[0] === seen[0][0
 
 // ---- 3 text: TH and EN
 const keys = ['rappelHint', 'rappelFast', 'rappelStop', 'ropeLocked', 'ropeOpen'], txt = {}, thai = s => /[฀-๿]/.test(s);
-const was = lang.lang; for (const l of ['en', 'th']) { lang.setLang(l); txt[l] = Object.fromEntries(keys.map(k => [k, lang.t(k)])); txt[l].ready = dlg.belayLine('ready'); }
-lang.setLang(was); R.text = txt;
+// the neutral line (nobody there): N5 puts Nok at the crags, so it is read with her away
+const was = lang.lang, nokWas = dlg.nokHere; dlg.setNokHere(false); for (const l of ['en', 'th']) { lang.setLang(l); txt[l] = Object.fromEntries(keys.map(k => [k, lang.t(k)])); txt[l].ready = dlg.belayLine('ready'); }
+lang.setLang(was); dlg.setNokHere(nokWas); R.text = txt;
 R.textOk = keys.every(k => txt.en[k] && txt.en[k] !== k && txt.th[k] && txt.th[k] !== k && thai(txt.th[k]) && !thai(txt.en[k])) && txt.en.ready === 'On belay' && !/Nok/i.test(txt.en.ready) && thai(txt.th.ready) && !txt.th.ready.includes('นก');
 
 // ---- 4 the link is locked, the ramp top shows the paper note and does not trip
@@ -43,7 +44,7 @@ for (const r of routes) {
 R.allClimbed = R.climbs.every(c => c.done && c.phase === 'idle' && c.mode === 'walk' && c.groundErr < 0.6);
 R.unlockedAfter = g.unlocked('lead:crags>=1');
 { await L1b.enter('c1'); const L = C().lead; for (const l of ['en', 'th']) { lang.setLang(l); L.line = { key: 'ready', t: 0, n: 9000 + (l === 'th' ? 1 : 0) }; step(3); g.draw(); const e = document.getElementById('belaysay'); R['hud_' + l] = e && e.style.display !== 'none' ? e.textContent : null; } lang.setLang(was); R.hud = R.hud_en; L1.leave(); }   // the line is put in by hand: the real one is up for 3.5 s and the tie-in has used that
-R.hudOk = R.hud_en === 'On belay' && R.hud_th === 'พร้อมแล้ว';
+R.hudOk = R.hud_en?.startsWith('Nok: On belay') && R.hud_th?.startsWith('นก: ');   // N5: Nok is on the island at the crags, so her belay line carries her name again (it had none while nobody was there)
 
 // ---- 8 the rappel (the ticks from the climbs are still there): default / S / W, to the azure ledge, facing the wall
 const go = async hold => {
