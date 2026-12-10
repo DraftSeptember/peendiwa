@@ -127,3 +127,15 @@ export function recordSummit(o = {}) { const s = load(), l = getSummits(); l.uns
 export const PHOTO_MAX = 4;
 export const getPhotos = () => (Array.isArray(load().photos) ? load().photos.filter(p => isObj(p) && typeof p.png === 'string' && p.png.startsWith('data:image/png')) : []);
 export function addPhoto(png, where = '') { const s = load(); s.photos = [{ png, date: today(), where }, ...getPhotos()].slice(0, PHOTO_MAX); save(s); return load().photos?.length === s.photos.length; }
+
+// N10 hiking: hike { trails: { id: { got: [cairn index ...], done: date | null } }, seen: { poi id: date } (the journal's Views), camps: { id: { pitched: date, rests: n } },
+// respawn: the wild camp you last rested at (a reload wakes you there) | null }. Ids are checked by the caller against island.json; a corrupt save reads as empty.
+const ids = o => (isObj(o) ? Object.keys(o).filter(k => /^[a-z0-9-]{1,24}$/.test(k)) : []);
+export function getHike() {
+  const h = isObj(load().hike) ? load().hike : {}, trails = {}, seen = {}, camps = {};
+  for (const k of ids(h.trails)) { const v = h.trails[k]; if (!isObj(v)) continue; trails[k] = { got: (Array.isArray(v.got) ? v.got : []).filter(i => Number.isInteger(i) && i >= 0 && i < 99).slice(0, 99), done: typeof v.done === 'string' ? v.done.slice(0, 10) : null }; }
+  for (const k of ids(h.seen)) if (typeof h.seen[k] === 'string') seen[k] = h.seen[k].slice(0, 10);
+  for (const k of ids(h.camps)) { const v = h.camps[k]; if (isObj(v) && typeof v.pitched === 'string') camps[k] = { pitched: v.pitched.slice(0, 10), rests: count(v.rests) }; }
+  return { trails, seen, camps, respawn: typeof h.respawn === 'string' && camps[h.respawn] ? h.respawn : null };
+}
+export function setHike(f) { const s = load(), h = getHike(); f(h); s.hike = h; save(s); return h; }

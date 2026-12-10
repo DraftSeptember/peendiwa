@@ -428,8 +428,17 @@ const loadPitch = () => (pitchLoad ||= import('./world/islandPitch.js').then(m =
 }));
 const logic1 = logic; logic = (dt, t) => { if (!pitchLoad && live.has(WB)) loadPitch(); logic1(dt, t); pitch?.update(dt, t); };
 if (window.__game) Object.defineProperties(window.__game, { pitch: { get: () => pitch }, loadPitch: { value: loadPitch } });
-const saved = load().island?.zone;
-goTo(zones.has(saved) ? saved : D.start, undefined, true);
+// ---- N10: hiking (world/trails.js with poi.js and wildCamp.js: a lazy chunk, loaded when the game is idle, or before the first frame when you wake up at a wild camp). Three named
+// trails with cairns and a stamp each, ten places to see (Look: a wide camera moment and a journal entry), three wild camps (pitch a tent, rest, wake up there after a reload).
+// The journal's map and its Trails page (ui/map.js, ui/journal.js) draw them from island.json and save.js. No fast travel: you walk. Ambient life on the trails is N7's.
+let hike = null, hikeLoad = null;
+const loadHike = () => (hikeLoad ||= import('./world/trails.js').then(m => (hike = m.createHike({ D, scene, camera, cam, hero, modes, input, veil, colliders, groundHeight, SEA, journal, myCamp, occl: () => [...[...live].map(Z => Z.group), backdrop] }))));
+const wakeAt = load().hike?.respawn;
+if (wakeAt && D.wildCamps.some(c => c.id === wakeAt)) await loadHike(); else (C.debug ? f => f() : cb => (window.requestIdleCallback ? requestIdleCallback(cb, { timeout: 4000 }) : setTimeout(cb, 2500)))(() => loadHike());
+const logic2 = logic; logic = (dt, t) => { logic2(dt, t); hike?.update(dt, t); };   // last: a Look moves the camera after everything else has
+if (window.__game) Object.defineProperties(window.__game, { hike: { get: () => hike }, loadHike: { value: loadHike } });
+const saved = load().island?.zone, wake = hike?.camps.spawnOf(wakeAt);   // N10: rested at a wild camp -> you wake up there
+goTo(wake ? wake.zone : zones.has(saved) ? saved : D.start, wake ? { pos: wake.pos, yaw: wake.yaw } : undefined, true);
 { logic(0.001, 0); const was = []; scene.traverse(o => { if (o.isMesh) { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; } }); draw(0); for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } }   // every shader on the GPU before the card goes
 document.getElementById('load')?.remove();
 const firstLoadMs = Math.round(performance.now());   // G-I4: from navigation start to the first frame ready, island files included

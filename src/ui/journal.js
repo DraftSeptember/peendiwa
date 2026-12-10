@@ -2,7 +2,7 @@
 // walking input is blocked while one is open (modes.uiOpen). Rows read ticks/attempts from core/save.js; the topo is drawn from the real hold data (climb/problems.js).
 import { C } from '../config.js';
 import { modes } from '../core/modes.js';
-import { getSharp, getTicks, getAttempts, holdTiers, getBeta, getProj, load, getLead, getClipMode, setClipMode, getKeepRings, setKeepRings, getBelay, getPrompts, setPrompts } from '../core/save.js';
+import { getSharp, getTicks, getAttempts, holdTiers, getBeta, getProj, load, getLead, getClipMode, setClipMode, getKeepRings, setKeepRings, getBelay, getPrompts, setPrompts, getHike } from '../core/save.js';
 import { routeLine } from '../climb/topo.js';
 import { PROBLEMS } from '../climb/problems.js';
 import { inkEl, INK, HI, TYPES } from './ink.js';
@@ -10,7 +10,7 @@ import { pebble, ICONS, icon } from './buttons.js';
 import { t, lang, setLang, onLang, pname, fmtDate } from '../data/lang.js';
 import { isProject } from '../climb/project.js';
 import { topoMarks, star, projLine, seenHp, createProjStamp } from './projUI.js';
-import { drawMap, hat, placeName, problemsOf, sentIn, PROBS, monoName, routeZone } from './map.js';
+import { drawMap, hat, placeName, problemsOf, sentIn, PROBS, monoName, routeZone, HCOL } from './map.js';
 import D from '../data/island.json';
 import { findProblem } from '../world/gen/layout.js';
 import { ROUTES } from '../world/gen/names.js';
@@ -48,7 +48,14 @@ const styleOf = (b, tk) => { if (!b.lead || !tk[b.id]) return ''; const s = getL
 const tick = on => `<svg class="box" viewBox="0 0 34 34" fill="none" stroke="${INK}" stroke-width="2.4" aria-hidden="true"><path d="M5 6l24-1 1 24-25 1z" fill="#fff8"/>${on ? '<path d="M8 17l7 8L31 3" stroke="#a94722" stroke-width="4" stroke-linecap="round"/>' : ''}</svg>`;
 const FOCUS = 'button:not([disabled])';
 const ME = '@me';   // G15a: the Climber page, beside the places of the map
-const CSS = '.me h3{margin:12px 0 4px;font-size:19px;line-height:1.3}.at{padding:7px 0;border-bottom:2px dashed #26312f55}.at .hd{display:flex;justify-content:space-between;gap:10px;font-weight:800;font-size:16px}.at small,.me li small{display:block;font-size:14px;line-height:1.35}'
+const HIKE = '@hike';   // N10: the Trails page (trails walked, places seen, wild camps)
+// N10: a trail's length and its number of cairns (as world/trails.js cairnsOf: one every 24 m, both ends, a loop does not repeat its start)
+const hikeLen = h => h.points.reduce((a, p, i) => (i ? a + Math.hypot(p[0] - h.points[i - 1][0], p[1] - h.points[i - 1][1]) : 0), 0);
+const hikeN = h => { const n = Math.max(2, Math.round(hikeLen(h) / 24)); return h.loop ? n : n + 1; };
+const HCSS = '.hk{padding:7px 0;border-bottom:2px dashed #26312f55;position:relative}.hk b{display:flex;align-items:center;gap:8px;font-size:17px}.hk b i{width:22px;height:5px;border-radius:3px;flex:none}.hk small{display:block;font-size:14px;line-height:1.35}.hk .xb{margin:4px 0 2px}'
+  + '.hk .stamp{position:static;display:inline-block;margin:4px 0 0;transform:rotate(-4deg);font-size:13px}.vl{list-style:none;margin:0;padding:0}.vl li{padding:6px 0;border-bottom:2px dashed #26312f55}.vl li b{font-size:16px}.vl li small{display:block;font-size:14px;line-height:1.35}.vl li.no{opacity:.62}.vl li .eye{display:inline-block;width:14px;height:10px;margin-right:6px;border:2px solid var(--ink);border-radius:50%;background:#fffaec;vertical-align:-1px}.vl li.yes .eye{background:#f2b441}'
+  + '.wk{font-size:13px;font-weight:800;color:#a94722;margin-left:6px}.jin.hkv:not(.wide) .pg{flex:none}';
+const CSS = HCSS + '.me h3{margin:12px 0 4px;font-size:19px;line-height:1.3}.at{padding:7px 0;border-bottom:2px dashed #26312f55}.at .hd{display:flex;justify-content:space-between;gap:10px;font-weight:800;font-size:16px}.at small,.me li small{display:block;font-size:14px;line-height:1.35}'
   + '.xb{height:12px;margin:5px 0 3px;border:2px solid var(--ink);border-radius:8px;background:#fff8;overflow:hidden}.xb i{display:block;height:100%;background:var(--mari)}.me ul{list-style:none;margin:0;padding:0}.me li{padding:5px 0;font-size:15px}.me li.own b::before{content:"\\2713  ";color:var(--stamp)}.me li.warn{color:var(--stamp);font-weight:700}'
   + '.jin.mev.wide{gap:0}.jin.mev:not(.wide) .pg{flex:none}.me .pg .top{display:flex;align-items:center;gap:10px}.me .top h2{padding-right:0}'
   + '.rnote{margin:2px 0 6px;font-size:15px;line-height:1.4;text-align:center}.rnote p{margin:3px 0}'
@@ -98,7 +105,7 @@ export function createJournal({ onMusic = () => false, isMusic = () => true, onS
   const go = (to, k) => { place = to; api.render(); jin.scrollTop = 0; focusTo(jb, k); };
   const settings = () => set(jin.querySelector('.set'), [...(onMusic ? [['m', `${t('music')}: ${t(isMusic() ? 'on' : 'off')}`, '#e9e2cf', 51, () => { onMusic(); api.render(); focusTo(jb, 'm'); }]] : []), ['c', `${t('clipSet')}: ${t(getClipMode() === 'manual' ? 'clipDrag' : 'clipEasy')}`, '#e9e2cf', 55, () => { setClipMode(getClipMode() === 'manual' ? 'easy' : 'manual'); api.render(); focusTo(jb, 'c'); }], ['r', `${t('rings')}: ${t(getKeepRings() ? 'ringsKeep' : 'ringsAuto')}`, '#e9e2cf', 56, () => { setKeepRings(!getKeepRings()); api.render(); focusTo(jb, 'r'); }], ...(onSharp ? [['p', `${t('picture')}: ${t(getSharp() ? 'picSharp' : 'picSmooth')}`, '#e9e2cf', 57, () => { onSharp(!getSharp()); api.render(); focusTo(jb, 'p'); }]] : []), ...(belay ? [['bp', `${t('belayPrompts')}: ${t(getPrompts() ? 'on' : 'off')}`, '#e9e2cf', 58, () => { setPrompts(!getPrompts()); api.render(); focusTo(jb, 'bp'); }]] : []), ['l', t('langBtn'), '#e9e2cf', 52, () => setLang(lang === 'en' ? 'th' : 'en')]]);
   // N4: every page is a head (title; the three tabs on a top-level page, a back button on a place) and a body of one or two pages
-  const TABS = [[null, 'mapT'], ['routes', 'tabRoutes'], [ME, 'cl']];
+  const TABS = [[null, 'mapT'], ['routes', 'tabRoutes'], [ME, 'cl'], [HIKE, 'tabHike']];   // N10: Trails
   const head = (title, back) => `<div class="top">${back ? '<span class="bk"></span>' : ''}<h2>${esc(title)}</h2></div>${back ? '' : '<nav class="tabs" role="tablist"></nav>'}`;
   const finish = (back, k) => {
     if (back) return backTo(k);
@@ -106,7 +113,7 @@ export function createJournal({ onMusic = () => false, isMusic = () => true, onS
     jin.querySelectorAll('.tabs button').forEach((b, i) => { b.setAttribute('aria-current', place === TABS[i][0]); b.setAttribute('role', 'tab'); });
   };
   const svgI = (p, fill = 'none') => `<svg viewBox="-10 -10 20 20" width="18" height="18" fill="${fill}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${p}</svg>`;
-  const KEY = () => `<span><i></i>${esc(t('boulderK'))}</span><span><i class="sq"></i>${esc(t('leadK'))}</span><span><i class="on"></i>${esc(t('keyOn'))}</span><span>${svgI('<path d="M0-8L2.3-2.6 8-2.6 3.4 1 5.2 7 0 3.5-5.2 7-3.4 1-8-2.6-2.3-2.6z"/>', '#f2b441')}${esc(t('viewK'))}</span><span>${svgI('<path d="M-6 1h12l-3 4h-6zM0-7v8M0-7l5 7h-5"/>', '#fffaec')}${esc(t('boatK'))}</span><span><svg viewBox="0 0 22 6" width="26" height="8" aria-hidden="true"><path d="M1 3h20" stroke="#8a5a3a" stroke-width="2.2" stroke-dasharray="6 4" fill="none"/></svg>${esc(t('trailK'))}</span><span>${hat(22)}${esc(t('here'))}</span>`;
+  const KEY = () => `<span><i></i>${esc(t('boulderK'))}</span><span><i class="sq"></i>${esc(t('leadK'))}</span><span><i class="on"></i>${esc(t('keyOn'))}</span><span>${svgI('<path d="M0-8L2.3-2.6 8-2.6 3.4 1 5.2 7 0 3.5-5.2 7-3.4 1-8-2.6-2.3-2.6z"/>', '#f2b441')}${esc(t('viewK'))}</span><span>${svgI('<path d="M-6 1h12l-3 4h-6zM0-7v8M0-7l5 7h-5"/>', '#fffaec')}${esc(t('boatK'))}</span><span><svg viewBox="0 0 22 6" width="26" height="8" aria-hidden="true"><path d="M1 3h20" stroke="#8a5a3a" stroke-width="2.2" stroke-dasharray="6 4" fill="none"/></svg>${esc(t('trailK'))}</span><span><svg viewBox="0 0 22 6" width="26" height="8" aria-hidden="true"><path d="M1 3h20" stroke="#2f9c9a" stroke-width="2.6" stroke-dasharray="2 5" fill="none"/></svg>${esc(t('hikeK'))}</span><span>${svgI('<path d="M-7 0q7-7.5 14 0q-7 7.5-14 0z"/><circle r="2" fill="#26312f"/>', '#fffaec')}${esc(t('poiK'))}</span><span>${svgI('<path d="M-7 5L0-6 7 5Z"/>', '#e2763a')}${esc(t('wcampK'))}</span><span>${hat(22)}${esc(t('here'))}</span>`;
   function renderMap(wide) {
     const tk = getTicks();
     jin.className = 'jin v2 mapv' + (wide ? ' wide' : '');
@@ -140,6 +147,17 @@ export function createJournal({ onMusic = () => false, isMusic = () => true, onS
     const bh = jin.querySelector('.bk'); set(bh, [['back', t('mapT'), '#e9e2cf', 53, () => go(null, k)]]);
     const bk = bh.firstElementChild; bk.setAttribute('aria-label', t('mapBack')); bk.querySelector('.fr').insertAdjacentHTML('afterend', icon(ICONS.back)); inkEl(bk, { r: 14, fill: '#e9e2cf', seed: 53 });
   };
+  // N10: the Trails page: each trail (cairns passed, its stamp), the wild camps (pitched, where you wake up, the climbing by them), the places to see (seen: the note)
+  function renderHike(wide) {
+    const H = getHike(), nm = id => { const b = findProblem(id); return b ? pname(b) : id; };
+    const trails = D.hikes.map(h => { const r = H.trails[h.id], n = hikeN(h), k = Math.min(n, r?.got.length ?? 0), [title, about] = t('hike')[h.id] ?? [h.id, ''];
+      return `<div class="hk" data-hike="${h.id}" data-k2="${k}/${n}"><b><i style="background:${HCOL[h.id]}"></i>${esc(title)}</b><small>${esc(about)}</small><div class="xb" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${k}"><i style="width:${pct(k / n)}%"></i></div><small>${esc(t('cairnsOf', k, n))} · ${(hikeLen(h) / 1000).toFixed(2)} km</small>${r?.done ? `<span class="stamp">${esc(t('trailStamp'))} · ${esc(fmtDate(r.done))}</span>` : ''}</div>`; }).join('');
+    const camps = D.wildCamps.map(c => { const r = H.camps[c.id]; return `<div class="hk" data-wcamp="${c.id}" data-on="${r ? 1 : 0}"><b>${esc(t('wcamp')[c.id] ?? c.id)}${H.respawn === c.id ? `<span class="wk">${esc(t('wakeHere'))}</span>` : ''}</b><small>${esc(r ? t('pitchedOn', fmtDate(r.pitched)) : t('notPitched'))} · ${esc(placeName(c.zone))}</small><small>${esc(t('climbNear'))}: ${c.near.map(id => esc(nm(id))).join(', ')}</small></div>`; }).join('');
+    const views = D.poi.map(p => { const d = H.seen[p.id], [title, note] = t('poi')[p.id] ?? [p.id, '']; return `<li class="${d ? 'yes' : 'no'}" data-poi="${p.id}" data-seen="${d ? 1 : 0}"><b><span class="eye"></span>${esc(title)}</b><small>${esc(d ? note : t('notSeen') + ' · ' + placeName(p.zone))}</small>${d ? `<small>${esc(t('seenOn', fmtDate(d)))}</small>` : ''}</li>`; }).join('');
+    jin.className = 'jin v2 me hkv' + (wide ? ' wide' : '');
+    jin.innerHTML = head(t('book')) + `<div class="mbody"><div class="pg"><div class="sub"><b>${esc(t('hikeT'))}</b> · ${esc(t('walkOnly'))}</div>${trails}<h3>${esc(t('campsT'))}</h3>${camps}</div>${wide ? '<div class="sep"></div>' : ''}<div class="pg"><h3>${esc(t('viewsT'))} · ${Object.keys(H.seen).filter(id => D.poi.some(p => p.id === id)).length}/${D.poi.length}</h3><ul class="vl">${views}</ul></div></div>`;
+    finish(false);
+  }
   function renderMe(wide) {
     const [at, rest] = mePages();
     jin.className = 'jin v2 me mev' + (wide ? ' wide' : '');
@@ -149,7 +167,7 @@ export function createJournal({ onMusic = () => false, isMusic = () => true, onS
   api.render = () => {
     const wide = innerWidth >= 720, focusK = document.activeElement?.dataset?.k;
     jc.classList.toggle('wide', wide); jc.setAttribute('aria-label', t('book'));
-    place === ME ? renderMe(wide) : place === null ? renderMap(wide) : place === 'routes' || hasRoutes(place) ? renderList(wide) : renderInfo();
+    place === ME ? renderMe(wide) : place === HIKE ? renderHike(wide) : place === null ? renderMap(wide) : place === 'routes' || hasRoutes(place) ? renderList(wide) : renderInfo();
     inkEl(jc, { r: 20, seed: 41, so: 0.35 }, true);
     if (focusK) focusTo(jb, focusK);
   };
