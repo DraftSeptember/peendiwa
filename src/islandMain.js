@@ -417,6 +417,11 @@ const life = createLife({ scene, camera, hero, sky, sea, D, zones, islandHeight,
   goals: () => { const tk = getTicks(), seen = new Set(); return [...allWalls, ...XDEF, ...crags.routes].filter(b => !tk[b.id] && !seen.has(b.id) && seen.add(b.id)).map(b => ({ id: b.id, x: b.marker.x, z: b.marker.z })); } });
 const logic0 = logic; logic = (dt, t) => { logic0(dt, t); life.update(dt, t); };   // after the hero has moved
 if (window.__game) window.__game.life = life;
+// ---- N18: nature that reacts to you (world/nature.js, a lazy chunk loaded when the game is idle; it draws into N7's life mesh, no draw call of its own): bushes bend round the hero and
+// the grass keeps a wake, rings and drops in the water, birds go when you run near, butterflies drift off, crabs scuttle, leaves fall, gust fronts, evening fireflies; low power: ?low=1
+let nature = null, natLoad = null; const loadNature = () => (natLoad ||= import('./world/nature.js').then(m => (nature = m.createNature({ life, hero, zones, dws, camera, modes, here: () => here?.z.id, SEA }))));
+(window.requestIdleCallback ? requestIdleCallback(() => loadNature(), { timeout: 5000 }) : setTimeout(loadNature, 3000));   // (debug too: the checks call loadNature themselves, and the first load stays as it was)
+if (window.__game) Object.defineProperties(window.__game, { nature: { get: () => nature }, loadNature: { value: loadNature } });
 // ---- G-I3b3: the Monolith (world/islandPitch.js, a lazy chunk loaded when the wall base is first shown): three pitches on granite slabs in front of the backdrop's tiers, their tops the
 // belay ledges and the summit (the walk's ground and the walk rule ask the wall first), bringing Nok up (climb/belay.js bringUp), the summit's view and stamp, the rappels down with a photo
 // on the rope (climb/rappel.js), the group at the foot (Nok and Pim: join them, or watch them climb), two warm-up boulders. The rope of a pitch ends in the group's Nok; a pitch's anchor is no Sent card.
