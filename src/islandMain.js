@@ -454,6 +454,17 @@ const wakeAt = load().hike?.respawn;
 if (wakeAt && D.wildCamps.some(c => c.id === wakeAt)) await loadHike(); else (C.debug ? f => f() : cb => (window.requestIdleCallback ? requestIdleCallback(cb, { timeout: 4000 }) : setTimeout(cb, 2500)))(() => loadHike());
 const logic2 = logic; logic = (dt, t) => { logic2(dt, t); hike?.update(dt, t); };   // last: a Look moves the camera after everything else has
 if (window.__game) Object.defineProperties(window.__game, { hike: { get: () => hike }, loadHike: { value: loadHike } });
+// ---- N12: fist bump, cheer and the plaza (world/social.js + world/plaza.js, one lazy chunk). A small village plaza on the green between Basecamp's west tents (island.json plaza):
+// benches round an old tree, a plaza boulder, four climbers who sit, chat, walk out to the routes and back, and lap the boulder. F / "Fist bump" by someone (the plaza's four, Nok at the
+// Crags): the fists meet, a spark, a line back, and the first bump makes a friend (journal, Climber page). H / "Cheer" when someone climbs within 25 m (Nok on belay, the Monolith group,
+// Nok's deep water laps, the plaza boulder): arms up, a sparkle, and they hold on longer on that try.
+let social = null, socialLoad = null;
+const loadSocial = () => (socialLoad ||= import('./world/social.js').then(m => (social = m.createSocial({ D, scene, camera, hero, rig, modes, input, groundHeight, colliders, npcs, belay, climb, dws, pitch: () => pitch, crags: () => live.has(CZ), hike: () => hike }))));
+if (C.debug) loadSocial(); else (window.requestIdleCallback ? cb => requestIdleCallback(cb, { timeout: 5000 }) : cb => setTimeout(cb, 3000))(() => loadSocial());
+{ const hu = hero.update; hero.update = (dt, mv, yaw) => { hu(dt, social?.busy ? NOMOVE : mv, yaw); social?.heroPose(dt); }; }   // a bump holds you still; the bump and cheer poses lie over the walk
+{ const nu = npcs.update; npcs.update = (dt, t) => { nu(dt, t); social?.afterNpcs(dt, t); }; }   // Nok's half of a bump
+const logic3 = logic; logic = (dt, t) => { logic3(dt, t); social?.update(dt, t); };   // the plaza's people are drawn after the rest (rig.end again, as the Monolith group)
+if (window.__game) Object.defineProperties(window.__game, { social: { get: () => social }, loadSocial: { value: loadSocial } });
 // ---- N14: photo mode (src/photo/*, a lazy chunk loaded on the first P or tap of the camera pebble, top right): Auto (a phone: turn, zoom, tap, three filters, selfie and poses) or Pro
 // (a free orbit, focal length, exposure, depth of field, grid, hide HUD), in walk, climb, belay, the boat and the rappel. The game pauses while it is open (its logic gives way to the
 // photo's frame: life and the sea keep moving); the shots go to the journal's Photos page (photo/store.js, IndexedDB). On a Monolith rappel P keeps the rope photo it had (G-I3b3).
@@ -473,7 +484,7 @@ let camDy = 0, camT = 0;
 const camClear = () => { let dy = 0; if (innerWidth < 700 && camPeb.style.display !== 'none') { const p = camPeb.getBoundingClientRect(), top = p.top - camDy, bot = p.bottom - camDy;
   for (const id of ['climbchip', 'climbhint', 'fallchip']) { const e = document.getElementById(id); if (!e || !e.offsetParent || getComputedStyle(e).visibility === 'hidden') continue; const r = e.getBoundingClientRect(); if (r.width && r.left < p.right && r.right > p.left && r.top < bot + dy && r.bottom > top + dy) dy = r.bottom + 8 - top; } }
   if (dy !== camDy) { camDy = dy; camPeb.style.translate = dy ? `0 ${dy}px` : ''; } };
-const logic3 = logic; logic = (dt, t) => { if (photo?.on) { photo.frame(dt, t); return; } logic3(dt, t); const d = modes.mode === 'inspect' || !photoEnv.can() ? 'none' : ''; if (camPeb.style.display !== d) camPeb.style.display = d; if ((camT += dt) > 0.25 || !camT) { camT = 0; camClear(); } };   // (belay.js hides the pebbles when a belay starts: this one stays)
+const logic4 = logic; logic = (dt, t) => { if (photo?.on) { photo.frame(dt, t); return; } logic4(dt, t); const d = modes.mode === 'inspect' || !photoEnv.can() ? 'none' : ''; if (camPeb.style.display !== d) camPeb.style.display = d; if ((camT += dt) > 0.25 || !camT) { camT = 0; camClear(); } };   // (belay.js hides the pebbles when a belay starts: this one stays)
 if (window.__game) Object.defineProperties(window.__game, { photo: { get: () => photo }, loadPhoto: { value: loadPhoto }, openPhoto: { value: openPhoto }, camPeb: { value: camPeb } });
 const saved = load().island?.zone, wake = hike?.camps.spawnOf(wakeAt);   // N10: rested at a wild camp -> you wake up there
 goTo(wake ? wake.zone : zones.has(saved) ? saved : D.start, wake ? { pos: wake.pos, yaw: wake.yaw } : undefined, true);

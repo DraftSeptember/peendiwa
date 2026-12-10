@@ -21,14 +21,14 @@ export function ik2(a, t, l1, l2, pole, out = new THREE.Vector3()) {
   return out.copy(a).addScaledVector(_d, x).addScaledVector(_p, h);
 }
 
-export function createRig(maxChars = 8) {
+export function createRig(maxChars = 8, lo = false) {   // N12 lo: a far copy for background people (coarser spheres, no face details)
   // L1c: both spheres cast their shadow with a coarser one (a little wider, to the same outline)
   const ball = (w, h, lw, lh, m, n) => { const a = new THREE.SphereGeometry(1, w, h), b = new THREE.SphereGeometry(1, lw, lh).scale(1.08, 1.04, 1.08), im = new THREE.InstancedMesh(mergeGeometries([a, b]), m, n); shadowRange(im, a.index.count, b.index.count); return im; };
-  const mesh = ball(8, 5, 6, 3, toon('#ffffff'), maxChars * 32);
+  const mesh = lo ? ball(6, 4, 4, 2, toon('#ffffff'), maxChars * 32) : ball(8, 5, 6, 3, toon('#ffffff'), maxChars * 32);
   mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(maxChars * 32 * 3), 3);
   mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true; mesh.count = 0;
   // heads: own finer sphere (12x9, the 8x5 sphere had a cone chin), child of the rig mesh
-  const hmesh = ball(12, 9, 7, 5, mesh.material, maxChars);
+  const hmesh = lo ? ball(8, 6, 5, 3, mesh.material, maxChars) : ball(12, 9, 7, 5, mesh.material, maxChars);
   hmesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(maxChars * 3), 3);
   hmesh.frustumCulled = false; hmesh.castShadow = true; hmesh.receiveShadow = true; hmesh.count = 0; mesh.add(hmesh);
   let nh = 0;
@@ -77,12 +77,12 @@ export function createRig(maxChars = 8) {
       if (o.beard) { mid.copy(p.head).addScaledVector(fwd, 0.1).addScaledVector(tmp, -0.12); put(mid, UP, side, 0.09, 0.07, 0.07, o.beard); }
       mid.copy(p.head).addScaledVector(tmp, 0.0).addScaledVector(face, -0.045).addScaledVector(tmp, 0.02); put(mid, tmp, side, 0.162, 0.15, 0.14, o.hair);
       hc.copy(p.head).addScaledVector(tmp, -0.02);
-      for (const sd of [-1, 1]) {
+      if (!lo) for (const sd of [-1, 1]) {
         mid.copy(hc).addScaledVector(face, 0.138).addScaledVector(side, sd * 0.058).addScaledVector(tmp, 0.012); put(mid, UP, side, 0.016, 0.021, 0.012, o.eye ?? "#2b2420");      // eyes
         mid.copy(hc).addScaledVector(face, 0.128).addScaledVector(side, sd * 0.1).addScaledVector(tmp, -0.05); put(mid, UP, side, 0.03, 0.022, 0.016, o.cheek ?? '#d98f6a');   // cheeks
       }
-      mid.copy(hc).addScaledVector(face, 0.162).addScaledVector(tmp, -0.03); put(mid, UP, side, 0.021, 0.022, 0.024, o.nose ?? (o.skin === '#b9805a' ? '#a06d49' : o.skin));   // nose
-      if (!o.beard) {   // small smile: flat bar with the corners lifted
+      mid.copy(hc).addScaledVector(face, 0.162).addScaledVector(tmp, -0.03); if (!lo) put(mid, UP, side, 0.021, 0.022, 0.024, o.nose ?? (o.skin === '#b9805a' ? '#a06d49' : o.skin));   // nose
+      if (!o.beard && !lo) {   // small smile: flat bar with the corners lifted
         mid.copy(hc).addScaledVector(face, 0.143).addScaledVector(tmp, -0.085); put(mid, UP, side, 0.034, 0.011, 0.012, '#6b2f26');
         for (const sd of [-1, 1]) { mid.copy(hc).addScaledVector(face, 0.141).addScaledVector(side, sd * 0.04).addScaledVector(tmp, -0.074); put(mid, UP, side, 0.014, 0.012, 0.012, '#6b2f26'); }
       }
@@ -119,4 +119,27 @@ export function createRig(maxChars = 8) {
       }
     },
   };
+}
+
+// N12 social poses, laid over any standing pose (walk, idle). k 0..1 eases each one in and out.
+const _bq = new THREE.Vector3(), _bs = new THREE.Vector3(), _bp = new THREE.Vector3(), _UP = new THREE.Vector3(0, 1, 0);
+// a fist bump: the right fist goes out to `at` (a point between the two people, at chest height), the elbow out and down
+export function bumpPose(p, at, k) {
+  if (!(k > 0)) return;
+  p.rHand.lerp(at, Math.min(1, k));
+  _bp.subVectors(p.rSh, p.lSh).normalize().multiplyScalar(0.6).addScaledVector(_UP, -0.5);
+  ik2(p.rSh, p.rHand, 0.28, 0.26, _bp, p.rEl);
+  p.head.addScaledVector(_UP, 0.01 * k);
+}
+// a cheer: both arms up over the head, the hands waving; t is the clock
+export function cheerPose(p, k, t) {
+  if (!(k > 0)) return;
+  _bs.subVectors(p.lSh, p.rSh); if (_bs.lengthSq() < 1e-6) _bs.set(1, 0, 0); _bs.normalize();
+  for (const [h, el, sh, sd, ph] of [['lHand', 'lEl', 'lSh', 1, 0], ['rHand', 'rEl', 'rSh', -1, Math.PI]]) {
+    _bq.copy(p[sh]).addScaledVector(_UP, 0.5).addScaledVector(_bs, sd * (0.15 + 0.07 * Math.sin(t * 13 + ph)));
+    p[h].lerp(_bq, Math.min(1, k));
+    _bp.copy(_bs).multiplyScalar(sd).addScaledVector(_UP, -0.25);
+    ik2(p[sh], p[h], 0.28, 0.26, _bp, p[el]);
+  }
+  p.head.addScaledVector(_UP, 0.025 * k);
 }

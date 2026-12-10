@@ -31,8 +31,10 @@ function drive(wp) {
 // ---- 0 the chunk is lazy (in ?debug it is fetched at once; the start chunk only has its loader)
 R.lazy = { module: performance.getEntriesByType('resource').filter(e => /world\/(trails|poi|wildCamp)\.js/.test(e.name)).map(e => e.name.split('/').pop().split('?')[0]) };
 const H = await g.loadHike(); g.step(2);
+const tri = m => (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3, near = () => H.marks.children.filter(m => m.visible).length;
+R.marks = { mat: H.marks.children[0]?.material.type, chunks: H.marks.children.length, tris: H.marks.children.reduce((a, m) => a + tri(m), 0), shadow: H.marks.children.some(m => m.castShadow) };
+g.goto('crags'); g.teleport(-125, -6, 0); g.step(3); R.marks.nearCrags = near(); g.goto('camp'); g.teleport(30, 170, 0); g.step(3); R.marks.nearCamp = near();
 R.trails = H.trails.map(t => ({ id: t.id, cairns: t.list.length, len: t.len }));
-R.marks = { calls1: H.marks.isMesh && H.marks.material.type, tris: H.marks.geometry.attributes.position.count / 3 };
 
 // ---- 1 walk every trail from end to end: each cairn counted, the stamp at the end
 R.walk = [];
