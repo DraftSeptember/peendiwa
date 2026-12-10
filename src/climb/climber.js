@@ -23,7 +23,7 @@ import { JOINTS, newPose, OUTFITS, ik2 } from '../char/rig.js';
 import { walkPose } from '../char/walk.js';
 import { toon } from '../render/toon.js';
 import { breathe, rub } from '../audio.js';
-import { gearFx, hook, NOFX } from './gearHook.js';
+import { gearFx, hook, NOFX, padHook } from './gearHook.js';   // N17 padHook: the crash pads you placed (a softer landing, less pump carried into the next try)
 import { trainHook } from './trainHook.js';   // N16: the massage / stretching buff (S.loose: pump cost of this climb)   // N9: what you wear changes a few of the numbers below (S.gx)
 
 const K = C.climb, P = K.pump, CO = K.core, M = K.mastery, FT = K.feet, TR = K.train, BR = K.bare, MT = K.match, FX = K.fx, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
@@ -102,6 +102,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     let spot = null; if (from !== null) { w.setTicks(getTickMarks(id)); spot = startSpots(w, lead.walls.get(id)?.bolts).find(q => q.i === from); if (!spot) return false; }
     dyno.reset();
     S.wall = w; S.id = id; S.gx = S.nok ? NOFX : gearFx(hook.rock(w.b)); hook.pad(w, 1 + S.gx.pad); S.f = wallF(w) * (1 + S.gx.fric); setGrease(feelOf(S.f) === 'greasy'); S.phase = 'approach'; S.t = 0; S.headInit = false; refresh(); S.loose = S.nok ? 1 : trainHook.pump(); S.wallT = S.techT = 0; S.high = new Set(); S.pump = S.peak = 0; S.matchTag = false; S.matched = null; S.drain = 0; S.drainKind = null; S.core = S.coreMin = S.mod.coreMax; S.lowCore = false; S.pops = 0; S.shake = null; delete S.last.pop; S.offT = 0; S.topT = 0; S.moves = 0; S.rest = false; S.lean.u = S.lean.y = 0;
+    S.pump = S.nok ? 0 : padHook.start(id); S.land = null;   // N17: a hard landing on this boulder a moment ago is still in the arms
     S.attempted = false; S.topHint = false; S.jumped = false; S.tier = nok ? w.holds.map(() => 3) : holdTiers(id, w.holds.length); S.gripped = new Set(); S.bonus = new Set(); S.slides = S.slideRun = S.feels = 0; S.helped = false; S.line = routeLine(id, w.holds); delete S.last.slideOff; delete S.last.help; S.lastGrip = null; S.marks = getTickMarks(id); w.setTicks(S.marks); S.cut = false; S.cuts = 0; delete S.last.cut; delete S.last.slip; for (const k of SIDES) resetFoot(S.feet[k]); S.cog = { hips: false, flag: false, f: { L: 1, R: 1 } }; modes.lastProblem = id; modes.setMode(nok ? 'belay' : 'climb');
     // start stance: hands on the two start holds
     const pair = spot && spot.bolt === null ? w.holds.slice(from - 1, from + 1) : w.holds.slice(0, 2), st = pair.sort((a, b) => a.u - b.u);   // left hand on the left start hold (generated pairs come in either order)
@@ -539,7 +540,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     dyno.reset(); S.proj.broke(); if (lead.catchFall()) return;
     for (const k of SIDES) if (isG(S.hands[k])) slipped(S.hands[k].hold.i);
     for (const k of SIDES) { S.hands[k].src = null; if (S.hands[k].state === 'drag') S.hands[k].state = 'dangle'; S.hands[k].hold = S.hands[k].state === 'dangle' ? null : S.hands[k].hold; }
-    for (const k of SIDES) S.feet[k].src = null; S.rd = createRagdoll(pose, prevPose, S.lastDt, { wall: S.wall }); S.phase = 'fall'; S.fallT = 0; S.falls++; modes.setMode('fall'); ring.visible = false;
+    for (const k of SIDES) S.feet[k].src = null; S.rd = createRagdoll(pose, prevPose, S.lastDt, { wall: S.wall }); S.phase = 'fall'; S.fallT = 0; S.falls++; S.land = S.nok ? null : padHook.land(S.wall, pose.hips); modes.setMode('fall'); ring.visible = false;   // N17: what the body will land on
     S.shake = null; S.slideRun = 0; S.last.fall = { pump: S.pump, core: S.core, off: S.offT }; if (S.attempted) report(fallEvent);
   }
   function complete() {
@@ -604,6 +605,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     if (S.phase === 'fall') {
       S.fallT += dt; S.rd.update(dt, pose);
       tmp.set(0, 0, 0); for (const j of ['hips', 'chest', 'head']) tmp.add(pose[j]); tmp.multiplyScalar(1 / 3); if (!S.nok) ccam.update(dt, tmp);   // (Nok's fall is not framed by the climb camera: it was never begun on a fresh page)
+      if (S.land && S.rd.touched && !S.nok) { const L = S.land; if (L.t === undefined) { L.t = 0; padHook.landed(L, pose.hips); } L.t += dt; camera.position.y -= L.bump * Math.exp(-L.t * 6) * Math.sin(Math.min(L.t * 24, Math.PI * 3)); camera.updateMatrixWorld(); }   // N17: the camera bumps as the body lands (hard on the ground, soft on pads)
       if (S.wall.b.dws) seaCam();
       if (S.fallT > 2.5 || (S.rd.settled && S.fallT > 0.7)) { if (S.fallT < 2.5) S.fallT = 2.5; }
       // G-I3b2: a deep water fall lasts until the splash and the sink are over

@@ -45,6 +45,9 @@ import { createRappel } from './climb/rappel.js';
 import { makeBubble } from './ui/bubble.js';
 import { getTicks } from './core/save.js';
 import { t as tr, onLang } from './data/lang.js';
+import { S } from './data/strings.js';   // N17 (the scan's words are added from its lazy chunk)
+import { padHook } from './climb/gearHook.js';   // N17
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';   // N17 (handed to the scan's lazy chunk)
 import { setNokHere } from './data/dialogue.js';
 import { createNpcs, wallSpot, routeSpot, createFriend } from './world/npcs.js';   // N5 (createFriend: N15)
 import { createBelay } from './climb/belay.js';   // N5
@@ -516,6 +519,17 @@ const camClear = () => { let dy = 0; if (innerWidth < 700 && camPeb.style.displa
   if (dy !== camDy) { camDy = dy; camPeb.style.translate = dy ? `0 ${dy}px` : ''; } };
 const logic4 = logic; logic = (dt, t) => { if (photo?.on) { photo.frame(dt, t); return; } logic4(dt, t); const d = modes.mode === 'inspect' || !photoEnv.can() ? 'none' : ''; if (camPeb.style.display !== d) camPeb.style.display = d; if ((camT += dt) > 0.25 || !camT || (innerWidth < 700 && modes.mode === 'climb')) { camT = 0; camClear(); } };   // (belay.js hides the pebbles when a belay starts: this one stays)
 if (window.__game) Object.defineProperties(window.__game, { photo: { get: () => photo }, loadPhoto: { value: loadPhoto }, openPhoto: { value: openPhoto }, camPeb: { value: camPeb } });
+// ---- N17: the surface scan (hold Q or tap the grid pebble: tiles over the ground and rock within 12 m say flat / steep / too steep or water / hold) and crash pads put down anywhere at a
+// boulder (they soften a fall there and are saved per boulder). world/scan.js with ui/scanHud.js: a lazy chunk, loaded when the game is idle (with ?debug the checks call loadScan()).
+let scanRun = null, scanLoad = null;
+const SCAN_THREE = { Vector3: THREE.Vector3, Color: THREE.Color, BufferGeometry: THREE.BufferGeometry, BufferAttribute: THREE.BufferAttribute, Float32BufferAttribute: THREE.Float32BufferAttribute, ShaderMaterial: THREE.ShaderMaterial, Mesh: THREE.Mesh, MeshBasicMaterial: THREE.MeshBasicMaterial, BoxGeometry: THREE.BoxGeometry, DoubleSide: THREE.DoubleSide };
+const scanRocks = ROCKS.filter(r => !oldAt.some(([x, z]) => Math.hypot(x - r.cx, z - r.cz) < r.r + 3));   // (the Blender rocks an old procedural boulder replaced are not drawn)
+const loadScan = () => (scanLoad ||= import('./world/scanLazy.js').then(m => (scanRun = m.initScan({ kit: { THREE: SCAN_THREE, mergeGeometries, toon, screenToRay, load, save, C, padHook, inkEl, dock, pebble, icon, t: tr, onLang, S }, scene, hero, camera, modes, input, colliders, groundHeight, rocks: scanRocks, boulders: () => allWalls, climbWalls: climb.walls,
+  gear: () => n9?.gear, placerOn: () => !!myCamp.placer?.on, blocked: () => journal.open || journal.sent || !!panels.open || !!photo?.on,
+  can: () => modes.mode === 'walk' && !modes.uiOpen && !dws.on && trip.phase === 'idle' && !hero.s.busy && !journal.open && !journal.sent && !panels.open && !photo?.on && !hike?.poi?.S?.look && !social?.busy && !heroCam }))));
+if (!C.debug) (window.requestIdleCallback ? cb => requestIdleCallback(cb, { timeout: 5000 }) : cb => setTimeout(cb, 3000))(() => loadScan());
+const logicN17 = logic; logic = (dt, t) => { logicN17(dt, t); if (!photo?.on) scanRun?.frame(dt); };
+if (window.__game) Object.defineProperties(window.__game, { scan: { get: () => scanRun?.scan }, scanHud: { get: () => scanRun?.hud }, loadScan: { value: loadScan } });
 const saved = load().island?.zone, wake = hike?.camps.spawnOf(wakeAt);   // N10: rested at a wild camp -> you wake up there
 goTo(wake ? wake.zone : zones.has(saved) ? saved : D.start, wake ? { pos: wake.pos, yaw: wake.yaw } : undefined, true);
 { logic(0.001, 0); const was = []; scene.traverse(o => { if (o.isMesh) { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; } }); draw(0); for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } }   // every shader on the GPU before the card goes
