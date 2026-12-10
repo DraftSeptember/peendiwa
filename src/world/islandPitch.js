@@ -27,6 +27,7 @@ import { inkEl } from '../ui/ink.js';
 import { t as tr, onLang, fmtDate } from '../data/lang.js';
 import { setNokHere } from '../data/dialogue.js';
 import { recordReached, recordSummit, getSummits, addPhoto } from '../core/save.js';
+import { dock } from '../ui/theme.js';   // N8: the UI kit's corners
 
 const RAD = Math.PI / 180, UP = new THREE.Vector3(0, 1, 0), f = new THREE.Vector3(), r = new THREE.Vector3(), t = new THREE.Vector3(), pole = new THREE.Vector3();   // (scratch vectors of the group's poses)
 export const PITCH = { fadeAt: 1.4, fade: 0.35, view: 8, viewR: 26, viewUp: 9, lead: 0.75, second: 0.95, baseWait: 25, topWait: 20, near: 70, lip: 1.6, pillR: 3.2, holdFar: 26 };
@@ -262,10 +263,10 @@ export function createPitch(o) {
   const takeBtn = document.createElement('button'); takeBtn.className = 'inked rappelpeb'; takeBtn.id = 'takeinpeb'; takeBtn.style.cssText = 'position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:30;display:none;padding:10px 20px;font:600 17px system-ui,sans-serif;color:#26312f;touch-action:none;user-select:none';
   const held = v => e => { belay.takeIn(v); e.stopPropagation(); if (v) e.preventDefault(); };
   takeBtn.addEventListener('pointerdown', held(true)); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) takeBtn.addEventListener(ev, held(false));
-  (document.getElementById('ui') || document.body).appendChild(takeBtn);
+  (document.getElementById('ui') || document.body).appendChild(takeBtn); dock(takeBtn, 'bc', 1);   // N8: the bottom pill row
   // the height over the sea, small in the corner (C3: one HUD piece)
   const hEl = document.createElement('div'); hEl.id = 'monoheight'; hEl.className = 'inked'; hEl.style.cssText = 'position:fixed;top:150px;right:18px;z-index:29;display:none;padding:4px 12px;font:600 15px system-ui,sans-serif;color:#26312f;pointer-events:none';
-  (document.getElementById('ui') || document.body).appendChild(hEl); let hTxt = '';
+  (document.getElementById('ui') || document.body).appendChild(hEl); dock(hEl, 'tl', 3); let hTxt = '';   // N8: the route's progress, top left under the exit pebble
 
   // ---- every frame (islandMain.js, after its own logic): the group, your flow, the pills, the people, the rope between the group
   const live = () => { const x = hero.s.x, z = hero.s.z, dx = Math.max(PW.x0 - x, 0, x - PW.x1), dz = Math.max(P.at(-1).back - z, 0, z - (P[0].front + 25)); return Math.hypot(dx, dz) < PITCH.near; };

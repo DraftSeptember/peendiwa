@@ -24,6 +24,8 @@ import { load, save, recordLook } from './core/save.js';
 import { updateJoystick } from './ui/joystick.js';
 import { makeLabel } from './ui/bubble.js';
 import { createButtons } from './ui/buttons.js';
+import { applyTheme, dock } from './ui/theme.js';   // N8: the UI kit (tokens, the four corners, button states)
+import { inkEl } from './ui/ink.js';   // N8: the place card's outline
 import { startAudio, toggleAudio, setAudio, audioInfo } from './audio.js';
 import { createClimb } from './climb/climber.js';
 import { createInspect } from './climb/inspect.js';
@@ -324,10 +326,24 @@ const touch = matchMedia('(pointer: coarse)').matches, pixels = () => Math.min(d
 let jReal = null, jLoad = null;
 const loadJournal = () => (jLoad ||= import('./ui/lazy.js').then(m => { n9 = m.initN9(N9); return (jReal = m.createJournal({ onMusic: C.sound ? () => toggleMusic() : null, isMusic: () => audioInfo().on, here: () => ({ id: here.z.id, pos: [hero.s.x, hero.s.z] }) })); }));
 const jDo = f => (jReal ? f(jReal) : void loadJournal().then(f));
-const journal = { get open() { return !!jReal?.open; }, get sent() { return !!jReal?.sent; }, get el() { return jReal?.el; }, get sentEl() { return jReal?.sentEl; }, show: () => jDo(j => j.show()), hide: () => jReal?.hide(), toggle: () => jDo(j => j.toggle()), showSent: id => jDo(j => j.showSent(id)), hideSent: k => jReal?.hideSent(k), render: () => jReal?.render(), load: loadJournal };
+const journal = { get open() { return !!jReal?.open; }, get sent() { return !!jReal?.sent; }, get el() { return jReal?.el; }, get sentEl() { return jReal?.sentEl; }, show: p => jDo(j => j.show(p)), hide: () => jReal?.hide(), toggle: p => jDo(j => j.toggle(p)), showSent: id => jDo(j => j.showSent(id)), hideSent: k => jReal?.hideSent(k), render: () => jReal?.render(), load: loadJournal };
 (C.debug ? loadJournal : cb => (window.requestIdleCallback ? requestIdleCallback(cb, { timeout: 4000 }) : setTimeout(cb, 2500)))(() => loadJournal());
-const openBook = () => { if (trip.phase === 'idle') journal.toggle(); };
-const buttons = createButtons({ onJournal: openBook, onMusic: C.sound ? () => toggleMusic() : null, music });
+const openBook = (page = 'routes') => { if (trip.phase === 'idle') journal.toggle(page); };   // N8: the journal pebble and J open the routes; the map pebble opens the map page
+applyTheme();
+const buttons = createButtons({ onJournal: () => openBook(), onMap: () => openBook(null), onMusic: C.sound ? () => toggleMusic() : null, music });
+// N8: the place card, top left: where you are and how much of it you have climbed (a trail's progress goes under it: world/trails.js). Walking only; an open card hides it.
+const placeCard = dock(Object.assign(document.createElement('div'), { id: 'placecard', className: 'inked hud' }), 'tl', 0); placeCard.setAttribute('role', 'status'); placeCard.innerHTML = '<b></b><small></small><small class="kh"><span class="key">G</span><i></i></small>';   // (G: the guiding gust, world/life.js; its line shows for a keyboard player only)
+const zoneOf = (() => { const m = {}; for (const p of D.problems) (m[p.zone] ||= new Set()).add(p.id); for (const r of D.routes) { const c = D.cliffs.find(q => q.id === r.cliff); if (c) (m[c.zone] ||= new Set()).add(r.id); } return m; })();
+let pcKey = '', pcN = 0;
+function updatePlaceCard() {
+  const on = modes.mode === 'walk' && !dws.on && trip.phase === 'idle'; if ((placeCard.style.display !== 'none') !== on) placeCard.style.display = on ? '' : 'none';
+  if (!on || !here || (pcN++ % 30 && pcKey)) return;
+  for (const b of C.karstWalls) if (b.onRock && b.zone) (zoneOf[b.zone] ||= new Set()).add(b.id);
+  const id = here.z.id, ids = zoneOf[id], tk = getTicks(), n = ids ? [...ids].filter(q => tk[q]).length : 0, name = D.zones.find(z => z.id === id)?.name[document.documentElement.lang === 'th' ? 'th' : 'en'] ?? id;
+  const line = ids?.size ? tr('tally', n, ids.size) : '', key = name + '|' + line + '|' + (document.documentElement.dataset.kb || ''); if (key === pcKey) return; pcKey = key;
+  placeCard.querySelector('b').textContent = name; placeCard.querySelector('small').textContent = line; placeCard.querySelector('.kh i').textContent = tr('gustHint'); inkEl(placeCard, { r: 12, seed: 133 });   // (the outline is the card's first child)
+}
+onLang(() => { pcKey = ''; });
 C.karstWalls.splice(0, C.karstWalls.length, ...routeSet.faces.flatMap(f => f.routes), ...azSet.routes, ...XDEF);   // (N2: and the problems on the Blender rocks, so findProblem finds woods-b3 for the journal, the Sent card and the chip)   // the Crags' routes (name, grade, holds) are found by findProblem: the journal, the Sent card and the climb chip read them there
 input.on('key', c => { if (c === 'KeyJ') openBook(); });
 let sentId = null; addEventListener('climb:complete', e => { sentId = e.detail.id; }); modes.listeners.push(m => { if (m === 'walk' && sentId) { journal.showSent(sentId); sentId = null; } });
@@ -351,7 +367,7 @@ function logic(dt, t) {
   dws.update(dt, t);   // G-I3b2: the boat, the swim, Nok's laps; while it holds the hero (boat, sea) the walk update below does not run
   if (dws.on) { if (modes.mode !== 'walk') climb.update(dt, t); } else if (modes.mode === 'walk') { hero.update(dt, modes.uiOpen ? NOMOVE : input.move(), cam.st.yaw); cam.update(dt, hero, t); } else if (modes.mode === 'inspect') inspect.update(dt); else if (modes.mode === 'rappel') rappel.update(dt); else if (belay.on) belay.update(dt, t); else climb.update(dt, t);   // N5: belay.update runs the climb itself
   myCamp.update(dt, t);   // N6
-  stream(); if (modes.mode === 'walk') flushExtras(); gates(dt); ropeSign(); if (live.has(CZ)) routeSet.update(hero.s, modes.mode === 'walk' && !modes.uiOpen, t); if (live.has(AZ)) azSet.update(hero.s, modes.mode === 'walk' && !modes.uiOpen && !dws.on, t);   // G-I3b2
+  stream(); if (modes.mode === 'walk') flushExtras(); gates(dt); ropeSign(); updatePlaceCard(); if (live.has(CZ)) routeSet.update(hero.s, modes.mode === 'walk' && !modes.uiOpen, t); if (live.has(AZ)) azSet.update(hero.s, modes.mode === 'walk' && !modes.uiOpen && !dws.on, t);   // G-I3b2
   const nokHere = live.has(CZ); if (nokHere) { npcs.update(dt, t); if (!belay.on) callNok(modes.mode !== 'walk' ? modes.lastProblem : null); }   // N5
   rig.begin(); shoes.update(); if (belay.on || dws.npcOn) rig.draw(hero.pose, belay.outfit, belay.scale, belay.shoes); else if (modes.mode !== 'inspect') rig.draw(hero.pose, climb.outfit, 1, shoes.S); if (nokHere) npcs.draw(rig, shoes.S); dws.draw(rig, shoes.S); rig.end();
   sky.position.set(camera.position.x, 0, camera.position.z); sea.update(camera.position, t);

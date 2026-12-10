@@ -17,6 +17,7 @@ import { createGrabRings } from './grabRings.js';
 import { createDynoUI } from './dynoUI.js';
 import { feelOf } from '../world/conditions.js';
 import { leaf } from './leaf.js';
+import { dock, cornerRects } from './theme.js';   // N8: the UI kit's corners
 
 const V = () => new THREE.Vector3(), P = new THREE.Vector2(), A = { p: V(), n: V(), t: V() }, q = V(), SIDES = ['L', 'R'], W2 = '#fffdf2';
 const RAYS = Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4 + 0.2, x = Math.cos(a), y = Math.sin(a); return `M${(x * 31).toFixed(1)} ${(y * 31).toFixed(1)}L${(x * 39).toFixed(1)} ${(y * 39).toFixed(1)}`; }).join('');
@@ -38,9 +39,9 @@ const SHAKE = '<path d="M8 20l-2-6V9q1-1 2 0l.500 3V5q1-1 2 0v5V4q1-1 2 0v6V5q1-
 export function createClimbUI({ onBack, onChalk, onShake = () => 0, onClip = () => 0, onTake = () => 0, onLower = () => 0 }) {
   const ui = document.getElementById('ui'), mk = (tag, id, cls) => { const e = document.createElement(tag); e.id = id; e.className = cls; e.style.display = 'none'; ui.appendChild(e); return e; };
   let kk = 'back', d = null, cam = null, shown = false, entered = false, step = 0, active = false, touch = matchMedia('(pointer: coarse)').matches, fallT = 0, lv = '', prevPh = '', rx = 0, ry = 0;
-  const back = pebble(ui, 'cback', 7, () => t(kk), () => onBack()); back.id = 'climbback'; back.style.display = 'none';
+  const back = dock(pebble(ui, 'cback', 7, () => t(kk), () => onBack()), 'tl', -1); back.id = 'climbback'; back.style.display = 'none';   // N8: top left (the Monolith's height goes under it)
   const chalk = pebble(ui, 'cchalk', 19, () => t('chalk'), () => onChalk()); chalk.id = 'climbchalk'; chalk.style.display = 'none'; chalk.insertAdjacentHTML('beforeend', icon(BAG));
-  chalk.style.right = 'calc(16px + env(safe-area-inset-right))'; chalk.style.top = 'calc(16px + env(safe-area-inset-top))';
+  dock(chalk, 'tr', 0);   // N8: top right, where the walk pebbles were (they hide while you climb)
   // G12b Shake pebble (also S): while one hand grips and the other hangs; marigold while shaking, grey on a hold too small (a tap says why)
   const shk = pebble(ui, 'cshake', 67, () => t('shake'), () => onShake()); shk.id = 'climbshake'; shk.style.display = 'none'; shk.insertAdjacentHTML('beforeend', icon(SHAKE));
   const why = mk('div', 'shakewhy', 'inked chip'); why.style.cssText += ';top:auto;transform:none;width:max-content;max-width:min(230px,calc(100vw - 32px));font-size:15px;white-space:normal;text-align:center;pointer-events:none'; why.setAttribute('role', 'status');
@@ -199,7 +200,7 @@ export function createClimbUI({ onBack, onChalk, onShake = () => 0, onClip = () 
   }
   function placeHint(ropeR) {
     if (!(active || tip > 0) || hint.style.display === 'none') return;
-    const W = lens.size.w, H = lens.size.h, m = 16, [fw, fh] = hsz.full, [tw, th] = hsz.text, ink = [chip, back, shk, clip].filter(e => e.style.display !== 'none').map(e => e.getBoundingClientRect()).map(b => [b.left - 4, b.top - 4, b.right + 4, b.bottom + 4]);
+    const W = lens.size.w, H = lens.size.h, m = 16, [fw, fh] = hsz.full, [tw, th] = hsz.text, ink = [...[chip, back, shk, clip].filter(e => e.style.display !== 'none').map(e => e.getBoundingClientRect()), ...cornerRects()].map(b => [b.left - 4, b.top - 4, b.right + 4, b.bottom + 4]);   // N8: and the corners (the Monolith's height)
     const S = [['full', 'tc', (W - fw) / 2, TOP0, fw, fh], ['text', 'tc', (W - tw) / 2, TOP0, tw, th], ['text', 'tl', m, TOP0, tw, th], ['text', 'tr', W - m - tw, TOP0, tw, th], ['text', 'ml', m, (H - th) / 2, tw, th], ['text', 'mr', W - m - tw, (H - th) / 2, tw, th],
       ['full', 'bc', (W - fw) / 2, H - m - fh, fw, fh], ['text', 'bc', (W - tw) / 2, H - m - th, tw, th], ['text', 'bl', m, H - m - th, tw, th], ['text', 'br', W - m - tw, H - m - th, tw, th], ['text', 'ql', m, H * 0.62, tw, th], ['text', 'qr', W - m - tw, H * 0.62, tw, th]];
     const ok = s => { const r = [s[2], s[3], s[2] + s[4], s[3] + s[5]]; return !hit(r) && !ink.some(b => cross(r, b)) && !(ropeR && cross(r, ropeR)) && r[0] >= 0 && r[2] <= W && r[1] >= 0 && r[3] <= H; };
@@ -241,8 +242,11 @@ export function createClimbUI({ onBack, onChalk, onShake = () => 0, onClip = () 
     const moving = SIDES.find(k => d.hands[k].state === 'drag'), want = moving ? (moving === 'L' ? 1 : -1) : side;   // the side away from the moving hand
     const pref = sc => [want < 0 ? box[0] - 6 - 95 * sc : box[2] + 6 + 95 * sc, hy - gh * sc / 2];
     const far = (x, y, sc) => { const [px, py] = pref(sc); return Math.hypot(x - px, y - py); };
+    // N8: the meters' corner first, bottom left (on a touch screen just above the thumb zone), whenever it is clear of the climber and the holds; else the spot beside the climber, as before
+    let dk = null; for (const sc of RSZ) { const x = 16 + 95 * sc, y = H - 16 - gh * sc - (touch ? zh : 0); if (clear(x, y, sc, 0)) { dk = [x, y, sc, 0, 0, 1]; break; } }
+    if (dk) spot = dk; else if (spot?.[5]) spot = null;
     // keep the spot it has while that stays clear and not far from where it would like to be
-    if (!spot || !clear(spot[0], spot[1], spot[2], spot[3]) || inZone(...spot) || Math.hypot(spot[0] - (box[0] + box[2]) / 2, spot[1] - hy) > spot[4] + 160) {
+    if (!dk && (!spot || !clear(spot[0], spot[1], spot[2], spot[3]) || inZone(...spot) || Math.hypot(spot[0] - (box[0] + box[2]) / 2, spot[1] - hy) > spot[4] + 160)) {
       let best = null, cost = 1e9; const old = rope.dataset.on ? [rx, ry] : null;
       for (const sc of RSZ) for (const pd of [0, PADB]) for (let y = 88; y <= H - 12 - gh * sc; y += 10) for (let x = 12 + 95 * sc; x <= W - 12 - 95 * sc; x += 10) {
         const c = far(x, y, sc) + (old ? 0.8 * Math.hypot(x - old[0], y - old[1]) : 0) /* a short hop beats a jump across the screen */ + (sc < 1 ? 110 : 0) + (pd ? 60 : 0) + (inZone(x, y, sc) ? 500 : 0); if (c < cost && clear(x, y, sc, pd)) { cost = c; best = [x, y, sc, pd]; }

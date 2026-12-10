@@ -8,10 +8,11 @@ import { INK, inkEl } from './ink.js';
 import { lens, worldToScreen } from '../render/lens.js';
 import { t } from '../data/lang.js';
 import { load, save } from '../core/save.js';
+import { dock } from './theme.js';   // N8
 
 export function createBelayHud(camera) {
   const bub = makeBubble('', { seed: 43 }), at = new THREE.Vector3(), hint = document.createElement('div'); bub.el.id = 'nokbubble';
-  hint.id = 'belayhint'; hint.className = 'inked'; hint.style.display = 'none'; document.getElementById('ui').appendChild(hint);
+  hint.id = 'belayhint'; hint.className = 'inked'; hint.style.display = 'none'; document.getElementById('ui').appendChild(hint); dock(hint, 'bc', 5);   // N8: the bottom row, wrapped on a phone
   const K = C.belay, ui = document.getElementById('ui'), v2 = new THREE.Vector2(), P = ['head', 'chest', 'hips', 'lSh', 'rSh', 'lEl', 'rEl', 'lHand', 'rHand', 'lKnee', 'rKnee', 'lFoot', 'rFoot'];
   const cap = document.createElement('div'), capTxt = document.createElement('b'), capFill = document.createElement('i'), ring = document.createElement('div');
   cap.id = 'belaycap'; cap.className = 'inked kcap'; cap.style.display = 'none'; cap.append(capFill, capTxt); ring.id = 'belayring'; ring.style.display = 'none'; ui.insertBefore(ring, bub.el); ui.insertBefore(cap, bub.el);   // (under her bubble)

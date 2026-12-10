@@ -4,6 +4,8 @@ import { modes } from '../core/modes.js';
 import { S } from '../data/strings.js';
 import { t } from '../data/lang.js';
 import { pebble, icon } from './buttons.js';
+import { dock } from './theme.js';
+import { panels } from './panels.js';
 import { gear, rocks, rockOf } from '../data/gear.js';
 import { hook } from '../climb/gearHook.js';
 import { openGear, gearApi } from './inventory.js';
@@ -25,20 +27,19 @@ function padScale(w, k) {
   p.hw = p.base[0] * k; p.hd = p.base[1] * k;
 }
 
-export function init({ D, zones, live, hero, camera, input, buttons, can, OUTFITS, makeBubble, groundHeight }) {   // (buttons is read now: the pebble sits under the music one if there is one)
+export function init({ D, zones, live, hero, camera, input, can, OUTFITS, makeBubble, groundHeight }) {
   gear.init(OUTFITS); for (const z of D.zones) rocks[z.id] = z.rock;
   hook.fx = gear.fx.bind(gear); hook.rock = rockOf; hook.pad = padScale;
   const N = {
     gear, stall: D.zones.find(z => z.id === 'camp').rest.shop, shop: null, busy: false,
-    toggle() { if (gearApi.isOpen) gearApi.close(); else if (can()) openGear(); },
+    toggle() { if (gearApi.isOpen) gearApi.close(); else { if (panels.open === 'journal') panels.claim('gear'); if (can()) openGear(); } },   // N8: from the journal, I swaps to the gear panel
     tick() {   // the shop is made when the camp is shown and you are near it
       const Z = zones.get('camp');
       if (!N.shop && live.has(Z) && Math.hypot(hero.s.x - N.stall[0], hero.s.z - N.stall[1]) < 60) N.shop = createShop({ pos: N.stall, isLive: () => live.has(Z), hero, camera, input, makeBubble, groundHeight });
       N.shop?.update();
     },
   };
-  const p = pebble(document.getElementById('ui'), 'wpeb', 21, () => t('gearBtn'), () => N.toggle());
-  p.style.right = 'calc(16px + env(safe-area-inset-right))'; p.style.top = `calc(${buttons.music ? 152 : 84}px + env(safe-area-inset-top))`;
+  const p = dock(pebble(document.getElementById('ui'), 'wpeb', 21, () => t('gearBtn'), () => N.toggle(), 'I'), 'tr', 2);   // N8: second in the top-right corner, under the journal
   p.insertAdjacentHTML('beforeend', icon('<path d="M8 4L3 7l2 4 2-1v10h10V10l2 1 2-4-5-3c-1 2-3 2-4 2S9 6 8 4z"/>'));
   input.on('key', c => { if (c === 'KeyI') N.toggle(); });
   return N;
