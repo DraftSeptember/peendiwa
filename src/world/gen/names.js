@@ -36,4 +36,8 @@ export const ROUTES = {
   d7: { feat: 'roof', name: ['Big Blue', 'น้ำเงินใหญ่'], line: ['The tall one. It leans out at the top, and the fall is a long one.', 'เส้นสูงที่สุด ช่วงบนชะโงกออก ตกทีก็ตกไกล'], crux: ['The Blue Roof', 'หลังคาสีคราม'] },
   'drip-r1': { feat: 'tufa', name: ['Rain Gutter', 'รางน้ำฝน'], line: ['Tufas lead out of the cave the way the rain comes in.', 'หินย้อยพาออกจากถ้ำ สวนทางกับน้ำฝนที่ไหลเข้ามา'], crux: ['The Bend', 'โค้งราง'] },
   'drip-r2': { feat: 'roof', name: ['Bat Hour', 'ชั่วโมงค้างคาว'], line: ['The full roof, hanging the way the bats do at dusk.', 'เพดานถ้ำเต็ม ๆ ห้อยแบบค้างคาวตอนพลบค่ำ'], crux: ['Upside Down', 'หัวห้อย'] },
+  // G-I3b3: the Monolith, one lead pitch per section of the wall (island.json pitches[].route), granite
+  m1: { feat: 'crack', name: ['Granite Stair', 'บันไดแกรนิต'], line: ['The first long pitch off the forest floor. Cracks make the steps.', 'ช่วงยาวช่วงแรกจากพื้นป่า รอยแตกในหินเป็นขั้นบันได'], crux: ['The Grey Door', 'ประตูหินเทา'] },
+  m2: { feat: 'ledge', name: ['Swift Line', 'เส้นนกแอ่น'], line: ['Up from the first ledge, where the swifts nest. A ledge to rest on halfway.', 'ขึ้นจากหิ้งแรกที่นกแอ่นทำรัง กลางทางมีหิ้งให้พัก'], crux: ['Swift Corner', 'มุมนกแอ่น'] },
+  m3: { feat: 'roof', name: ['Sky Headwall', 'ผนังฟ้า'], line: ['The last wall to the top. It leans out a little, and then there is only sky.', 'ผนังสุดท้ายก่อนถึงยอด ชะโงกออกนิดหน่อย แล้วก็เหลือแต่ฟ้า'], crux: ['Last Lean', 'ชะโงกสุดท้าย'] },
 };

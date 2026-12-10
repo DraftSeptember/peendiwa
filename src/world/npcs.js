@@ -17,7 +17,7 @@ import { forecast, feelOf, SLOTS } from './conditions.js';
 
 export const NPC_RANGE = 2.2, HEAD_UP = 0.08; // bubble tail tip sits on the hat brim, this far above the head joint
 const UP = new THREE.Vector3(0, 1, 0), f = new THREE.Vector3(), r = new THREE.Vector3(), t = new THREE.Vector3(), pole = new THREE.Vector3();
-const OUT = {
+export const OUT = {
   nok: { skin: '#8d5a3b', top: '#f4ecd8', pants: '#3b4f86', hat: '#d9683c', bag: '#f2b441', hair: '#26312f', noHat: true },
   daeng: { skin: '#a56f4a', top: '#e8d9a8', pants: '#2d6a78', hat: '#d8b86a', bag: '#8a6f55', hair: '#d8d8d0', brim: 1.7, beard: '#e4e4dc' },
 };

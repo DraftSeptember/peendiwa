@@ -400,6 +400,34 @@ const life = createLife({ scene, camera, hero, sky, sea, D, zones, islandHeight,
   goals: () => { const tk = getTicks(), seen = new Set(); return [...allWalls, ...XDEF, ...crags.routes].filter(b => !tk[b.id] && !seen.has(b.id) && seen.add(b.id)).map(b => ({ id: b.id, x: b.marker.x, z: b.marker.z })); } });
 const logic0 = logic; logic = (dt, t) => { logic0(dt, t); life.update(dt, t); };   // after the hero has moved
 if (window.__game) window.__game.life = life;
+// ---- G-I3b3: the Monolith (world/islandPitch.js, a lazy chunk loaded when the wall base is first shown): three pitches on granite slabs in front of the backdrop's tiers, their tops the
+// belay ledges and the summit (the walk's ground and the walk rule ask the wall first), bringing Nok up (climb/belay.js bringUp), the summit's view and stamp, the rappels down with a photo
+// on the rope (climb/rappel.js), the group at the foot (Nok and Pim: join them, or watch them climb), two warm-up boulders. The rope of a pitch ends in the group's Nok; a pitch's anchor is no Sent card.
+const WB = zones.get('wallbase'); let pitch = null, pitchLoad = null;
+setGround((x, q) => pitch?.terrace(x, q) ?? ground(x, q));
+const walkOk = (x, q, px, pq) => { if (ground(x, q) < SEA - OPEN.deep && ground(x, q) < ground(px, pq)) return false; const s = slopeAt(x, q); return s <= TANS || s <= slopeAt(px, pq) + 0.01; };
+setWalkable((x, q, px, pq) => pitch?.walk(x, q, px, pq) ?? walkOk(x, q, px, pq));
+{ const ro = npcs.ropeEnd; npcs.ropeEnd = out => pitch?.ropeEnd(out) ?? ro(out); const ss = journal.showSent; journal.showSent = id => (pitch?.isPitch(id) ? undefined : ss(id)); const cu = cliff.cull; cliff.cull = c => { cu(c); pitch?.cull(c); }; }
+function addPitchBoulders(defs) {   // the wall foot's two granite problems, as the zones' own (markers, pills, holds, colliders, the journal's findProblem)
+  const list = makeBoulders(groundHeight, defs); list.forEach(b => WB.group.add(b.mesh)); WB.group.add(climb.addWalls(list).group);
+  for (const b of list) { markUp(b); pillUp(b); WB.walls.push(b); allWalls.push(b); coarseShadow(b.mesh); const w = climb.walls[b.id]; if (w) w.group.visible = live.has(WB); }
+  colliders.push(...boulderColliders(list)); C.karstWalls.push(...list); if (live.has(WB)) refresh();
+  return list;
+}
+const shot = document.createElement('canvas');
+function snapPhoto() {   // what the camera sees now, 480 px wide (a PNG for the journal's photo list)
+  draw(0); const w = 480, h = Math.round(w * canvas.height / canvas.width); shot.width = w; shot.height = h; shot.getContext('2d').drawImage(canvas, 0, 0, w, h);
+  try { return shot.toDataURL('image/png'); } catch { return null; }
+}
+const loadPitch = () => (pitchLoad ||= import('./world/islandPitch.js').then(m => {
+  pitch = m.createPitch({ D, scene, camera, cam, hero, climb, belay, rappel, modes, input, rig, ringMat, arrowMat, veil, groundHeight, snap: snapPhoto, addBoulders: addPitchBoulders, shoes: shoes.S });
+  // the backdrop's Monolith feet (the big circles of N1) stand where the slabs are now: the slabs and their ledges are walked by pitch.walk, so those circles go
+  const W = D.pitchWall, z0 = D.pitchRoutes.at(-1).back - 1, z1 = D.pitchRoutes[0].front, gone = colliders.filter(c => c.h >= 99 && c.x > W.x0 - 4 && c.x < W.x1 + 4 && c.z > z0 && c.z < z1);
+  for (const c of gone) colliders.splice(colliders.indexOf(c), 1);
+  return pitch;
+}));
+const logic1 = logic; logic = (dt, t) => { if (!pitchLoad && live.has(WB)) loadPitch(); logic1(dt, t); pitch?.update(dt, t); };
+if (window.__game) Object.defineProperties(window.__game, { pitch: { get: () => pitch }, loadPitch: { value: loadPitch } });
 const saved = load().island?.zone;
 goTo(zones.has(saved) ? saved : D.start, undefined, true);
 { logic(0.001, 0); const was = []; scene.traverse(o => { if (o.isMesh) { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; } }); draw(0); for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } }   // every shader on the GPU before the card goes
