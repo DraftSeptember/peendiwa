@@ -99,3 +99,4 @@
 - เมื่อโควตากลับ: merge สามสาขานี้ (ทีละอัน, build + ตรวจ) แล้วรันตรวจรวมทั้งหมดบน main ตอนเครื่องว่าง
 - 17:00 · N14 (fc39025) และ N15 (205760f) commit แล้ว แต่ชนกับ N12 บน main (islandMain, strings, npcs, ภาพ shots-n10) → ส่งให้เดฟแต่ละคน merge main เข้าสาขาแล้ว commit ใหม่ · N16 ยังไม่ commit · 5 ชม. 94% · สัปดาห์ 90% · บริบทหัวหน้า 88%
 - 17:10 · N16 commit (291d840) แต่ชนกับ N12 (strings, islandMain, journal) → ส่งกลับให้ merge main · รอ N14/N15/N16 กลับมาทั้งสาม
+- 17:25 · merge N15 บอร์ดประกาศ + N13 event เข้า main (c335fd2) · N14 ชนกับ N15 ใน journal.js → ส่งกลับ · N16 กำลัง merge main
