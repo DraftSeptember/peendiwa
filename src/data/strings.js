@@ -4,7 +4,7 @@ export const S = {
   en: {
     ...ty('Jug', 'Tufa', 'Pocket', 'Pinch', 'Sloper', 'Crimp'),
     climb: 'Climb', again: 'Climb again', tries: n => (n === 1 ? '1 try' : `${n} tries`), noTries: 'Not tried yet', sentOn: d => `Sent ${d}`,
-    book: 'Crag Journal', openBook: 'Open journal', tally: (n, m) => `${n} of ${m} sent`, music: 'Music', on: 'on', off: 'off', langBtn: 'ภาษาไทย', close: 'Close',
+    book: 'Crag Journal', openBook: 'Open journal', openMap: 'Open the map', gustHint: 'hold: the wind points to a climb', tally: (n, m) => `${n} of ${m} sent`, music: 'Music', on: 'on', off: 'off', langBtn: 'ภาษาไทย', close: 'Close',
     mapT: 'Map', mapBack: 'Back to the map', mapHint: 'Tap a place', here: 'You are here', keyOn: 'Sent', keyOff: 'Not sent',
     questT: "Daeng's errand", quest: 'Send any problem, then tell Uncle Daeng.', questDone: 'Done. Uncle Daeng approves.',
     sentT: 'Sent!', keep: 'Keep exploring', stamp: 'SENT', oof: 'Oof! Soft landing.', back: 'Back', drop: 'Let go', ledge: 'Stand and rest', pump: 'Pump', core: 'Core', chalk: 'Chalk up', match: 'Match', chalked: 'Chalked: more grip', matchRest: 'Match: rest', matchCost: 'Match: harder', dyno: { tap: 'Tap!', click: 'Click!', low: 'Core too tired to jump' }, shake: 'Shake out', shakeNo: 'Too small to shake on', shakeTip: 'Shake out on a good hold', shakeHowT: 'Let one hand hang, then tap the Shake pebble', shakeHowM: 'Let one hand hang, then press S or the Shake pebble', tech: { edge: 'Edge', smear: 'Smear', hook: 'Hook', hips: 'Hips in', flag: 'Flag' }, talkClose: 'Close',
@@ -49,7 +49,7 @@ export const S = {
   th: {
     ...ty('จั๊ก', 'ทูฟา', 'พ็อกเก็ต', 'พินช์', 'สโลเปอร์', 'คริมป์'),
     climb: 'ปีน', again: 'ปีนอีกครั้ง', tries: n => `ลองแล้ว ${n} ครั้ง`, noTries: 'ยังไม่เคยลอง', sentOn: d => `ปีนผ่าน ${d}`,
-    book: 'สมุดปีนผา', openBook: 'เปิดสมุด', tally: (n, m) => `ผ่านแล้ว ${n} จาก ${m}`, music: 'เพลง', on: 'เปิด', off: 'ปิด', langBtn: 'English', close: 'ปิด',
+    book: 'สมุดปีนผา', openBook: 'เปิดสมุด', openMap: 'เปิดแผนที่', gustHint: 'กดค้าง: ลมชี้ทางไปหาที่ปีน', tally: (n, m) => `ผ่านแล้ว ${n} จาก ${m}`, music: 'เพลง', on: 'เปิด', off: 'ปิด', langBtn: 'English', close: 'ปิด',
     mapT: 'แผนที่', mapBack: 'กลับไปแผนที่', mapHint: 'แตะที่สักแห่ง', here: 'คุณอยู่ที่นี่', keyOn: 'ผ่านแล้ว', keyOff: 'ยังไม่ผ่าน',
     questT: 'งานฝากของลุงแดง', quest: 'ปีนผ่านสักเส้น แล้วไปบอกลุงแดง', questDone: 'เสร็จแล้ว ลุงแดงชม',
     sentT: 'ผ่านแล้ว!', keep: 'เดินเล่นต่อ', stamp: 'ผ่าน', oof: 'อุ๊ย! เบาะนุ่มดีนะ', back: 'กลับ', drop: 'ปล่อยมือ', ledge: 'ยืนพัก', pump: 'แขนล้า', core: 'แกนกลาง', chalk: 'ตบชอล์ก', match: 'จับคู่', chalked: 'ชอล์กติดมือ จับแน่นขึ้น', matchRest: 'จับคู่: พัก', matchCost: 'จับคู่: เหนื่อยกว่า', dyno: { tap: 'แตะ!', click: 'คลิก!', low: 'แกนกลางล้าเกินจะกระโดด' }, shake: 'สะบัดแขน', shakeNo: 'หินเล็กเกินไป สะบัดตรงนี้ไม่ได้', shakeTip: 'สะบัดแขนพักบนหินที่จับดี ๆ', shakeHowT: 'ปล่อยมือข้างหนึ่งให้ห้อย แล้วแตะปุ่มสะบัดแขน', shakeHowM: 'ปล่อยมือข้างหนึ่งให้ห้อย แล้วกด S หรือปุ่มสะบัดแขน', tech: { edge: 'เหยียบขอบ', smear: 'แปะยาง', hook: 'เกี่ยวส้น', hips: 'สะโพกชิด', flag: 'กางขาถ่วง' }, talkClose: 'ปิด',

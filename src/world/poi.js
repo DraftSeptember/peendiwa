@@ -8,6 +8,7 @@ import { part, propMat } from './campProps.js';
 import { inkEl } from '../ui/ink.js';
 import { t, onLang } from '../data/lang.js';
 import { getHike, setHike, today } from '../core/save.js';
+import { dock } from '../ui/theme.js';   // N8: the UI kit's corners
 
 export const LOOK = { sec: 4.6, back: [4, 8], up: [1.4, 4.2], swing: 1.6, fov: 14, clear: 4.5, tilt: 0.12, pillR: 3.4, pillDY: 4, propShow: 150 };
 const ease = k => k * k * (3 - 2 * k);
@@ -61,8 +62,8 @@ export function createPoi(env) {
   // ---- the caption under the Look
   const cap = document.createElement('div'); cap.id = 'lookcap'; cap.className = 'inked'; cap.setAttribute('role', 'status');
   cap.style.cssText = 'position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:31;display:none;max-width:min(440px,calc(100vw - 32px));padding:10px 18px 12px;text-align:center;pointer-events:none;line-height:1.35';
-  (document.getElementById('ui') || document.body).append(cap);
-  const capHtml = p => `<b style="display:block;font-size:19px">${name(p.id)}</b><small style="display:block;font-size:15px">${line(p.id)}</small><em style="display:block;font-size:13px;margin-top:4px;color:#a94722;font-style:normal;font-weight:700">${t('lookSaved')}</em>`;
+  (document.getElementById('ui') || document.body).append(cap); dock(cap, 'bc', 10);   // N8: above the pill row
+  const capHtml = p => `<b style="display:block;font-size:var(--fs-h)">${name(p.id)}</b><small style="display:block;font-size:15px">${line(p.id)}</small><em style="display:block;font-size:var(--fs-s);margin-top:4px;color:#a94722;font-style:normal;font-weight:700">${t('lookSaved')}</em>`;
   onLang(() => { if (S.look) cap.innerHTML = capHtml(S.look.p); });
 
   const v = new THREE.Vector3(), w = new THREE.Vector3(), ray = new THREE.Raycaster(), rd = new THREE.Vector3();

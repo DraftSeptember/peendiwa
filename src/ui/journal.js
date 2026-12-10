@@ -7,6 +7,8 @@ import { routeLine } from '../climb/topo.js';
 import { PROBLEMS } from '../climb/problems.js';
 import { inkEl, INK, HI, TYPES } from './ink.js';
 import { pebble, ICONS, icon } from './buttons.js';
+import { panels } from './panels.js';
+import { dock } from './theme.js';   // N8
 import { t, lang, setLang, onLang, pname, fmtDate } from '../data/lang.js';
 import { isProject } from '../climb/project.js';
 import { topoMarks, star, projLine, seenHp, createProjStamp } from './projUI.js';
@@ -75,7 +77,7 @@ function mePages() {
 }
 // a small paper note when a perk unlocks. It waits until you are walking with no card open, so it never lies over the rock you are climbing.
 function createToast(ui) {
-  const e = document.createElement('div'); e.id = 'perktoast'; e.className = 'inked toast'; e.style.display = 'none'; e.setAttribute('role', 'status'); ui.appendChild(e);
+  const e = document.createElement('div'); e.id = 'perktoast'; e.className = 'inked toast'; e.style.display = 'none'; e.setAttribute('role', 'status'); ui.appendChild(e); dock(e, 'bc', 20);   // N8: above the pill row
   const queue = []; let timer = 0, cur = null, left = 0;
   const draw = () => { e.innerHTML = '<b></b><small></small>'; e.children[0].textContent = `${t('perkNew')}: ${t('perk')[cur][0]}`; e.children[1].textContent = t('perk')[cur][1]; inkEl(e, { r: 14, seed: 83 }); };
   const tick = () => {
@@ -171,12 +173,14 @@ export function createJournal({ onMusic = () => false, isMusic = () => true, onS
     inkEl(jc, { r: 20, seed: 41, so: 0.35 }, true);
     if (focusK) focusTo(jb, focusK);
   };
-  api.show = () => { if (api.open || modes.mode !== 'walk') return; opener = document.activeElement; api.open = true; place = null; sync(); jb.style.display = 'flex'; api.render(); jin.scrollTop = 0; focusTo(jb, 'x'); };
-  api.hide = () => { if (!api.open) return; api.open = false; seenHp(); jb.style.display = 'none'; done(); };
-  api.toggle = () => (api.open ? api.hide() : api.show());
+  // N8: page null = the map, 'last' = where it was left (the map the first time); any other panel closes first
+  let lastPage = null;
+  api.show = (page = null) => { if (api.open || modes.mode !== 'walk') return; panels.claim('journal'); opener = document.activeElement; api.open = true; place = page === 'last' ? lastPage : page; sync(); jb.style.display = 'flex'; api.render(); jin.scrollTop = 0; focusTo(jb, 'x'); };
+  api.hide = () => { if (!api.open) return; api.open = false; lastPage = place; seenHp(); jb.style.display = 'none'; done(); };
+  api.toggle = page => (api.open ? api.hide() : api.show(page));
   api.showSent = id => {
     if (!findProblem(id)) return; sentId = id; sel = id; if (!api.open) opener = opener || document.activeElement;
-    if (api.sent) return; api.sent = true; sync(); sb.style.display = 'flex'; renderSent(); focusTo(sb, 'k');
+    if (api.sent) return; panels.claim('journal'); api.sent = true; sync(); sb.style.display = 'flex'; renderSent(); focusTo(sb, 'k');
   };
   function renderSent() {
     const b = findProblem(sentId), a = Math.max(0, Math.floor(Number(getAttempts()[b.id]) || 0));
@@ -192,6 +196,7 @@ export function createJournal({ onMusic = () => false, isMusic = () => true, onS
     b.addEventListener('pointerdown', e => { e.stopPropagation(); if (!b.card.contains(e.target)) { e.preventDefault(); b === jb ? api.hide() : api.hideSent(); } });
     b.addEventListener('keydown', e => { if (e.code !== 'Tab') return; const f = [...b.card.querySelectorAll(FOCUS)], a = document.activeElement; if (!f.length) return; if (e.shiftKey && a === f[0]) { e.preventDefault(); f.at(-1).focus(); } else if (!e.shiftKey && a === f.at(-1)) { e.preventDefault(); f[0].focus(); } });
   }
+  panels.add('journal', { get open() { return api.open || api.sent; }, close() { api.hideSent(); api.hide(); } });
   addEventListener('keydown', e => { if (e.code === 'Escape' && (api.open || api.sent)) { e.preventDefault(); api.sent ? api.hideSent() : api.hide(); } }, true);
   return api;
 }

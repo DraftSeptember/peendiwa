@@ -137,6 +137,7 @@ css.textContent = `.jc.wide{width:min(1000px,100%);height:min(780px,100%)}.jin.m
 .mapw{position:relative;width:100%;container-type:size}
 .mapw>svg{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:hidden;border:2.5px solid ${INK};border-radius:11px 14px 10px 13px}
 .mp{position:absolute;padding:0;border:0;background:none;border-radius:40%;cursor:pointer;color:inherit;touch-action:manipulation;transform:translate(-50%,-50%)}
+/* N8: on the tall (phone) map the 44 px tap boxes of Basecamp and My Camp overlap: there the paper tags are what you tap */.mapw.tall .mp{pointer-events:none}.mapw.tall .mp .mlb{pointer-events:auto}
 .mp:focus-visible{outline:3px solid #a94722;outline-offset:2px}
 .mlb.inked{display:flex;flex-direction:column;align-items:center;width:max-content;padding:1px 7px 2px;white-space:nowrap;line-height:1.2;transform:translate(-50%,0)}
 .mlb.l{transform:translate(0,-50%)}.mlb.r{transform:translate(-100%,-50%)}.mlb.u{transform:translate(-50%,-100%)}

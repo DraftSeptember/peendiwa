@@ -13,6 +13,7 @@ import { t, onLang, fmtDate } from '../data/lang.js';
 import { getHike, setHike, today } from '../core/save.js';
 import { createPoi } from './poi.js';
 import { createWildCamps } from './wildCamp.js';
+import { dock } from '../ui/theme.js';   // N8: the UI kit's corners
 
 export const HIKE = { space: 24, pass: 5, passY: 4, noteSec: 2.6, stampSec: 4.5, pillR: 3.2, show: 140 };
 export const HIKE_COL = { shore: '#2f9c9a', ridge: '#a94722', approach: '#d9a43c' };   // the trail's blaze (cairn tops, the map's line)
@@ -40,7 +41,7 @@ function createHikeUi(camera) {
   note.style.cssText = 'position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);z-index:30;display:none;padding:7px 16px 9px;pointer-events:none;font:700 16px system-ui,sans-serif;white-space:nowrap';
   const stamp = document.createElement('div'); stamp.id = 'trailstamp'; stamp.className = 'inked';
   stamp.style.cssText = 'position:fixed;left:50%;top:24%;transform:translate(-50%,-50%) rotate(-5deg);z-index:31;display:none;padding:12px 28px;text-align:center;color:#a8452a;pointer-events:none;font:800 34px system-ui,sans-serif;letter-spacing:.08em';
-  ui.append(note, stamp);
+  ui.append(stamp); dock(note, 'tl', 1);   // N8: the trail's progress goes under the place card, top left
   let noteT = 0, stampT = 0, noteTxt = null, stampTxt = null;
   const api = {
     pills, pill, show, note, stamp,

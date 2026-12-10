@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { worldToScreen, lens } from '../render/lens.js';
 import { inkEl } from './ink.js';
+import { keepOut } from './theme.js';   // N8
 import { NPCS, pageInfo } from '../data/dialogue.js';
 import { t, onLang, pname, fmtDate } from '../data/lang.js';
 import { getAttempts, getTicks, getProj, isBelayTired } from '../core/save.js';
@@ -47,8 +48,9 @@ export function makeBubble(html, { fill = '#f8f0da', onClick = null, seed = 7 } 
     place(world, camera, dy = 0) {
       worldToScreen(world, camera, v2);
       const w = el.offsetWidth, h = el.offsetHeight, W = lens.size.w, H = lens.size.h;
-      const left = Math.max(MARGIN, Math.min(W - w - MARGIN, v2.x - w / 2));
+      let left = Math.max(MARGIN, Math.min(W - w - MARGIN, v2.x - w / 2));
       let top = v2.y + dy; if (top - h < MARGIN) top = Math.min(h + MARGIN, H - MARGIN); // head near the top edge: drop the box down
+      const [ox, oy] = keepOut(left, top - h, left + w, top, W, H); left = Math.max(MARGIN, Math.min(W - w - MARGIN, left + ox)); top = Math.max(h + MARGIN, top + oy);   // N8: never over a corner's HUD
       const tx = Math.max(26, Math.min(w - 26, v2.x - left));
       el.style.left = left + 'px'; el.style.top = top + 'px';
       if (Math.abs(tx - tailX) > 0.5) { tailX = tx; this.redraw(); }

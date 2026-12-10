@@ -47,3 +47,10 @@ English and Thai. First visit: Thai if the browser language starts with `th`, el
 
 ## Not in v1
 Title screen, outfits, chalk/skin meters, weather, bundled fonts.
+
+## N8 kit (2026-12-10, lead's decisions for the owner's "upgrade or redesign the UI")
+Where this section and the ones above differ, this one wins. Code: `src/ui/theme.js` (tokens as CSS variables, the corners, button states), `src/ui/panels.js` (one panel at a time). Card: `docs/cards/N8.md`.
+- **Tokens**: the colours and font above, plus three type sizes on the HUD: heading 20 (pill titles, panel titles), body 16, small 15; corner radius 14; shadow ink 55%; icon line 2.1.
+- **Corners** (16 px plus safe area): top left the place card (place name, how many of its climbs are sent, a trail's progress under it; while climbing: the exit pebble and the Monolith's height); top right the pebbles: journal (J), gear (I), map, music; bottom centre one row of context pills, with captions and toasts above it; bottom left the stamina rope while climbing (on a touch screen just above the thumb zone; beside the climber only when the climber is in that corner). A bubble over the world moves out of the corners.
+- **Buttons**: hover lifts 2 px, press sinks 2 px, keyboard focus is a 3 px ink ring with a marigold halo. Key caps by the pills and pebbles (E, B, F, G, H, I, J, L) after the first key press, never on touch.
+- **Panels**: opening one closes any other (J over the gear panel, I over the journal); Esc closes each; the journal pebble and J open the journal where it was left (the map the first time), the map pebble always the map.
