@@ -31,6 +31,12 @@
     { "id": "pitch3", "index": 3, "base": 150, "length": 33.7, "after": "summit" }
   ],
   "pitchFace": { "center": [40, -76], "width": 30 },
+  "pitchWall": { "x": 40, "x0": 29, "x1": 55, "bottom": 55, "groupU": -6, "boulders": [{"id": "mb1", "grade": "V0", "kind": "slab", "pos": [21, -62], "yaw": 160, "name": ["Granite Warm-up", "แกรนิตอุ่นเครื่อง"]}, {"id": "mb2", "grade": "V2", "kind": "vertical", "pos": [60, -63], "yaw": 200, "name": ["Pink Knuckle", "ข้อนิ้วชมพู"]}] },
+  "pitchRoutes": [
+    { "id": "m1", "pitch": "pitch1", "front": -73, "back": -86, "lean": 0, "gi": 1, "crux": 26 },
+    { "id": "m2", "pitch": "pitch2", "front": -84, "back": -102, "lean": 0.4, "gi": 3, "crux": 22 },
+    { "id": "m3", "pitch": "pitch3", "front": -100, "back": -142, "lean": 1.4, "gi": 5, "crux": 20 }
+  ],
   "cliffs": [
     { "id": "crags-w", "zone": "crags", "rock": "limestone", "pos": [-178, 31], "yaw": 0, "w": 18, "h": 25, "seed": "crags-w" },
     { "id": "crags-sw", "zone": "crags", "rock": "limestone", "pos": [-161, 37.5], "yaw": 0, "w": 14, "h": 16, "seed": "crags-sw" },

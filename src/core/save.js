@@ -118,3 +118,12 @@ export function getCamp() {
   return { fire: c.fire === true, items, rests: count(c.rests), buff: b };
 }
 export function setCamp(f) { const s = load(), c = getCamp(); f(c); s.camp = c; save(s); return c; }
+
+// G-I3b3 the Monolith: places reached (pitch1..3, summit: island.json unlock rule `reached:<id>`), the summit register, and the photos taken on the rope (PNG data URLs, newest first, at most PHOTO_MAX)
+export const getReached = () => { const r = load().reached; return isObj(r) ? r : {}; };
+export function recordReached(id) { const s = load(), r = isObj(s.reached) ? s.reached : {}; if (!r[id]) r[id] = today(); s.reached = r; save(s); }
+export const getSummits = () => (Array.isArray(load().summits) ? load().summits.filter(isObj).slice(0, 99) : []);
+export function recordSummit(o = {}) { const s = load(), l = getSummits(); l.unshift({ date: today(), ...o }); s.summits = l.slice(0, 99); save(s); return l.length; }
+export const PHOTO_MAX = 4;
+export const getPhotos = () => (Array.isArray(load().photos) ? load().photos.filter(p => isObj(p) && typeof p.png === 'string' && p.png.startsWith('data:image/png')) : []);
+export function addPhoto(png, where = '') { const s = load(); s.photos = [{ png, date: today(), where }, ...getPhotos()].slice(0, PHOTO_MAX); save(s); return load().photos?.length === s.photos.length; }

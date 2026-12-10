@@ -33,6 +33,10 @@ export const S = {
     // G-I3b2: deep water solo at Azure, the rowboat, the cheer
     oofSea: 'Splash!', dwsBoat: 'Take the boat', dwsWatch: 'Watch', dwsSwim: 'Swim to the wall', dwsBack: 'Row back', dwsCheer: 'Cheer', dwsStop: 'Done watching', dwsGo: 'Go, go!', dwsThanks: 'Thanks!', dwsJumpBtn: 'Let go',
     dwsSwimHint: 'Swim to a rope ladder and climb out', dwsOut: 'Up the ladder, dripping', dwsOutHint: 'Watch Nok climb from here, or swim to the wall yourself', dwsJump: 'You topped out. Space (or Let go) to jump into the sea', dwsWatching: 'Nok is climbing. Drag to orbit',
+    // G-I3b3: the Monolith (pitches, belay ledges, bringing Nok up, the summit, the rappel down and its photo, the group)
+    pitchLead: n => `Lead pitch ${n}`, pitchOf: (n, m) => `Pitch ${n} of ${m}`, heightM: m => `${m} m`, bringUp: 'Bring Nok up', bringHint: 'You belay from the top: hold W (or Take in) as Nok climbs. Drag to orbit',
+    takeIn: 'Take in (W)', nokUp: 'Nok is up! Lead the next pitch, or rappel down', needNok: 'Bring Nok up first', rappelDown: 'Rappel down', summitStamp: 'SUMMIT', summitLine: (n, d) => `The Monolith · ${n === 1 ? 'first time' : n + ' times'} · ${d}`,
+    photo: 'Photo (P)', snap: 'Snap (P)', photoBack: 'Back (Esc)', photoHint: 'Drag to look around, then Snap', photoSaved: 'Photo saved to the journal', joinGroup: 'Join the group', groupOff: 'The group is up on the wall. Watch them climb',
   },
   th: {
     ...ty('จั๊ก', 'ทูฟา', 'พ็อกเก็ต', 'พินช์', 'สโลเปอร์', 'คริมป์'),
@@ -66,5 +70,9 @@ export const S = {
     // G-I3b2: deep water solo at Azure, the rowboat, the cheer
     oofSea: 'ตูม!', dwsBoat: 'ลงเรือ', dwsWatch: 'ดู', dwsSwim: 'ว่ายไปที่ผา', dwsBack: 'พายกลับ', dwsCheer: 'เชียร์', dwsStop: 'พอแล้ว', dwsGo: 'สู้ ๆ!', dwsThanks: 'ขอบใจ!', dwsJumpBtn: 'ปล่อยตัว',
     dwsSwimHint: 'ว่ายไปที่บันไดเชือก แล้วปีนขึ้นฝั่ง', dwsOut: 'ขึ้นมาแล้ว เปียกหมดเลย', dwsOutHint: 'ดูนกปีนก็ได้ หรือว่ายไปปีนเอง', dwsJump: 'ถึงยอดแล้ว กด Space หรือปุ่ม ปล่อยตัว เพื่อโดดลงน้ำ', dwsWatching: 'นกกำลังปีน ลากเพื่อหมุนดู',
+    // G-I3b3: ผายักษ์ Monolith
+    pitchLead: n => `ลีดช่วงที่ ${n}`, pitchOf: (n, m) => `ช่วงที่ ${n} จาก ${m}`, heightM: m => `${m} ม.`, bringUp: 'ดึงนกขึ้นมา', bringHint: 'บีเลย์จากข้างบน: กด W ค้าง (หรือปุ่มเก็บเชือก) ขณะนกปีนขึ้นมา · ลากเพื่อหมุนกล้อง',
+    takeIn: 'เก็บเชือก (W)', nokUp: 'นกขึ้นมาแล้ว! ลีดช่วงต่อไป หรือโรยตัวลง', needNok: 'ดึงนกขึ้นมาก่อน', rappelDown: 'โรยตัวลง', summitStamp: 'ถึงยอด', summitLine: (n, d) => `ผายักษ์ · ${n === 1 ? 'ครั้งแรก' : 'ครั้งที่ ' + n} · ${d}`,
+    photo: 'ถ่ายรูป (P)', snap: 'กดถ่าย (P)', photoBack: 'กลับ (Esc)', photoHint: 'ลากเพื่อมองรอบ ๆ แล้วกดถ่าย', photoSaved: 'เก็บรูปไว้ในสมุดแล้ว', joinGroup: 'ปีนไปกับกลุ่ม', groupOff: 'กลุ่มกำลังปีนอยู่บนผา ดูพวกเขาปีนได้',
   },
 };
