@@ -15,7 +15,7 @@ import { createPoi } from './poi.js';
 import { createWildCamps } from './wildCamp.js';
 import { dock } from '../ui/theme.js';   // N8: the UI kit's corners
 
-export const HIKE = { space: 24, pass: 5, passY: 4, noteSec: 2.6, stampSec: 4.5, pillR: 3.2, show: 140 };
+export const HIKE = { space: 24, pass: 5, passY: 4, noteSec: 2.6, stampSec: 4.5, pillR: 3.2, show: 140, cell: 48, markShow: 60 };
 export const HIKE_COL = { shore: '#2f9c9a', ridge: '#a94722', approach: '#d9a43c' };   // the trail's blaze (cairn tops, the map's line)
 
 // points along a polyline every `space` metres (both ends included; a loop does not repeat its start)
@@ -62,19 +62,23 @@ export function createHike(env) {
   const ui = createHikeUi(camera), name = id => t('hike')[id]?.[0] ?? id;
   const trails = D.hikes.map(h => ({ ...h, ...cairnsOf(h) }));
 
-  // ---- the marks: cairns, the places' posts, the camp spots' stone rings (one mesh)
-  const G = [], stone = (r, sy, hex, x, y, z, ry) => { const g = new THREE.IcosahedronGeometry(r, 0); g.scale(1, sy, 1); G.push(part(g, hex, x, y, z, ry)); };
+  // ---- the marks: cairns, the places' posts, the camp spots' stone rings. One mesh per 48 m cell, drawn only near the hero (budget: the whole set
+  // everywhere cost 3.8k tris at every spot of the island); low-poly stones (an icosahedron at the foot, octahedra above)
+  const cells = new Map(), cellOf = (x, z) => `${Math.floor(x / HIKE.cell)},${Math.floor(z / HIKE.cell)}`;
+  const put = (geo, x, z) => { const k = cellOf(x, z); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(geo); };
+  const stone = (r, sy, hex, x, y, z, ry, fine) => { const g = fine ? new THREE.IcosahedronGeometry(r, 0) : new THREE.OctahedronGeometry(r, 0); g.scale(1, sy, 1); put(part(g, hex, x, y, z, ry), x, z); };
+  const G = { push: geo => { geo.computeBoundingBox(); const c = geo.boundingBox.getCenter(new THREE.Vector3()); put(geo, c.x, c.z); } };
   const GREY = ['#a8a394', '#b8b2a2', '#99948a'];
   for (const tr of trails) tr.list.forEach((c, i) => {
     const s = i % 2 ? 1 : -1, x = c.x + c.nx * 1.5 * s, z = c.z + c.nz * 1.5 * s, y = groundHeight(x, z) - 0.05, ry = i * 1.7;
     c.at = [x, z];
-    stone(0.45, 0.5, GREY[i % 3], x, y + 0.15, z, ry); stone(0.34, 0.55, GREY[(i + 1) % 3], x + 0.04, y + 0.48, z - 0.03, ry + 1); stone(0.22, 0.6, HIKE_COL[tr.id] ?? '#d9a43c', x - 0.02, y + 0.74, z + 0.02, ry + 2);
+    stone(0.45, 0.5, GREY[i % 3], x, y + 0.15, z, ry, true); stone(0.34, 0.55, GREY[(i + 1) % 3], x + 0.04, y + 0.48, z - 0.03, ry + 1); stone(0.22, 0.6, HIKE_COL[tr.id] ?? '#d9a43c', x - 0.02, y + 0.74, z + 0.02, ry + 2);
   });
   for (const p of D.poi) {
     if (p.zone === 'summit') continue;   // the summit is its own mark (and the slabs are not built until the wall base is shown)
     const [x, z] = p.at, y = groundHeight(x, z);
     G.push(part(new THREE.CylinderGeometry(0.07, 0.09, 1.35, 6), '#8a6f55', x + 1.1, y + 0.67, z));
-    const plate = new THREE.CylinderGeometry(0.26, 0.26, 0.06, 10); plate.rotateX(Math.PI / 2); G.push(part(plate, '#f2b441', x + 1.1, y + 1.42, z));
+    const plate = new THREE.CylinderGeometry(0.26, 0.26, 0.06, 8); plate.rotateX(Math.PI / 2); G.push(part(plate, '#f2b441', x + 1.1, y + 1.42, z));
     const eye = new THREE.CylinderGeometry(0.1, 0.1, 0.07, 8); eye.rotateX(Math.PI / 2); G.push(part(eye, '#26312f', x + 1.1, y + 1.42, z + 0.01));
   }
   for (const c of D.wildCamps) {
@@ -84,8 +88,13 @@ export function createHike(env) {
     G.push(part(new THREE.CylinderGeometry(0.07, 0.09, 1.2, 6), '#8a6f55', x, y + 0.6, z));
     const sign = new THREE.ConeGeometry(0.32, 0.36, 3); G.push(part(sign, HIKE_COL[c.hike] ?? '#2fa3a0', x, y + 1.32, z));
   }
-  const marks = new THREE.Mesh(mergeGeometries(G), propMat()); marks.name = 'hike-marks'; marks.receiveShadow = true; marks.castShadow = false; scene.add(marks);
-  G.forEach(g => g.dispose());
+  const marks = new THREE.Group(), mat = propMat(); marks.name = 'hike-marks'; scene.add(marks);
+  for (const [k, list] of cells) {
+    const m = new THREE.Mesh(mergeGeometries(list), mat); list.forEach(g => g.dispose()); m.name = 'hike-marks-' + k; m.receiveShadow = true; m.castShadow = false;
+    m.geometry.computeBoundingSphere(); const b = m.geometry.boundingSphere; m.userData.at = [b.center.x, b.center.z, b.radius]; m.visible = false; marks.add(m);
+  }
+  const showMarks = () => { const hx = hero.s.x, hz = hero.s.z; for (const m of marks.children) { const [x, z, r] = m.userData.at; m.visible = Math.hypot(hx - x, hz - z) - r < HIKE.markShow; } };
+  showMarks();
 
   // ---- progress along the trails
   const S = { last: null };
@@ -112,7 +121,7 @@ export function createHike(env) {
   const api = {
     trails, poi, camps, ui, marks, S,
     update(dt, t0) {
-      ui.frame();
+      ui.frame(); showMarks();
       if (mc?.lastRest && mc.lastRest.at !== mcSeen) { mcSeen = mc.lastRest.at; if (getHike().respawn) setHike(h => { h.respawn = null; }); }
       if ((fT += dt) > 0.1 && modes.mode === 'walk') { fT = 0; passCairns(); }
       poi.update(dt, t0); camps.update(dt, t0); ui.tick(dt);

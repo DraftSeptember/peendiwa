@@ -56,6 +56,12 @@ export const S = {
     massageFor: n => `Massage · ${n} coins`, rubShort: n => `A massage is ${n} chalk coins. Send problems to earn them`, rubDone: 'Loose. Pump gone, and -10% pump on your next climb', matDone: 'Stretched. -5% pump on your next climb', matLoose: 'You are already loose from the massage',
     buffLoose: 'Loose', buffStretch: 'Stretched', buffNext: p => `-${p}% pump · next climb`, buffNow: p => `-${p}% pump · this climb`, rubAhh: 'Ahh…', matAhh: 'Long breath in, long breath out',
     trainT: 'Training', trHangLine: (d, m, n) => `Hangboard: ${d} of ${m} days · max stamina +${n}`, trCampusLine: (d, m, n) => `Campus board: ${d} of ${m} days · dyno reach +${n} cm`, trNoTime: 'no time yet',
+    // N12: fist bump, cheer and the plaza
+    people: { mali: 'Mali', tong: 'Tong', ploy: 'Ploy', ken: 'Ken', nok: 'Nok' }, bumpBtn: 'Fist bump', cheerBtn: 'Cheer', newFriend: n => `New friend: ${n}`,
+    bumpLine: { mali: ['Hey you! Good to see you.', 'Sit with us a bit?'], tong: ['Yo! Off to the woods later?', 'Strong fist. Strong fingers.'], ploy: ['Ha! Watch me on the plaza rock.', 'Chalk up, friend!'], ken: ['Hey hey. Nice day for it.', 'You climb, I cheer. Deal?'], nok: ['Ha! Ready to rope up?', 'Good bump. Now go send.'] },
+    cheerSay: ['Allez!', 'You got this!', 'Stick it!', 'Breathe, go!'], cheerThanks: ['Thanks!', 'That helped!', 'Felt that!'],
+    plazaChat: ['Ha ha!', 'Nice send!', 'That crimp...', 'Tomorrow?', 'Chalk?', 'So pumped.', 'Mm-hm.'], plazaOof: 'Oof!', plazaTop: 'Topped it!',
+    friendsT: 'Friends', friendsSub: 'Fist bump someone to add them', friendSince: d => `Friends since ${d}`, notMet: 'Not met yet',
   },
   th: {
     ...ty('จั๊ก', 'ทูฟา', 'พ็อกเก็ต', 'พินช์', 'สโลเปอร์', 'คริมป์'),
@@ -112,5 +118,11 @@ export const S = {
     massageFor: n => `นวด · ${n} เหรียญ`, rubShort: n => `นวดครั้งละ ${n} เหรียญชอล์ก ปีนผ่านโจทย์เพื่อเก็บเหรียญ`, rubDone: 'ตัวเบาแล้ว แขนหายล้า และปีนครั้งหน้าล้าน้อยลง 10%', matDone: 'ยืดเส้นแล้ว ปีนครั้งหน้าล้าน้อยลง 5%', matLoose: 'ตัวยังเบาจากการนวดอยู่',
     buffLoose: 'ตัวเบา', buffStretch: 'ยืดแล้ว', buffNext: p => `ล้าน้อยลง ${p}% · ปีนครั้งหน้า`, buffNow: p => `ล้าน้อยลง ${p}% · ครั้งนี้`, rubAhh: 'อ๊า…', matAhh: 'หายใจเข้ายาว ๆ หายใจออกยาว ๆ',
     trainT: 'การซ้อม', trHangLine: (d, m, n) => `ฮังบอร์ด: ${d} จาก ${m} วัน · แรงสูงสุด +${n}`, trCampusLine: (d, m, n) => `แคมปัสบอร์ด: ${d} จาก ${m} วัน · ไดโนไกลขึ้น +${n} ซม.`, trNoTime: 'ยังไม่มีเวลา',
+    // N12: ชนกำปั้น เชียร์ และลานกลางแคมป์
+    people: { mali: 'มะลิ', tong: 'ต้อง', ploy: 'พลอย', ken: 'เคน', nok: 'นก' }, bumpBtn: 'ชนกำปั้น', cheerBtn: 'เชียร์', newFriend: n => `เพื่อนใหม่: ${n}`,
+    bumpLine: { mali: ['เฮ้! ดีใจที่เจอนะ', 'นั่งด้วยกันก่อนไหม?'], tong: ['โย่! เดี๋ยวเข้าป่าด้วยกันไหม?', 'กำปั้นแน่น นิ้วก็แน่น'], ploy: ['ฮ่า! ดูฉันปีนหินกลางลานนะ', 'ลงชอล์กเลยเพื่อน!'], ken: ['เฮ้ๆ วันนี้อากาศดีนะ', 'นายปีน เดี๋ยวฉันเชียร์ ตกลง?'], nok: ['ฮ่า! พร้อมผูกเชือกยัง?', 'ชนสวย ไปส่งเส้นเลย'] },
+    cheerSay: ['สู้ๆ!', 'ไหวอยู่แล้ว!', 'จับให้อยู่!', 'หายใจ แล้วไป!'], cheerThanks: ['ขอบใจ!', 'มีแรงขึ้นเยอะ!', 'รู้สึกเลย!'],
+    plazaChat: ['ฮ่าๆ!', 'ส่งสวย!', 'คริมป์นั่น...', 'พรุ่งนี้ไหม?', 'ชอล์กไหม?', 'แขนล้ามาก', 'อืมๆ'], plazaOof: 'โอ๊ย!', plazaTop: 'ขึ้นยอดแล้ว!',
+    friendsT: 'เพื่อน', friendsSub: 'ชนกำปั้นกับใครสักคนเพื่อเพิ่มเป็นเพื่อน', friendSince: d => `เป็นเพื่อนกันตั้งแต่ ${d}`, notMet: 'ยังไม่เคยเจอ',
   },
 };
