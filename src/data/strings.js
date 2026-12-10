@@ -45,6 +45,8 @@ export const S = {
     lookAt: n => `Look: ${n}`, lookSaved: 'Added to the journal', cairnsOf: (k, n) => `${k} of ${n} cairns`, trailStamp: 'TRAIL WALKED', trailLine: (n, d) => `${n} · ${d}`, trailNew: (n, k, m) => `${n} · ${k}/${m}`,
     campSpot: n => `Camp spot: ${n}`, pitchTent: 'Pitch tent', restHere: 'Rest here', wildRested: (n, s) => `Rested at ${n}. It is ${s} now`, wildPitched: 'Tent pitched. Rest here and you will wake up here',
     notSeen: 'Not seen yet', seenOn: d => `Seen ${d}`, pitchedOn: d => `Pitched ${d}`, notPitched: 'Not pitched yet', wakeHere: 'You wake up here', climbNear: 'Climbing near', walkOnly: 'No fast travel: walk there',
+    // N14 photo mode: the camera pebble and the journal's Photos page (the photo mode's own words load with it: photo/text.js)
+    photoBtn: 'Photo mode', tabPhotos: 'Photos', photosT: 'Photos', photosSub: n => (n === 1 ? '1 photo' : `${n} photos`), noPhotos: 'No photos yet. Press P (or the camera) anywhere to take one.', dlPng: 'Download PNG', dlDone: 'Downloading', ropeShot: 'On the rope',
     // N12: fist bump, cheer and the plaza
     people: { mali: 'Mali', tong: 'Tong', ploy: 'Ploy', ken: 'Ken', nok: 'Nok' }, bumpBtn: 'Fist bump', cheerBtn: 'Cheer', newFriend: n => `New friend: ${n}`,
     bumpLine: { mali: ['Hey you! Good to see you.', 'Sit with us a bit?'], tong: ['Yo! Off to the woods later?', 'Strong fist. Strong fingers.'], ploy: ['Ha! Watch me on the plaza rock.', 'Chalk up, friend!'], ken: ['Hey hey. Nice day for it.', 'You climb, I cheer. Deal?'], nok: ['Ha! Ready to rope up?', 'Good bump. Now go send.'] },
@@ -96,6 +98,8 @@ export const S = {
     lookAt: n => `ชมวิว: ${n}`, lookSaved: 'บันทึกลงสมุดแล้ว', cairnsOf: (k, n) => `กองหิน ${k} จาก ${n}`, trailStamp: 'เดินครบเส้น', trailLine: (n, d) => `${n} · ${d}`, trailNew: (n, k, m) => `${n} · ${k}/${m}`,
     campSpot: n => `จุดตั้งแคมป์: ${n}`, pitchTent: 'กางเต็นท์', restHere: 'พักที่นี่', wildRested: (n, s) => `พักที่${n}แล้ว ตอนนี้${s}`, wildPitched: 'กางเต็นท์แล้ว พักที่นี่แล้วจะตื่นที่นี่',
     notSeen: 'ยังไม่เคยมา', seenOn: d => `มาแล้ว ${d}`, pitchedOn: d => `กางเต็นท์ ${d}`, notPitched: 'ยังไม่ได้กางเต็นท์', wakeHere: 'ตื่นที่นี่', climbNear: 'ที่ปีนใกล้ ๆ', walkOnly: 'ไม่มีวาร์ป: เดินไปเอง',
+    // N14 photo mode
+    photoBtn: 'โหมดถ่ายรูป', tabPhotos: 'รูปภาพ', photosT: 'รูปภาพ', photosSub: n => `${n} รูป`, noPhotos: 'ยังไม่มีรูป กด P (หรือปุ่มกล้อง) ที่ไหนก็ได้เพื่อถ่าย', dlPng: 'ดาวน์โหลด PNG', dlDone: 'กำลังดาวน์โหลด', ropeShot: 'บนเชือก',
     // N12: ชนกำปั้น เชียร์ และลานกลางแคมป์
     people: { mali: 'มะลิ', tong: 'ต้อง', ploy: 'พลอย', ken: 'เคน', nok: 'นก' }, bumpBtn: 'ชนกำปั้น', cheerBtn: 'เชียร์', newFriend: n => `เพื่อนใหม่: ${n}`,
     bumpLine: { mali: ['เฮ้! ดีใจที่เจอนะ', 'นั่งด้วยกันก่อนไหม?'], tong: ['โย่! เดี๋ยวเข้าป่าด้วยกันไหม?', 'กำปั้นแน่น นิ้วก็แน่น'], ploy: ['ฮ่า! ดูฉันปีนหินกลางลานนะ', 'ลงชอล์กเลยเพื่อน!'], ken: ['เฮ้ๆ วันนี้อากาศดีนะ', 'นายปีน เดี๋ยวฉันเชียร์ ตกลง?'], nok: ['ฮ่า! พร้อมผูกเชือกยัง?', 'ชนสวย ไปส่งเส้นเลย'] },
