@@ -19,6 +19,7 @@ import { t as tr, onLang } from '../data/lang.js';
 import { load, save } from '../core/save.js';
 import { createBelayCam } from './belayCam.js';
 import { createBoat } from '../world/islandBoat.js';
+import { dock } from '../ui/theme.js';   // N8: the UI kit's corners
 
 const D = C.dws, SEA = C.world.seaLevel, SIDES = ['L', 'R'], sstep = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 const NOMOVE = { x: 0, y: 0, mag: 0, run: false }, UP = new THREE.Vector3(0, 1, 0);
@@ -168,13 +169,15 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
 
   // ---------- the boat and its pills
   const bar = document.createElement('div'); bar.id = 'dwsbar'; bar.style.cssText = 'position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;gap:12px;z-index:30;pointer-events:none;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 32px)';
-  (document.getElementById('ui') || document.body).appendChild(bar);
-  const pill = (key, fn, hotkey, seed) => { const b = document.createElement('button'); b.className = 'inked belaypill'; b.style.cssText = 'position:relative;pointer-events:auto;display:none'; b.dataset.k = key; b.addEventListener('pointerdown', e => e.stopPropagation()); b.addEventListener('click', fn); bar.appendChild(b); b.seed = seed; b.hot = hotkey; return b; };
+  (document.getElementById('ui') || document.body).appendChild(bar); dock(bar, 'bc', 1);   // N8: the bottom pill row
+  const pill = (key, fn, hotkey, seed) => { const b = document.createElement('button'); b.className = 'inked dwspill';   // N8: its own class (n3's belay pill is the page's first .belaypill)
+    b.style.cssText = 'position:relative;pointer-events:auto;display:none'; b.dataset.k = key; b.addEventListener('pointerdown', e => e.stopPropagation()); b.addEventListener('click', fn); bar.appendChild(b); b.seed = seed; b.hot = hotkey; return b; };
   const P = {
     watch: pill('dwsWatch', () => watchStart(), 'W', 71), swim: pill('dwsSwim', () => swimToWall(), 'S', 73), back: pill('dwsBack', () => rowBack(), 'B', 75),
     cheer: pill('dwsCheer', () => cheer(), 'H', 77), jump: pill('dwsJumpBtn', () => dbg.jump(), 'Space', 97), stop: pill('dwsStop', () => watchStop(), 'Esc', 79),
   };
-  const label = b => { b.innerHTML = `${tr(b.dataset.k)}`; b.setAttribute('aria-label', tr(b.dataset.k)); b.drawn = ''; };
+  const label = b => { b.innerHTML = `${tr(b.dataset.k)}${document.documentElement.dataset.kb ? `<span class="key" data-key="${b.hot}"></span>` : ''}`;   // N8: its key cap for a keyboard player
+    b.setAttribute('aria-label', tr(b.dataset.k)); b.drawn = ''; };
   function paintPills() { for (const b of Object.values(P)) { if (b.style.display === 'none') continue; const k = `${b.offsetWidth}x${b.offsetHeight}|${b.innerHTML}`; if (b.offsetWidth && k !== b.drawn) { b.drawn = k; inkEl(b, { r: 16, fill: '#e9e2cf', seed: b.seed }); } } }
   function setBar() {
     const show = st.topped ? ['jump'] : ({ out: ['watch', 'swim', 'back'], watch: ['cheer', 'swim', 'stop'] }[st.mode] ?? []);
@@ -183,7 +186,7 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
   }
   onLang(() => { setBar(); setBoatPill(); });
   const boatPill = makeBubble('', { fill: '#f2b441', onClick: () => board(), seed: 83 }); boatPill.el.classList.add('boatpill');
-  const setBoatPill = () => boatPill.set(`<div class="t1">${tr('dwsBoat')}${document.documentElement.dataset.kb ? '<span class="key">E</span>' : ''}</div>`);
+  const setBoatPill = () => boatPill.set(`<div class="t1">${tr('dwsBoat')}${document.documentElement.dataset.kb ? '<span class="key" data-key="E"></span>' : ''}</div>`);   // N8: the cap is drawn by CSS, so the pill's text stays its name
   setBoatPill();
   const emote = makeBubble('', { seed: 91 }), thanks = makeBubble('', { seed: 93 }), tip = makeBubble('', { seed: 95 });
   function say(text, sec = 3, tag = '') { st.hint = text; st.hintT = sec; st.hintTag = tag; tip.set(`<div style="font-size:16px;font-weight:700;line-height:1.35">${text}</div>`); }

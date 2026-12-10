@@ -1,6 +1,7 @@
 // N6: the buttons of My Camp, inked like the rest: Rest at the tent, Build / Light fire, Add wood, Sit, Stand up, hold-to-roast, Decorate (and its palette), the roasting bar, the Cozy
 // buff icon, a toast line and a warm vignette while you sit by the fire. Part of the camp's lazy chunk (world/myCamp.js loads it when the game is idle).
 import { inkEl } from './ink.js';
+import { dock } from './theme.js';   // N8
 import { t, onLang } from '../data/lang.js';
 import { getCamp, CAMP_ITEMS } from '../core/save.js';
 import { input } from '../core/input.js';
@@ -10,12 +11,13 @@ import { K } from '../world/campfire.js';
 const CSS = `
 #camphud,#decohud{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom));z-index:6;display:flex;gap:10px;align-items:center;pointer-events:none;max-width:calc(100vw - 24px)}
 #camphud{flex-direction:column-reverse}#decohud{flex-direction:column-reverse}
-#camphud .cpill,#decohud .cpill{position:relative;min-width:150px;min-height:54px;padding:8px 22px 10px;font-weight:800;font-size:19px;line-height:1.2;white-space:nowrap;pointer-events:auto}
-.cpill small{display:block;font-size:14px;font-weight:700}
+#camphud .cpill,#decohud .cpill{position:relative;min-width:150px;min-height:54px;padding:8px 22px 10px;font-weight:800;font-size:var(--fs-h);line-height:1.2;white-space:nowrap;pointer-events:auto}
+.cpill small{display:block;font-size:var(--fs-s);font-weight:700}
+html[data-kb] .cpill[data-e]::after{content:'E';position:absolute;right:-8px;top:-9px;display:grid;place-items:center;min-width:22px;height:22px;border:2px solid var(--ink);border-radius:6px;background:var(--paper);font-size:13px;font-weight:800;line-height:1}
 .drow{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;pointer-events:none}
 #decohud .dbtn{position:relative;min-width:68px;min-height:48px;padding:6px 12px 8px;font-weight:800;font-size:16px;line-height:1.15;white-space:nowrap;pointer-events:auto}
 #decohud .dbtn[aria-pressed=true]{font-size:17px;text-decoration:underline wavy #a94722 2px;text-underline-offset:4px}
-#decostat{position:relative;padding:6px 16px 8px;font-weight:700;font-size:15px;white-space:nowrap;pointer-events:none;max-width:calc(100vw - 24px);white-space:normal;text-align:center}
+#decostat{position:relative;padding:6px 16px 8px;font-weight:700;font-size:var(--fs-s);white-space:nowrap;pointer-events:none;max-width:calc(100vw - 24px);white-space:normal;text-align:center}
 #decostat.bad{color:#a94722}#decostat small{display:block;font-size:12px;font-weight:600;opacity:.75}
 #roastbar{position:relative;width:min(300px,calc(100vw - 40px));padding:10px 14px 12px;pointer-events:none;display:none}
 #roastbar .tr{position:relative;height:18px;border:2.5px solid var(--ink);border-radius:10px;background:linear-gradient(90deg,#fbf7ee 0%,#f2e4c4 40%,#ebc25a 55%,#d99a2b 70%,#8a5a2a 82%,#3b2a22 93%,#1d1714 100%)}
@@ -33,6 +35,7 @@ export function createCampHud(camp, env) {
   const css = document.createElement('style'); css.textContent = CSS; document.head.appendChild(css);
   const el = (tag, id, parent = ui, cls = '') => { const e = document.createElement(tag); if (id) e.id = id; if (cls) e.className = cls; parent.appendChild(e); return e; };
   const box = el('div', 'camphud'), deco = el('div', 'decohud'), bar = el('div', 'roastbar', ui, 'inked'), vig = el('div', 'cosyv'), cozy = el('div', 'cozy', ui, 'inked wpeb');
+  dock(box, 'bc', 1); dock(deco, 'bc', 2); dock(cozy, 'tl', 5);   // N8: the pills in the bottom row, the Cozy buff under the place card
   deco.style.display = 'none'; bar.innerHTML = `<div class="tr"><i class="gz" style="left:${K.roast.gold[0] * 100}%;width:${(K.roast.gold[1] - K.roast.gold[0]) * 100}%"></i><i class="mk"></i></div><small></small>`;
   const mk = bar.querySelector('.mk'), barTxt = bar.querySelector('small');
   const stopDown = e => e.stopPropagation();
@@ -77,7 +80,7 @@ export function createCampHud(camp, env) {
   for (const b of act) b.setAttribute('role', 'button');
 
   // ---- the toast, the buff icon, the bar
-  const toastEl = el('div', 'ctoast', ui, 'inked chip'); let toastT = 0;
+  const toastEl = dock(el('div', 'ctoast', ui, 'inked chip'), 'bc', 21); let toastT = 0;   // N8: a toast sits above the pill row
   hud.toast = msg => { toastEl.textContent = msg; toastEl.style.display = 'block'; toastEl.style.zIndex = 7; toastT = 3; inkEl(toastEl, { r: 14, fill: '#f8f0da', seed: 21 }); };
   const mallow = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#26312f" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="8" width="12" height="9" rx="4" fill="#f2c24f"/><path d="M12 3v5"/><path d="M9 20h6"/></svg>';
   let bLast = '';
@@ -96,6 +99,7 @@ export function createCampHud(camp, env) {
     vig.style.opacity = on ? (fire.cosyK * 0.9).toFixed(2) : '0';
     if (!show) { bar.style.display = 'none'; if (pl.on) pl.exit(); return; }
     for (const p of pills) { const v = !!p.show(); if (v !== (p.b.style.display !== 'none')) p.b.style.display = v ? 'block' : 'none'; if (v) { p.set(); redraw(p.b, 5 + p.id.length * 7); } }
+    const eK = pills.find(q => ['rest', 'build', 'wood', 'sit', 'deco'].includes(q.id) && q.b.style.display !== 'none'); for (const p of pills) p.b.toggleAttribute('data-e', p === eK);   // N8: the E key cap goes on the pill E would press
     if (pl.on) drawDeco();
     const rb = fire.roasting; if (rb !== (bar.style.display !== 'none')) { bar.style.display = rb ? 'block' : 'none'; }
     if (rb) { mk.style.left = (fire.roastP * 100).toFixed(1) + '%'; if (barTxt.textContent !== t('campBar')) { barTxt.textContent = t('campBar'); drawn.delete(bar); } redraw(bar, 3); }

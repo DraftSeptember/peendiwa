@@ -5,6 +5,7 @@ import { t, onLang } from '../data/lang.js';
 import { inkEl } from './ink.js';
 import { pebble, icon, ICONS } from './buttons.js';
 import { modes } from '../core/modes.js';
+import { panels } from './panels.js';
 import { gear, ITEMS, SLOTS, byId } from '../data/gear.js';
 
 // names: id -> [en, th]; made-up brands, never real ones
@@ -40,11 +41,11 @@ export function effectLine(it) {
 
 const CSS = `.n9b{position:fixed;inset:0;z-index:50;display:none;justify-content:flex-end;align-items:stretch;pointer-events:auto;touch-action:none;background:rgba(38,49,47,.14);padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) 16px}
 .n9b .jc{width:min(100%,470px);height:100%;text-align:left}
-.n9t{display:flex;align-items:center;gap:10px;margin:0 62px 6px 0;font-size:22px;font-weight:800}.n9t .co{margin-left:auto;font-size:16px;font-weight:700;background:#f2b441;border-radius:12px;padding:2px 10px}
+.n9t{display:flex;align-items:center;gap:10px;margin:0 62px 6px 0;font-size:var(--fs-h);font-weight:800}.n9t .co{margin-left:auto;font-size:var(--fs-s);font-weight:700;background:#f2b441;border-radius:12px;padding:2px 10px}
 .n9sw{display:flex;gap:6px;margin:0 0 8px}.n9sw i{width:22px;height:22px;border-radius:50%;border:2.5px solid #26312f;display:block}
-.n9h{font-size:13px;margin:0 0 10px;opacity:.85}
-.n9s{margin:0 0 14px}.n9s b{font-size:16px}.n9s small{display:block;font-size:14px;margin:2px 0 6px;line-height:1.35}
-.n9o{display:flex;gap:8px;flex-wrap:wrap}.n9o button.sm{min-height:44px;font-size:15px;padding:6px 12px}.n9o button[disabled]{opacity:.55}`;
+.n9h{font-size:var(--fs-s);margin:0 0 10px;opacity:.85}
+.n9s{margin:0 0 14px}.n9s b{font-size:var(--fs-b)}.n9s small{display:block;font-size:var(--fs-s);margin:2px 0 6px;line-height:1.35}
+.n9o{display:flex;gap:8px;flex-wrap:wrap}.n9o button.sm{min-height:44px;font-size:var(--fs-s);padding:6px 12px}.n9o button[disabled]{opacity:.55}`;
 
 // the frame: one panel at a time. `open(draw)` puts the card on screen and calls draw(body); close() hides it (Esc too)
 let frame = null;
@@ -58,13 +59,15 @@ export function panel() {
   const F = frame = {
     back, card, body, get open() { return back.style.display === 'flex'; },
     show(fn) {
-      if (modes.uiOpen && !F.open) return false;   // another card (the journal) is up
+      panels.claim('gear');   // N8: one panel at a time: the journal closes first, so it can never lie under this one (P2's bug)
+      if (modes.uiOpen && !F.open) return false;   // something else holds the screen (a rest, a Look, the campfire)
       draw = fn; opener = document.activeElement; back.style.display = 'flex'; modes.uiOpen = true; ui.classList.add('card'); F.render(true); return true;
     },
     // (the buttons are inked once they are in the page: only then they have a size)
     render(first) { body.replaceChildren(); draw(body); inkEl(card, { r: 18, seed: 61 }); for (const b of body.querySelectorAll('button.sm')) inkEl(b, { r: 14, fill: b.dataset.fill, seed: +b.dataset.seed }); if (first) (body.querySelector('button') || x).focus(); },
     close() { if (!F.open) return; back.style.display = 'none'; modes.uiOpen = false; ui.classList.remove('card'); draw = null; if (opener?.isConnected && opener !== document.body) opener.focus(); },
   };
+  panels.add('gear', F);
   addEventListener('keydown', e => { if (e.code === 'Escape' && F.open) { e.preventDefault(); e.stopPropagation(); F.close(); } }, true);
   back.addEventListener('pointerdown', e => { e.stopPropagation(); if (e.target === back) F.close(); });
   onLang(() => { if (F.open) F.render(); });
