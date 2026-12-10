@@ -126,9 +126,9 @@ for (const k of ['hammock', 'lights', 'rack', 'flowers', 'table', 'bench']) plac
 P.select('cairn'); P.aimAt(-4, 210); step(3); ok(P.code === 'full', 'the 25th is refused: "' + P.code + '"');
 // ---- the budget: every item and the scan on (worst of 8 spots x 8 headings). The N19 share = the same views with the decorations hidden.
 await press('done'); const on = budget(true), nn = [P.decor.userData.n, P.decorSmall.userData.n]; P.decor.userData.n = P.decorSmall.userData.n = 0; const off = budget(true); [P.decor.userData.n, P.decorSmall.userData.n] = nn;
-ok(on.calls <= 100, 'My Camp, 24 things and the scan on: ' + on.calls + ' draw calls (max 100), ' + (on.tris / 1000).toFixed(1) + 'k triangles at ' + on.at);
+ok(on.calls <= 100 && on.tris <= 120000, 'My Camp, 24 things and the scan on: ' + on.calls + ' draw calls (max 100), ' + (on.tris / 1000).toFixed(1) + 'k triangles (max 120k) at ' + on.at);   // N19b: the absolute 120k is asserted now that P3's culling is in
 ok(on.calls - off.calls <= 3 && on.tris - off.tris <= 6000, 'what the decorations add there (both meshes and the large ones\\' shadow): +' + (on.calls - off.calls) + ' calls, +' + ((on.tris - off.tris) / 1000).toFixed(1) + 'k triangles (allowed +3, +6k)');
-res.push([true, 'NOTE absolute: every item and the scan on ' + on.calls + ' calls, ' + (on.tris / 1000).toFixed(1) + 'k; the same views without the decorations ' + off.calls + ' calls, ' + (off.tris / 1000).toFixed(1) + 'k (My Camp on main; its 120k is P3\\'s culling work)']);
+res.push([true, 'NOTE absolute: every item and the scan on ' + on.calls + ' calls, ' + (on.tris / 1000).toFixed(1) + 'k; the same views without the decorations ' + off.calls + ' calls, ' + (off.tris / 1000).toFixed(1) + 'k (with P3\\'s culling)']);
 // ---- sitting: the bench (E) and the hammock (the pill)
 const bench = P.items.find(i => i.k === 'bench'), bx = bench.x, bz = bench.z; g.teleport(bx + Math.sin(bench.yaw) * 1.3, bz + Math.cos(bench.yaw) * 1.3, bench.yaw + Math.PI); step(6); await w(30);
 ok(shown(pill('camp-dsit')) && pill('camp-dsit').textContent === (TH ? 'นั่ง' : 'Sit') && pill('camp-dsit').hasAttribute('data-e'), 'by the bench: the pill "' + pill('camp-dsit').textContent + '" (E on it)');
