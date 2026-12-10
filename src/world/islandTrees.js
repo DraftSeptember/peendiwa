@@ -8,7 +8,8 @@ import { ramp } from '../render/toon.js';
 import { readKits, readTrees } from './island.js';
 import { PART } from './islandBackdrop.js';
 
-export const TREES = { budget: 30000, margin: 30, trail: 5.5, spot: 3.5, zone: { woods: 18500, crags: 26500 } };
+export const TREES = { budget: 30000, margin: 30, trail: 5.5, spot: 3.5, zone: { woods: 16500, crags: 26500 } };   // P2: woods 18500 -> 16500 (the woods' busiest spots were over 120k tris)
+export const SHADOW_LAYER = 1;   // P2: the shadow proxy is only on this layer: the sun's shadow camera sees it, the game camera does not (it was a draw call of nothing)
 export function loadTrees(kitsBuf, treesBuf) { return { kits: readKits(kitsBuf), trees: readTrees(treesBuf) }; }
 
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), s = new THREE.Vector3();
@@ -31,6 +32,87 @@ export function farPieces(T, list = T.trees) {
     o += f.pos.length;
   }
   return { pos, col, cut, part: PART.tree };
+}
+
+// P2: what a near tree casts into the sun's shadow map, in kit coords (a triangle list, outward faces: the shadow pass draws the back faces).
+// The crown is the model's points further than 1.8 trunk radii from the axis. A palm: a star of flat blades, one per 30 degrees that has fronds (the gaps are what
+// a palm's shade looks like), about 50 triangles instead of its 200-300. Any other tree: a six-sided double cone fitted to the crown, 12 triangles.
+// Both stand on a three-sided trunk spike. No crown found: the far shape as before.
+const shadowCache = new Map();
+function shadowShape(kit) {
+  let s = shadowCache.get(kit); if (s) return s;
+  s = (kit.name.includes('palm') ? palmShape(kit) : crownShape(kit)) || kit.far.pos;
+  shadowCache.set(kit, s); return s;
+}
+const triOut = out => (a, b, c, cx, cy, cz) => {   // push a, b, c wound so the normal points away from (cx, cy, cz)
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+  const d = (uy * vz - uz * vy) * (a[0] + b[0] + c[0] - 3 * cx) + (uz * vx - ux * vz) * (a[1] + b[1] + c[1] - 3 * cy) + (ux * vy - uy * vx) * (a[2] + b[2] + c[2] - 3 * cz);
+  out.push(...a, ...(d >= 0 ? b : c), ...(d >= 0 ? c : b));
+};
+const trunkSpike = (tri, rt, h) => { const tk = [0, 1, 2].map(k => [Math.cos(k * 2.094) * rt, 0, Math.sin(k * 2.094) * rt]); for (let k = 0; k < 3; k++) tri([0, h, 0], tk[k], tk[(k + 1) % 3], 0, h / 2, 0); };
+function palmShape(kit) {
+  const p = kit.near.pos, rt = Math.max(0.08, kit.trunk), N = 12, tips = Array.from({ length: N }, () => null);
+  let yMax = 0, hx = 0, hy = 0, hz = 0, hn = 0, rMax = 0;
+  for (let i = 1; i < p.length; i += 3) yMax = Math.max(yMax, p[i]);
+  for (let i = 0; i < p.length; i += 3) if (p[i + 1] > yMax * 0.9) { hx += p[i]; hy += p[i + 1]; hz += p[i + 2]; hn++; }   // the hub (where the fronds start): the middle of the top points; a bent palm's is off the axis
+  if (!hn || !yMax) return null; hx /= hn; hy /= hn; hz /= hn;
+  for (let i = 0; i < p.length; i += 3) {
+    const x = p[i] - hx, y = p[i + 1], z = p[i + 2] - hz, r = Math.hypot(x, z); if (y < yMax * 0.5) continue;   // the fronds, not the trunk
+    rMax = Math.max(rMax, r); const k = Math.floor((Math.atan2(z, x) + Math.PI) / (2 * Math.PI / N)) % N;
+    if (!tips[k] || r > tips[k].r) tips[k] = { r, x, y, z };
+  }
+  if (!rMax) return null;
+  const out = [], tri = triOut(out), C = [hx, hy, hz];
+  for (const t of tips) {
+    if (!t || t.r < rMax * 0.5) continue;
+    const ux = t.x / t.r, uz = t.z / t.r, w = 0.2 * t.r, m = [hx + t.x * 0.45, hy + (t.y - hy) * 0.45, hz + t.z * 0.45], T = [hx + t.x, t.y, hz + t.z];
+    const L = [m[0] - uz * w, m[1], m[2] + ux * w], Rr = [m[0] + uz * w, m[1], m[2] - ux * w];
+    for (const s of [1, -1]) { tri(C, L, T, hx, hy + s, hz); tri(C, T, Rr, hx, hy + s, hz); }   // both faces: a blade is flat, the shadow pass needs a back face from any side
+  }
+  const tk = [0, 1, 2].map(k => [Math.cos(k * 2.094) * rt, 0, Math.sin(k * 2.094) * rt]);   // the trunk: base on the axis, straight up to the hub
+  for (let k = 0; k < 3; k++) tri(C, tk[k], tk[(k + 1) % 3], hx / 2, hy / 2, hz / 2);
+  return new Float32Array(out);
+}
+function crownShape(kit) {
+  const p = kit.near.pos, rt = Math.max(0.08, kit.trunk), R0 = rt * 1.8, sec = new Float32Array(6);
+  let lo = Infinity, hi = -Infinity, rMax = 0;
+  for (let i = 0; i < p.length; i += 3) {
+    const x = p[i], y = p[i + 1], z = p[i + 2], r = Math.hypot(x, z); if (r < R0) continue;
+    lo = Math.min(lo, y); hi = Math.max(hi, y); rMax = Math.max(rMax, r);
+    const k = Math.floor((Math.atan2(z, x) + Math.PI) / (Math.PI / 3)) % 6; sec[k] = Math.max(sec[k], r);
+  }
+  if (!(hi > lo) || rMax === 0) return null;
+  let ys = 0, yn = 0;   // the ring sits where the crown is widest (mean height of its outer points)
+  for (let i = 0; i < p.length; i += 3) if (Math.hypot(p[i], p[i + 2]) > rMax * 0.75) { ys += p[i + 1]; yn++; }
+  const ringY = yn ? ys / yn : (lo + hi) / 2;
+  const top = Math.max(hi, ringY + 0.1), bot = Math.min(Math.max(lo, 0.2), ringY - 0.1);
+  const ring = [...sec].map((r, k) => { const a = -Math.PI + (k + 0.5) * Math.PI / 3, rr = 0.9 * (r || rMax); return [Math.cos(a) * rr, ringY, Math.sin(a) * rr]; });
+  const out = [], tri = triOut(out);
+  for (let k = 0; k < 6; k++) { const a = ring[k], b = ring[(k + 1) % 6]; tri([0, top, 0], a, b, 0, ringY, 0); tri([0, bot, 0], a, b, 0, ringY, 0); }
+  trunkSpike(tri, rt, bot);
+  return new Float32Array(out);
+}
+
+// P2: the shadow camera follows the hero and sees a box C.shadow.half metres each side: of a zone's trees (the zone + up to 30 m) only the ones whose bounding sphere
+// touches that box go into the shadow pass. The array is refilled with them (one draw call still) when the shadow camera has moved 2 m; the margin covers that lag.
+const sphereOf = (a, s, e) => {
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (let i = s; i < e; i += 3) { x0 = Math.min(x0, a[i]); x1 = Math.max(x1, a[i]); y0 = Math.min(y0, a[i + 1]); y1 = Math.max(y1, a[i + 1]); z0 = Math.min(z0, a[i + 2]); z1 = Math.max(z1, a[i + 2]); }
+  return { s, e, c: new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), r: Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 };
+};
+const sc = new THREE.Vector3(), lp = new THREE.Vector3(), SHADOW_LAG = 2;
+function shadowCull(src, spans) {
+  const last = new THREE.Vector3(1e9, 0, 0);
+  return function (renderer, object, camera, cam, geometry) {
+    sc.setFromMatrixPosition(cam.matrixWorld); if (sc.distanceToSquared(last) < SHADOW_LAG * SHADOW_LAG) return;
+    last.copy(sc); const attr = geometry.attributes.position, dst = attr.array; let o = 0;
+    for (const t of spans) {
+      lp.copy(t.c).applyMatrix4(object.matrixWorld).applyMatrix4(cam.matrixWorldInverse); const m = t.r + SHADOW_LAG;
+      if (lp.x < cam.left - m || lp.x > cam.right + m || lp.y < cam.bottom - m || lp.y > cam.top + m || -lp.z < cam.near - m || -lp.z > cam.far + m) continue;
+      dst.set(src.subarray(t.s, t.e), o); o += t.e - t.s;
+    }
+    attr.clearUpdateRanges(); attr.addUpdateRange(0, o); attr.needsUpdate = true; geometry.setDrawRange(0, o / 3);
+  };
 }
 
 const geoCache = new Map();
@@ -64,11 +146,16 @@ export function nearTrees(T, rect, keep = () => true, opt = {}) {
   }
   for (const t of near) { const kit = T.kits[t.k]; if (!kit.bush) colliders.push({ x: t.x, z: t.z, r: Math.max(0.3, kit.trunk * t.sh), h: 99 }); }
   // the shadow proxy: the far shapes of the near trees (bushes too small to matter), drawn only into the sun's shadow map
-  const far = farPieces(T, near);
-  if (far.pos.length) {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(far.pos, 3));
+  // P2: not the far shapes any more. A far shape is one solid piece from the foot to the top (a palm's: a flat disc of a crown), so its shadow was a big flat grey slab on the ground
+  // (the coast spawn, the woods trail). Now a palm casts its real fronds and every other tree a small crown and a thin trunk (shadowShape).
+  const use = near.filter(t => !T.kits[t.k].bush), sPos = new Float32Array(use.reduce((a, t) => a + shadowShape(T.kits[t.k]).length, 0)); let so = 0;
+  const spans = [];   // P2: each tree's run of the array and its bounding sphere (for shadowCull)
+  for (const t of use) { const sh = shadowShape(T.kits[t.k]); transformInto(sh, t, sPos, so); spans.push(sphereOf(sPos, so, so + sh.length)); so += sh.length; }
+  if (sPos.length) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(sPos.slice(), 3)); g.computeBoundingSphere();   // the sphere of all of it: drawn into the shadow map whenever any tree can be
     proxyMat ||= new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
     const proxy = new THREE.Mesh(g, proxyMat); proxy.name = 'treeShadows'; proxy.castShadow = true; proxy.receiveShadow = false; group.add(proxy);
+    proxy.onBeforeShadow = shadowCull(sPos, spans); proxy.layers.set(SHADOW_LAYER);
   }
   const box = [[rect[0] - margin, -1e4, rect[1] - margin], [rect[2] + margin, 1e4, rect[3] + margin]];
   // N1: every near tree has its trunk collider (the open island: the player can reach all of them); list = the trees drawn near, dropped = the ones `keep` removed
