@@ -14,6 +14,7 @@ import { createEvents, eventOf } from '../data/events.js';
 import { openBoard, boardApi } from '../ui/boardPanel.js';
 import { dock } from '../ui/theme.js';
 import { inkEl } from '../ui/ink.js';
+import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 
 export const BOARD = { reach: 3.2, pill: 2.5, fahNear: 26 };   // (no hiding by distance: G-I3b1 keeps a zone's meshes the same from every spot; a board is 240 triangles, 1 call)
 // the board, front to +z: two posts, the cork panel in a frame, a little roof, the notes (the top one in the colour of the week's event)

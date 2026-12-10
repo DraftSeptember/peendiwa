@@ -9,6 +9,7 @@
 //   climb   every problem of public/island/boulders.json is climbed to its top by scripts/climbDriver.js
 //   cam     at the start of a boulder climb the top hold, the start holds and the pad are all in the picture
 // Also: JS <= 320 KB gzip, gi1Check, gi2Check ALL OK. (gi3b1Checks and gi4Checks are run by their own scripts.)
+import { guardPort, guardAlive } from './viteGuard.mjs';   // P3: never test another server on the port
 const fs = await import('node:fs'), { spawn, spawnSync } = await import('node:child_process'), { createRequire } = await import('node:module'), os = await import('node:os'), path = await import('node:path'), zlib = await import('node:zlib');
 const ROOT = new URL('..', import.meta.url), root = path.resolve(ROOT.pathname.replace(/^\/([A-Za-z]:)/, '$1')), req = createRequire(import.meta.url), sleep = ms => new Promise(r => setTimeout(r, ms));
 let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail++; };
@@ -156,8 +157,9 @@ return R;`;
 let server = null, url = process.env.G7URL;
 if (!url) {
   const vite = path.join(path.dirname(req.resolve('vite/package.json')), 'bin', 'vite.js'), port = 5233;
-  server = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
+  await guardPort(port); server = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
   for (let i = 0; i < 150; i++) { try { if ((await fetch(`http://localhost:${port}/`)).ok) break; } catch { /* wait */ } await sleep(200); }
+  guardAlive(server, port);   // P3: the server answering is this check's own
   await sleep(500);
 }
 try {

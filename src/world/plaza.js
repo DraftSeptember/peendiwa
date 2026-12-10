@@ -8,6 +8,7 @@ import { makePerson, walkPath, turnPerson, posePerson } from './npcs.js';
 import { makeBubble } from '../ui/bubble.js';
 import { createRig } from '../char/rig.js';
 import { t } from '../data/lang.js';
+import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 
 export const PLAZA = { benchSeat: 0.46, show: 85, near: 10, talk: 18, chatEvery: [2.6, 4.2], chatSec: 2.2, climbRate: 0.32, fall: 0.4, top: 1.3, crouch: 1.6, away: 16 };
 export const PEOPLE = {

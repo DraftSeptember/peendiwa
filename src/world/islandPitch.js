@@ -28,6 +28,7 @@ import { t as tr, onLang, fmtDate } from '../data/lang.js';
 import { setNokHere } from '../data/dialogue.js';
 import { recordReached, recordSummit, getSummits, addPhoto } from '../core/save.js';
 import { dock } from '../ui/theme.js';   // N8: the UI kit's corners
+import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 
 const RAD = Math.PI / 180, UP = new THREE.Vector3(0, 1, 0), f = new THREE.Vector3(), r = new THREE.Vector3(), t = new THREE.Vector3(), pole = new THREE.Vector3();   // (scratch vectors of the group's poses)
 export const PITCH = { fadeAt: 1.4, fade: 0.35, view: 8, viewR: 26, viewUp: 9, lead: 0.75, second: 0.95, baseWait: 25, topWait: 20, near: 70, lip: 1.6, pillR: 3.2, holdFar: 26 };

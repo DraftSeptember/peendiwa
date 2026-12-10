@@ -7,6 +7,7 @@ import D from './island.json';
 import { getBoard, setBoard, getReached, getHike } from '../core/save.js';
 import { gear } from './gear.js';
 import { t } from './lang.js';
+import './stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 
 export const EVENTS = [
   { id: 'rally', goal: 8, reward: 'chR', col: '#e0607e' },

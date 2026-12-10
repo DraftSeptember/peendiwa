@@ -1,6 +1,7 @@
 // G-I4: the layout of src/data/island.json from the Blender markers (public/island/markers.json, the M_<id> empties of island_world.blend's 09_Markers).
 // layoutFromMarkers(old island.json, markers.json) -> the new island.json object: every position, size and height that the markers give, the rest kept.
 // node scripts/gi4Checks.mjs --write  applies it; the checks compare the file with it (the layout is measured in Blender, not typed in).
+import { guardPort, guardAlive } from './viteGuard.mjs';   // P3: never test another server on the port
 const P2 = p => [p[0], p[2]], r1 = x => Math.round(x * 10) / 10;
 
 export function layoutFromMarkers(old, mk) {
@@ -153,8 +154,9 @@ return R;`;
 let server = null, url = process.env.G7URL;
 if (!url) {
   const vite = path.join(path.dirname(req.resolve('vite/package.json')), 'bin', 'vite.js'), port = 5199;
-  server = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
+  await guardPort(port); server = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
   for (let i = 0; i < 150; i++) { try { if ((await fetch(`http://localhost:${port}/`)).ok) break; } catch { /* wait */ } await sleep(200); }
+  guardAlive(server, port);   // P3: the server answering is this check's own
   await sleep(500);
 }
 const heroPng = ['blender/island_world_hero.png', '../../../blender/island_world_hero.png'].map(p => path.join(root, p)).find(p => fs.existsSync(p));   // the owner's render (a worktree has it in the main checkout)

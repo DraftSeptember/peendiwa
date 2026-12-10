@@ -8,6 +8,7 @@ import { part, tri, propMat } from './campProps.js';
 import { t, lang } from '../data/lang.js';
 import { getHike, setHike, today, getProgress, setProgress, setBelayTired } from '../core/save.js';
 import { clock, rest as nextSlot, SLOTS } from './conditions.js';
+import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 
 export const WILD = { pillR: 3, restR: 2.6, restSec: 1.7, show: 130, pitchSec: 0.6 };
 

@@ -6,6 +6,7 @@
 //   filters change the picture, Selfie turns the camera to the hero's face, the poses move the arms; Pro: a drag orbits, focal length, exposure and blur each change the picture (pixel
 //   diff), the grid shows, Hide HUD hides the controls and Esc brings them back; a shot is saved (PNG + thumbnail) and is on the journal's Photos page after a reload, with its place
 //   and date, and Download PNG gives a PNG; every control can be hit; EN and TH; 0 page errors. Shots: docs/cards/shots-n14/.
+import { guardPort, guardAlive } from './viteGuard.mjs';   // P3: never test another server on the port
 import fs from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -31,8 +32,9 @@ const run = (args, opt = {}) => spawnSync(process.execPath, args, { cwd: root, e
 }
 let server = null, url = process.env.G7URL;
 if (!url) {
-  const port = 5246; server = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
+  const port = 5246; await guardPort(port); server = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
   for (let i = 0; i < 150; i++) { try { if ((await fetch(`http://localhost:${port}/`)).ok) break; } catch { /* wait */ } await sleep(200); }
+  guardAlive(server, port);   // P3: the server answering is this check's own
   await sleep(500);
 }
 

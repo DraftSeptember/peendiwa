@@ -5,6 +5,7 @@
 // 3 the panels (scripts/n8Browser.js): Esc closes each one, one panel at a time (J while Gear is open, I while the journal is open, the shop, the map), the close button of the open one can be hit,
 //   the focus goes back to its opener; every button has hover, press and focus styles; key caps by the pills and pebbles (keyboard) and none on touch.
 // --shots before: only the shots and the probe (no pass/fail), for the "before" set taken on main's UI.
+import { guardPort, guardAlive } from './viteGuard.mjs';   // P3: never test another server on the port
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -35,8 +36,9 @@ if (!before) {
 // 2 every state at every size
 let server = null, url = process.env.G7URL;
 if (!url) {
-  const port = 5197; server = spawn(process.execPath, [vite, '--port', String(port)], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
+  const port = 5197; await guardPort(port); server = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
   for (let i = 0; i < 100; i++) { try { if ((await fetch(`http://localhost:${port}/`)).ok) break; } catch { /* wait */ } await sleep(200); }
+  guardAlive(server, port);   // P3: the server answering is this check's own
 }
 const env = { ...process.env, G7URL: url, G7TIMEOUT: '400', FREEZE: '1' };
 const g7 = (size, png, body) => new Promise(res => {   // one Edge per run (g7Shot.mjs takes its own profile slot, so runs can go side by side)

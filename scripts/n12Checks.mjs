@@ -6,6 +6,7 @@
 //   the plaza boulder) and keep clear of the old tree; a fist bump with Mali and with Nok (both fists meet, the spark, a line back, a new friend: the note, the save, the
 //   journal's Climber page); cheer on a plaza climber, Nok on belay, the Monolith group and Nok's deep water laps (the word, the sparkle, the thank-you, the hold-on);
 //   EN and TH; <= 100 calls and <= 120k tris at the plaza (shadows in); 0 page errors · 4 shots in docs/cards/shots-n12/ · --all: gi3b1, gi3b2, gi3b3, n1, n7, n10 too.
+import { guardPort, guardAlive } from './viteGuard.mjs';   // P3: never test another server on the port
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -50,8 +51,9 @@ const D = JSON.parse(fs.readFileSync(path.join(root, 'src', 'data', 'island.json
 // 3 the game in headless Edge
 let server = null, url = process.env.G7URL;
 if (!url) {
-  const port = 5197; server = spawn(process.execPath, [vite, '--port', String(port)], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
+  const port = 5197; await guardPort(port); server = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
   for (let i = 0; i < 100; i++) { try { if ((await fetch(`http://localhost:${port}/`)).ok) break; } catch { /* wait */ } await sleep(200); }
+  guardAlive(server, port);   // P3: the server answering is this check's own
 }
 const env = { ...process.env, G7URL: url, G7TIMEOUT: '900', FREEZE: '1' };
 for (const size of ['1180x820', '1920x1080']) {

@@ -5,6 +5,7 @@ import { inkEl } from '../ui/ink.js';
 import { icon, ICONS } from '../ui/buttons.js';
 import { t } from '../data/lang.js';
 import { FOCAL } from './index.js';
+import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 
 const CSS = `
 #photohud{position:fixed;inset:0;z-index:30;pointer-events:none;font-family:var(--f);color:var(--ink)}

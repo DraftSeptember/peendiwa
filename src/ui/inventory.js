@@ -7,6 +7,7 @@ import { pebble, icon, ICONS } from './buttons.js';
 import { modes } from '../core/modes.js';
 import { panels } from './panels.js';
 import { gear, ITEMS, SLOTS, byId } from '../data/gear.js';
+import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 
 // names: id -> [en, th]; made-up brands, never real ones
 const NAMES = {

@@ -6,7 +6,7 @@ import { C } from '../config.js';
 import { INK, HI, inkEl } from './ink.js';
 import { pebble, icon, ICONS } from './buttons.js';
 import { t, onLang, pname, lang } from '../data/lang.js';
-import { findProblem } from '../world/gen/layout.js';
+import { findProblem } from '../world/gen/hub.js';   // P3: the light lookup (layout.js is the old world's generator)
 import { input } from '../core/input.js';
 import { worldToScreen, lens } from '../render/lens.js';
 import { load, save } from '../core/save.js';

@@ -6,6 +6,7 @@
 // 3 in headless Edge at 1180x820 and 1920x1080: walk from the camp spawn to My Camp · rest resets the day's wear and saves · build fire, add wood (bigger and brighter), sit (low camera),
 //   roast to raw / burnt / golden (the Cozy buff shows and is saved) · Decorate: red ghost on a collider, green on flat ground, 3 things placed, saved, there again after a reload ·
 //   EN and TH · every button can be hit · budget at My Camp with the fire lit <= 100 draw calls and <= 120k triangles · 0 page errors. Shots go to docs/cards/shots-n6/.
+import { guardPort, guardAlive } from './viteGuard.mjs';   // P3: never test another server on the port
 import fs from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -43,8 +44,9 @@ const vite = path.join(path.dirname(req.resolve('vite/package.json')), 'bin', 'v
   fs.rmSync(out, { recursive: true, force: true });
 }
 if (!url) {
-  const port = 5236; server = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
+  const port = 5236; await guardPort(port); server = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
   for (let i = 0; i < 150; i++) { try { if ((await fetch(`http://localhost:${port}/`)).ok) break; } catch { /* wait */ } await sleep(200); }
+  guardAlive(server, port);   // P3: the server answering is this check's own
   await sleep(500);
 }
 

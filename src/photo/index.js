@@ -18,6 +18,7 @@ import { posed, POSES } from './poses.js';
 import { newPose } from '../char/rig.js';
 import { buildHud } from './hud.js';
 import './text.js';
+import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 
 const UP = new THREE.Vector3(0, 1, 0), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _m = new THREE.Matrix4();
 const MODE_KEY = 'peendiwa.photoMode';

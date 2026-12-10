@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { C } from '../config.js';
 import { toon } from '../render/toon.js';
 import { vnoise, smoothstep, rng } from './noise.js';
-import { HUB_GAP_DEG } from './gen/layout.js';
+import { HUB_GAP_DEG } from './gen/hub.js';   // P3: not layout.js (that pulls the sector generator into the start JS)
 
 export function pillar(cx, cz, y0, R, H, seed, cap = true, sr = 16, sh = 12, amp = 1) {
   const g = new THREE.CylinderGeometry(1, 1, 1, sr, sh, false); g.deleteAttribute('uv');

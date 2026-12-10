@@ -16,11 +16,13 @@ import { drawMap, hat, placeName, problemsOf, sentIn, PROBS, monoName, routeZone
 import D from '../data/island.json';
 import { findProblem } from '../world/gen/layout.js';
 import { ROUTES } from '../world/gen/names.js';
+import { NOTES } from '../world/gen/routeNotes.js';   // P3: each route's journal line and crux name (split from ROUTES: only the journal shows them)
 import { modifiers, levelOf, ATTRS } from '../climb/progress.js';
 import { trainHook } from '../climb/trainHook.js';
 import { album, downloadPng } from '../photo/store.js';   // N14: the Photos page
 import { EVENTS, eventOf, progressOf, nameOf, rewardName, nextEvents } from '../data/events.js';   // N13
 import { gear } from '../data/gear.js';
+import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // G11 / G13c: the topo is a pencil sketch: grey graphite, no fill colours. At first only the line somebody drew (start, general way up, top); a found hold gets a dot, a learned one its type glyph.
@@ -70,7 +72,7 @@ const CSS = PCSS + HCSS + '.me h3{margin:12px 0 4px;font-size:19px;line-height:1
   + '.rnote{margin:2px 0 6px;font-size:15px;line-height:1.4;text-align:center}.rnote p{margin:3px 0}'
   + '.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:45;width:max-content;max-width:min(360px,calc(100vw - 32px));padding:9px 16px 11px;pointer-events:none;line-height:1.35}.toast b{display:block;font-size:17px}.toast small{display:block;font-size:14px;font-weight:600}';
 // L1d: what a lead route is like: its line in the notebook, the name of its crux, its feature
-const about = b => { const r = ROUTES[b.id], k = lang === 'th' ? 1 : 0; return r ? `<div class="rnote"><p>${esc(r.line[k])}</p><p><b>${esc(t('cruxIs'))}:</b> ${esc(r.crux[k])} · ${esc(t('feat')[r.feat])}</p></div>` : ''; };
+const about = b => { const r = ROUTES[b.id] && { ...ROUTES[b.id], ...NOTES[b.id] }, k = lang === 'th' ? 1 : 0; return r ? `<div class="rnote"><p>${esc(r.line[k])}</p><p><b>${esc(t('cruxIs'))}:</b> ${esc(r.crux[k])} · ${esc(t('feat')[r.feat])}</p></div>` : ''; };
 const pct = x => Math.round(x * 100);
 // G15a: the Climber page: four attributes with level and XP bar, today's counts, tendons and skin, perks owned and still to come
 function mePages() {

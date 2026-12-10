@@ -9,6 +9,7 @@ import { load, save, getProgress, setProgress, setTrain, getTrain, today } from 
 import { gear } from '../data/gear.js';
 import { trainHook } from '../climb/trainHook.js';
 import { t } from '../data/lang.js';
+import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 
 export const RUB = { price: 4, sec: 2.8, matSec: 2, fade: 0.5 };
 

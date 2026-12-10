@@ -3,6 +3,7 @@
 // 1 the json checks (gi1Check) and the old-world checks (gi2Check) still print ALL OK · 2 JS <= 320 KB gzip in a real build · 3 in headless Edge (scripts/gi3b1Browser.js through g7Shot.mjs):
 //   every route climbed to its anchor and lowered to the ground, a fall from every bolt never the ground, the link locked then open, the rappel to the azure ledge in <= 20 s facing the wall,
 //   budget in the crags, no show/hide by distance, EN and TH text, 0 page errors.
+import { guardPort, guardAlive } from './viteGuard.mjs';   // P3: never test another server on the port
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -32,8 +33,9 @@ for (const f of ['gi1Check.mjs', 'gi2Check.mjs']) { const r = run([`scripts/${f}
 // 3 the game in headless Edge
 let server = null, url = process.env.G7URL;
 if (!url) {
-  const port = 5197; server = spawn(process.execPath, [vite, '--port', String(port)], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
+  const port = 5197; await guardPort(port); server = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
   for (let i = 0; i < 100; i++) { try { if ((await fetch(`http://localhost:${port}/`)).ok) break; } catch { /* wait */ } await sleep(200); }
+  guardAlive(server, port);   // P3: the server answering is this check's own
 }
 const b = run(['scripts/g7Shot.mjs', '1180x820', '-', 'scripts/gi3b1Browser.js'], { env: { ...process.env, G7URL: url, G7TIMEOUT: '500' } });
 server?.kill();
