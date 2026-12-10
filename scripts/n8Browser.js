@@ -17,7 +17,7 @@ const peb = () => $$('#hud-tr > .wpeb').filter(shown).sort((a, b) => a.getBoundi
     `top-right pebbles: ${p.map(lab).join(', ')} at y ${ys.join(', ')}, ${Math.round(innerWidth - r.right)} px from the right`);
   const caps = () => p.map(b => b.querySelector('.pk')).filter(shown).map(e => e.textContent).join('');
   ok(caps() === '', `no key caps before a key is pressed (${caps() || 'none'})`);
-  if (!phone) { for (const ty of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(ty, { code: 'ShiftLeft', key: 'Shift', bubbles: true })); await w(50); ok(caps() === 'JI', `after a key press the pebbles show their keys: ${caps()}`); }
+  if (!phone) { for (const ty of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(ty, { code: 'ShiftLeft', key: 'Shift', bubbles: true })); await w(50); ok(caps() === 'JIP', `after a key press the pebbles show their keys (N14: P is the camera): ${caps()}`); }
   const pc = $('#placecard'); ok(shown(pc) && pc.getBoundingClientRect().left <= 17 && pc.getBoundingClientRect().top <= 17 && /Sunlit Coast/.test(pc.textContent) && /of \d+ sent/.test(pc.textContent), `place card top left: "${pc?.textContent}"`); }
 
 // the journal pebble opens the journal where it was left (the map the first time), the map pebble always the map; Esc closes; focus goes back to the pebble
