@@ -11,6 +11,7 @@ import { LEAD_GRADES } from '../world/gen/leadRoute.js';
 import { ROUTES } from '../world/gen/names.js';
 import { inkEl, INK } from './ink.js';
 import { t, lang } from '../data/lang.js';
+import { getHike } from '../core/save.js';   // N10
 
 const th = () => (lang === 'th' ? 'th' : 'en');
 export const PLACES = D.zones.map(z => z.id);
@@ -36,6 +37,7 @@ export const routeZone = id => PROBS.find(p => p.id === id)?.zone;
 
 // ---- the drawing
 const SEA = '#b5ddd0', SHALLOW = '#d5efe4', LAND = '#e3e0b6', MONO = '#cdb9ae';
+export const HCOL = { shore: '#2f9c9a', ridge: '#a94722', approach: '#d9a43c' };   // N10: the trails' blaze colours (as world/trails.js HIKE_COL)
 const FILL = { coast: '#f2d99f', camp: '#f0c48a', home: '#f4d9a6', woods: '#b9d49c', crags: '#d9d6c4', azure: '#a9d3e4', wallbase: '#d8bdb4', summit: '#ebcfc6' };
 const f = v => v.toFixed(1);
 const O = D.outline, PAD = 42;
@@ -85,8 +87,14 @@ function svg(ticks) {
   // trails (dashed, brown), the rope shortcut (dotted), the boat lines (dotted, over the water)
   D.trails.forEach((tr, i) => { s += tr.id === 'crags-azure' ? path(wob(tr.points, 70 + i, false, 0.4), 'none', '#a94722', 2, ' stroke-dasharray="1 7" opacity=".8" data-rope="1"') : path(wob(tr.points, 60 + i, false, 0.5), 'none', '#8a5a3a', 2.2, ` stroke-dasharray="6 4" data-trail="${tr.id}"`); });
   for (const l of D.links) if (l.kind === 'boat') s += path(`M${l.a.pos.join(' ')}Q${f((l.a.pos[0] + l.b.pos[0]) / 2)} ${f(Math.max(l.a.pos[1], l.b.pos[1]) + 30)} ${l.b.pos.join(' ')}`, 'none', '#fffaec', 1.8, ' stroke-dasharray="2 6" opacity=".95"');
+  // N10: the hiking trails (dashed in the trail's blaze colour, solid once walked), the wild camps (a tent, filled once pitched), the places to see (an eye, filled once seen;
+  // a place that is a viewpoint is its star). H = save.js hike
+  const H = getHike(), pv = new Map(D.poi.filter(p => p.view).map(p => [p.view, p]));
+  D.hikes.forEach((h, i) => { const done = !!H.trails[h.id]?.done; s += path(wob(h.points, 80 + i, !!h.loop, 0.5), 'none', HCOL[h.id] ?? '#2f7a6a', done ? 3.2 : 2.6, `${done ? '' : ' stroke-dasharray="2 5"'} data-hike="${h.id}" data-done="${done ? 1 : 0}"`); });
+  for (const c of D.wildCamps) { const on = !!H.camps[c.id]; s += `<g transform="translate(${c.tent})" data-wcamp="${c.id}" data-on="${on ? 1 : 0}">${path('M-7 5L0-6 7 5Z', on ? (HCOL[c.hike] ?? '#e2763a') : '#fffaec', INK, 1.8)}${path('M0-6v11', 'none', INK, 1.4)}</g>`; }
+  for (const p of D.poi) if (!p.view) { const on = !!H.seen[p.id]; s += `<g transform="translate(${p.at})" data-poi="${p.id}" data-seen="${on ? 1 : 0}">${path('M-6 0q6-6.5 12 0q-6 6.5-12 0z', on ? '#f2b441' : '#fffaec', INK, 1.8)}${path('M-1.6 0a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0z', INK, INK, 1.2)}</g>`; }
   // viewpoints (star), boat stops (little boat), pebbles (round = boulder, square = lead route; red + tick when sent)
-  for (const v of D.viewpoints) if (v.pos) s += `<g transform="translate(${v.pos})" data-view="${v.id}">${path('M' + STAR.map(p => f(p[0]) + ' ' + f(p[1])).join('L') + 'Z', '#f2b441', INK, 1.8)}</g>`;
+  for (const v of D.viewpoints) if (v.pos) { const p = pv.get(v.id), on = p && !!H.seen[p.id]; s += `<g transform="translate(${v.pos})" data-view="${v.id}"${p ? ` data-poi="${p.id}" data-seen="${on ? 1 : 0}"` : ''}>${path('M' + STAR.map(p => f(p[0]) + ' ' + f(p[1])).join('L') + 'Z', on || !p ? '#f2b441' : '#fffaec', INK, 1.8)}</g>`; }
   for (const b of D.boatStops) s += `<g transform="translate(${b.pos})" data-stop="${b.id}">${path(BOAT, '#fffaec', INK, 1.8)}</g>`;
   for (const p of PEB) {
     const on = !!ticks[p.id], [px, pz] = p.at, tag = ` data-peb="${p.id}" data-on="${on ? 1 : 0}"`;
