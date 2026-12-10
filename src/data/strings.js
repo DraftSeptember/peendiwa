@@ -92,3 +92,43 @@ export const S = {
     notSeen: 'ยังไม่เคยมา', seenOn: d => `มาแล้ว ${d}`, pitchedOn: d => `กางเต็นท์ ${d}`, notPitched: 'ยังไม่ได้กางเต็นท์', wakeHere: 'ตื่นที่นี่', climbNear: 'ที่ปีนใกล้ ๆ', walkOnly: 'ไม่มีวาร์ป: เดินไปเอง',
   },
 };
+
+// ---- N15 the camp boards and N13 the events (world/board.js, ui/boardPanel.js, data/events.js; the journal's Event page). One block.
+Object.assign(S.en, {
+  readBoard: 'Read board', bdT: n => `Notice board · ${n}`, bdWeek: 'This week', bdPlans: "Today's climb plans", bdGroups: 'Open groups', bdMine: 'Your plan', bdTips: 'Tips', bdJoin: 'Join',
+  ev: { rally: ['Boulder Stamp Rally', 'Send 8 different boulders while the rally is on: each one gets a stamp.'], dws: ['DWS Splash Week', 'Top the deep-water lines at Azure (d1 to d7). Watching a round from the boat counts too.'],
+    wall: ['Big Wall Days', 'Climb the Monolith with the group: three pitches and the summit.'], trek: ['Round-Island Trek', 'Walk the three hiking trails to their last cairn.'] },
+  evUntil: d => `until ${d}`, evOf: (k, n) => `${k} of ${n}`, evReward: n => `Reward: ${n}`, evGot: n => `Reward earned: ${n} (in your Gear)`, evToast: n => `Event reward: ${n}. It is in your Gear (I).`,
+  evNext: 'Coming up', evAll: 'Event rewards', evWeekOf: d => `week of ${d}`, tabEvent: 'Event', evPageT: 'Camp events', evOne: 'One event at a time, a new one each week.',
+  evItem: { chR: 'Rally chalk bag', hS: 'Splash cap', t4: 'Big Wall tee', p3: 'Trek trousers' },
+  who: { nokPim: 'Nok and Pim', pim: 'Pim', nok: 'Nok', fah: 'Fah' },
+  what: { mono: 'Monolith pitch 1 to 3', woods: 'bouldering in the Woods', dws: 'deep water at Azure, from the boat', crags: 'lead routes at the Canopy Crags', coast: 'boulders on the coast' },
+  planLine: (w, x, h) => `${w}: ${x} at ${h}`, slotAt: ['10:00', '14:00', '17:30'],
+  grpMono: 'Monolith group: Nok and Pim, one place open', grpBoat: 'Azure boat: Nok rows out, watch from the boat', grpGo: z => `Walk to ${z}`,
+  pinBtn: 'Pin a plan', pinRoute: 'Which route?', pinWhen: 'When?', pinNow: h => `Now (${h})`, unpin: 'Take it down',
+  myPlan: (r, h) => `You: ${r} at ${h}`, noPlan: 'Nothing pinned yet. Pin a route and a time: someone may come along.',
+  reply: w => `${w}: "I'll come!"`, planMissed: 'Missed: that time has passed.', planOn: w => `${w} is at the route now.`, planDone: w => `Sent, with ${w} watching.`,
+  fahHere: r => `Here for your plan: ${r}!`, fahCheer: 'Nice send!',
+  tips: ['Rest in a tent to move the clock on: mornings are the coolest, the rock grips best.', 'Chalk coins come from sends only: +5 for a first send, +1 after.',
+    'A wild camp you rest at is where you wake up after a reload.', 'At the Monolith, bring Nok up from each ledge before you lead the next pitch.',
+    'Deep water: let go over the water, never over the boat.', 'The journal map shows every trail and its cairns.'],
+});
+Object.assign(S.th, {
+  readBoard: 'อ่านบอร์ด', bdT: n => `บอร์ดประกาศ · ${n}`, bdWeek: 'สัปดาห์นี้', bdPlans: 'แผนปีนวันนี้', bdGroups: 'กลุ่มที่ยังรับคน', bdMine: 'แผนของคุณ', bdTips: 'เกร็ด', bdJoin: 'ไปด้วย',
+  ev: { rally: ['แรลลี่สะสมแสตมป์โบลเดอร์', 'ปีนโบลเดอร์ผ่าน 8 ก้อนที่ไม่ซ้ำกันระหว่างแรลลี่ ก้อนละหนึ่งแสตมป์'], dws: ['สัปดาห์ DWS ตูมน้ำ', 'ปีนเส้นเหนือน้ำลึกที่อ่าวคราม (d1 ถึง d7) ให้ถึงยอด นั่งเรือดูหนึ่งรอบก็นับด้วย'],
+    wall: ['วันผาสูง', 'ปีนโมโนลิธไปกับกลุ่ม: สามช่วงจนถึงยอด'], trek: ['เดินรอบเกาะ', 'เดินเส้นเดินป่าทั้งสามเส้นจนถึงกองหินสุดท้าย'] },
+  evUntil: d => `ถึง ${d}`, evOf: (k, n) => `${k} จาก ${n}`, evReward: n => `รางวัล: ${n}`, evGot: n => `ได้รางวัลแล้ว: ${n} (อยู่ในชุดปีน)`, evToast: n => `รางวัลกิจกรรม: ${n} อยู่ในชุดปีนแล้ว (I)`,
+  evNext: 'ต่อไป', evAll: 'รางวัลกิจกรรม', evWeekOf: d => `สัปดาห์ของ ${d}`, tabEvent: 'กิจกรรม', evPageT: 'กิจกรรมของแคมป์', evOne: 'ทีละหนึ่งกิจกรรม เปลี่ยนทุกสัปดาห์',
+  evItem: { chR: 'ถุงชอล์กแรลลี่', hS: 'หมวกตูมน้ำ', t4: 'เสื้อผาสูง', p3: 'กางเกงเดินป่า' },
+  who: { nokPim: 'นกกับพิม', pim: 'พิม', nok: 'นก', fah: 'ฟ้า' },
+  what: { mono: 'โมโนลิธ ช่วง 1 ถึง 3', woods: 'ปีนโบลเดอร์ในป่า', dws: 'น้ำลึกที่อ่าวคราม นั่งเรือ', crags: 'เส้นลีดที่ผาเรือนยอด', coast: 'โบลเดอร์ริมหาด' },
+  planLine: (w, x, h) => `${w}: ${x} เวลา ${h}`, slotAt: ['10:00', '14:00', '17:30'],
+  grpMono: 'กลุ่มโมโนลิธ: นกกับพิม ว่างอีกหนึ่งที่', grpBoat: 'เรืออ่าวคราม: นกพายออกไป นั่งเรือดูได้', grpGo: z => `เดินไปที่${z}`,
+  pinBtn: 'ปักแผน', pinRoute: 'เส้นไหน', pinWhen: 'เมื่อไร', pinNow: h => `ตอนนี้ (${h})`, unpin: 'เอาลง',
+  myPlan: (r, h) => `คุณ: ${r} เวลา ${h}`, noPlan: 'ยังไม่ได้ปักแผน เลือกเส้นกับเวลา อาจมีเพื่อนมาด้วย',
+  reply: w => `${w}: "ไปด้วย!"`, planMissed: 'พลาดแล้ว เลยเวลาไปแล้ว', planOn: w => `${w} รออยู่ที่เส้นแล้ว`, planDone: w => `ปีนผ่านแล้ว ${w} ดูอยู่`,
+  fahHere: r => `มาตามแผนแล้ว: ${r}!`, fahCheer: 'ปีนสวย!',
+  tips: ['นอนพักในเต็นท์เพื่อเลื่อนเวลา ตอนเช้าอากาศเย็น หินเกาะดีสุด', 'เหรียญชอล์กได้จากการปีนผ่านเท่านั้น ครั้งแรก +5 ครั้งต่อไป +1',
+    'แคมป์กลางทางที่พักล่าสุดคือที่ที่คุณตื่นหลังโหลดใหม่', 'ที่โมโนลิธ ดึงนกขึ้นมาที่หิ้งก่อนลีดช่วงถัดไป',
+    'น้ำลึก: ปล่อยมือเหนือน้ำ อย่าปล่อยเหนือเรือ', 'แผนที่ในสมุดแสดงเส้นเดินและกองหินทุกกอง'],
+});
