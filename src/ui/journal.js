@@ -17,6 +17,7 @@ import D from '../data/island.json';
 import { findProblem } from '../world/gen/layout.js';
 import { ROUTES } from '../world/gen/names.js';
 import { modifiers, levelOf, ATTRS } from '../climb/progress.js';
+import { trainHook } from '../climb/trainHook.js';
 import { album, downloadPng } from '../photo/store.js';   // N14: the Photos page
 import { EVENTS, eventOf, progressOf, nameOf, rewardName, nextEvents } from '../data/events.js';   // N13
 import { gear } from '../data/gear.js';
@@ -82,7 +83,7 @@ function mePages() {
   // N12: friends made with a fist bump (save `friends` {id: date}, world/social.js); the ones not met yet stay as a quiet line
   const fr = load().friends, ok = id => fr && typeof fr === 'object' && typeof fr[id] === 'string' && /^\d{4}-\d\d-\d\d$/.test(fr[id]), FR = ['mali', 'tong', 'ploy', 'ken', 'nok'], met = FR.filter(ok);
   const friends = `<h3>${esc(t('friendsT'))} <small style="display:inline;font-weight:600">${met.length}/${FR.length}</small></h3><ul class="friends">${met.map(id => `<li data-f="${id}" class="own"><b>${esc(t('people')[id])}</b><small>${esc(t('friendSince', fmtDate(fr[id])))}</small></li>`).join('')}${met.length < FR.length ? `<li class="next"><small>${esc(met.length ? t('notMet') + ': ' + FR.filter(id => !ok(id)).map(id => t('people')[id]).join(', ') : t('friendsSub'))}</small></li>` : ''}</ul>`;
-  return [at, day + perks + friends];
+  return [at, day + perks + friends + trainHook.page()];   // N16: the training section (world/training.js)
 }
 // a small paper note when a perk unlocks. It waits until you are walking with no card open, so it never lies over the rock you are climbing.
 function createToast(ui) {

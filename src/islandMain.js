@@ -454,6 +454,20 @@ const wakeAt = load().hike?.respawn;
 if (wakeAt && D.wildCamps.some(c => c.id === wakeAt)) await loadHike(); else (C.debug ? f => f() : cb => (window.requestIdleCallback ? requestIdleCallback(cb, { timeout: 4000 }) : setTimeout(cb, 2500)))(() => loadHike());
 const logic2 = logic; logic = (dt, t) => { logic2(dt, t); hike?.update(dt, t); };   // last: a Look moves the camera after everything else has
 if (window.__game) Object.defineProperties(window.__game, { hike: { get: () => hike }, loadHike: { value: loadHike } });
+// ---- N16: the training corner and the massage hut at Basecamp (world/training.js with massage.js and ui/trainHud.js: a lazy chunk, loaded when Basecamp is first shown). A hangboard
+// and a campus board (their games make you a little stronger once a day: climb/trainHook.js, read by climb/progress.js and climb/dyno.js), the system wall's three circuits (timed;
+// the boulder generator, placed here as the zone's own problems), the massage hut (coins; the day's pump goes, -10% pump on the next climb) and the stretching mat (free, -5%).
+const BC = zones.get('camp'); let train = null, trainLoad = null;
+function addCampBoulders(defs) {   // as addPitchBoulders, for Basecamp
+  const list = makeBoulders(groundHeight, defs); for (const b of list) if (b.geo) { b.mesh.geometry.dispose(); b.mesh.geometry = b.geo; b.mesh.material = b.mat; }   // the system wall: plywood boards, not rock
+  list.forEach(b => BC.group.add(b.mesh)); BC.group.add(climb.addWalls(list).group);
+  for (const b of list) { markUp(b); pillUp(b); BC.walls.push(b); allWalls.push(b); if (!b.geo) coarseShadow(b.mesh); const w = climb.walls[b.id]; if (w) w.group.visible = live.has(BC); }
+  colliders.push(...boulderColliders(list)); C.karstWalls.push(...list); if (live.has(BC)) refresh();
+  return list;
+}
+const loadTrain = () => (trainLoad ||= import('./world/training.js').then(m => (train = m.createTraining({ D, group: BC.group, camera, cam, hero, input, colliders, groundHeight, addBoulders: addCampBoulders, isLive: () => live.has(BC), climbWalls: climb.walls }))));
+const logicN16 = logic; logic = (dt, t) => { if (!trainLoad && live.has(BC)) loadTrain(); logicN16(dt, t); train?.update(dt, t); };
+if (window.__game) Object.defineProperties(window.__game, { train: { get: () => train }, loadTrain: { value: loadTrain } });
 // ---- N15 + N13: the camp boards and the week's event (world/board.js with ui/boardPanel.js and data/events.js: a lazy chunk, loaded when the game is idle). A board at Basecamp, My Camp and
 // each wild camp: pill "Read board" (E) opens today's plans (Join the Monolith group from there), the open groups, the event's progress and reward, your pinned plan (Fah comes along) and tips.
 let boards = null, boardLoad = null;

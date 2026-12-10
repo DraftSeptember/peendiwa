@@ -45,6 +45,17 @@ export const S = {
     lookAt: n => `Look: ${n}`, lookSaved: 'Added to the journal', cairnsOf: (k, n) => `${k} of ${n} cairns`, trailStamp: 'TRAIL WALKED', trailLine: (n, d) => `${n} · ${d}`, trailNew: (n, k, m) => `${n} · ${k}/${m}`,
     campSpot: n => `Camp spot: ${n}`, pitchTent: 'Pitch tent', restHere: 'Rest here', wildRested: (n, s) => `Rested at ${n}. It is ${s} now`, wildPitched: 'Tent pitched. Rest here and you will wake up here',
     notSeen: 'Not seen yet', seenOn: d => `Seen ${d}`, pitchedOn: d => `Pitched ${d}`, notPitched: 'Not pitched yet', wakeHere: 'You wake up here', climbNear: 'Climbing near', walkOnly: 'No fast travel: walk there',
+    // N16: the training corner and the massage hut at Basecamp
+    trHang: 'Hangboard', trCampus: 'Campus board', trMassage: 'Massage', trMat: 'Stretch', trCircuit: ['Circuit 1', 'Circuit 2', 'Circuit 3'], trWall: 'System wall',
+    hangT: 'Hangboard repeaters', hangHow: 'Hold to hang for 5 seconds, let go to rest. Three reps.', hangBtn: 'Hold', hangOn: 'Hang on', hangRest: s => `Rest ${s}`, hangRep: (n, m) => `Rep ${n} of ${m}`, hangSoon: 'Let go too soon',
+    campusT: 'Campus ladder', campusHow: 'Tap on the beat to go up a rung. Six beats.', campusBtn: 'Tap', campusGood: 'On the beat', campusMiss: 'Off the beat', campusRung: (n, m) => `Rung ${n} of ${m}`,
+    trStart: 'Start', trAgain: 'Again', trScore: (n, m) => `${n} of ${m}`, trTryAgain: 'Not quite. Try again', trTired: 'Your fingers are tired today. Rest, or get a massage',
+    trGainCore: n => `Stronger: max stamina +${n}`, trGainDyno: n => `Stronger: dyno reach +${n} cm`, trDoneToday: 'Good session. You already got stronger today: come back tomorrow', trMaxed: 'Good session. That is as strong as training gets',
+    trToday: 'Today: ready to get stronger', trFull: 'Fully trained', trTodayDone: 'Today: done', trBest: n => `Best ${n}`,
+    circuitGo: n => `${n}: the clock is running`, circuitTime: (n, s) => `${n}: ${s}`, circuitBest: (n, s) => `${n}: ${s} · new best`,
+    massageFor: n => `Massage · ${n} coins`, rubShort: n => `A massage is ${n} chalk coins. Send problems to earn them`, rubDone: 'Loose. Pump gone, and -10% pump on your next climb', matDone: 'Stretched. -5% pump on your next climb', matLoose: 'You are already loose from the massage',
+    buffLoose: 'Loose', buffStretch: 'Stretched', buffNext: p => `-${p}% pump · next climb`, buffNow: p => `-${p}% pump · this climb`, rubAhh: 'Ahh…', matAhh: 'Long breath in, long breath out',
+    trainT: 'Training', trHangLine: (d, m, n) => `Hangboard: ${d} of ${m} days · max stamina +${n}`, trCampusLine: (d, m, n) => `Campus board: ${d} of ${m} days · dyno reach +${n} cm`, trNoTime: 'no time yet',
     // N14 photo mode: the camera pebble and the journal's Photos page (the photo mode's own words load with it: photo/text.js)
     photoBtn: 'Photo mode', tabPhotos: 'Photos', photosT: 'Photos', photosSub: n => (n === 1 ? '1 photo' : `${n} photos`), noPhotos: 'No photos yet. Press P (or the camera) anywhere to take one.', dlPng: 'Download PNG', dlDone: 'Downloading', ropeShot: 'On the rope',
     // N12: fist bump, cheer and the plaza
@@ -98,6 +109,17 @@ export const S = {
     lookAt: n => `ชมวิว: ${n}`, lookSaved: 'บันทึกลงสมุดแล้ว', cairnsOf: (k, n) => `กองหิน ${k} จาก ${n}`, trailStamp: 'เดินครบเส้น', trailLine: (n, d) => `${n} · ${d}`, trailNew: (n, k, m) => `${n} · ${k}/${m}`,
     campSpot: n => `จุดตั้งแคมป์: ${n}`, pitchTent: 'กางเต็นท์', restHere: 'พักที่นี่', wildRested: (n, s) => `พักที่${n}แล้ว ตอนนี้${s}`, wildPitched: 'กางเต็นท์แล้ว พักที่นี่แล้วจะตื่นที่นี่',
     notSeen: 'ยังไม่เคยมา', seenOn: d => `มาแล้ว ${d}`, pitchedOn: d => `กางเต็นท์ ${d}`, notPitched: 'ยังไม่ได้กางเต็นท์', wakeHere: 'ตื่นที่นี่', climbNear: 'ที่ปีนใกล้ ๆ', walkOnly: 'ไม่มีวาร์ป: เดินไปเอง',
+    // N16: มุมซ้อมและกระท่อมนวดที่แคมป์หลัก
+    trHang: 'ฮังบอร์ด', trCampus: 'แคมปัสบอร์ด', trMassage: 'นวด', trMat: 'ยืดเหยียด', trCircuit: ['เซอร์กิต 1', 'เซอร์กิต 2', 'เซอร์กิต 3'], trWall: 'ผนังซ้อม',
+    hangT: 'ห้อยฮังบอร์ดเป็นเซต', hangHow: 'กดค้างเพื่อห้อย 5 วินาที ปล่อยเพื่อพัก ทำ 3 ครั้ง', hangBtn: 'กดค้าง', hangOn: 'ห้อยไว้', hangRest: s => `พัก ${s}`, hangRep: (n, m) => `ครั้งที่ ${n} จาก ${m}`, hangSoon: 'ปล่อยเร็วไป',
+    campusT: 'ไต่บันไดแคมปัส', campusHow: 'แตะให้ตรงจังหวะเพื่อขึ้นทีละขั้น 6 จังหวะ', campusBtn: 'แตะ', campusGood: 'ตรงจังหวะ', campusMiss: 'ไม่ตรงจังหวะ', campusRung: (n, m) => `ขั้นที่ ${n} จาก ${m}`,
+    trStart: 'เริ่ม', trAgain: 'อีกครั้ง', trScore: (n, m) => `${n} จาก ${m}`, trTryAgain: 'ยังไม่ผ่าน ลองอีกครั้ง', trTired: 'วันนี้นิ้วล้าแล้ว พักก่อน หรือไปนวด',
+    trGainCore: n => `แข็งแรงขึ้น: แรงสูงสุด +${n}`, trGainDyno: n => `แข็งแรงขึ้น: ไดโนไกลขึ้น +${n} ซม.`, trDoneToday: 'ซ้อมดีมาก วันนี้แข็งแรงขึ้นไปแล้ว พรุ่งนี้มาใหม่', trMaxed: 'ซ้อมดีมาก แข็งแรงเท่าที่การซ้อมให้ได้แล้ว',
+    trToday: 'วันนี้: ยังแข็งแรงขึ้นได้', trFull: 'ซ้อมเต็มที่แล้ว', trTodayDone: 'วันนี้: ครบแล้ว', trBest: n => `ดีที่สุด ${n}`,
+    circuitGo: n => `${n}: เริ่มจับเวลา`, circuitTime: (n, s) => `${n}: ${s}`, circuitBest: (n, s) => `${n}: ${s} · สถิติใหม่`,
+    massageFor: n => `นวด · ${n} เหรียญ`, rubShort: n => `นวดครั้งละ ${n} เหรียญชอล์ก ปีนผ่านโจทย์เพื่อเก็บเหรียญ`, rubDone: 'ตัวเบาแล้ว แขนหายล้า และปีนครั้งหน้าล้าน้อยลง 10%', matDone: 'ยืดเส้นแล้ว ปีนครั้งหน้าล้าน้อยลง 5%', matLoose: 'ตัวยังเบาจากการนวดอยู่',
+    buffLoose: 'ตัวเบา', buffStretch: 'ยืดแล้ว', buffNext: p => `ล้าน้อยลง ${p}% · ปีนครั้งหน้า`, buffNow: p => `ล้าน้อยลง ${p}% · ครั้งนี้`, rubAhh: 'อ๊า…', matAhh: 'หายใจเข้ายาว ๆ หายใจออกยาว ๆ',
+    trainT: 'การซ้อม', trHangLine: (d, m, n) => `ฮังบอร์ด: ${d} จาก ${m} วัน · แรงสูงสุด +${n}`, trCampusLine: (d, m, n) => `แคมปัสบอร์ด: ${d} จาก ${m} วัน · ไดโนไกลขึ้น +${n} ซม.`, trNoTime: 'ยังไม่มีเวลา',
     // N14 photo mode
     photoBtn: 'โหมดถ่ายรูป', tabPhotos: 'รูปภาพ', photosT: 'รูปภาพ', photosSub: n => `${n} รูป`, noPhotos: 'ยังไม่มีรูป กด P (หรือปุ่มกล้อง) ที่ไหนก็ได้เพื่อถ่าย', dlPng: 'ดาวน์โหลด PNG', dlDone: 'กำลังดาวน์โหลด', ropeShot: 'บนเชือก',
     // N12: ชนกำปั้น เชียร์ และลานกลางแคมป์
