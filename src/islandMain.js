@@ -465,9 +465,20 @@ async function boardJoin() {   // Join from a board: you walk over with the grou
 const loadBoards = () => (boardLoad ||= import('./world/board.js').then(m => (boards = m.createBoards({ D, zones, live, hero, camera, input, modes, colliders, groundHeight, walls: boardWalls, kindOf: boardKind, watched: () => dws.st.watched, join: boardJoin, createFriend,
   can: () => !dws.on && trip.phase === 'idle' }))));
 (C.debug ? f => f() : cb => (window.requestIdleCallback ? requestIdleCallback(cb, { timeout: 5000 }) : setTimeout(cb, 3000)))(() => loadBoards());
-const logic3 = logic; logic = (dt, t) => { logic3(dt, t); boards?.update(dt, t); };
+const logic15 = logic; logic = (dt, t) => { logic15(dt, t); boards?.update(dt, t); };
 { const dd = dws.draw; dws.draw = (r, s) => { dd(r, s); boards?.draw(r); }; }   // Fah is drawn with the others, between the rig's begin and end
 if (window.__game) Object.defineProperties(window.__game, { boards: { get: () => boards }, loadBoards: { value: loadBoards }, boardKind: { value: boardKind } });
+// ---- N12: fist bump, cheer and the plaza (world/social.js + world/plaza.js, one lazy chunk). A small village plaza on the green between Basecamp's west tents (island.json plaza):
+// benches round an old tree, a plaza boulder, four climbers who sit, chat, walk out to the routes and back, and lap the boulder. F / "Fist bump" by someone (the plaza's four, Nok at the
+// Crags): the fists meet, a spark, a line back, and the first bump makes a friend (journal, Climber page). H / "Cheer" when someone climbs within 25 m (Nok on belay, the Monolith group,
+// Nok's deep water laps, the plaza boulder): arms up, a sparkle, and they hold on longer on that try.
+let social = null, socialLoad = null;
+const loadSocial = () => (socialLoad ||= import('./world/social.js').then(m => (social = m.createSocial({ D, scene, camera, hero, rig, modes, input, groundHeight, colliders, npcs, belay, climb, dws, pitch: () => pitch, crags: () => live.has(CZ), hike: () => hike }))));
+if (C.debug) loadSocial(); else (window.requestIdleCallback ? cb => requestIdleCallback(cb, { timeout: 5000 }) : cb => setTimeout(cb, 3000))(() => loadSocial());
+{ const hu = hero.update; hero.update = (dt, mv, yaw) => { hu(dt, social?.busy ? NOMOVE : mv, yaw); social?.heroPose(dt); }; }   // a bump holds you still; the bump and cheer poses lie over the walk
+{ const nu = npcs.update; npcs.update = (dt, t) => { nu(dt, t); social?.afterNpcs(dt, t); }; }   // Nok's half of a bump
+const logic3 = logic; logic = (dt, t) => { logic3(dt, t); social?.update(dt, t); };   // the plaza's people are drawn after the rest (rig.end again, as the Monolith group)
+if (window.__game) Object.defineProperties(window.__game, { social: { get: () => social }, loadSocial: { value: loadSocial } });
 const saved = load().island?.zone, wake = hike?.camps.spawnOf(wakeAt);   // N10: rested at a wild camp -> you wake up there
 goTo(wake ? wake.zone : zones.has(saved) ? saved : D.start, wake ? { pos: wake.pos, yaw: wake.yaw } : undefined, true);
 { logic(0.001, 0); const was = []; scene.traverse(o => { if (o.isMesh) { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; } }); draw(0); for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } }   // every shader on the GPU before the card goes

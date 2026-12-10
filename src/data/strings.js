@@ -45,6 +45,12 @@ export const S = {
     lookAt: n => `Look: ${n}`, lookSaved: 'Added to the journal', cairnsOf: (k, n) => `${k} of ${n} cairns`, trailStamp: 'TRAIL WALKED', trailLine: (n, d) => `${n} · ${d}`, trailNew: (n, k, m) => `${n} · ${k}/${m}`,
     campSpot: n => `Camp spot: ${n}`, pitchTent: 'Pitch tent', restHere: 'Rest here', wildRested: (n, s) => `Rested at ${n}. It is ${s} now`, wildPitched: 'Tent pitched. Rest here and you will wake up here',
     notSeen: 'Not seen yet', seenOn: d => `Seen ${d}`, pitchedOn: d => `Pitched ${d}`, notPitched: 'Not pitched yet', wakeHere: 'You wake up here', climbNear: 'Climbing near', walkOnly: 'No fast travel: walk there',
+    // N12: fist bump, cheer and the plaza
+    people: { mali: 'Mali', tong: 'Tong', ploy: 'Ploy', ken: 'Ken', nok: 'Nok' }, bumpBtn: 'Fist bump', cheerBtn: 'Cheer', newFriend: n => `New friend: ${n}`,
+    bumpLine: { mali: ['Hey you! Good to see you.', 'Sit with us a bit?'], tong: ['Yo! Off to the woods later?', 'Strong fist. Strong fingers.'], ploy: ['Ha! Watch me on the plaza rock.', 'Chalk up, friend!'], ken: ['Hey hey. Nice day for it.', 'You climb, I cheer. Deal?'], nok: ['Ha! Ready to rope up?', 'Good bump. Now go send.'] },
+    cheerSay: ['Allez!', 'You got this!', 'Stick it!', 'Breathe, go!'], cheerThanks: ['Thanks!', 'That helped!', 'Felt that!'],
+    plazaChat: ['Ha ha!', 'Nice send!', 'That crimp...', 'Tomorrow?', 'Chalk?', 'So pumped.', 'Mm-hm.'], plazaOof: 'Oof!', plazaTop: 'Topped it!',
+    friendsT: 'Friends', friendsSub: 'Fist bump someone to add them', friendSince: d => `Friends since ${d}`, notMet: 'Not met yet',
   },
   th: {
     ...ty('จั๊ก', 'ทูฟา', 'พ็อกเก็ต', 'พินช์', 'สโลเปอร์', 'คริมป์'),
@@ -90,6 +96,12 @@ export const S = {
     lookAt: n => `ชมวิว: ${n}`, lookSaved: 'บันทึกลงสมุดแล้ว', cairnsOf: (k, n) => `กองหิน ${k} จาก ${n}`, trailStamp: 'เดินครบเส้น', trailLine: (n, d) => `${n} · ${d}`, trailNew: (n, k, m) => `${n} · ${k}/${m}`,
     campSpot: n => `จุดตั้งแคมป์: ${n}`, pitchTent: 'กางเต็นท์', restHere: 'พักที่นี่', wildRested: (n, s) => `พักที่${n}แล้ว ตอนนี้${s}`, wildPitched: 'กางเต็นท์แล้ว พักที่นี่แล้วจะตื่นที่นี่',
     notSeen: 'ยังไม่เคยมา', seenOn: d => `มาแล้ว ${d}`, pitchedOn: d => `กางเต็นท์ ${d}`, notPitched: 'ยังไม่ได้กางเต็นท์', wakeHere: 'ตื่นที่นี่', climbNear: 'ที่ปีนใกล้ ๆ', walkOnly: 'ไม่มีวาร์ป: เดินไปเอง',
+    // N12: ชนกำปั้น เชียร์ และลานกลางแคมป์
+    people: { mali: 'มะลิ', tong: 'ต้อง', ploy: 'พลอย', ken: 'เคน', nok: 'นก' }, bumpBtn: 'ชนกำปั้น', cheerBtn: 'เชียร์', newFriend: n => `เพื่อนใหม่: ${n}`,
+    bumpLine: { mali: ['เฮ้! ดีใจที่เจอนะ', 'นั่งด้วยกันก่อนไหม?'], tong: ['โย่! เดี๋ยวเข้าป่าด้วยกันไหม?', 'กำปั้นแน่น นิ้วก็แน่น'], ploy: ['ฮ่า! ดูฉันปีนหินกลางลานนะ', 'ลงชอล์กเลยเพื่อน!'], ken: ['เฮ้ๆ วันนี้อากาศดีนะ', 'นายปีน เดี๋ยวฉันเชียร์ ตกลง?'], nok: ['ฮ่า! พร้อมผูกเชือกยัง?', 'ชนสวย ไปส่งเส้นเลย'] },
+    cheerSay: ['สู้ๆ!', 'ไหวอยู่แล้ว!', 'จับให้อยู่!', 'หายใจ แล้วไป!'], cheerThanks: ['ขอบใจ!', 'มีแรงขึ้นเยอะ!', 'รู้สึกเลย!'],
+    plazaChat: ['ฮ่าๆ!', 'ส่งสวย!', 'คริมป์นั่น...', 'พรุ่งนี้ไหม?', 'ชอล์กไหม?', 'แขนล้ามาก', 'อืมๆ'], plazaOof: 'โอ๊ย!', plazaTop: 'ขึ้นยอดแล้ว!',
+    friendsT: 'เพื่อน', friendsSub: 'ชนกำปั้นกับใครสักคนเพื่อเพิ่มเป็นเพื่อน', friendSince: d => `เป็นเพื่อนกันตั้งแต่ ${d}`, notMet: 'ยังไม่เคยเจอ',
   },
 };
 

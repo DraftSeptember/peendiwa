@@ -228,3 +228,53 @@ export function createFriend(camera, hero) {
     draw(rig) { if (n.on) rig.draw(n.pose, n.outfit, n.s, null); },
   };
 }
+
+// ---- N12: people who share the plaza (world/plaza.js moves them; these only make, walk and pose them). gh: the island's ground height.
+// A person: { id, outfit, s, x, y, z, yaw, pose, path: [[x, z] ...], speed, phase, act: 'stand' | 'sit' | 'chat' | 'climb' | 'crouch', wall (climb), cy (climb: hips over the ground) }
+export function makePerson(id, outfit, s, x, z, yaw, gh) { return { id, outfit, s, x, z, y: gh(x, z), yaw, pose: newPose(), path: [], speed: 0, phase: 0, t: Math.random() * 6, act: 'stand', wall: null, cy: 0, seat: 0.48 }; }
+// one step along the path; true once at its end
+export function walkPath(n, dt, gh, speed = 1.35) {
+  n.speed = 0; if (!n.path.length) return true;
+  const [tx, tz] = n.path[0], dx = tx - n.x, dz = tz - n.z, d = Math.hypot(dx, dz), m = Math.min(d, speed * dt);
+  if (d < 0.06) { n.path.shift(); return !n.path.length; }
+  n.x += dx / d * m; n.z += dz / d * m; n.y = gh(n.x, n.z);
+  const want = Math.atan2(dx, dz); n.yaw += Math.atan2(Math.sin(want - n.yaw), Math.cos(want - n.yaw)) * Math.min(1, dt * 8);
+  n.speed = speed; n.phase += m / 1.7 * Math.PI * 2; return false;
+}
+export function turnPerson(n, yaw, dt, rate = 5) { n.yaw += Math.atan2(Math.sin(yaw - n.yaw), Math.cos(yaw - n.yaw)) * Math.min(1, dt * rate); }
+const P_ = new THREE.Vector3(), Q_ = new THREE.Vector3();
+export function posePerson(n, tm) {
+  walkPose({ x: n.x, y: n.y, z: n.z, yaw: n.yaw, phase: n.phase, speed: n.speed, t: tm + n.t }, n.pose);
+  if (n.speed) return;
+  const p = n.pose; f.set(Math.sin(n.yaw), 0, Math.cos(n.yaw)); r.set(-f.z, 0, f.x);
+  if (n.act === 'sit' || n.act === 'crouch') {   // on a bench (seat height n.seat), hands on the knees; crouch: low on a pad after a drop
+    const sy = n.act === 'sit' ? n.seat : 0.32, hy = n.y + sy + 0.05;
+    p.hips.set(n.x, hy, n.z); p.tail.copy(p.hips).addScaledVector(f, -0.2).addScaledVector(UP, 0.04);
+    p.chest.copy(p.hips).addScaledVector(UP, 0.4).addScaledVector(f, n.act === 'crouch' ? 0.12 : 0.02); p.neck.copy(p.chest).addScaledVector(UP, 0.17); p.head.copy(p.neck).addScaledVector(UP, 0.16).addScaledVector(f, 0.03);
+    for (const [k, sd] of [['l', 1], ['r', -1]]) {
+      const hip = P_.copy(p.hips).addScaledVector(r, sd * 0.1);
+      p[k + 'Knee'].copy(hip).addScaledVector(f, 0.42).addScaledVector(r, sd * 0.04); p[k + 'Foot'].copy(p[k + 'Knee']).addScaledVector(UP, -(sy + 0.02)).addScaledVector(f, 0.06); p[k + 'Foot'].y = Math.max(p[k + 'Foot'].y, n.y + 0.04);
+      p[k + 'Sh'].copy(p.chest).addScaledVector(r, sd * 0.19).addScaledVector(UP, -0.07);
+      Q_.copy(p[k + 'Knee']).addScaledVector(UP, 0.08).addScaledVector(f, -0.05); p[k + 'Hand'].copy(Q_);
+      pole.copy(f).multiplyScalar(-0.3).addScaledVector(r, sd * 0.7); ik2(p[k + 'Sh'], Q_, 0.28, 0.26, pole, p[k + 'El']);
+    }
+  } else if (n.act === 'chat') {   // the right hand talks
+    const k = 0.5 + 0.5 * Math.sin(tm * 2.3 + n.t), w = Math.sin(tm * 7 + n.t) * 0.05;
+    t.copy(p.chest).addScaledVector(f, 0.28).addScaledVector(r, -0.12).addScaledVector(UP, -0.1 + 0.14 * k + w); p.rHand.copy(t);
+    pole.copy(f).multiplyScalar(-0.3).addScaledVector(r, -0.7).addScaledVector(UP, -0.4); ik2(p.rSh, t, 0.28, 0.26, pole, p.rEl);
+  } else if (n.act === 'climb' && n.wall) climbPerson(n, tm);
+}
+// on a boulder face: w = { x, z (the face at the ground), nx, nz (out of the face), y (the ground at the face) }; n.cy hips over the ground, n.reach the move's phase
+function climbPerson(n, tm) {
+  const p = n.pose, w = n.wall, ph = n.reach ?? 0; f.set(-w.nx, 0, -w.nz); r.set(-f.z, 0, f.x);
+  P_.set(w.x + w.nx * 0.42, w.y + n.cy, w.z + w.nz * 0.42); p.hips.copy(P_); p.tail.copy(P_).addScaledVector(f, -0.18);
+  p.chest.copy(P_).addScaledVector(UP, 0.4).addScaledVector(f, 0.08); p.neck.copy(p.chest).addScaledVector(UP, 0.17); p.head.copy(p.neck).addScaledVector(UP, 0.15).addScaledVector(f, -0.04);
+  for (const [k, sd, o] of [['l', 1, 0], ['r', -1, Math.PI]]) {
+    const s = Math.sin(ph + o);
+    p[k + 'Sh'].copy(p.chest).addScaledVector(r, sd * 0.19).addScaledVector(UP, -0.06);
+    Q_.copy(P_).addScaledVector(UP, 0.78 + 0.16 * s).addScaledVector(r, sd * 0.3).addScaledVector(f, 0.3); p[k + 'Hand'].copy(Q_);
+    pole.copy(f).multiplyScalar(-0.5).addScaledVector(r, sd * 0.6).addScaledVector(UP, -0.4); ik2(p[k + 'Sh'], Q_, 0.28, 0.26, pole, p[k + 'El']);
+    p[k + 'Knee'].copy(P_).addScaledVector(r, sd * 0.24).addScaledVector(UP, -0.22 + 0.08 * s).addScaledVector(f, 0.12);
+    p[k + 'Foot'].copy(P_).addScaledVector(r, sd * 0.17).addScaledVector(UP, -0.7 + 0.12 * s).addScaledVector(f, 0.3);
+  }
+}
