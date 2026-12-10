@@ -18,6 +18,9 @@ html[data-kb] .cpill[data-e]::after{content:'E';position:absolute;right:-8px;top
 #decohud .dbtn{position:relative;min-width:68px;min-height:48px;padding:6px 12px 8px;font-weight:800;font-size:16px;line-height:1.15;white-space:nowrap;pointer-events:auto}
 #decohud .dbtn[aria-pressed=true]{font-size:17px;text-decoration:underline wavy #a94722 2px;text-underline-offset:4px}
 #decostat{position:relative;padding:6px 16px 8px;font-weight:700;font-size:var(--fs-s);white-space:nowrap;pointer-events:none;max-width:calc(100vw - 24px);white-space:normal;text-align:center}
+#decohud .dbtn.lk{color:#6f6a5c}#decohud .dbtn.lk::before{content:'';display:inline-block;width:11px;height:9px;margin-right:6px;border:2px solid currentColor;border-radius:2px;vertical-align:-1px;box-shadow:0 -5px 0 -2px #f8f0da,0 -6px 0 -1px currentColor}
+#decohud .dpg{min-width:44px;padding:6px 8px 8px}
+#decohud{width:min(620px,calc(100vw - 24px))}#decohud .drow{width:100%}   /* N19: the bottom dock sits at left 50%, so without a width the palette wrapped to one button a row on a phone */
 #decostat.bad{color:#a94722}#decostat small{display:block;font-size:12px;font-weight:600;opacity:.75}
 #roastbar{position:relative;width:min(300px,calc(100vw - 40px));padding:10px 14px 12px;pointer-events:none;display:none}
 #roastbar .tr{position:relative;height:18px;border:2.5px solid var(--ink);border-radius:10px;background:linear-gradient(90deg,#fbf7ee 0%,#f2e4c4 40%,#ebc25a 55%,#d99a2b 70%,#8a5a2a 82%,#3b2a22 93%,#1d1714 100%)}
@@ -55,25 +58,32 @@ export function createCampHud(camp, env) {
   pill('wood', () => (N.fire || sitting()) && fire.state === 'lit' && !pl.on && (!camp.own.size || sitting()), () => t('campWood'), () => fire.addWood(), { seed: 43 });
   pill('sit', () => N.seat >= 0 && !sitting() && !pl.on && !camp.own.size && camp.canSit?.() !== false, () => t('campSit'), () => fire.sit(N.seat), { seed: 53 });
   pill('roast', () => seated() && fire.state === 'lit', () => `<b style="display:block">${t(fire.roasting ? 'campEat' : 'campHold')}</b><small>${t('campRoast')}</small>`, on => (on ? fire.roastStart() : fire.roastEnd()), { hold: true, seed: 67 });
-  pill('stand', () => sitting(), () => t('campStand'), () => fire.stand(), { seed: 71 });
+  pill('dsit', () => !!pl.seats.near() && !pl.seats.on && !sitting() && !pl.on && !camp.own.size && !camp.busy, () => t(pl.seats.label()), () => pl.seats.sit(), { seed: 59 });   // N19: the bench and the hammock
+  pill('stand', () => sitting() || pl.seats.on, () => t('campStand'), () => (pl.seats.on ? pl.seats.stand() : fire.stand()), { seed: 71 });
   pill('deco', () => N.home && !sitting() && !pl.on && !camp.own.size && !camp.busy, () => t('campDeco'), () => pl.enter(), { seed: 83 });
   box.appendChild(bar);   // last in the column-reverse stack = on top
   // Space = hold to roast; E = the first action in reach
   addEventListener('keyup', e => { if (e.code === 'Space') fire.roastEnd(); });
   input.on('key', c => {
     if (c === 'Space' && seated() && fire.state === 'lit') fire.roastStart();
-    if (c === 'KeyE') { const p = pills.find(q => ['rest', 'build', 'wood', 'sit', 'deco'].includes(q.id) && q.b.style.display !== 'none'); if (p) p.act(); }
+    if (c === 'KeyE') { const p = pills.find(q => ['rest', 'build', 'wood', 'sit', 'dsit', 'deco'].includes(q.id) && q.b.style.display !== 'none'); if (p) p.act(); }
   });
 
   // ---- the Decorate palette
   const stat = el('div', 'decostat', deco, 'inked'), rows = [el('div', '', deco, 'drow'), el('div', '', deco, 'drow')];
   const dbtn = (row, k, html, act, seed) => { const b = el('button', '', row, 'inked wpeb dbtn'); b.dataset.k = k; b.addEventListener('pointerdown', stopDown); b.addEventListener('click', act); b.html = html; b.seed = seed; return b; };
-  const itemB = CAMP_ITEMS.map((k, i) => dbtn(rows[1], 'item-' + k, () => t('campItems')[k], () => { pl.select(k); }, 11 + i));
-  const act = [dbtn(rows[0], 'place', () => t('campPlace'), () => pl.place(), 71), dbtn(rows[0], 'turn', () => t('campTurn'), () => pl.turn(), 73), dbtn(rows[0], 'take', () => t('campTake'), () => pl.take(), 79), dbtn(rows[0], 'done', () => t('campDone'), () => pl.exit(), 83)];
+  // N19: six things to a page (‹ › or [ ] flip it); only the page's six buttons are in the row. A locked thing wears a padlock; its hint is in the status line.
+  const itemB = CAMP_ITEMS.map((k, i) => dbtn(rows[1], 'item-' + k, () => t('campItems')[k], () => { pl.select(k); }, 11 + i)), pgB = [dbtn(rows[1], 'page-prev', () => '‹', () => pl.flip(-1), 5), dbtn(rows[1], 'page-next', () => '›', () => pl.flip(1), 7)];
+  for (const b of pgB) b.classList.add('dpg');
+  let shownPage = -1; const showPage = () => { if (shownPage === pl.page) return; shownPage = pl.page; rows[1].replaceChildren(pgB[0], ...itemB.slice(pl.page * 6, pl.page * 6 + 6), pgB[1]); for (const b of pgB) b.title = t('decoPage', pl.page + 1, pl.pages); };
+  showPage();
+  const lockLine = k => { const l = pl.lock(k); return l.open ? '' : t('decoHint')[l.why](l.need, l.have); };
+  const act = [dbtn(rows[0], 'place', () => { const l = pl.lock(); return l.open ? t('campPlace') : l.why === 'coins' ? t('decoBuy', l.need) : t('campPlace'); }, () => pl.place(), 71), dbtn(rows[0], 'turn', () => t('campTurn'), () => pl.turn(), 73), dbtn(rows[0], 'take', () => t('campTake'), () => pl.take(), 79), dbtn(rows[0], 'done', () => t('campDone'), () => pl.exit(), 83)];
   const touch = matchMedia('(pointer: coarse)').matches; let sLast = '';
   function drawDeco() {
-    for (const b of [...itemB, ...act]) { const h = b.html(); if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; drawn.delete(b); b.setAttribute('aria-label', h); } b.setAttribute('aria-pressed', b.dataset.k === 'item-' + pl.kind); redraw(b, b.seed); }
-    const why = t('campWhy')[pl.code] ?? '', s = `<span>${pl.code === 'ok' ? '' : '✗ '}${why}</span> · ${t('campCount', pl.items.length, pl.max)}${touch ? '' : `<small>${t('campKeys')}</small>`}`;
+    showPage();
+    for (const b of [...itemB.slice(pl.page * 6, pl.page * 6 + 6), ...pgB, ...act]) { const k = b.dataset.k.slice(5), lk = b.dataset.k.startsWith('item-') && !pl.lock(k).open, h = b.html() + (lk ? '|' : '') + (pgB.includes(b) ? t('decoPage', pl.page + 1, pl.pages) : ''); if (b.dataset.h !== h) { b.dataset.h = h; b.textContent = b.html(); drawn.delete(b); b.classList.toggle('lk', lk); b.setAttribute('aria-label', lk ? b.html() + ' · ' + t('decoLocked') + ': ' + lockLine(k) : pgB.includes(b) ? b.html() + ' ' + t('decoPage', pl.page + 1, pl.pages) : b.html()); if (lk) b.title = lockLine(k); else b.removeAttribute('title'); } b.setAttribute('aria-pressed', b.dataset.k === 'item-' + pl.kind); redraw(b, b.seed); }
+    const why = pl.code === 'locked' ? lockLine() : t('campWhy')[pl.code] ?? '', s = `<span>${pl.code === 'ok' ? '' : '✗ '}${why}</span> · ${t('campCount', pl.items.length, pl.max)}${touch ? '' : `<small>${t('campKeys')}</small>`}`;
     if (s !== sLast) { sLast = s; stat.innerHTML = s; drawn.delete(stat); } stat.classList.toggle('bad', pl.code !== 'ok'); redraw(stat, 9);
   }
   hud.deco = on => { deco.style.display = on ? 'flex' : 'none'; if (on) { sLast = ''; drawDeco(); } };
@@ -99,7 +109,7 @@ export function createCampHud(camp, env) {
     vig.style.opacity = on ? (fire.cosyK * 0.9).toFixed(2) : '0';
     if (!show) { bar.style.display = 'none'; if (pl.on) pl.exit(); return; }
     for (const p of pills) { const v = !!p.show(); if (v !== (p.b.style.display !== 'none')) p.b.style.display = v ? 'block' : 'none'; if (v) { p.set(); redraw(p.b, 5 + p.id.length * 7); } }
-    const eK = pills.find(q => ['rest', 'build', 'wood', 'sit', 'deco'].includes(q.id) && q.b.style.display !== 'none'); for (const p of pills) p.b.toggleAttribute('data-e', p === eK);   // N8: the E key cap goes on the pill E would press
+    const eK = pills.find(q => ['rest', 'build', 'wood', 'sit', 'dsit', 'deco'].includes(q.id) && q.b.style.display !== 'none'); for (const p of pills) p.b.toggleAttribute('data-e', p === eK);   // N8: the E key cap goes on the pill E would press
     if (pl.on) drawDeco();
     const rb = fire.roasting; if (rb !== (bar.style.display !== 'none')) { bar.style.display = rb ? 'block' : 'none'; }
     if (rb) { mk.style.left = (fire.roastP * 100).toFixed(1) + '%'; if (barTxt.textContent !== t('campBar')) { barTxt.textContent = t('campBar'); drawn.delete(bar); } redraw(bar, 3); }
