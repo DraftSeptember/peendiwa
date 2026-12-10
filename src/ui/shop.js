@@ -10,7 +10,7 @@ const T = gearApi.T, HUT = 5.9, REACH = 3.3;   // the gear hut of the Blender is
 export function createShop({ pos, isLive, hero, camera, input, makeBubble, groundHeight }) {   // (makeBubble and groundHeight come from the island: modules that import `three` stay out of this chunk)
   const gy = groundHeight(pos[0], pos[1]), V = new camera.position.constructor();   // (a Vector3: no `three` import in the lazy chunk)
   const open = () => openShop(), pill = makeBubble('', { fill: '#f2b441', onClick: () => open(), seed: 87 }); pill.el.classList.add('shoppill');
-  const setPill = () => pill.set(`<div class="t1">${t('shopBtn')}${document.documentElement.dataset.kb ? '<span class="key">E</span>' : ''}</div>`);
+  const setPill = () => pill.set(`<div class="t1">${t('shopBtn')}${document.documentElement.dataset.kb ? '<span class="key" data-key="E"></span>' : ''}</div>`);   // N8: the cap is drawn by CSS (data-kb is set now), so the pill's text stays its name
   const near = () => isLive() && modes.mode === 'walk' && !modes.uiOpen && Math.hypot(hero.s.x - pos[0], hero.s.z - pos[1]) < HUT + REACH;
   onLang(setPill); setPill();
   input.on('key', c => { if (c === 'KeyE' && near() && !hero.s.busy && pill.visible) open(); });

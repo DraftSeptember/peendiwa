@@ -328,7 +328,7 @@ const loadJournal = () => (jLoad ||= import('./ui/lazy.js').then(m => { n9 = m.i
 const jDo = f => (jReal ? f(jReal) : void loadJournal().then(f));
 const journal = { get open() { return !!jReal?.open; }, get sent() { return !!jReal?.sent; }, get el() { return jReal?.el; }, get sentEl() { return jReal?.sentEl; }, show: p => jDo(j => j.show(p)), hide: () => jReal?.hide(), toggle: p => jDo(j => j.toggle(p)), showSent: id => jDo(j => j.showSent(id)), hideSent: k => jReal?.hideSent(k), render: () => jReal?.render(), load: loadJournal };
 (C.debug ? loadJournal : cb => (window.requestIdleCallback ? requestIdleCallback(cb, { timeout: 4000 }) : setTimeout(cb, 2500)))(() => loadJournal());
-const openBook = (page = 'routes') => { if (trip.phase === 'idle') journal.toggle(page); };   // N8: the journal pebble and J open the routes; the map pebble opens the map page
+const openBook = (page = 'last') => { if (trip.phase === 'idle') journal.toggle(page); };   // N8: the journal pebble and J open the journal where you left it (the map the first time); the map pebble always opens the map
 applyTheme();
 const buttons = createButtons({ onJournal: () => openBook(), onMap: () => openBook(null), onMusic: C.sound ? () => toggleMusic() : null, music });
 // N8: the place card, top left: where you are and how much of it you have climbed (a trail's progress goes under it: world/trails.js). Walking only; an open card hides it.

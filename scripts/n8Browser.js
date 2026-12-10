@@ -20,11 +20,12 @@ const peb = () => $$('#hud-tr > .wpeb').filter(shown).sort((a, b) => a.getBoundi
   if (!phone) { for (const ty of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(ty, { code: 'ShiftLeft', key: 'Shift', bubbles: true })); await w(50); ok(caps() === 'JI', `after a key press the pebbles show their keys: ${caps()}`); }
   const pc = $('#placecard'); ok(shown(pc) && pc.getBoundingClientRect().left <= 17 && pc.getBoundingClientRect().top <= 17 && /Sunlit Coast/.test(pc.textContent) && /of \d+ sent/.test(pc.textContent), `place card top left: "${pc?.textContent}"`); }
 
-// the journal pebble opens the routes, the map pebble the map; Esc closes; focus goes back to the pebble
-for (const [i, want, name] of [[0, 'tab-1', 'journal'], [2, 'tab-0', 'map']]) {
+// the journal pebble opens the journal where it was left (the map the first time), the map pebble always the map; Esc closes; focus goes back to the pebble
+for (const [i, want, name, go] of [[0, 'tab-0', 'journal (first time)', 'tab-1'], [0, 'tab-1', 'journal (again: where it was left)'], [2, 'tab-0', 'map']]) {
   const b = peb()[i]; b.focus(); b.click(); await w(250);
   ok(jOpen() && cur() === want && open().length === 1, `${name} pebble: the journal opens on ${cur()} (want ${want}), ${open().length} panel open`);
   const x = $('.jr-back .closex'); ok(hit(x), `${name}: its close button can be hit`);
+  if (go) { $(`.jr-back [data-k=${go}]`).click(); await w(150); ok(cur() === go, `${name}: turned to ${go}`); }
   key('Escape'); await w(150); ok(!jOpen() && !g.modes.uiOpen && document.activeElement === b, `${name}: Esc closes it, walking again, focus back on the pebble (${document.activeElement?.getAttribute('aria-label')})`);
 }
 // one panel at a time: Gear, then J; the journal, then I; then the shop and J

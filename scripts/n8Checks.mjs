@@ -49,7 +49,9 @@ const jobs = []; for (const s of STATES) if (!only || only.includes(s)) { for (c
 const results = []; let next = 0;
 const worker = async () => { while (next < jobs.length) {
   const j = jobs[next++], png = j.L === 'th' ? path.join(shotsDir, `th-${j.s}-${j.size}.png`) : path.join(shotsDir, `${before ? 'before' : 'after'}-${j.s}-${j.size}.png`);
-  const so = await g7(j.size, mode === 'none' ? '-' : png, `const SHOT = '${j.s}', LANG = '${j.L}';\n` + shotsBody), lines = so.trim().split('\n'); let R = null; try { R = JSON.parse(lines[0]); } catch { /* reported below */ }
+  const body = `const SHOT = '${j.s}', LANG = '${j.L}';\n` + shotsBody; let so = await g7(j.size, mode === 'none' ? '-' : png, body);
+  if (/^TIMEOUT/m.test(so)) so = await g7(j.size, mode === 'none' ? '-' : png, body);   // once more: a cold server (shaders compiling for three Edges at once) can miss the 400 s
+  const lines = so.trim().split('\n'); let R = null; try { R = JSON.parse(lines[0]); } catch { /* reported below */ }
   results.push({ ...j, R, errs: lines.find(l => l.startsWith('errors:')) || 'no report', raw: R ? '' : so.slice(0, 600) });
 } };
 await Promise.all([worker(), worker(), worker()]);

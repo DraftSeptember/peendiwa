@@ -25,7 +25,8 @@ button.inked:not(:disabled):active{translate:0 2px;filter:brightness(.94)}
 button.inked:focus-visible,#ui button:focus-visible{outline:3px solid var(--ink);outline-offset:3px;box-shadow:0 0 0 7px var(--mari)}
 button.inked:disabled,button.inked[aria-disabled=true]{cursor:default;filter:grayscale(.4)}
 /* key caps: by the pills, and on the pebbles for a keyboard player only */
-.key{font-family:var(--f);font-weight:800;line-height:1}
+.key{font-family:var(--f);font-weight:800;line-height:1}.key[data-key]::before{content:attr(data-key)}
+.dwspill{min-width:76px;min-height:48px;padding:10px 16px;font-weight:800;font-size:var(--fs-b);white-space:nowrap;position:absolute}
 .peb .pk{position:absolute;left:-7px;bottom:-7px;display:none;place-items:center;min-width:22px;height:22px;padding:0 4px;border:2px solid var(--ink);border-radius:6px;background:var(--paper);font-size:13px;font-weight:800;line-height:1;pointer-events:none}
 html[data-kb] .peb .pk{display:grid}
 /* the corners */

@@ -173,9 +173,10 @@ export function createJournal({ onMusic = () => false, isMusic = () => true, onS
     inkEl(jc, { r: 20, seed: 41, so: 0.35 }, true);
     if (focusK) focusTo(jb, focusK);
   };
-  // N8: page null = the map, 'routes' = the climbs; any other panel closes first
-  api.show = (page = null) => { if (api.open || modes.mode !== 'walk') return; panels.claim('journal'); opener = document.activeElement; api.open = true; place = page; sync(); jb.style.display = 'flex'; api.render(); jin.scrollTop = 0; focusTo(jb, 'x'); };
-  api.hide = () => { if (!api.open) return; api.open = false; seenHp(); jb.style.display = 'none'; done(); };
+  // N8: page null = the map, 'last' = where it was left (the map the first time); any other panel closes first
+  let lastPage = null;
+  api.show = (page = null) => { if (api.open || modes.mode !== 'walk') return; panels.claim('journal'); opener = document.activeElement; api.open = true; place = page === 'last' ? lastPage : page; sync(); jb.style.display = 'flex'; api.render(); jin.scrollTop = 0; focusTo(jb, 'x'); };
+  api.hide = () => { if (!api.open) return; api.open = false; lastPage = place; seenHp(); jb.style.display = 'none'; done(); };
   api.toggle = page => (api.open ? api.hide() : api.show(page));
   api.showSent = id => {
     if (!findProblem(id)) return; sentId = id; sel = id; if (!api.open) opener = opener || document.activeElement;
