@@ -49,7 +49,7 @@ d.gs.log.length = 0; d.gs.laps = 0; d.gs.speed = 12; let seenOnWall = 0, onScree
 const v = new g.THREE.Vector3();
 for (; n < 60 * 60 && d.gs.laps < 1; n++) {
   step(1);
-  if (d.gs.step === 'lead' && d.gs.k === 1 && d.G.pim.mode === 'climb') { seenOnWall++; if (n % 20 === 0) { g.draw(); v.copy(d.G.pim.pose.hips).project(g.camera); if (Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1) onScreen++; } }
+  if (d.gs.step === 'lead' && d.gs.k === 1 && d.G.pim.mode === 'climb') { if (!seenOnWall++) { const h = d.G.pim.pose.hips; g.cam.st.yaw = Math.atan2(h.x - g.state.x, h.z - g.state.z); g.cam.st.pitch = -1; }   /* N20: the player turns and looks up to watch (the natural 74 deg lens no longer takes in Pim's start, 51 deg off the fixed heading, nor much of the wall above) */ if (n % 20 === 0) { g.draw(); v.copy(d.G.pim.pose.hips).project(g.camera); if (Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1) onScreen++; } }
   if (d.group.children.find(o => o.isMesh && o.geometry.type === 'BoxGeometry')?.visible) ropeSeen++;
 }
 d.gs.speed = 1;
