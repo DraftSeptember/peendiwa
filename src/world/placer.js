@@ -1,6 +1,6 @@
 // N6: Decorate mode at My Camp, and the first piece of the surface grid. Six things (lantern, rug, flag, chair, plant pot, crash pad stack) snap to a 0.5 m grid; a ghost shows where the
 // next one goes (green fits, red does not) and a 7x7 grid of 0.5 m cells under it shows what the ground allows: slope under 15 degrees, flat enough under the footprint, nothing in the
-// way (the colliders of the island and of the camp), inside the camp, above the water. The placed things are one merged mesh (one draw call) and are saved with the game (core/save.js camp.items).
+// way (the colliders of the island and of the camp), inside the camp, above the water. N17: the grid wears the surface scan's look (world/scanLook.js). The placed things are one merged mesh (one draw call) and are saved with the game (core/save.js camp.items).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { screenToRay } from '../render/lens.js';
@@ -11,6 +11,7 @@ import { part, tri, propMat } from './campProps.js';
 import { getCamp, setCamp, CAMP_ITEMS, CAMP_MAX } from '../core/save.js';
 import { t } from '../data/lang.js';
 import { C } from '../config.js';
+import { gridMesh } from './scanLook.js';   // N17
 
 export const MAX_SLOPE = 15, CELL = 0.5, GRID = 7;
 const B = (w, h, d) => new THREE.BoxGeometry(w, h, d), Y = (a, b, h, n = 8) => new THREE.CylinderGeometry(a, b, h, n);
@@ -72,18 +73,16 @@ export function createPlacer({ group, hero, camera, modes, colliders, camp, jour
   const green = new THREE.MeshBasicMaterial({ color: '#4fd16a', transparent: true, opacity: 0.5, depthWrite: false, fog: false }), red = new THREE.MeshBasicMaterial({ color: '#e5483b', transparent: true, opacity: 0.5, depthWrite: false, fog: false });
   const ghost = new THREE.Mesh(geoOf('lantern'), green); ghost.visible = false; ghost.renderOrder = 5; group.add(ghost);
   function setGhost() { ghost.geometry = geoOf(api.kind); }
-  const NC = GRID * GRID, gp = new Float32Array(NC * 4 * 3), gc = new Float32Array(NC * 4 * 3), gi = []; for (let i = 0; i < NC; i++) gi.push(i * 4, i * 4 + 2, i * 4 + 1, i * 4, i * 4 + 3, i * 4 + 2);
-  const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.BufferAttribute(gp, 3)); gg.setAttribute('color', new THREE.BufferAttribute(gc, 3)); gg.setIndex(gi);
-  const grid = new THREE.Mesh(gg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.42, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -4, side: THREE.DoubleSide })); grid.frustumCulled = false; grid.visible = false; grid.renderOrder = 4; group.add(grid);
-  const okC = new THREE.Color('#58d66f'), noC = new THREE.Color('#e5483b'); let gridAt = '', cellOk = [];
+  // N17: the grid has the surface scan's look (world/scanLook.js): soft tiles with an ink line, green where it fits, coral where it does not
+  const grid = gridMesh({ Color: THREE.Color, ShaderMaterial: THREE.ShaderMaterial, BufferGeometry: THREE.BufferGeometry, BufferAttribute: THREE.BufferAttribute, Mesh: THREE.Mesh, DoubleSide: THREE.DoubleSide }, GRID * GRID, 'camp-grid'); group.add(grid); let gridAt = '', cellOk = [];   // (the classes, never the whole namespace: that keeps all of three.js, +41 KB gzip)
   function paintGrid(x, z) {
-    const key = x + ',' + z + ',' + api.kind + items.length; if (key === gridAt) return; gridAt = key; const list = near(x, z, 5), half = GRID / 2 * CELL, r = ITEMS[api.kind].r; cellOk = [];
+    const key = x + ',' + z + ',' + api.kind + items.length; if (key === gridAt) return; gridAt = key; const list = near(x, z, 5), half = GRID / 2 * CELL; cellOk = [];
     for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) {
       const cx = x - half + (i + 0.5) * CELL, cz = z - half + (j + 0.5) * CELL, good = cx > rect[0] + 0.3 && cx < rect[2] - 0.3 && cz > rect[1] + 0.3 && cz < rect[3] - 0.3 && groundHeight(cx, cz) > sea + 0.3 && slope(cx, cz, 0.25) <= MAX_SLOPE && !list.some(c => Math.hypot(cx - c.x, cz - c.z) < c.r + 0.2);
-      cellOk.push(good); const o = (j * GRID + i) * 4, c = good ? okC : noC, s = CELL * 0.46;
-      [[-s, -s], [s, -s], [s, s], [-s, s]].forEach(([a, b], q) => { const k = (o + q) * 3, vx = cx + a, vz = cz + b; gp[k] = vx; gp[k + 1] = groundHeight(vx, vz) + 0.05; gp[k + 2] = vz; gc[k] = c.r; gc[k + 1] = c.g; gc[k + 2] = c.b; });
+      cellOk.push(good); const s = CELL * 0.48;
+      grid.put(j * GRID + i, [[-s, -s], [s, -s], [s, s], [-s, s]].map(([a, b]) => [cx + a, groundHeight(cx + a, cz + b) + 0.05, cz + b]), good ? 'flat' : 'no', Math.hypot(cx - x, cz - z));
     }
-    gg.attributes.position.needsUpdate = gg.attributes.color.needsUpdate = true;
+    grid.done(GRID * GRID);
   }
   api.cells = () => cellOk.slice(); api.ghost = ghost; api.grid = grid; api.decor = mesh;
 
