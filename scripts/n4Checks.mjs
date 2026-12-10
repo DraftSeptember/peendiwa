@@ -6,6 +6,7 @@
 //   and can be hit (it is on screen and nothing lies over its centre) · the journal opens and closes with a click, with J and with Esc · the map page has every zone of island.json
 //   where it is (within 2 m of the preview) · the labels do not overlap and stay inside the map, in EN and TH · the hat is where the hero stands · a sent route is filled · 0 page errors.
 //   Shots go to docs/cards/shots-n4/.
+import { guardPort, guardAlive } from './viteGuard.mjs';   // P3: never test another server on the port
 import fs from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -34,8 +35,9 @@ const vite = path.join(path.dirname(req.resolve('vite/package.json')), 'bin', 'v
   fs.rmSync(out, { recursive: true, force: true });
 }
 if (!url) {
-  const port = 5214; server = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
+  const port = 5214; await guardPort(port); server = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
   for (let i = 0; i < 150; i++) { try { if ((await fetch(`http://localhost:${port}/`)).ok) break; } catch { /* wait */ } await sleep(200); }
+  guardAlive(server, port);   // P3: the server answering is this check's own
   await sleep(500);
 }
 
@@ -133,6 +135,19 @@ const SHOTS = {
   'climber': `await nav('me'); return 1;`,
   'zone-wallbase': `await nav('zone:wallbase'); return 1;`,
 };
+const PHONE_TABS = String.raw`if ('__LANG__' === 'th') (await import('/src/data/lang.js')).setLang('th');
+g.journal.show(); for (let i = 0; i < 50 && !document.querySelector('.tabs button'); i++) await new Promise(r => setTimeout(r, 100));
+const R = e => e.getBoundingClientRect(), ov = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1, out = [];
+for (let i = 0; i < 6; i++) {
+  document.querySelectorAll('.tabs button')[i].click(); await new Promise(r => setTimeout(r, 400));
+  const nav = document.querySelector('.tabs'), card = nav.closest('.jc'), cr = R(card), x = card.querySelector('.closex'), bs = [...nav.querySelectorAll('button')], bad = [];
+  if (bs.length !== 6) bad.push(bs.length + ' tabs');
+  for (const q of bs) { const r = R(q); if (q.scrollWidth > q.clientWidth + 1 || q.scrollHeight > q.clientHeight + 1) bad.push('clipped ' + q.textContent); if (r.right > cr.right - 1 || r.left < cr.left + 1) bad.push('outside ' + q.textContent); if (r.height < 43) bad.push('short ' + q.textContent); if (x && ov(r, R(x))) bad.push('under the close button ' + q.textContent); }
+  for (let a = 0; a < bs.length; a++) for (let c = a + 1; c < bs.length; c++) if (ov(R(bs[a]), R(bs[c]))) bad.push('overlap ' + bs[a].textContent + ' / ' + bs[c].textContent);
+  const scrollers = [...card.querySelectorAll('*')].filter(e => e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1 && /auto|scroll|hidden/.test(getComputedStyle(e).overflowX)).slice(0, 3).map(e => (e.className?.baseVal ?? e.className) + ' ' + e.scrollWidth + '>' + e.clientWidth);
+  out.push({ rows: new Set(bs.map(q => Math.round(R(q).top))).size, bad, scrollers, doc: document.documentElement.scrollWidth });
+}
+return out;`;
 const shotsDir = path.join(root, 'docs', 'cards', 'shots-n4'); fs.mkdirSync(shotsDir, { recursive: true });
 const g7 = (size, out, body) => {
   const tmp = path.join(os.tmpdir(), `n4-body-${process.pid}.js`); fs.writeFileSync(tmp, HELPERS + body);
@@ -147,6 +162,13 @@ try {
     if (!process.argv.includes('--no-shots')) for (const [k, body] of Object.entries(SHOTS)) { const f = path.join(shotsDir, `${k}-${size}.png`), r = g7(size, f, body); ok(fs.existsSync(f) && /errors: none/.test(r.stdout), `${size} shot ${k}`); }
   }
   if (!process.argv.includes('--no-shots')) for (const k of ['map-en', 'zone-crags']) { const f = path.join(shotsDir, `${k}-390x844.png`), r = g7('390x844', f, SHOTS[k]); ok(fs.existsSync(f) && /errors: none/.test(r.stdout), `390x844 (phone) shot ${k}`); }
+  // P3: the journal's six tabs on a phone (390x844), EN and TH: every tab page keeps all six buttons whole (no clipped label, inside the card, >= 44 px tall,
+  // clear of each other and of the close button) and nothing in the journal is wider than the screen
+  for (const L of ['en', 'th']) {
+    const r = g7('390x844', '-', PHONE_TABS.replace('__LANG__', L)), lines = r.stdout.trim().split('\n'); let T = null; try { T = JSON.parse(lines[0]); } catch { /* below */ }
+    ok(!!T && T.length === 6 && T.every(p => !p.bad.length && p.doc <= 390 && !p.scrollers.length) && /errors: none/.test(r.stdout),
+      `390x844 ${L}: the six journal tabs fit on every tab page (${T ? T.map(p => `${p.rows} rows${p.bad.length ? ' ' + p.bad.join('; ') : ''}${p.scrollers.length ? ' wide ' + p.scrollers.join('; ') : ''}`).join(' · ') : r.stdout.slice(0, 400)})`);
+  }
   if (!process.argv.includes('--no-gi4')) { const r = run(['scripts/gi4Checks.mjs', '--no-shots'], { env: { ...process.env, G7URL: url } }); ok(r.status === 0 && /ALL OK\s*$/.test(r.stdout), 'gi4Checks: ' + (r.stdout.trim().split('\n').pop() || r.stderr).trim()); if (r.status) console.log(r.stdout.split('\n').filter(l => /FAIL/.test(l)).join('\n')); }
 } finally { server?.kill(); }
 console.log(fail ? `${fail} FAILED` : 'ALL OK');

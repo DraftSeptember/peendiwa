@@ -5,32 +5,12 @@ import { C } from '../../config.js';
 import { genSector, SECTOR_IDS } from './sector.js';
 import { stream } from './rng.js';
 import { SECTORS } from './names.js';
-import { PROBLEMS } from '../../climb/problems.js';
 import { vnoise } from '../noise.js';
 
 export { SECTOR_IDS, SECTORS };
-export const GATE_R = 2;
-const SPAWN_D = 3.2;
-const q = v => Math.round(v * 100) / 100;
-
-// inward: unit vector from the gate zone into the location. yaw convention: forward = (sin yaw, cos yaw)
-function gate(to, pos, toward, extra) {
-  const dx = toward[0] - pos[0], dz = toward[1] - pos[1], l = Math.hypot(dx, dz), ix = dx / l, iz = dz / l;
-  return { to, pos, spawn: [q(pos[0] + ix * SPAWN_D), q(pos[1] + iz * SPAWN_D)], yaw: Math.atan2(ix, iz), outYaw: Math.atan2(-ix, -iz), ...extra };
-}
-
-// ---- hub: gaps = pillar angles (deg) left out of the ring; path = dirt trail from the camp to the gate zone
-export const HUB_GAP_DEG = [-4, 5, 86, 95, 185, 194];
-let hub = null;
-export function hubGates() {
-  if (hub) return hub;
-  const c = C.world.camp, mk = (to, path) => gate(to, path[path.length - 1], path[path.length - 2], { path });
-  return (hub = [
-    mk('garden', [c, [9, -3], [21, -4], [31.8, -6]]),
-    mk('shell', [c, [-8, 1.2], [-19, 4.5], [-29.5, 8]]),
-    mk('drip', [c, [4, -11], [5.5, -24], [2.4, -31], [-0.2, -34.4], [-0.8, -37.8]]),
-  ]);
-}
+// P3: the hub's gates and findProblem's hub lookup are in hub.js (light: the start JS needs them, not the sector generator)
+export { GATE_R, HUB_GAP_DEG, hubGates, findHub } from './hub.js';
+import { findHub, gate, q } from './hub.js';
 
 // ---- sectors
 const SEA = { shell: { axis: 1, limit: -26 }, drip: { axis: 0, limit: -26 } }; // walkable only on the land side of `limit`
@@ -155,7 +135,7 @@ export function sectorLayout(id) {
 
 // any problem by id (hub or generated): {id, name, nameTh?, grade, h, holds}
 export function findProblem(id) {
-  const hb = [...C.boulders, ...C.leadWalls, ...C.karstWalls, ...C.caveWalls].find(b => b.id === id); if (hb) return { ...hb, holds: hb.holds || PROBLEMS[id].holds };
+  const hb = findHub(id); if (hb) return hb;
   const sid = SECTOR_IDS.find(s => String(id).startsWith(s + '-'));
   return sid ? sectorLayout(sid).boulders.find(b => b.id === id) ?? null : null;
 }

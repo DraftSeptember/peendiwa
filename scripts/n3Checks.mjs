@@ -2,6 +2,7 @@
 // Env: G7URL=http://localhost:<port>/?debug to use a dev server that is already running; otherwise a fresh one is started on port 5203 (and stopped again).
 //      N3_SIZES=1180x820,1920x1080 (default)   N3_NOREG=1 skips the regression runs (gi3b1Checks, gi4Checks, which also build the bundle and check JS <= 320 KB gzip).
 // Browser cases are in scripts/n3Browser.js (one case per headless Edge run through scripts/g7Shot.mjs); shots go to docs/cards/shots-n3/<case>-<W>x<H>.png.
+import { guardPort, guardAlive } from './viteGuard.mjs';   // P3: never test another server on the port
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -17,8 +18,9 @@ fs.mkdirSync(shotDir, { recursive: true });
 
 let server = null, url = process.env.G7URL;
 if (!url) {
-  const port = 5203; server = spawn(process.execPath, [vite, '--port', String(port)], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
+  const port = 5203; await guardPort(port); server = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
   for (let i = 0; i < 100; i++) { try { if ((await fetch(`http://localhost:${port}/`)).ok) break; } catch { /* wait */ } await sleep(200); }
+  guardAlive(server, port);   // P3: the server answering is this check's own
 }
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'n3-')), browser = fs.readFileSync(path.join(root, 'scripts', 'n3Browser.js'), 'utf8');
 // one case in one Edge run: returns { R (the case's JSON), errors (page errors line ok), out }

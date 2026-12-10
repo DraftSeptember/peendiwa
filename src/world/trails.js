@@ -14,6 +14,7 @@ import { getHike, setHike, today } from '../core/save.js';
 import { createPoi } from './poi.js';
 import { createWildCamps } from './wildCamp.js';
 import { dock } from '../ui/theme.js';   // N8: the UI kit's corners
+import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 
 export const HIKE = { space: 24, pass: 5, passY: 4, noteSec: 2.6, stampSec: 4.5, pillR: 3.2, show: 140, cell: 48, markShow: 60 };
 export const HIKE_COL = { shore: '#2f9c9a', ridge: '#a94722', approach: '#d9a43c' };   // the trail's blaze (cairn tops, the map's line)

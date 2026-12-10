@@ -8,6 +8,7 @@
 // 3 headless Edge at 1180x820 (EN), 1180x820 (TH) and 390x844 (touch): the scan by key (held) and by the pebble (a tap), its front, its kinds (water at the coast), its fade; the legend; pads by
 //   mouse, keyboard and touch; the count from the gear; red on a tree, too far, no pads left; pick up; turn; a fall without and with a placed pad (layers, pump carried, camera bump, words,
 //   the pad squashes); saved per boulder and back after a reload; My Camp's Decorate grid; the budget at a boulder with pads and the scan on (<= 100 draw calls, <= 120k triangles); 0 page errors.
+import { guardPort, guardAlive } from './viteGuard.mjs';   // P3: never test another server on the port
 import fs from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -43,8 +44,9 @@ const vite = path.join(path.dirname(req.resolve('vite/package.json')), 'bin', 'v
   fs.rmSync(out, { recursive: true, force: true });
 }
 if (!url) {
-  const port = 5249; server = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
+  const port = 5249; await guardPort(port); server = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
   for (let i = 0; i < 150; i++) { try { if ((await fetch(`http://localhost:${port}/`)).ok) break; } catch { /* wait */ } await sleep(200); }
+  guardAlive(server, port);
   await sleep(500);
 }
 

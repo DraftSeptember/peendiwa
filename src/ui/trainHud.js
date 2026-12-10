@@ -8,6 +8,7 @@ import { pebble, icon, ICONS } from './buttons.js';
 import { inkEl } from './ink.js';
 import { dock } from './theme.js';
 import { panels } from './panels.js';
+import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 
 export const GAME = { hang: { reps: 3, hangSec: 5, restSec: 3, pass: 2 }, campus: { beats: 6, beat: 0.8, lead: 1.2, win: 0.17, pass: 4 } };
 const CSS = `.trb{position:fixed;inset:0;z-index:50;display:none;justify-content:flex-end;align-items:stretch;pointer-events:auto;touch-action:none;background:rgba(38,49,47,.14);padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) 16px}

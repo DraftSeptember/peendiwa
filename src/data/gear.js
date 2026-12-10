@@ -5,6 +5,7 @@
 // Brand names are made up (never real ones). Coins ("chalk coins") are earned only by sends; no real money.
 import { C } from '../config.js';
 import { load, save } from '../core/save.js';
+import './stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 // the save (peendiwa.v1): gear {coins, own: [ids], worn: {slot: id}} and sends {problemId: n}; read cleaned below. (Here, not in core/save.js: this stays out of the start chunk.)
 const isObj = o => o && typeof o === 'object' && !Array.isArray(o), getGear = () => { const g = load().gear; return isObj(g) ? g : {}; };
 const setGear = g => { const s = load(); s.gear = g; save(s); };

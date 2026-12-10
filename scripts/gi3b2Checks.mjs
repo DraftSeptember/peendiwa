@@ -3,6 +3,7 @@
 // 1 the json checks (gi1Check, gi2Check) · 2 JS <= 320 KB gzip in a real build · 3 in headless Edge at 1180x820 and 1920x1080 (scripts/gi3b2Browser.js through g7Shot.mjs): the 7 routes d1..d7 topped by
 //   climbDriver, the top waits for the jump, the jump and a fall end in a splash and a swim to a rope ladder (<= 20 s) and out on the ledge, the boat (pill, row out, watch with the free camera, Nok's laps,
 //   the cheer, swim to the wall, row back), EN and TH, <= 100 calls and <= 120k tris at the cliffs and on the boat, 0 page errors · 4 the shots in docs/cards/shots-gi3b2/.
+import { guardPort, guardAlive } from './viteGuard.mjs';   // P3: never test another server on the port
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -32,8 +33,9 @@ if (!process.env.NOBUILD) {
 // 3 the game in headless Edge
 let server = null, url = process.env.G7URL;
 if (!url) {
-  const port = 5199; server = spawn(process.execPath, [vite, '--port', String(port)], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
+  const port = 5199; await guardPort(port); server = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
   for (let i = 0; i < 100; i++) { try { if ((await fetch(`http://localhost:${port}/`)).ok) break; } catch { /* wait */ } await sleep(200); }
+  guardAlive(server, port);   // P3: the server answering is this check's own
 }
 const shotDir = path.join(root, 'docs', 'cards', 'shots-gi3b2'); fs.mkdirSync(shotDir, { recursive: true });
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gi3b2-shots-'));

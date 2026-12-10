@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { C } from '../config.js';
 import { toon } from '../render/toon.js';
 import { fbm, vnoise, smoothstep, lerp } from './noise.js';
-import { hubGates } from './gen/layout.js';
+import { hubGates } from './gen/hub.js';   // P3
 
 const [CX, CZ] = C.world.center, [CAX, CAZ] = C.world.camp;
 let pads = [];

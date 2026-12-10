@@ -61,6 +61,7 @@ export const inBox = (q, b) => !!b && q[0] > b[0][0] && q[0] < b[1][0] && q[1] >
 // is an island point cut out of the backdrop for this scene (part: 'mono' for the Monolith, anything else for the rest)
 export const hiddenAt = (h, q, part) => !!h && inBox(q, part === 'mono' ? h.mono : h.ground);
 
+const _v = new THREE.Vector3(), _pv = new THREE.Matrix4(), _fr = new THREE.Frustum();   // P3 (mesh.cull)
 // the far mesh: the terrain cells that reach over the sea floor, the blocks of backdrop.bin, and `extra` pieces ({ pos, col, cut, part }: far trees, props)
 export function buildBackdropGeometry(D, extra = []) {
   const G = BK.grid, { nx, nz, x0, z0, cell, h, rgb } = G, stats = { terrain: 0, monolith: 0, rocks: 0, trees: 0, props: 0 };
@@ -111,7 +112,42 @@ export function makeBackdrop(D, extra) {
   mesh.userData.stats = stats;
   const put = (lo, hi, b) => { if (b) { lo.value.set(...b[0]); hi.value.set(...b[1]); } else { lo.value.set(0, 0, 0); hi.value.set(0, 0, 0); } };   // an empty box hides nothing
   const putN = (lo, hi, boxes) => { for (let i = 0; i < BOXES; i++) { const b = boxes[i]; if (b) { lo.value[i].set(...b[0]); hi.value[i].set(...b[1]); } else { lo.value[i].set(0, 0, 0); hi.value[i].set(0, 0, 0); } } };
-  mesh.setHide = (h, trees) => { putN(U.gMin, U.gMax, h?.ground ? [h.ground] : []); put(U.mMin, U.mMax, h?.mono); putN(U.tMin, U.tMax, (trees || h?.ground) ? [trees || h.ground] : []); };
+  // ---- P3: draw only the backdrop's tiles in view, without the triangles a cut-out box hides whole (they were discarded in the fragment shader: triangles with no
+  // pixels). An index of the triangles left goes to the GPU when that set changes. islandMain calls mesh.cull(camera) from scene.onBeforeRender (every render, its own
+  // camera); until then (islandDebug) the mesh draws whole. A tile is dropped only when its box is wholly outside the view, a triangle only when its three corners are
+  // inside a box it is cut by (the box is convex: every fragment of it was discarded), so no pixel changes. Rays (trails occl) still see the whole mesh.
+  {
+    const TILE = 16, P = geometry.attributes.position.array, CP = geometry.attributes.cutp.array, PT = geometry.attributes.part.array, nTri = P.length / 9, tiles = new Map();
+    for (let t = 0; t < nTri; t++) {
+      const o = t * 9, x = (P[o] + P[o + 3] + P[o + 6]) / 3, z = (P[o + 2] + P[o + 5] + P[o + 8]) / 3, key = Math.floor(x / TILE) + ',' + Math.floor(z / TILE);
+      let T = tiles.get(key); if (!T) tiles.set(key, T = { tris: [], box: new THREE.Box3() });
+      T.tris.push(t); for (let v = 0; v < 9; v += 3) T.box.expandByPoint(_v.set(P[o + v], P[o + v + 1], P[o + v + 2]));
+    }
+    const TL = [...tiles.values()].map(T => ({ tris: Uint32Array.from(T.tris), box: T.box, live: null })), idx = new THREE.BufferAttribute(new Uint32Array(nTri * 3), 1);
+    idx.setUsage(THREE.DynamicDrawUsage); let hideV = 0, shownV = -1, last = null, lastCam = null; const vis = new Uint8Array(TL.length), was = new Uint8Array(TL.length), wb = new THREE.Box3();
+    const inB = (lo, hi, o) => CP[o] > lo.x && CP[o] < hi.x && CP[o + 1] > lo.y && CP[o + 1] < hi.y && CP[o + 2] > lo.z && CP[o + 2] < hi.z;
+    const cutBy = (lo, hi, t) => inB(lo, hi, t * 9) && inB(lo, hi, t * 9 + 3) && inB(lo, hi, t * 9 + 6);
+    const dead = t => {   // the shader's rule (onBeforeCompile above), for a whole triangle
+      const p = PT[t * 3]; if (p > 0.5 && p < 1.5) return cutBy(U.mMin.value, U.mMax.value, t); if (p > 2.5 && p < 3.5) return false;
+      const lo = p > 1.5 && p < 2.5 ? U.tMin.value : U.gMin.value, hi = p > 1.5 && p < 2.5 ? U.tMax.value : U.gMax.value;
+      for (let i = 0; i < BOXES; i++) if (cutBy(lo[i], hi[i], t)) return true; return false;
+    };
+    mesh.cull = camera => {
+      if (hideV !== shownV) { shownV = hideV; for (const T of TL) T.live = T.tris.filter(t => !dead(t)); last = null; }
+      _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _fr.setFromProjectionMatrix(_pv);
+      let same = last !== null && lastCam === camera;
+      for (let i = 0; i < TL.length; i++) { vis[i] = TL[i].live.length && _fr.intersectsBox(wb.copy(TL[i].box).applyMatrix4(mesh.matrixWorld)) ? 1 : 0; if (vis[i] !== was[i]) same = false; }
+      if (same) return; was.set(vis); lastCam = camera; last = 1;
+      const a = idx.array; let n = 0;
+      for (let i = 0; i < TL.length; i++) if (vis[i]) for (const t of TL[i].live) { a[n] = t * 3; a[n + 1] = t * 3 + 1; a[n + 2] = t * 3 + 2; n += 3; }
+      if (geometry.index !== idx) geometry.setIndex(idx);
+      idx.clearUpdateRanges(); idx.addUpdateRange(0, n); idx.needsUpdate = true; geometry.setDrawRange(0, n);
+    };
+    const ray = mesh.raycast.bind(mesh);
+    mesh.raycast = (rc, out) => { const ix = geometry.index, dr = geometry.drawRange.count; geometry.index = null; geometry.drawRange.count = Infinity; ray(rc, out); geometry.index = ix; geometry.drawRange.count = dr; };
+    mesh.hideChanged = () => { hideV++; };
+  }
+  mesh.setHide = (h, trees) => { mesh.hideChanged(); putN(U.gMin, U.gMax, h?.ground ? [h.ground] : []); put(U.mMin, U.mMax, h?.mono); putN(U.tMin, U.tMax, (trees || h?.ground) ? [trees || h.ground] : []); };
   // place the island for a scene: the zone centre goes to the scene origin, sea level to seaY, and that scene's own part is cut out
   mesh.showFor = (id, seaY = 0) => { const z = model.zone(id); mesh.position.set(-z.center[0], seaY, -z.center[1]); mesh.setHide(hideBoxFor(model, id)); };
   // the game (islandMain.js) keeps island coords in the scene: only sea level moves, and the scene's own part is cut out (trees: the zone's tree box)
@@ -120,7 +156,7 @@ export function makeBackdrop(D, extra) {
   mesh.cutMany = (list, seaY = 0) => {
     mesh.position.set(0, seaY, 0); const g = [], t = [];
     for (const { id, trees } of list.slice(0, BOXES)) { const h = hideBoxFor(model, id); if (h?.ground) { g.push(h.ground); t.push(trees || h.ground); } }
-    putN(U.gMin, U.gMax, g); putN(U.tMin, U.tMax, t); put(U.mMin, U.mMax, null);
+    putN(U.gMin, U.gMax, g); putN(U.tMin, U.tMax, t); put(U.mMin, U.mMax, null); mesh.hideChanged();
   };
   return mesh;
 }

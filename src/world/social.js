@@ -12,6 +12,7 @@ import { inkEl } from '../ui/ink.js';
 import { dock } from '../ui/theme.js';
 import { t, onLang } from '../data/lang.js';
 import { load, save } from '../core/save.js';
+import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 
 export const SOC = { bumpR: 2.4, bumpSec: 1.25, meet: 0.36, busy: 1.0, cheerR: 25, cheerSec: 1.5, thanksAt: 0.9, thanksSec: 1.9, cool: 1.6, pump: 30, groupPace: 1.6, groupSec: 6, noteSec: 3.2 };
 const UP = new THREE.Vector3(0, 1, 0), today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };

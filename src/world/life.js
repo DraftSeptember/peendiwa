@@ -149,7 +149,7 @@ export function createLife(ctx) {
   let flowers = null;
   function updateButterflies(dt, t, id) {
     if (!flowers || flowers.name !== 'flower-' + id) { flowers = zones.get(id)?.ground.getObjectByName('flower-' + id) || null; fl.forEach(b => { b.next = 0; b.started = false; }); }
-    const fm = flowers, n = fm ? fm.count : 0, arr = fm?.instanceMatrix.array;
+    const fm = flowers, all = fm?.userData.all, n = all ? all.n : fm ? fm.count : 0, arr = all ? all.mat : fm?.instanceMatrix.array;   // P3: every flower (the drawn ones are only those in view)
     for (let i = 0; i < nF; i++) {
       const b = fl[i];
       if (n && t >= b.next) {

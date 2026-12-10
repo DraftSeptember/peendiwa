@@ -5,6 +5,7 @@ import { t, fmtDate } from '../data/lang.js';
 import { panel, btn } from './inventory.js';
 import { eventOf, progressOf, nameOf, rewardName } from '../data/events.js';
 import { gear } from '../data/gear.js';
+import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 
 const CSS = `.n15ev{border-left:7px solid var(--c);border-radius:6px;background:rgba(242,180,65,.13);padding:8px 10px 10px;margin:0 0 14px}
 .n15ev b{display:block;font-size:var(--fs-b)}.n15ev small{display:block;font-size:var(--fs-s);line-height:1.35;margin:2px 0 4px}

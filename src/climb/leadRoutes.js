@@ -7,7 +7,7 @@ import { asHold } from './cliff.js';
 import { layoutFaces, layoutBack, skinGeo } from '../world/gen/leadFaces.js';
 import { addCollider, resolve, setApron } from '../world/colliders.js';
 import { setPads } from '../world/terrain.js';
-import { hubGates } from '../world/gen/layout.js';
+import { hubGates } from '../world/gen/hub.js';   // P3
 import { makeBubble } from '../ui/bubble.js';
 import { pname, t, fmtDate, lang } from '../data/lang.js';
 import { getProj, getTicks } from '../core/save.js';

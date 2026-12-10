@@ -10,6 +10,7 @@ import { gear, rocks, rockOf } from '../data/gear.js';
 import { hook } from '../climb/gearHook.js';
 import { openGear, gearApi } from './inventory.js';
 import { createShop } from './shop.js';
+import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 
 Object.assign(S.en, { gearBtn: 'Gear', shopBtn: 'Shop' }); Object.assign(S.th, { gearBtn: 'ชุดปีน', shopBtn: 'ร้านค้า' });
 

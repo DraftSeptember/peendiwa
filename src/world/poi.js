@@ -9,6 +9,7 @@ import { inkEl } from '../ui/ink.js';
 import { t, onLang } from '../data/lang.js';
 import { getHike, setHike, today } from '../core/save.js';
 import { dock } from '../ui/theme.js';   // N8: the UI kit's corners
+import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 
 export const LOOK = { sec: 4.6, back: [4, 8], up: [1.4, 4.2], swing: 1.6, fov: 14, clear: 4.5, tilt: 0.12, pillR: 3.4, pillDY: 4, propShow: 150 };
 const ease = k => k * k * (3 - 2 * k);

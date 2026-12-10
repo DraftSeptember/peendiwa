@@ -7,6 +7,7 @@ import { getCamp, CAMP_ITEMS } from '../core/save.js';
 import { input } from '../core/input.js';
 import { clock, SLOTS } from '../world/conditions.js';
 import { K } from '../world/campfire.js';
+import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 
 const CSS = `
 #camphud,#decohud{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom));z-index:6;display:flex;gap:10px;align-items:center;pointer-events:none;max-width:calc(100vw - 24px)}

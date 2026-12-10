@@ -6,6 +6,7 @@
 // 1 a real build: JS at start <= 320 KB gzip, the N18 code is its own lazy chunk (world/nature.js) · 2 in headless Edge (scripts/n18Browser.js through g7Shot.mjs, FREEZE=1) at each size:
 //   bend, water, animals, details, low power, the budget at 53+ spots (<= 100 calls, <= 120k tris everywhere; Basecamp no more than +0.3k tris and +1 call over budget-before.json),
 //   0 page errors · 3 shots in docs/cards/shots-n18/
+import { guardPort, guardAlive } from './viteGuard.mjs';   // P3: never test another server on the port
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -35,8 +36,9 @@ if (!before) {
 
 let server = null, url = process.env.G7URL;
 if (!url) {
-  const port = 5238; server = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
+  const port = 5238; await guardPort(port); server = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
   for (let i = 0; i < 100; i++) { try { if ((await fetch(`http://localhost:${port}/`)).ok) break; } catch { /* wait */ } await sleep(200); }
+  guardAlive(server, port);
 }
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'n18-')), browser = fs.readFileSync(path.join(root, 'scripts', 'n18Browser.js'), 'utf8');
 function runCase(c, size, shot) {   // one case in one Edge run: { R (the case's JSON), clean (0 page errors), shot }

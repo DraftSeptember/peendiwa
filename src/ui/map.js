@@ -12,6 +12,7 @@ import { ROUTES } from '../world/gen/names.js';
 import { inkEl, INK } from './ink.js';
 import { t, lang } from '../data/lang.js';
 import { getHike } from '../core/save.js';   // N10
+import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 
 const th = () => (lang === 'th' ? 'th' : 'en');
 export const PLACES = D.zones.map(z => z.id);

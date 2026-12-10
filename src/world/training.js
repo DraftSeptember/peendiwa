@@ -21,6 +21,7 @@ import { trainSession, modifiers } from '../climb/progress.js';
 import { trainHook, TRAIN } from '../climb/trainHook.js';
 import { createTrainHud, GAME } from '../ui/trainHud.js';
 import { createMassage, hutParts, matParts, RUB } from './massage.js';
+import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 
 const RAD = Math.PI / 180;
 export const TRAINING = { pillR: 2.4, stand: 1.7, holdsR: 18, propsR: 40, circuits: [['V0', 12], ['V1', 17], ['V2', 22]], board: { w: 3.6, h: 3.1, d: 1.4, seg: [6, 7, 2] } };

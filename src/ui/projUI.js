@@ -4,8 +4,9 @@ import { C } from '../config.js';
 import { modes } from '../core/modes.js';
 import { getProj, updateProj, getTicks } from '../core/save.js';
 import { isProject, sections, metres } from '../climb/project.js';
-import { findProblem } from '../world/gen/layout.js';
+import { findProblem } from '../world/gen/hub.js';   // P3: the light lookup (layout.js is the old world's generator)
 import { t, onLang, pname, fmtDate } from '../data/lang.js';
+import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 
 const PEN = '#5f625c', DARK = '#17201e', INK = '#26312f', HPC = '#a94722';
 const n1 = v => v.toFixed(1);

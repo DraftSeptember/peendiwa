@@ -3,6 +3,7 @@
 // 1 JS at start <= 320 KB gzip in a real build (the panel and the shop are lazy chunks) · 2 in headless Edge at 1180x820 and 1920x1080 (scripts/n9Browser.js through g7Shot.mjs): chalk coins (+5 first send, +1 after,
 //   none for Nok, a real send gives them), the stall and its pill at the camp, E opens the shop, buying costs coins only, I and the pebble open the gear panel, equip changes what you wear, the colours on the rig,
 //   each effect changing its number in the climb, EN and TH, <= 100 calls and <= 120k tris, 0 page errors · 3 the shots in docs/cards/shots-n9/.
+import { guardPort, guardAlive } from './viteGuard.mjs';   // P3: never test another server on the port
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -30,8 +31,9 @@ if (!process.env.NOBUILD) {
 // 2 the game in headless Edge
 let server = null, url = process.env.G7URL;
 if (!url) {
-  const port = 5199; server = spawn(process.execPath, [vite, '--port', String(port)], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
+  const port = 5199; await guardPort(port); server = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
   for (let i = 0; i < 100; i++) { try { if ((await fetch(`http://localhost:${port}/`)).ok) break; } catch { /* wait */ } await sleep(200); }
+  guardAlive(server, port);   // P3: the server answering is this check's own
 }
 const shotDir = path.join(root, 'docs', 'cards', 'shots-n9'); fs.mkdirSync(shotDir, { recursive: true });
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'n9-shots-'));

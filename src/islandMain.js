@@ -34,7 +34,7 @@ import { createCliff } from './climb/cliff.js';
 import D from './data/island.json';
 import { islandModel, EDGE, parseUnlock, ISLAND_FILES } from './world/island.js';
 import { makeBackdrop, islandHeight, setIslandData, islandData, backdropHeight } from './world/islandBackdrop.js';
-import { zoneGround } from './world/islandGround.js';   // A3: the zone ground (heightfield, painted texture, trails) and its scatter
+import { zoneGround } from './world/islandGround.js'; import { cullScatter } from './world/islandScatter.js';   // P3: cullScatter   // A3: the zone ground (heightfield, painted texture, trails) and its scatter
 import { planCliffs, rappelWall } from './world/islandCliffs.js';
 import { loadTrees, farPieces as farTrees, nearTrees, trunkOf, TREES, SHADOW_LAYER } from './world/islandTrees.js';   // P2: SHADOW_LAYER
 import { loadProps, farPieces as farProps, zoneProps, propCollider } from './world/islandProps.js';
@@ -47,7 +47,7 @@ import { getTicks } from './core/save.js';
 import { t as tr, onLang } from './data/lang.js';
 import { S } from './data/strings.js';   // N17 (the scan's words are added from its lazy chunk)
 import { padHook } from './climb/gearHook.js';   // N17
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';   // N17 (handed to the scan's lazy chunk)
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';   // N17 (handed to the scan's lazy chunk); P3: the trail posts too
 import { setNokHere } from './data/dialogue.js';
 import { createNpcs, wallSpot, routeSpot, createFriend } from './world/npcs.js';   // N5 (createFriend: N15)
 import { createBelay } from './climb/belay.js';   // N5
@@ -71,6 +71,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefer
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false;
 const post = createPost(renderer);
 const L = C.light, scene = new THREE.Scene(); scene.background = new THREE.Color(C.pal.skyHor);
+scene.onBeforeRender = (r, s, cam) => cullScatter(cam);   // P3: the grass, flowers and pebbles in view only (world/islandScatter.js)
 scene.fog = new THREE.FogExp2(L.haze, L.hazeDensity);   // A1 air haze: far cliffs and backdrop lighter and bluer, near things keep full colour
 
 // ---- ground: the island's own height (the backdrop is made from it too, so the seams meet); Azure gets a flat ledge above the sea
@@ -93,10 +94,11 @@ for (const z of LAND) { const gr = zoneGround(z, rawGround), group = new THREE.G
 
 // ---- trail links: two yellow posts at each end, on the zone's edge. N1: they are plain signposts now (you just walk on); the entries stay in Z.gates (post: true) so the trees keep clear of them
 const postMat = toon(C.pal.marigold), postGeo = new THREE.CylinderGeometry(0.16, 0.2, 2.2, 6).translate(0, 1.1, 0);
+const posts = new Map(), addPost = (Z, x, q) => { if (!posts.has(Z)) posts.set(Z, []); posts.get(Z).push(postGeo.clone().translate(x, ground(x, q), q)); };   // P3: merged per zone below
 for (const L of D.links.filter(l => l.kind === 'trail')) for (const [here, there] of [[L.a, L.b], [L.b, L.a]]) {
   const Z = zones.get(here.zone); if (!Z) continue;
   const [cx, cz] = Z.z.center, [px, pz] = here.pos, l = Math.hypot(cx - px, cz - pz), ix = (cx - px) / l, iz = (cz - pz) / l;
-  for (const s of [-1.4, 1.4]) { const m = new THREE.Mesh(postGeo, postMat); m.position.set(px - iz * s, ground(px - iz * s, pz + ix * s), pz + ix * s); m.castShadow = true; Z.group.add(m); }
+  for (const s of [-1.4, 1.4]) addPost(Z, px - iz * s, pz + ix * s);
   const T = zones.get(there.zone), [tx, tz] = there.pos, tl = Math.hypot(T.z.center[0] - tx, T.z.center[1] - tz), tix = (T.z.center[0] - tx) / tl, tiz = (T.z.center[1] - tz) / tl;
   Z.gates.push({ id: L.id, post: true, pos: here.pos, to: there.zone, arrive: [tx + tix * (GATE_R + 2), tz + tiz * (GATE_R + 2)], yaw: Math.atan2(tix, tiz) });
 }
@@ -120,7 +122,9 @@ const ropeLink = D.links.find(l => l.id === 'crags-azure'), AZ = zones.get('azur
 const seaward = ([x, z]) => Math.atan2(islandHeight(D, x - 8, z) - islandHeight(D, x + 8, z), islandHeight(D, x, z - 8) - islandHeight(D, x, z + 8));
 const azWall = rappelWall(ropeLink, azLedge, seaward(ropeLink.b.pos)), ropeY = ground(...ropeLink.a.pos);
 AZ.group.add(azWall.mesh); AZ.colliders.push(azWall.collider);
-{ const [px, pz] = ropeLink.a.pos; for (const s of [-1.4, 1.4]) { const m = new THREE.Mesh(postGeo, postMat); m.position.set(px + s, ground(px + s, pz), pz); m.castShadow = true; CZ.group.add(m); } }
+{ const [px, pz] = ropeLink.a.pos; for (const s of [-1.4, 1.4]) addPost(CZ, px + s, pz); }
+// P3: a zone's posts are one mesh (was one mesh per post: Basecamp's six were 12 draw calls with their shadows)
+for (const [Z, list] of posts) { const m = new THREE.Mesh(mergeGeometries(list), postMat); m.castShadow = true; m.name = 'posts-' + Z.z.id; Z.group.add(m); list.forEach(q => q.dispose()); }
 CZ.gates.push({ id: ropeLink.id, rappel: true, pos: ropeLink.a.pos, to: 'azure', unlock: ropeLink.unlock, minY: ropeY - 3, arrive: ropeLink.b.pos });
 
 // ---- G-I4: what Blender built in each zone: the props (one mesh per zone); the near trees go in after the climbing (below)
@@ -204,6 +208,7 @@ for (const Z of zones.values()) {
 // N1: the trees no zone draws near (the far shapes of the backdrop) have their trunks too; a tree a zone removed (trail, spot) is gone from the backdrop as well, so there is no ghost to bump into
 const farList = TR.trees.filter(t => !dropSet.has(t)); for (const t of farList) if (!nearSet.has(t)) { const c = trunkOf(TR, t); if (c) ALL.push(c); }
 const backdrop = makeBackdrop(D, [farTrees(TR, farList), farProps(PR)]); scene.add(backdrop);
+{ const sb = scene.onBeforeRender; scene.onBeforeRender = (r, s, cam) => { sb(r, s, cam); backdrop.cull(cam); sky.cull(cam); }; }   // P3: only the backdrop tiles in view, without what the zones shown cut out (world/islandBackdrop.js), and only the clouds in view (world/sky.js)
 for (const Z of zones.values()) ALL.push(...Z.colliders);
 setColliders(ALL);
 // ---- N5: Nok on the island (Canopy Crags): her spot at lead1 and at the foot of each route, the belay (climb/belay.js: pill "Belay Nok" / key B), and her walk from one to the next
@@ -232,6 +237,9 @@ input.on('key', c => { if (c !== 'KeyL') return; if (modes.mode === 'inspect') i
 const NOMOVE = { x: 0, y: 0, mag: 0, run: false };
 let here = null, T0 = 0;
 const live = new Set(), pending = [];   // pending: problems on Blender's rocks waiting to be built (a few a frame)
+// P3: the holds of every wall start hidden unless its zone is shown. setLive acts only on a change, so the woods three and lead1 (their holds, bolts and
+// top marks hang on climb.group, not on the zone) were drawn from every zone until you first went there: 8 calls and ~8k tris at Basecamp.
+for (const Z of zones.values()) for (const b of Z.walls) { const w = climb.walls[b.id]; if (w) w.group.visible = false; }
 const faceMonolith = (x, z) => Math.atan2(mono.center[0] - x, mono.center[1] - z);
 function rockMesh(b) {   // the rock's own triangles in the face's frame (x = along the face, z = out of it, y from the foot): the wall raycasts this; it is not drawn (the rock itself is)
   const R = ROCKS.find(r => r.key === b.rock), n = R.pos.length / 3, pos = new Float32Array(n * 3), s = Math.sin(b.yaw), c = Math.cos(b.yaw), ix = new Uint32Array(n);

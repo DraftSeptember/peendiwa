@@ -12,6 +12,7 @@
 //   - the journal's Climber page shows the training section; no two HUD boxes overlap (chip, notes, pills, the corners); 0 page errors.
 // 3 TH at 1180x820: the pills, the panel, the notes, the chip and the journal section in Thai.
 // 4 shots: docs/cards/shots-n16/<state>-<size>.png (corner, hang, campus, wall, hut, scene, journal) and th-<state>-1180x820.png.
+import { guardPort, guardAlive } from './viteGuard.mjs';   // P3: never test another server on the port
 import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -164,8 +165,9 @@ res.push([true, 'END']); return { res, shot: SHOT || 'all' };
 
 let server = null, url = process.env.G7URL;
 if (!url) {
-  const port = 5199; server = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
+  const port = 5199; await guardPort(port); server = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
   for (let i = 0; i < 100; i++) { try { if ((await fetch(`http://localhost:${port}/`)).ok) break; } catch { /* wait */ } await sleep(200); }
+  guardAlive(server, port);   // P3: the server answering is this check's own
 }
 const env = { ...process.env, G7URL: url, G7TIMEOUT: '500', FREEZE: '1' };
 const g7 = (size, png, body) => new Promise(res => {

@@ -71,7 +71,7 @@ export function makeScatter(field, ramp) {
   for (const [kind, cap] of [['tuft', S.tufts], ['flower', S.flowers], ['pebble', S.pebbles]]) {
     if (!cap) continue;
     const m = new THREE.InstancedMesh(G[kind], M[kind], cap); m.count = 0; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; m.name = kind + '-' + field.id;
-    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);    group.add(m); kinds[kind] = m;
+    m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);    group.add(m); kinds[kind] = m; SCAT.push(m);
   }
   let done = false;
   // fill(ctx): ctx = { height(x, z) -> y, sea, colliders: [{x, z, r, h}], markers: [[x, z]] (walk marker rings), seed }
@@ -100,6 +100,7 @@ export function makeScatter(field, ramp) {
         accept(x, q, y, fade, F, mesh);
       }
       mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true;
+      const n = mesh.count; mesh.userData.all = { mat: mesh.instanceMatrix.array.slice(0, n * 16), col: mesh.instanceColor.array.slice(0, n * 3), n, kind };   // P3: the full set (cullScatter draws the part in view)
     };
     run('tuft', (x, q, y, fade, f, mesh) => {
       const edge = smoothstep(0.02, 0.2, f.path) * (1 - smoothstep(0.5, 0.95, f.path)), p = f.grass * (1 - f.path) * (0.42 + 1.3 * edge + 0.9 * nearRock(x, q)) * (0.7 + 0.6 * vnoise(x * 0.35, q * 0.35));
@@ -121,4 +122,32 @@ export function makeScatter(field, ramp) {
     });
   }
   return { group, fill, kinds, get filled() { return done; } };
+}
+
+// ---- P3: each kind draws only its instances in the camera's view and nearer than its far shrink (the vertex shader scales an instance to nothing past
+// FAR), so nothing on screen changes: the ones behind the camera or past FAR were triangles with no pixels (Basecamp: ~10k of its 22k).
+// islandMain calls this from scene.onBeforeRender, before three uploads the buffers, for every render with its own camera (the game, photos, the hero view).
+// The arrays are refilled when the camera has moved 0.5 m or turned 2 degrees; the margin (0.5 m + 5% of the distance) covers that lag.
+// The full set stays in mesh.userData.all (the butterflies pick their flowers from it).
+const SCAT = [], FAR = { tuft: 85, flower: 62, pebble: 58 }, RAD = { tuft: 1.3, flower: 0.9, pebble: 0.6 }, COS2 = Math.cos(2 * Math.PI / 180);
+const _pv = new THREE.Matrix4(), _fr = new THREE.Frustum(), _sp = new THREE.Sphere(), _dir = new THREE.Vector3();
+const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+export function cullScatter(camera) {
+  let ready = false; const e = camera.matrixWorld.elements, cx = e[12], cy = e[13], cz = e[14], pe = camera.projectionMatrix.elements;
+  for (const m of SCAT) {
+    const A = m.userData.all; if (!A || !shown(m)) continue;
+    if (!ready) { camera.getWorldDirection(_dir); _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _fr.setFromProjectionMatrix(_pv); ready = true; }
+    const c = m.userData.cam || (m.userData.cam = {});
+    if (c.cam === camera && c.n === A.n && Math.hypot(cx - c.x, cy - c.y, cz - c.z) < 0.5 && _dir.x * c.dx + _dir.y * c.dy + _dir.z * c.dz > COS2 && c.p0 === pe[0] && c.p5 === pe[5]) continue;
+    Object.assign(c, { cam: camera, n: A.n, x: cx, y: cy, z: cz, dx: _dir.x, dy: _dir.y, dz: _dir.z, p0: pe[0], p5: pe[5] });
+    const far = FAR[A.kind] + 1, rad = RAD[A.kind] + 0.5, dst = m.instanceMatrix.array, dc = m.instanceColor.array; let k = 0;
+    for (let i = 0; i < A.n; i++) {
+      const j = i * 16, x = A.mat[j + 12], y = A.mat[j + 13], z = A.mat[j + 14], d = Math.hypot(x - cx, y - cy, z - cz); if (d > far) continue;
+      _sp.center.set(x, y, z); _sp.radius = rad + d * 0.05; if (!_fr.intersectsSphere(_sp)) continue;
+      dst.set(A.mat.subarray(j, j + 16), k * 16); dc.set(A.col.subarray(i * 3, i * 3 + 3), k * 3); k++;
+    }
+    m.count = k;
+    m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, k * 16); m.instanceMatrix.needsUpdate = true;
+    m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(0, k * 3); m.instanceColor.needsUpdate = true;
+  }
 }
