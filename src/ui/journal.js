@@ -17,6 +17,7 @@ import D from '../data/island.json';
 import { findProblem } from '../world/gen/layout.js';
 import { ROUTES } from '../world/gen/names.js';
 import { modifiers, levelOf, ATTRS } from '../climb/progress.js';
+import { trainHook } from '../climb/trainHook.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // G11 / G13c: the topo is a pencil sketch: grey graphite, no fill colours. At first only the line somebody drew (start, general way up, top); a found hold gets a dot, a learned one its type glyph.
@@ -73,7 +74,7 @@ function mePages() {
   const li = (txt, warn) => `<li${warn ? ' class="warn"' : ''}>${esc(txt)}</li>`;
   const day = `<h3>${esc(t('todayT'))}</h3><ul class="day">${li(t('sessions', m.day.sessions, T.sessions))}${li(t('popsT', m.day.pops, T.pops))}${li(t('gripsT', m.day.grips, T.grips))}${li(`${t('tendon')}: ${t(m.tired ? 'tendonTired' : 'tendonOk')}`, m.tired)}${li(`${t('skinT')}: ${t(m.thin ? 'skinThin' : 'skinOk')}`, m.thin)}${li(t('callus', m.callus))}</ul>`;
   const perks = `<h3>${esc(t('perkT'))}</h3><ul class="perks">${Object.entries(T.perks).map(([k, [a, n]]) => `<li data-p="${k}" class="${m.perks[k] ? 'own' : 'next'}"><b>${esc(t('perk')[k][0])}</b> · ${esc(m.perks[k] ? t('perkHas') : t('perkAt', t('attr')[a], n))}<small>${esc(t('perk')[k][1])}</small></li>`).join('')}</ul>`;
-  return [at, day + perks];
+  return [at, day + perks + trainHook.page()];   // N16: the training section (world/training.js)
 }
 // a small paper note when a perk unlocks. It waits until you are walking with no card open, so it never lies over the rock you are climbing.
 function createToast(ui) {

@@ -1,6 +1,7 @@
 // G15a: the climber's four attributes and their XP, the day's wear (tendons, skin, callus) by real local date, and the perks. Numbers: K.train. Stored in save `progress` (core/save.js).
 import { C } from '../config.js';
 import { ATTRS, getProgress, setProgress, setTierCut, today } from '../core/save.js';
+import { trainHook } from './trainHook.js';   // N16
 
 const T = C.climb.train, K = C.climb;
 export { ATTRS };
@@ -27,13 +28,13 @@ export function modifiers() {
   return {
     lv, xp: p.xp, day: p.day, callus: p.callus, tired, thin, perks, finger,
     fingerPump: 1 - T.fingerPump * (finger - 1), popAdd: T.popAt * (finger - 1),
-    coreMax: K.core.max + T.coreMax * up('endurance'), shake: K.pump.shake + T.shake * up('endurance'),
+    coreMax: K.core.max + T.coreMax * up('endurance') + trainHook.core(), dynoAdd: trainHook.dyno(), shake: K.pump.shake + T.shake * up('endurance'),
     reachAdd: T.reach * up('flex'), hipsAdd: T.hips * up('flex'), cut: cutOf(lv.read),
     gripAdd: thin ? -T.thinSkin : 0, sloperDeg: K.pump.sloperDeg + T.callusDeg * p.callus, snapAdd: perks.silentFeet ? T.snapBonus : 0,
   };
 }
 // B1: Nok climbs with the base numbers: none of the player's levels, wear or perks
-export const nokModifiers = () => ({ lv: {}, xp: {}, day: {}, callus: 0, tired: false, thin: false, perks: {}, finger: 1, fingerPump: 1, popAdd: 0, coreMax: K.core.max, shake: K.pump.shake, reachAdd: 0, hipsAdd: 0, cut: 0, gripAdd: 0, sloperDeg: K.pump.sloperDeg, snapAdd: 0 });
+export const nokModifiers = () => ({ lv: {}, xp: {}, day: {}, callus: 0, tired: false, thin: false, perks: {}, finger: 1, fingerPump: 1, popAdd: 0, coreMax: K.core.max, dynoAdd: 0, shake: K.pump.shake, reachAdd: 0, hipsAdd: 0, cut: 0, gripAdd: 0, sloperDeg: K.pump.sloperDeg, snapAdd: 0 });
 function write(p) { setProgress(p); }
 // returns true when a level changed; a newly unlocked perk is announced once, as it happens (ui/journal.js shows the toast)
 export function addXp(attr, n) {

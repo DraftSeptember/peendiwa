@@ -36,7 +36,7 @@ export function createDyno(c) {
     for (const q of h) { q.state = 'grip'; q.hold = q.was.hold; q.slot = q.was.slot; q.crimpT = q.was.crimp; q.src = q.cand = null; q.hover = q.felt = -1; q.hoverT = 0; S.wall.gripPos(q.hold, q.slot, q.grip); q.pos.copy(q.grip); q.aim.copy(q.grip); }
     S.offT = 0; start(ids, since);
   }
-  const range = () => K.base + K.extra * D.charge + S.mod.reachAdd;
+  const range = () => K.base + K.extra * D.charge + S.mod.reachAdd + (S.mod.dynoAdd || 0);   // N16: the campus board adds dynoAdd
   // aim point on the wall: from `from`, towards screen point (x, y), the same way a hand is dragged there; past the jump it stops on the wall, exactly the jump away
   function aimAt(from, x, y) {
     worldToScreen(from, c.camera, sp); probe.aim.copy(from); c.dragBy(probe, x - sp.x, y - sp.y, from, FAR);

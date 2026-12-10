@@ -139,3 +139,14 @@ export function getHike() {
   return { trails, seen, camps, respawn: typeof h.respawn === 'string' && camps[h.respawn] ? h.respawn : null };
 }
 export function setHike(f) { const s = load(), h = getHike(); f(h); s.hike = h; save(s); return h; }
+
+// N16 training and the massage hut: train { hang: {days: gains so far, last: date of the last gain, best: reps held}, campus: {days, last, best: good taps}, circuits: {id: best time (s)},
+// buff: 'loose' | 'stretch' | null (the next climb's pump cost; used up by that climb) }. Missing or corrupt reads as fresh.
+export const TRAIN_BUFFS = ['loose', 'stretch'];
+const gain = v => { const r = isObj(v) ? v : {}; return { days: Math.min(99, count(r.days)), last: typeof r.last === 'string' ? r.last.slice(0, 10) : '', best: Math.min(99, count(r.best)) }; };
+export function getTrain() {
+  const r = isObj(load().train) ? load().train : {}, c = isObj(r.circuits) ? r.circuits : {}, circuits = {};
+  for (const k of Object.keys(c)) if (/^[a-z0-9-]{1,24}$/.test(k) && typeof c[k] === 'number' && c[k] > 0 && c[k] < 3600) circuits[k] = Math.round(c[k] * 10) / 10;
+  return { hang: gain(r.hang), campus: gain(r.campus), circuits, buff: TRAIN_BUFFS.includes(r.buff) ? r.buff : null };
+}
+export function setTrain(f) { const s = load(), r = getTrain(); f(r); s.train = r; save(s); return r; }
