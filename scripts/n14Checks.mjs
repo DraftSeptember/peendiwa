@@ -117,11 +117,11 @@ localStorage.removeItem('peendiwa.v1'); await w(100); g.goto('camp'); step(10); 
 const want = +localStorage.getItem('n14n'), figs = $$('.phg figure'), imgs = figs.map(f => f.querySelector('img'));
 ok(figs.length === want && figs.length > 0, 'after a reload the Photos page shows all ' + figs.length + ' shots (' + want + ' taken)');
 ok(imgs.every(i => i.complete && i.naturalWidth === 320), 'each has its thumbnail (320 px)'); ok(figs.every(f => /\\S/.test(f.querySelector('figcaption').textContent)) && /Azure|Basecamp|Mossy|Canopy/.test(figs.map(f => f.textContent).join(' ')), 'each says where and when: ' + figs.slice(0, 3).map(f => f.querySelector('figcaption').textContent).join(' | '));
-ok($('[data-k=tab-4]')?.getAttribute('aria-current') === 'true' && /Photos/.test($('[data-k=tab-4]').textContent), 'the journal has a Photos tab');
+ok($('[data-k=tab-5]')?.getAttribute('aria-current') === 'true' && /Photos/.test($('[data-k=tab-5]').textContent), 'the journal has a Photos tab');
 const b = $('[data-k=dl-0]'); ok(b && hit(b), 'Download PNG can be hit'); const list = await store.listShots(), png = await store.pngOf(list[0].id);
 let dl = null; const orig = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { dl = this.download; }; b.click(); await w(400); HTMLAnchorElement.prototype.click = orig;
 ok(png && png.type === 'image/png' && png.size > 10000 && /^peendiwa-.+\\.png$/.test(dl || ''), 'Download PNG saves ' + dl + ' (' + Math.round((png?.size || 0) / 1024) + ' KB, ' + png?.type + ')');
-lang.setLang('th'); await w(300); ok(/รูปภาพ/.test($('[data-k=tab-4]').textContent) && /ดาวน์โหลด PNG/.test($('[data-k=dl-0]').textContent), 'TH: the Photos page is Thai'); lang.setLang('en'); g.journal.hide();
+lang.setLang('th'); await w(300); ok(/รูปภาพ/.test($('[data-k=tab-5]').textContent) && /ดาวน์โหลด PNG/.test($('[data-k=dl-0]').textContent), 'TH: the Photos page is Thai'); lang.setLang('en'); g.journal.hide();
 await store.clearShots(); return res;`;
 const SHOTS = {
   'auto-walk': `localStorage.clear(); g.goto('camp'); step(20); g.teleport(-2, 170, 2.6); step(30); await g.openPhoto('auto'); step(10); return 1;`,

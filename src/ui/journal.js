@@ -18,6 +18,8 @@ import { findProblem } from '../world/gen/layout.js';
 import { ROUTES } from '../world/gen/names.js';
 import { modifiers, levelOf, ATTRS } from '../climb/progress.js';
 import { album, downloadPng } from '../photo/store.js';   // N14: the Photos page
+import { EVENTS, eventOf, progressOf, nameOf, rewardName, nextEvents } from '../data/events.js';   // N13
+import { gear } from '../data/gear.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // G11 / G13c: the topo is a pencil sketch: grey graphite, no fill colours. At first only the line somebody drew (start, general way up, top); a found hold gets a dot, a learned one its type glyph.
@@ -51,6 +53,7 @@ const styleOf = (b, tk) => { if (!b.lead || !tk[b.id]) return ''; const s = getL
 const tick = on => `<svg class="box" viewBox="0 0 34 34" fill="none" stroke="${INK}" stroke-width="2.4" aria-hidden="true"><path d="M5 6l24-1 1 24-25 1z" fill="#fff8"/>${on ? '<path d="M8 17l7 8L31 3" stroke="#a94722" stroke-width="4" stroke-linecap="round"/>' : ''}</svg>`;
 const FOCUS = 'button:not([disabled])';
 const ME = '@me';   // G15a: the Climber page, beside the places of the map
+const EVT = '@event';   // N13: the Event page (this week's event, its progress and reward, the ones coming up)
 const HIKE = '@hike';   // N10: the Trails page (trails walked, places seen, wild camps)
 const PHOTOS = '@photos';   // N14: the Photos page (photo mode's shots and the rope photos)
 const PCSS = '.phg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-top:8px}.phg figure{margin:0}.phg img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border:2.5px solid var(--ink);border-radius:8px;background:#26312f22}.phg figcaption{margin:5px 0 6px;font-size:14px;font-weight:700;line-height:1.3}.phg figcaption small{display:block;font-weight:600}.phg button{font-size:14px}.phnone{margin:16px 4px;font-size:16px;line-height:1.45}';
@@ -113,7 +116,7 @@ export function createJournal({ onMusic = () => false, isMusic = () => true, onS
   const go = (to, k) => { place = to; api.render(); jin.scrollTop = 0; focusTo(jb, k); };
   const settings = () => set(jin.querySelector('.set'), [...(onMusic ? [['m', `${t('music')}: ${t(isMusic() ? 'on' : 'off')}`, '#e9e2cf', 51, () => { onMusic(); api.render(); focusTo(jb, 'm'); }]] : []), ['c', `${t('clipSet')}: ${t(getClipMode() === 'manual' ? 'clipDrag' : 'clipEasy')}`, '#e9e2cf', 55, () => { setClipMode(getClipMode() === 'manual' ? 'easy' : 'manual'); api.render(); focusTo(jb, 'c'); }], ['r', `${t('rings')}: ${t(getKeepRings() ? 'ringsKeep' : 'ringsAuto')}`, '#e9e2cf', 56, () => { setKeepRings(!getKeepRings()); api.render(); focusTo(jb, 'r'); }], ...(onSharp ? [['p', `${t('picture')}: ${t(getSharp() ? 'picSharp' : 'picSmooth')}`, '#e9e2cf', 57, () => { onSharp(!getSharp()); api.render(); focusTo(jb, 'p'); }]] : []), ...(belay ? [['bp', `${t('belayPrompts')}: ${t(getPrompts() ? 'on' : 'off')}`, '#e9e2cf', 58, () => { setPrompts(!getPrompts()); api.render(); focusTo(jb, 'bp'); }]] : []), ['l', t('langBtn'), '#e9e2cf', 52, () => setLang(lang === 'en' ? 'th' : 'en')]]);
   // N4: every page is a head (title; the three tabs on a top-level page, a back button on a place) and a body of one or two pages
-  const TABS = [[null, 'mapT'], ['routes', 'tabRoutes'], [ME, 'cl'], [HIKE, 'tabHike'], [PHOTOS, 'tabPhotos']];   // N10: Trails; N14: Photos
+  const TABS = [[null, 'mapT'], ['routes', 'tabRoutes'], [ME, 'cl'], [HIKE, 'tabHike'], [EVT, 'tabEvent'], [PHOTOS, 'tabPhotos']];   // N10: Trails; N13/N15: Event; N14: Photos
   const head = (title, back) => `<div class="top">${back ? '<span class="bk"></span>' : ''}<h2>${esc(title)}</h2></div>${back ? '' : '<nav class="tabs" role="tablist"></nav>'}`;
   const finish = (back, k) => {
     if (back) return backTo(k);
@@ -181,6 +184,15 @@ export function createJournal({ onMusic = () => false, isMusic = () => true, onS
       g.querySelectorAll('.dl').forEach(h => { const p = list[+h.dataset.i]; set(h, [['dl-' + h.dataset.i, t('dlPng'), '#e9e2cf', 90 + (+h.dataset.i % 9), async () => { const b = h.querySelector('button'), was = b.lastChild.textContent; b.lastChild.textContent = t('dlDone'); b.dataset.done = (+b.dataset.done || 0) + 1; await downloadPng(p.id); setTimeout(() => { if (b.isConnected) b.lastChild.textContent = was; }, 1200); }]]); });
     });
   }
+  function renderEvent(wide) {   // N13
+    const e = eventOf(), k = progressOf(e), [name, about] = nameOf(e.id), got = gear.owns(e.reward), day = d => fmtDate(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+    const now = `<div class="hk" data-ev="${e.id}" data-k2="${k}/${e.goal}"><b><i style="background:${e.col}"></i>${esc(name)}</b><small>${esc(about)}</small><div class="xb" role="progressbar" aria-valuemin="0" aria-valuemax="${e.goal}" aria-valuenow="${k}"><i style="width:${pct(k / e.goal)}%;background:${e.col}"></i></div><small>${esc(t('evOf', k, e.goal))} · ${esc(t('evUntil', day(e.to)))}</small><small>${esc(got ? t('evGot', rewardName(e)) : t('evReward', rewardName(e)))}</small>${got ? `<span class="stamp">${esc(rewardName(e))}</span>` : ''}</div>`;
+    const next = nextEvents(3).map(n => `<div class="hk" data-next="${n.id}"><b><i style="background:${n.col}"></i>${esc(nameOf(n.id)[0])}</b><small>${esc(t('evWeekOf', day(n.from)))} · ${esc(t('evReward', rewardName(n)))}</small></div>`).join('');
+    const all = EVENTS.map(x => `<li class="${gear.owns(x.reward) ? 'yes' : 'no'}" data-rw="${x.reward}"><b>${esc(rewardName(x))}</b><small>${esc(nameOf(x.id)[0])}</small></li>`).join('');
+    jin.className = 'jin v2 me hkv' + (wide ? ' wide' : '');
+    jin.innerHTML = head(t('book')) + `<div class="mbody"><div class="pg"><div class="sub"><b>${esc(t('evPageT'))}</b> · ${esc(t('evOne'))}</div><h3>${esc(t('bdWeek'))}</h3>${now}</div>${wide ? '<div class="sep"></div>' : ''}<div class="pg"><h3>${esc(t('evNext'))}</h3>${next}<h3>${esc(t('evAll'))}</h3><ul class="vl">${all}</ul></div></div>`;
+    finish(false);
+  }
   function renderMe(wide) {
     const [at, rest] = mePages();
     jin.className = 'jin v2 me mev' + (wide ? ' wide' : '');
@@ -190,7 +202,7 @@ export function createJournal({ onMusic = () => false, isMusic = () => true, onS
   api.render = () => {
     const wide = innerWidth >= 720, focusK = document.activeElement?.dataset?.k;
     jc.classList.toggle('wide', wide); jc.setAttribute('aria-label', t('book'));
-    place === ME ? renderMe(wide) : place === HIKE ? renderHike(wide) : place === PHOTOS ? renderPhotos(wide) : place === null ? renderMap(wide) : place === 'routes' || hasRoutes(place) ? renderList(wide) : renderInfo();
+    place === ME ? renderMe(wide) : place === HIKE ? renderHike(wide) : place === EVT ? renderEvent(wide) : place === PHOTOS ? renderPhotos(wide) : place === null ? renderMap(wide) : place === 'routes' || hasRoutes(place) ? renderList(wide) : renderInfo();
     inkEl(jc, { r: 20, seed: 41, so: 0.35 }, true);
     if (focusK) focusTo(jb, focusK);
   };

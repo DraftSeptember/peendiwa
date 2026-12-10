@@ -20,7 +20,9 @@ export const ITEMS = [
   ['t0', 'top', 0, { col: '#2fa3a0' }], ['t1', 'top', 8, { col: '#e8743b' }], ['t2', 'top', 10, { col: '#5f8f4e' }], ['t3', 'top', 8, { col: '#4a73c4' }],
   ['p0', 'pants', 0, { col: '#d9683c' }], ['p1', 'pants', 8, { col: '#d9b57a' }], ['p2', 'pants', 8, { col: '#34437a' }],
   ['h0', 'hat', 0, { col: '#f2b441' }], ['h1', 'hat', 6, { col: '#c0392b' }], ['h2', 'hat', 6, { col: '#7fae5a' }],
-].map(([id, slot, price, fx, suit]) => ({ id, slot, price, fx, suit }));
+  // N13 event rewards (data/events.js): cosmetic only, never sold (the shop skips `ev`), given by gear.grant when an event's goal is met. A chalk item's col is the bag's colour.
+  ['chR', 'chalk', 0, { col: '#e0607e' }, null, 'rally'], ['hS', 'hat', 0, { col: '#3fb0d9' }, null, 'dws'], ['t4', 'top', 0, { col: '#a94722' }, null, 'wall'], ['p3', 'pants', 0, { col: '#6b7f3a' }, null, 'trek'],
+].map(([id, slot, price, fx, suit, ev]) => ({ id, slot, price, fx, suit, ev }));
 export const byId = Object.fromEntries(ITEMS.map(i => [i.id, i]));
 const DEF = Object.fromEntries(SLOTS.map(s => [s, ITEMS.find(i => i.slot === s).id])), ZERO = { fric: 0, last: 0, crimp: 0, smear: 0, tol: 0, short: 0, pad: 0 };
 export const NOFX = Object.freeze({ ...ZERO });
@@ -28,7 +30,7 @@ export const rocks = {};   // zone id -> its rock (islandMain fills it from isla
 export const rockOf = b => rocks[b?.zone ?? b?.sector] ?? null;
 export const COIN = [5, 1];   // a problem's first send, every send after
 
-let st = null, OUTFITS = null;
+let st = null, OUTFITS = null, BAG0 = null;   // (BAG0: the rig's own chalk-bag colour, worn with a chalk item that has none)
 function read() {   // whatever is saved, cleaned: coins a count, own = known ids (the free ones always), worn = an owned item of its own slot
   if (st) return st; const g = getGear(), own = new Set([...Object.values(DEF), ...(Array.isArray(g.own) ? g.own.filter(i => byId[i]) : [])]), worn = {};
   for (const s of SLOTS) { const w = g.worn?.[s]; worn[s] = byId[w]?.slot === s && own.has(w) ? w : DEF[s]; }
@@ -46,9 +48,10 @@ export const gear = {
   // a send: coins; returns what it gave
   earn(id) { const n = COIN[recordSend(id) ? 1 : 0]; read().coins += n; put(); return n; },
   buy(id) { const it = byId[id], s = read(); if (!it || s.own.includes(id) || s.coins < it.price) return false; s.coins -= it.price; s.own.push(id); put(); return true; },
+  grant(id) { const it = byId[id], s = read(); if (!it || s.own.includes(id)) return false; s.own.push(id); put(); return true; },   // N13: an event's reward (no coins)
   equip(id) { const it = byId[id], s = read(); if (!it || !s.own.includes(id)) return false; s.worn[it.slot] = id; this.dress(); put(); return true; },
   // the colours on the rig: top, trousers, hat and the shoe upper (the NPCs were made before this and keep theirs)
-  dress() { if (!OUTFITS) return; const w = read().worn, o = OUTFITS.hero; o.top = byId[w.top].fx.col; o.pants = byId[w.pants].fx.col; o.hat = byId[w.hat].fx.col; C.shoes.upper = byId[w.shoes].fx.col; },
+  dress() { if (!OUTFITS) return; const w = read().worn, o = OUTFITS.hero; o.top = byId[w.top].fx.col; o.pants = byId[w.pants].fx.col; o.hat = byId[w.hat].fx.col; BAG0 ??= o.bag; o.bag = byId[w.chalk].fx.col ?? BAG0; C.shoes.upper = byId[w.shoes].fx.col; },
   init(outfits) { OUTFITS = outfits; read(); this.dress(); addEventListener('climb:complete', e => { if (!e.detail.nok) this.earn(e.detail.id); }); },
   reset() { st = null; },
 };

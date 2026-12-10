@@ -21,7 +21,7 @@ export function createShop({ pos, isLive, hero, camera, input, makeBubble, groun
       const hint = document.createElement('div'); hint.className = 'n9h'; hint.textContent = T('shopHint'); body.append(hint);
       let any = false;
       for (const s of SLOTS) {
-        const list = ITEMS.filter(i => i.slot === s && !gear.owns(i.id));
+        const list = ITEMS.filter(i => i.slot === s && !i.ev && !gear.owns(i.id));
         if (!list.length) continue; any = true;
         const row = document.createElement('div'); row.className = 'n9s'; row.dataset.slot = s; row.innerHTML = '<b></b><div class="n9o"></div>'; row.children[0].textContent = slotName(s);
         for (const it of list) {

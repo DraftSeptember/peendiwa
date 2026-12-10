@@ -46,7 +46,7 @@ import { makeBubble } from './ui/bubble.js';
 import { getTicks } from './core/save.js';
 import { t as tr, onLang } from './data/lang.js';
 import { setNokHere } from './data/dialogue.js';
-import { createNpcs, wallSpot, routeSpot } from './world/npcs.js';   // N5
+import { createNpcs, wallSpot, routeSpot, createFriend } from './world/npcs.js';   // N5 (createFriend: N15)
 import { createBelay } from './climb/belay.js';   // N5
 import { createDws } from './climb/dws.js';   // G-I3b2
 import { createMyCamp } from './world/myCamp.js';   // N6 (its ground style is set when this module loads, before the zones are built)
@@ -454,6 +454,21 @@ const wakeAt = load().hike?.respawn;
 if (wakeAt && D.wildCamps.some(c => c.id === wakeAt)) await loadHike(); else (C.debug ? f => f() : cb => (window.requestIdleCallback ? requestIdleCallback(cb, { timeout: 4000 }) : setTimeout(cb, 2500)))(() => loadHike());
 const logic2 = logic; logic = (dt, t) => { logic2(dt, t); hike?.update(dt, t); };   // last: a Look moves the camera after everything else has
 if (window.__game) Object.defineProperties(window.__game, { hike: { get: () => hike }, loadHike: { value: loadHike } });
+// ---- N15 + N13: the camp boards and the week's event (world/board.js with ui/boardPanel.js and data/events.js: a lazy chunk, loaded when the game is idle). A board at Basecamp, My Camp and
+// each wild camp: pill "Read board" (E) opens today's plans (Join the Monolith group from there), the open groups, the event's progress and reward, your pinned plan (Fah comes along) and tips.
+let boards = null, boardLoad = null;
+const boardKind = id => { if (pitch?.isPitch(id)) return 'pitch'; const r = D.routes.find(q => q.id === id); if (r) return r.kind === 'dws' ? 'dws' : 'lead'; const b = allWalls.find(q => q.id === id); return b ? (b.lead ? 'lead' : 'boulder') : null; };
+const boardWalls = () => [...new Set([...allWalls, ...[...zones.values()].flatMap(Z => Z.walls)])];
+async function boardJoin() {   // Join from a board: you walk over with the group (a fade), then the multi-pitch starts at the wall foot as the pill there would start it
+  const p = await loadPitch(); veil.style.transition = 'opacity .25s'; veil.style.opacity = '1'; await new Promise(r => setTimeout(r, 280));
+  goTo('wallbase'); if (p.debug.gs.step !== 'base') p.debug.groupBase(); const ok = p.debug.join(); veil.style.opacity = '0'; return ok;
+}
+const loadBoards = () => (boardLoad ||= import('./world/board.js').then(m => (boards = m.createBoards({ D, zones, live, hero, camera, input, modes, colliders, groundHeight, walls: boardWalls, kindOf: boardKind, watched: () => dws.st.watched, join: boardJoin, createFriend,
+  can: () => !dws.on && trip.phase === 'idle' }))));
+(C.debug ? f => f() : cb => (window.requestIdleCallback ? requestIdleCallback(cb, { timeout: 5000 }) : setTimeout(cb, 3000)))(() => loadBoards());
+const logic15 = logic; logic = (dt, t) => { logic15(dt, t); boards?.update(dt, t); };
+{ const dd = dws.draw; dws.draw = (r, s) => { dd(r, s); boards?.draw(r); }; }   // Fah is drawn with the others, between the rig's begin and end
+if (window.__game) Object.defineProperties(window.__game, { boards: { get: () => boards }, loadBoards: { value: loadBoards }, boardKind: { value: boardKind } });
 // ---- N12: fist bump, cheer and the plaza (world/social.js + world/plaza.js, one lazy chunk). A small village plaza on the green between Basecamp's west tents (island.json plaza):
 // benches round an old tree, a plaza boulder, four climbers who sit, chat, walk out to the routes and back, and lap the boulder. F / "Fist bump" by someone (the plaza's four, Nok at the
 // Crags): the fists meet, a spark, a line back, and the first bump makes a friend (journal, Climber page). H / "Cheer" when someone climbs within 25 m (Nok on belay, the Monolith group,
