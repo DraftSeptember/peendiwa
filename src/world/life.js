@@ -30,7 +30,7 @@ export function createLife(ctx) {
   for (const Z of zones.values()) Z.trees?.group.children.forEach(m => { const mt = m.material; if (m.isInstancedMesh && !mt.userData.n7) { mt.userData.n7 = 1; mt.onBeforeCompile = sh => windPatch(sh, { amp: 0.3, h0: 9, push: 0 }); mt.customProgramCacheKey = () => 'n7-trees'; mt.needsUpdate = true; } });
 
   // ---- the one buffer: positions, rgba and uv of everything alive this frame, in the order leaves, birds, butterflies, fireflies (seg: where each kind ends)
-  const nA = L7.leaves, nG = L7.guide.n, nB = L7.birds, nF = L7.butterflies, nL = L7.fireflies, MAXV = (nA + nG) * 6 + nB * 9 + nF * 9 + nL * 6, P = new Float32Array(MAXV * 3), K = new Float32Array(MAXV * 4), U = new Float32Array(MAXV * 2).fill(0.5);
+  const nA = L7.leaves, nG = L7.guide.n, nB = L7.birds, nF = L7.butterflies, nL = L7.fireflies, MAXV = (nA + nG) * 6 + nB * 9 + nF * 9 + nL * 6 + (L7.extra | 0), P = new Float32Array(MAXV * 3), K = new Float32Array(MAXV * 4), U = new Float32Array(MAXV * 2).fill(0.5);
   const geom = new THREE.BufferGeometry(), aP = new THREE.BufferAttribute(P, 3), aK = new THREE.BufferAttribute(K, 4), aU = new THREE.BufferAttribute(U, 2); [aP, aK, aU].forEach(a => a.setUsage(THREE.DynamicDrawUsage));
   geom.setAttribute('position', aP); geom.setAttribute('color', aK); geom.setAttribute('uv', aU);
   const mesh = new THREE.Mesh(geom, new THREE.MeshBasicMaterial({ vertexColors: true, map: glowTex(), side: THREE.DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
@@ -180,14 +180,15 @@ export function createLife(ctx) {
     seg.g = nv;
   }
 
-  scene.add(mesh);
+  scene.add(mesh); const hooks = [];
   function update(dt, t) {
     const id = ctx.here(); if (!id) return;
     nv = 0; tNow = t;
     if (flock.zone !== id) placeFlock(id);
     updateGuide(dt, t); updateWind(t, { x: S.x, y: S.y, z: S.z }, { k: guide.k * guide.k * (3 - 2 * guide.k), ang: guide.ang });
     sky.drift?.(t); updateLeaves(dt, t); updateBirds(dt, t); updateButterflies(dt, t, id); updateFireflies(dt, t, id);
+    for (const h of hooks) nv = h(dt, t, nv);   // N18 (world/nature.js, lazy): its splashes, crabs and falling leaves go in the room L7.extra keeps at the end
     aP.needsUpdate = aK.needsUpdate = aU.needsUpdate = true; geom.setDrawRange(0, nv); mesh.visible = nv > 0;   // aU too: the glows' corners (the others stay at the centre texel)
   }
-  return { update, guide, flock, birds: bd, leaves: lf, butterflies: fl, fireflies: fa, night, meshes: [mesh], seg, verts: P, setGuide: v => { guide.held = !!v; }, WIND };
+  return { update, guide, flock, birds: bd, leaves: lf, butterflies: fl, fireflies: fa, night, meshes: [mesh], seg, verts: P, cols: K, uvs: U, maxV: MAXV, hooks, setGuide: v => { guide.held = !!v; }, WIND };
 }

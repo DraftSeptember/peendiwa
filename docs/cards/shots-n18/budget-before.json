@@ -1,0 +1,132 @@
+{
+ "1180x820": {
+  "coast": {
+   "calls": 57,
+   "tris": 88118,
+   "spots": 12,
+   "spawn": [
+    53,
+    78777
+   ]
+  },
+  "camp": {
+   "calls": 88,
+   "tris": 118613,
+   "spots": 9,
+   "spawn": [
+    77,
+    115226
+   ]
+  },
+  "home": {
+   "calls": 89,
+   "tris": 119265,
+   "spots": 7,
+   "spawn": [
+    88,
+    118745
+   ]
+  },
+  "woods": {
+   "calls": 87,
+   "tris": 117262,
+   "spots": 12,
+   "spawn": [
+    81,
+    113560
+   ]
+  },
+  "crags": {
+   "calls": 49,
+   "tris": 109339,
+   "spots": 13,
+   "spawn": [
+    42,
+    105555
+   ]
+  },
+  "azure": {
+   "calls": 33,
+   "tris": 52245,
+   "spots": 11,
+   "spawn": [
+    33,
+    52245
+   ]
+  },
+  "wallbase": {
+   "calls": 47,
+   "tris": 99954,
+   "spots": 7,
+   "spawn": [
+    33,
+    81082
+   ]
+  }
+ },
+ "390x844": {
+  "coast": {
+   "calls": 52,
+   "tris": 84173,
+   "spots": 12,
+   "spawn": [
+    44,
+    78197
+   ]
+  },
+  "camp": {
+   "calls": 73,
+   "tris": 117319,
+   "spots": 9,
+   "spawn": [
+    63,
+    107036
+   ]
+  },
+  "home": {
+   "calls": 84,
+   "tris": 117809,
+   "spots": 7,
+   "spawn": [
+    81,
+    117445
+   ]
+  },
+  "woods": {
+   "calls": 83,
+   "tris": 117162,
+   "spots": 12,
+   "spawn": [
+    78,
+    113308
+   ]
+  },
+  "crags": {
+   "calls": 48,
+   "tris": 109219,
+   "spots": 13,
+   "spawn": [
+    36,
+    105031
+   ]
+  },
+  "azure": {
+   "calls": 33,
+   "tris": 52245,
+   "spots": 11,
+   "spawn": [
+    33,
+    52245
+   ]
+  },
+  "wallbase": {
+   "calls": 41,
+   "tris": 94671,
+   "spots": 7,
+   "spawn": [
+    32,
+    80978
+   ]
+  }
+ }
+}

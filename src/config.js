@@ -22,7 +22,7 @@ export const C = {
     rock: { strata: 2.4, mottle: 0.55, band: 0.3, lichen: [0.57, 0.7], lichenCol: '#8fa046', lichenAmt: 0.7 }, ground: { grain: 0.3, mid: 0.22, broad: 0.2 },
     edge: { k: 0.3, px: 1.0, col: '#2c3a36' }, sun: { disc: [0.9985, 0.9992], glow: 0.45, halo: 0.22 },
     pushR: 2.6, wind: { dir: 0.55, base: 0.8, gust: 0.45, guide: 1.8 }, clouds: 0.0016,
-    life: { leaves: 90, butterflies: 12, birds: 7, fireflies: 36, range: 34, guide: { n: 40, speed: 7.5, life: 3.2 }, flock: { scare: 9, away: 14, back: 34 }, night: { camp: 1 } },
+    life: { leaves: 90, butterflies: 12, birds: 7, fireflies: 36, range: 34, guide: { n: 40, speed: 7.5, life: 3.2 }, flock: { scare: 9, away: 14, back: 34 }, night: { camp: 1 }, extra: 1600 },   // N18: extra = vertices kept for world/nature.js (rings, drops, falling leaves, crabs)
   },
   walk: { speed: 3.2, run: 5, runStick: 0.85, accel: 12, turn: 10, radius: 0.35 },
   world: { seed: 'peendiwa-1', genVersion: 1, size: 90, center: [0, -6], bound: 34, maxZ: 22, seaLevel: -0.12, camp: [0, 1], markerRange: 1.6, gateFade: 0.35, gateLabelRange: 17 },
