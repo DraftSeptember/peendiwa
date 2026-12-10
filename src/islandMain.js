@@ -23,7 +23,8 @@ import { modes } from './core/modes.js';
 import { load, save, recordLook } from './core/save.js';
 import { updateJoystick } from './ui/joystick.js';
 import { makeLabel } from './ui/bubble.js';
-import { createButtons } from './ui/buttons.js';
+import { createButtons, pebble, icon } from './ui/buttons.js';   // N14: pebble, icon (the camera pebble)
+import { panels } from './ui/panels.js';   // N14
 import { applyTheme, dock } from './ui/theme.js';   // N8: the UI kit (tokens, the four corners, button states)
 import { inkEl } from './ui/ink.js';   // N8: the place card's outline
 import { startAudio, toggleAudio, setAudio, audioInfo } from './audio.js';
@@ -45,7 +46,7 @@ import { makeBubble } from './ui/bubble.js';
 import { getTicks } from './core/save.js';
 import { t as tr, onLang } from './data/lang.js';
 import { setNokHere } from './data/dialogue.js';
-import { createNpcs, wallSpot, routeSpot } from './world/npcs.js';   // N5
+import { createNpcs, wallSpot, routeSpot, createFriend } from './world/npcs.js';   // N5 (createFriend: N15)
 import { createBelay } from './climb/belay.js';   // N5
 import { createDws } from './climb/dws.js';   // G-I3b2
 import { createMyCamp } from './world/myCamp.js';   // N6 (its ground style is set when this module loads, before the zones are built)
@@ -467,6 +468,21 @@ function addCampBoulders(defs) {   // as addPitchBoulders, for Basecamp
 const loadTrain = () => (trainLoad ||= import('./world/training.js').then(m => (train = m.createTraining({ D, group: BC.group, camera, cam, hero, input, colliders, groundHeight, addBoulders: addCampBoulders, isLive: () => live.has(BC), climbWalls: climb.walls }))));
 const logicN16 = logic; logic = (dt, t) => { if (!trainLoad && live.has(BC)) loadTrain(); logicN16(dt, t); train?.update(dt, t); };
 if (window.__game) Object.defineProperties(window.__game, { train: { get: () => train }, loadTrain: { value: loadTrain } });
+// ---- N15 + N13: the camp boards and the week's event (world/board.js with ui/boardPanel.js and data/events.js: a lazy chunk, loaded when the game is idle). A board at Basecamp, My Camp and
+// each wild camp: pill "Read board" (E) opens today's plans (Join the Monolith group from there), the open groups, the event's progress and reward, your pinned plan (Fah comes along) and tips.
+let boards = null, boardLoad = null;
+const boardKind = id => { if (pitch?.isPitch(id)) return 'pitch'; const r = D.routes.find(q => q.id === id); if (r) return r.kind === 'dws' ? 'dws' : 'lead'; const b = allWalls.find(q => q.id === id); return b ? (b.lead ? 'lead' : 'boulder') : null; };
+const boardWalls = () => [...new Set([...allWalls, ...[...zones.values()].flatMap(Z => Z.walls)])];
+async function boardJoin() {   // Join from a board: you walk over with the group (a fade), then the multi-pitch starts at the wall foot as the pill there would start it
+  const p = await loadPitch(); veil.style.transition = 'opacity .25s'; veil.style.opacity = '1'; await new Promise(r => setTimeout(r, 280));
+  goTo('wallbase'); if (p.debug.gs.step !== 'base') p.debug.groupBase(); const ok = p.debug.join(); veil.style.opacity = '0'; return ok;
+}
+const loadBoards = () => (boardLoad ||= import('./world/board.js').then(m => (boards = m.createBoards({ D, zones, live, hero, camera, input, modes, colliders, groundHeight, walls: boardWalls, kindOf: boardKind, watched: () => dws.st.watched, join: boardJoin, createFriend,
+  can: () => !dws.on && trip.phase === 'idle' }))));
+(C.debug ? f => f() : cb => (window.requestIdleCallback ? requestIdleCallback(cb, { timeout: 5000 }) : setTimeout(cb, 3000)))(() => loadBoards());
+const logic15 = logic; logic = (dt, t) => { logic15(dt, t); boards?.update(dt, t); };
+{ const dd = dws.draw; dws.draw = (r, s) => { dd(r, s); boards?.draw(r); }; }   // Fah is drawn with the others, between the rig's begin and end
+if (window.__game) Object.defineProperties(window.__game, { boards: { get: () => boards }, loadBoards: { value: loadBoards }, boardKind: { value: boardKind } });
 // ---- N12: fist bump, cheer and the plaza (world/social.js + world/plaza.js, one lazy chunk). A small village plaza on the green between Basecamp's west tents (island.json plaza):
 // benches round an old tree, a plaza boulder, four climbers who sit, chat, walk out to the routes and back, and lap the boulder. F / "Fist bump" by someone (the plaza's four, Nok at the
 // Crags): the fists meet, a spark, a line back, and the first bump makes a friend (journal, Climber page). H / "Cheer" when someone climbs within 25 m (Nok on belay, the Monolith group,
@@ -478,6 +494,27 @@ if (C.debug) loadSocial(); else (window.requestIdleCallback ? cb => requestIdleC
 { const nu = npcs.update; npcs.update = (dt, t) => { nu(dt, t); social?.afterNpcs(dt, t); }; }   // Nok's half of a bump
 const logic3 = logic; logic = (dt, t) => { logic3(dt, t); social?.update(dt, t); };   // the plaza's people are drawn after the rest (rig.end again, as the Monolith group)
 if (window.__game) Object.defineProperties(window.__game, { social: { get: () => social }, loadSocial: { value: loadSocial } });
+// ---- N14: photo mode (src/photo/*, a lazy chunk loaded on the first P or tap of the camera pebble, top right): Auto (a phone: turn, zoom, tap, three filters, selfie and poses) or Pro
+// (a free orbit, focal length, exposure, depth of field, grid, hide HUD), in walk, climb, belay, the boat and the rappel. The game pauses while it is open (its logic gives way to the
+// photo's frame: life and the sea keep moving); the shots go to the journal's Photos page (photo/store.js, IndexedDB). On a Monolith rappel P keeps the rope photo it had (G-I3b3).
+let photo = null, photoLoad = null;
+const photoEnv = { scene, camera, cam, hero, post, canvas, modes, input, life, sea, sky, here: () => here?.z.id ?? '', boat: () => dws.on, mode: () => (dws.on ? 'boat' : belay.on ? 'belay' : modes.mode),
+  draw: () => draw(0),
+  drawFigures: pose => { rig.begin(); shoes.update(); rig.draw(pose, climb.outfit, 1, shoes.S); if (live.has(CZ)) npcs.draw(rig, shoes.S); dws.draw(rig, shoes.S); rig.end(); },   // a selfie pose (walking only)
+  can: () => !journal.open && !journal.sent && !panels.open && trip.phase === 'idle' && !heroCam && !myCamp.placer?.on && !hike?.poi?.S?.look };
+const loadPhoto = () => (photoLoad ||= import('./photo/index.js').then(m => (photo = m.createPhoto(photoEnv))));
+const openPhoto = mode => (photoEnv.can() ? loadPhoto().then(p => p.open(mode)) : Promise.resolve(false));
+const ropePhoto = () => modes.mode === 'rappel' && [...document.querySelectorAll('.photopeb')].some(b => b.style.display === 'block');
+const camPeb = dock(pebble(document.getElementById('ui'), 'wpeb campeb', 37, () => tr('photoBtn'), () => openPhoto(), 'P'), 'tr', 5);
+camPeb.insertAdjacentHTML('beforeend', icon('<path d="M3.5 8.5h4l1.6-2.5h5.8l1.6 2.5h4v10h-17z"/><circle cx="12" cy="13.2" r="3.4"/>'));
+addEventListener('keydown', e => { if (e.code !== 'KeyP' || e.repeat || photo?.on || ropePhoto() || e.target?.closest?.('input,textarea')) return; if (!photoEnv.can()) return; e.stopImmediatePropagation(); openPhoto(); }, true);
+// a phone while climbing: the route chip and the hint fill the top row, so the camera pebble steps down below them (looked at 4 times a second)
+let camDy = 0, camT = 0;
+const camClear = () => { let dy = 0; if (innerWidth < 700 && camPeb.style.display !== 'none') { const p = camPeb.getBoundingClientRect(), top = p.top - camDy, bot = p.bottom - camDy;
+  for (const id of ['climbchip', 'climbhint', 'fallchip']) { const e = document.getElementById(id); if (!e || !e.offsetParent || getComputedStyle(e).visibility === 'hidden') continue; const r = e.getBoundingClientRect(); if (r.width && r.left < p.right && r.right > p.left && r.top < bot + dy && r.bottom > top + dy) dy = r.bottom + 8 - top; } }
+  if (dy !== camDy) { camDy = dy; camPeb.style.translate = dy ? `0 ${dy}px` : ''; } };
+const logic4 = logic; logic = (dt, t) => { if (photo?.on) { photo.frame(dt, t); return; } logic4(dt, t); const d = modes.mode === 'inspect' || !photoEnv.can() ? 'none' : ''; if (camPeb.style.display !== d) camPeb.style.display = d; if ((camT += dt) > 0.25 || !camT) { camT = 0; camClear(); } };   // (belay.js hides the pebbles when a belay starts: this one stays)
+if (window.__game) Object.defineProperties(window.__game, { photo: { get: () => photo }, loadPhoto: { value: loadPhoto }, openPhoto: { value: openPhoto }, camPeb: { value: camPeb } });
 const saved = load().island?.zone, wake = hike?.camps.spawnOf(wakeAt);   // N10: rested at a wild camp -> you wake up there
 goTo(wake ? wake.zone : zones.has(saved) ? saved : D.start, wake ? { pos: wake.pos, yaw: wake.yaw } : undefined, true);
 { logic(0.001, 0); const was = []; scene.traverse(o => { if (o.isMesh) { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; } }); draw(0); for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } }   // every shader on the GPU before the card goes

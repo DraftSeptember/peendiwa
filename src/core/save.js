@@ -150,3 +150,13 @@ export function getTrain() {
   return { hang: gain(r.hang), campus: gain(r.campus), circuits, buff: TRAIN_BUFFS.includes(r.buff) ? r.buff : null };
 }
 export function setTrain(f) { const s = load(), r = getTrain(); f(r); s.train = r; save(s); return r; }
+// N15 the camp boards and N13 events: board { plan: your pinned plan { route, zone, day, slot, who, made: date, done } | null, ev: { '<event>-<year>w<week>': { got: [ids], watch: n, done: date | null } } }.
+// Ids are checked by the caller (world/board.js, data/events.js); a corrupt save reads as empty.
+const sid = v => (typeof v === 'string' && /^[a-z0-9-]{1,32}$/.test(v) ? v : null);
+export function getBoard() {
+  const b = isObj(load().board) ? load().board : {}, p = b.plan, ev = {};
+  const plan = isObj(p) && sid(p.route) && sid(p.zone) && Number.isInteger(p.day) && Number.isInteger(p.slot) ? { route: p.route, zone: p.zone, day: p.day, slot: p.slot, who: sid(p.who) ?? 'fah', made: String(p.made ?? '').slice(0, 10), done: p.done === true } : null;
+  for (const k of Object.keys(isObj(b.ev) ? b.ev : {}).filter(sid).slice(0, 40)) { const v = b.ev[k]; if (isObj(v)) ev[k] = { got: (Array.isArray(v.got) ? v.got : []).filter(sid).slice(0, 99), watch: count(v.watch), done: typeof v.done === 'string' ? v.done.slice(0, 10) : null }; }
+  return { plan, ev };
+}
+export function setBoard(f) { const s = load(), b = getBoard(); f(b); s.board = b; save(s); return b; }

@@ -56,6 +56,8 @@ export const S = {
     massageFor: n => `Massage · ${n} coins`, rubShort: n => `A massage is ${n} chalk coins. Send problems to earn them`, rubDone: 'Loose. Pump gone, and -10% pump on your next climb', matDone: 'Stretched. -5% pump on your next climb', matLoose: 'You are already loose from the massage',
     buffLoose: 'Loose', buffStretch: 'Stretched', buffNext: p => `-${p}% pump · next climb`, buffNow: p => `-${p}% pump · this climb`, rubAhh: 'Ahh…', matAhh: 'Long breath in, long breath out',
     trainT: 'Training', trHangLine: (d, m, n) => `Hangboard: ${d} of ${m} days · max stamina +${n}`, trCampusLine: (d, m, n) => `Campus board: ${d} of ${m} days · dyno reach +${n} cm`, trNoTime: 'no time yet',
+    // N14 photo mode: the camera pebble and the journal's Photos page (the photo mode's own words load with it: photo/text.js)
+    photoBtn: 'Photo mode', tabPhotos: 'Photos', photosT: 'Photos', photosSub: n => (n === 1 ? '1 photo' : `${n} photos`), noPhotos: 'No photos yet. Press P (or the camera) anywhere to take one.', dlPng: 'Download PNG', dlDone: 'Downloading', ropeShot: 'On the rope',
     // N12: fist bump, cheer and the plaza
     people: { mali: 'Mali', tong: 'Tong', ploy: 'Ploy', ken: 'Ken', nok: 'Nok' }, bumpBtn: 'Fist bump', cheerBtn: 'Cheer', newFriend: n => `New friend: ${n}`,
     bumpLine: { mali: ['Hey you! Good to see you.', 'Sit with us a bit?'], tong: ['Yo! Off to the woods later?', 'Strong fist. Strong fingers.'], ploy: ['Ha! Watch me on the plaza rock.', 'Chalk up, friend!'], ken: ['Hey hey. Nice day for it.', 'You climb, I cheer. Deal?'], nok: ['Ha! Ready to rope up?', 'Good bump. Now go send.'] },
@@ -118,6 +120,8 @@ export const S = {
     massageFor: n => `นวด · ${n} เหรียญ`, rubShort: n => `นวดครั้งละ ${n} เหรียญชอล์ก ปีนผ่านโจทย์เพื่อเก็บเหรียญ`, rubDone: 'ตัวเบาแล้ว แขนหายล้า และปีนครั้งหน้าล้าน้อยลง 10%', matDone: 'ยืดเส้นแล้ว ปีนครั้งหน้าล้าน้อยลง 5%', matLoose: 'ตัวยังเบาจากการนวดอยู่',
     buffLoose: 'ตัวเบา', buffStretch: 'ยืดแล้ว', buffNext: p => `ล้าน้อยลง ${p}% · ปีนครั้งหน้า`, buffNow: p => `ล้าน้อยลง ${p}% · ครั้งนี้`, rubAhh: 'อ๊า…', matAhh: 'หายใจเข้ายาว ๆ หายใจออกยาว ๆ',
     trainT: 'การซ้อม', trHangLine: (d, m, n) => `ฮังบอร์ด: ${d} จาก ${m} วัน · แรงสูงสุด +${n}`, trCampusLine: (d, m, n) => `แคมปัสบอร์ด: ${d} จาก ${m} วัน · ไดโนไกลขึ้น +${n} ซม.`, trNoTime: 'ยังไม่มีเวลา',
+    // N14 photo mode
+    photoBtn: 'โหมดถ่ายรูป', tabPhotos: 'รูปภาพ', photosT: 'รูปภาพ', photosSub: n => `${n} รูป`, noPhotos: 'ยังไม่มีรูป กด P (หรือปุ่มกล้อง) ที่ไหนก็ได้เพื่อถ่าย', dlPng: 'ดาวน์โหลด PNG', dlDone: 'กำลังดาวน์โหลด', ropeShot: 'บนเชือก',
     // N12: ชนกำปั้น เชียร์ และลานกลางแคมป์
     people: { mali: 'มะลิ', tong: 'ต้อง', ploy: 'พลอย', ken: 'เคน', nok: 'นก' }, bumpBtn: 'ชนกำปั้น', cheerBtn: 'เชียร์', newFriend: n => `เพื่อนใหม่: ${n}`,
     bumpLine: { mali: ['เฮ้! ดีใจที่เจอนะ', 'นั่งด้วยกันก่อนไหม?'], tong: ['โย่! เดี๋ยวเข้าป่าด้วยกันไหม?', 'กำปั้นแน่น นิ้วก็แน่น'], ploy: ['ฮ่า! ดูฉันปีนหินกลางลานนะ', 'ลงชอล์กเลยเพื่อน!'], ken: ['เฮ้ๆ วันนี้อากาศดีนะ', 'นายปีน เดี๋ยวฉันเชียร์ ตกลง?'], nok: ['ฮ่า! พร้อมผูกเชือกยัง?', 'ชนสวย ไปส่งเส้นเลย'] },
@@ -126,3 +130,43 @@ export const S = {
     friendsT: 'เพื่อน', friendsSub: 'ชนกำปั้นกับใครสักคนเพื่อเพิ่มเป็นเพื่อน', friendSince: d => `เป็นเพื่อนกันตั้งแต่ ${d}`, notMet: 'ยังไม่เคยเจอ',
   },
 };
+
+// ---- N15 the camp boards and N13 the events (world/board.js, ui/boardPanel.js, data/events.js; the journal's Event page). One block.
+Object.assign(S.en, {
+  readBoard: 'Read board', bdT: n => `Notice board · ${n}`, bdWeek: 'This week', bdPlans: "Today's climb plans", bdGroups: 'Open groups', bdMine: 'Your plan', bdTips: 'Tips', bdJoin: 'Join',
+  ev: { rally: ['Boulder Stamp Rally', 'Send 8 different boulders while the rally is on: each one gets a stamp.'], dws: ['DWS Splash Week', 'Top the deep-water lines at Azure (d1 to d7). Watching a round from the boat counts too.'],
+    wall: ['Big Wall Days', 'Climb the Monolith with the group: three pitches and the summit.'], trek: ['Round-Island Trek', 'Walk the three hiking trails to their last cairn.'] },
+  evUntil: d => `until ${d}`, evOf: (k, n) => `${k} of ${n}`, evReward: n => `Reward: ${n}`, evGot: n => `Reward earned: ${n} (in your Gear)`, evToast: n => `Event reward: ${n}. It is in your Gear (I).`,
+  evNext: 'Coming up', evAll: 'Event rewards', evWeekOf: d => `week of ${d}`, tabEvent: 'Event', evPageT: 'Camp events', evOne: 'One event at a time, a new one each week.',
+  evItem: { chR: 'Rally chalk bag', hS: 'Splash cap', t4: 'Big Wall tee', p3: 'Trek trousers' },
+  who: { nokPim: 'Nok and Pim', pim: 'Pim', nok: 'Nok', fah: 'Fah' },
+  what: { mono: 'Monolith pitch 1 to 3', woods: 'bouldering in the Woods', dws: 'deep water at Azure, from the boat', crags: 'lead routes at the Canopy Crags', coast: 'boulders on the coast' },
+  planLine: (w, x, h) => `${w}: ${x} at ${h}`, slotAt: ['10:00', '14:00', '17:30'],
+  grpMono: 'Monolith group: Nok and Pim, one place open', grpBoat: 'Azure boat: Nok rows out, watch from the boat', grpGo: z => `Walk to ${z}`,
+  pinBtn: 'Pin a plan', pinRoute: 'Which route?', pinWhen: 'When?', pinNow: h => `Now (${h})`, unpin: 'Take it down',
+  myPlan: (r, h) => `You: ${r} at ${h}`, noPlan: 'Nothing pinned yet. Pin a route and a time: someone may come along.',
+  reply: w => `${w}: "I'll come!"`, planMissed: 'Missed: that time has passed.', planOn: w => `${w} is at the route now.`, planDone: w => `Sent, with ${w} watching.`,
+  fahHere: r => `Here for your plan: ${r}!`, fahCheer: 'Nice send!',
+  tips: ['Rest in a tent to move the clock on: mornings are the coolest, the rock grips best.', 'Chalk coins come from sends only: +5 for a first send, +1 after.',
+    'A wild camp you rest at is where you wake up after a reload.', 'At the Monolith, bring Nok up from each ledge before you lead the next pitch.',
+    'Deep water: let go over the water, never over the boat.', 'The journal map shows every trail and its cairns.'],
+});
+Object.assign(S.th, {
+  readBoard: 'อ่านบอร์ด', bdT: n => `บอร์ดประกาศ · ${n}`, bdWeek: 'สัปดาห์นี้', bdPlans: 'แผนปีนวันนี้', bdGroups: 'กลุ่มที่ยังรับคน', bdMine: 'แผนของคุณ', bdTips: 'เกร็ด', bdJoin: 'ไปด้วย',
+  ev: { rally: ['แรลลี่สะสมแสตมป์โบลเดอร์', 'ปีนโบลเดอร์ผ่าน 8 ก้อนที่ไม่ซ้ำกันระหว่างแรลลี่ ก้อนละหนึ่งแสตมป์'], dws: ['สัปดาห์ DWS ตูมน้ำ', 'ปีนเส้นเหนือน้ำลึกที่อ่าวคราม (d1 ถึง d7) ให้ถึงยอด นั่งเรือดูหนึ่งรอบก็นับด้วย'],
+    wall: ['วันผาสูง', 'ปีนโมโนลิธไปกับกลุ่ม: สามช่วงจนถึงยอด'], trek: ['เดินรอบเกาะ', 'เดินเส้นเดินป่าทั้งสามเส้นจนถึงกองหินสุดท้าย'] },
+  evUntil: d => `ถึง ${d}`, evOf: (k, n) => `${k} จาก ${n}`, evReward: n => `รางวัล: ${n}`, evGot: n => `ได้รางวัลแล้ว: ${n} (อยู่ในชุดปีน)`, evToast: n => `รางวัลกิจกรรม: ${n} อยู่ในชุดปีนแล้ว (I)`,
+  evNext: 'ต่อไป', evAll: 'รางวัลกิจกรรม', evWeekOf: d => `สัปดาห์ของ ${d}`, tabEvent: 'กิจกรรม', evPageT: 'กิจกรรมของแคมป์', evOne: 'ทีละหนึ่งกิจกรรม เปลี่ยนทุกสัปดาห์',
+  evItem: { chR: 'ถุงชอล์กแรลลี่', hS: 'หมวกตูมน้ำ', t4: 'เสื้อผาสูง', p3: 'กางเกงเดินป่า' },
+  who: { nokPim: 'นกกับพิม', pim: 'พิม', nok: 'นก', fah: 'ฟ้า' },
+  what: { mono: 'โมโนลิธ ช่วง 1 ถึง 3', woods: 'ปีนโบลเดอร์ในป่า', dws: 'น้ำลึกที่อ่าวคราม นั่งเรือ', crags: 'เส้นลีดที่ผาเรือนยอด', coast: 'โบลเดอร์ริมหาด' },
+  planLine: (w, x, h) => `${w}: ${x} เวลา ${h}`, slotAt: ['10:00', '14:00', '17:30'],
+  grpMono: 'กลุ่มโมโนลิธ: นกกับพิม ว่างอีกหนึ่งที่', grpBoat: 'เรืออ่าวคราม: นกพายออกไป นั่งเรือดูได้', grpGo: z => `เดินไปที่${z}`,
+  pinBtn: 'ปักแผน', pinRoute: 'เส้นไหน', pinWhen: 'เมื่อไร', pinNow: h => `ตอนนี้ (${h})`, unpin: 'เอาลง',
+  myPlan: (r, h) => `คุณ: ${r} เวลา ${h}`, noPlan: 'ยังไม่ได้ปักแผน เลือกเส้นกับเวลา อาจมีเพื่อนมาด้วย',
+  reply: w => `${w}: "ไปด้วย!"`, planMissed: 'พลาดแล้ว เลยเวลาไปแล้ว', planOn: w => `${w} รออยู่ที่เส้นแล้ว`, planDone: w => `ปีนผ่านแล้ว ${w} ดูอยู่`,
+  fahHere: r => `มาตามแผนแล้ว: ${r}!`, fahCheer: 'ปีนสวย!',
+  tips: ['นอนพักในเต็นท์เพื่อเลื่อนเวลา ตอนเช้าอากาศเย็น หินเกาะดีสุด', 'เหรียญชอล์กได้จากการปีนผ่านเท่านั้น ครั้งแรก +5 ครั้งต่อไป +1',
+    'แคมป์กลางทางที่พักล่าสุดคือที่ที่คุณตื่นหลังโหลดใหม่', 'ที่โมโนลิธ ดึงนกขึ้นมาที่หิ้งก่อนลีดช่วงถัดไป',
+    'น้ำลึก: ปล่อยมือเหนือน้ำ อย่าปล่อยเหนือเรือ', 'แผนที่ในสมุดแสดงเส้นเดินและกองหินทุกกอง'],
+});

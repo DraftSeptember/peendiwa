@@ -206,6 +206,29 @@ export function createNpcs(camera, hero, opts = {}) {
   return { group, list, byId, ropeEnd, update, draw, key, advance, nearest, hide, belayAt, hurry, visit, haul: k => { haul = k; }, standIn, hop: () => { if (stand) stand.hop = 0; }, work: k => { if (stand) stand.work = k; }, outfit: OUT.nok, get standing() { return !!stand; }, get nokSpot() { return { wall: spot.wall, x: spot.x, z: spot.z, left: remaining() }; } };
 }
 
+// N15: Fah, a climber friend from the camp board. Pin a plan on a board (a route and a time) and she answers "I'll come!"; at that time she stands at the route's foot, waves,
+// and cheers your send (world/board.js moves her and says what). A pure figure drawn through the shared rig, as Nok is; no talk of her own.
+const FAH = { skin: '#a8714c', top: '#f2b441', pants: '#2d6a78', hat: '#7f5fb8', bag: '#e8743b', hair: '#26312f' };
+export function createFriend(camera, hero) {
+  const n = { id: 'fah', outfit: FAH, s: 0.95, pose: newPose(), x: 0, y: 0, z: 0, yaw: 0, on: false, sayT: 0, wave: 0 }, hd = new THREE.Vector3();
+  const bubble = makeBubble('', { seed: 47, maxWidth: 260 }); bubble.el.classList.add('npcb', 'fahb');   // (no data-npc: that names a dialogue.js NPC)
+  return {
+    n, bubble,
+    put(x, z, yaw) { Object.assign(n, { x, z, y: groundHeight(x, z), yaw, on: true }); },
+    hide() { n.on = false; n.sayT = 0; bubble.show(false); },
+    say(html, sec = 6, wave = 2) { bubble.set(`<div class="t1">${html}</div>`); n.sayT = sec; n.wave = wave; },
+    update(dt, tm) {
+      if (!n.on) return;
+      const d = Math.hypot(hero.s.x - n.x, hero.s.z - n.z), want = d < 9 ? Math.atan2(hero.s.x - n.x, hero.s.z - n.z) : n.yaw; let a = want - n.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); n.yaw += a * Math.min(1, dt * 3);
+      walkPose({ x: n.x, y: n.y, z: n.z, yaw: n.yaw, phase: 0, speed: 0, t: tm }, n.pose);
+      if (n.wave > 0) { n.wave -= dt; const p = n.pose; p.rHand.copy(p.rSh).addScaledVector(UP, 0.5); p.rHand.x += Math.sin(tm * 9) * 0.12; p.rEl.copy(p.rSh).lerp(p.rHand, 0.5); p.rEl.y -= 0.04; }
+      n.sayT = Math.max(0, n.sayT - dt); const show = n.sayT > 0 && modes.mode === 'walk' && !modes.uiOpen && d < 40;
+      bubble.show(show); if (show) { bubble.tick(dt); hd.copy(n.pose.head).addScaledVector(UP, HEAD_UP); bubble.place(hd, camera); }
+    },
+    draw(rig) { if (n.on) rig.draw(n.pose, n.outfit, n.s, null); },
+  };
+}
+
 // ---- N12: people who share the plaza (world/plaza.js moves them; these only make, walk and pose them). gh: the island's ground height.
 // A person: { id, outfit, s, x, y, z, yaw, pose, path: [[x, z] ...], speed, phase, act: 'stand' | 'sit' | 'chat' | 'climb' | 'crouch', wall (climb), cy (climb: hips over the ground) }
 export function makePerson(id, outfit, s, x, z, yaw, gh) { return { id, outfit, s, x, z, y: gh(x, z), yaw, pose: newPose(), path: [], speed: 0, phase: 0, t: Math.random() * 6, act: 'stand', wall: null, cy: 0, seat: 0.48 }; }
