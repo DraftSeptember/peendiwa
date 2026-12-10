@@ -395,7 +395,7 @@ export function makeWall(b, groundHeight) {
   const uc = (Math.min(...hu) + Math.max(...hu)) / 2, PD = z1 - z0, PW = Math.min(K.padMax[0], Math.max(K.padSize[0], Math.max(...hu) - Math.min(...hu) + 1.8)), zc = (z0 + z1) / 2;
   const cx = ref.x + front.x * zc + right.x * uc, cz = ref.z + front.z * zc + right.z * uc, gh = groundHeight(cx, cz);
   const padGeo = new THREE.BoxGeometry(PW, C.climb.padH, PD), side = toon('#2fa3a0');
-  const vcPad = b.sector || b.lead || b.dws; if (vcPad) { // generated pads are vertex coloured so a sector's pads merge into one draw call
+  const vcPad = true; if (vcPad) { // generated pads are vertex coloured so a sector's pads merge into one draw call. P2: every pad is: a box with a material per face was 6 draw calls (and 6 more in the shadow pass)
     const cl = [], a = new THREE.Color('#2fa3a0'), t = new THREE.Color('#f2b441'); for (let i = 0; i < padGeo.attributes.position.count; i++) { const c = padGeo.attributes.normal.getY(i) > 0.5 ? t : a; cl.push(c.r, c.g, c.b); }
     padGeo.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); padGeo.deleteAttribute('uv'); padGeo.clearGroups();
   }

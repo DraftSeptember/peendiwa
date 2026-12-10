@@ -60,10 +60,11 @@ const AUDIT = `
 localStorage.clear(); g.goto('coast'); g.step(10); g.draw(); await w(100);
 // walk: every visible button
 { const bs = vis(); ok(bs.length >= 1 && bs.some(b => /journal|สมุด/i.test(b.getAttribute('aria-label'))), 'walk: the journal pebble is there (' + bs.map(name).join(', ') + ')');
-  for (const b of bs) { ok(hit(b), 'walk: ' + name(b) + ' can be hit'); const s0 = snap(); b.click(); await w(250); ok(snap() !== s0, 'walk: ' + name(b) + ' gives a visible result'); if (jopen()) { g.journal.hide(); await w(100); } } }
+  for (const b of bs) { ok(hit(b), 'walk: ' + name(b) + ' can be hit'); const s0 = snap(); b.click(); await w(250); ok(snap() !== s0, 'walk: ' + name(b) + ' gives a visible result'); if (jopen()) { g.journal.hide(); await w(100); } const inv = $('.n9b'); if (inv?.style.display === 'flex') { inv.querySelector('.closex').click(); await w(100); } } }   // P2: N9's Gear pebble opens its panel: close it too, or it stays over the journal
 // open and close: pebble, the close button, J, Esc, a tap outside the card
-{ await openBook(); const c = $('.jc').getBoundingClientRect(); ok(jopen() && g.modes.uiOpen && c.left >= 0 && c.top >= 0 && c.right <= innerWidth && c.bottom <= innerHeight, 'journal opens with the pebble: the card is on screen (' + Math.round(c.width) + 'x' + Math.round(c.height) + ') and walking is blocked');
-  const x = $('.closex'); ok(hit(x), 'close button can be hit'); x.click(); await w(150); ok(!jopen() && !g.modes.uiOpen, 'the close button closes it');
+{ await openBook(); const c = $('.jr-back .jc').getBoundingClientRect(); ok(jopen() && g.modes.uiOpen && c.left >= 0 && c.top >= 0 && c.right <= innerWidth && c.bottom <= innerHeight, 'journal opens with the pebble: the card is on screen (' + Math.round(c.width) + 'x' + Math.round(c.height) + ') and walking is blocked');
+  const x = $('.jr-back .closex');   // P2: the journal's own: N9's inventory card (made first, in the same lazy chunk) is a .jc with a .closex too, and its hidden one came first
+  ok(hit(x), 'close button can be hit'); x.click(); await w(150); ok(!jopen() && !g.modes.uiOpen, 'the close button closes it');
   key('KeyJ'); await w(150); ok(jopen(), 'J opens it'); key('KeyJ'); await w(150); ok(!jopen() && !g.modes.uiOpen, 'J closes it');
   await openBook(); key('Escape'); await w(150); ok(!jopen(), 'Esc closes it');
   await openBook(); JB().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await w(150); ok(!jopen(), 'a tap outside the card closes it'); }

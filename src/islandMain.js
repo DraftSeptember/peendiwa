@@ -33,7 +33,7 @@ import { islandModel, EDGE, parseUnlock, ISLAND_FILES } from './world/island.js'
 import { makeBackdrop, islandHeight, setIslandData, islandData, backdropHeight } from './world/islandBackdrop.js';
 import { zoneGround } from './world/islandGround.js';   // A3: the zone ground (heightfield, painted texture, trails) and its scatter
 import { planCliffs, rappelWall } from './world/islandCliffs.js';
-import { loadTrees, farPieces as farTrees, nearTrees, trunkOf, TREES } from './world/islandTrees.js';
+import { loadTrees, farPieces as farTrees, nearTrees, trunkOf, TREES, SHADOW_LAYER } from './world/islandTrees.js';   // P2: SHADOW_LAYER
 import { loadProps, farPieces as farProps, zoneProps, propCollider } from './world/islandProps.js';
 import { listRocks, footprint } from './world/boulderRocks.js';   // N2
 import { defs as boulderDefs } from './world/islandBoulders.js';
@@ -146,6 +146,7 @@ const sun = new THREE.DirectionalLight(L.sun, L.sunI);   // warm golden sun, hig
 sun.castShadow = true; sun.shadow.mapSize.set(C.shadow.size, C.shadow.size); const sc = sun.shadow.camera, H = C.shadow.half;
 Object.assign(sc, { left: -H, right: H, top: H, bottom: -H, near: 1, far: 110 }); sun.shadow.bias = C.shadow.bias; sun.shadow.normalBias = C.shadow.normalBias; sun.shadow.radius = C.shadow.radius;
 scene.add(sun, sun.target);
+sc.layers.enable(SHADOW_LAYER);   // P2: the trees' shadow proxy is drawn by the sun's shadow camera only (islandTrees.js)
 
 const rig = createRig(8); scene.add(rig.mesh);
 const hero = createHero();
@@ -247,7 +248,7 @@ function setLive(Z, on) {
   Z.group.visible = Z.ground.visible = on;
   for (const b of Z.walls) { const w = climb.walls[b.id]; if (w) w.group.visible = on && !b.onRock; if (b.onRock) { b.near = b.far = false; if (b.ring) b.ring.visible = b.arrow.visible = false; } }   // N2: a rock's holds are drawn only when you are close (see stream)
 }
-function nearRocks(x, q) {   // N2: the holds of a boulder show within 22 m, its ring and arrow within 28 m: the budget stays under 100 calls in the woods
+function nearRocks(x, q) {   // N2: the holds of a boulder show within C.open.wallShow (P2: 18 m, was 22), its ring and arrow within 28 m: the budget stays under 100 calls in the woods
   for (const Z of live) for (const b of Z.walls) {
     if (!b.onRock) continue; const w = climb.walls[b.id]; if (!w) continue; const d = Math.hypot(x - b.pos[0], q - b.pos[1]);
     const n = b.near ? d < OPEN.wallHide : d < OPEN.wallShow, f = b.far ? d < OPEN.markHide : d < OPEN.markShow;
@@ -386,7 +387,9 @@ function draw(dt) {
 }
 if (C.debug) {
   dbg.style.display = 'block';
-  window.__game = { camp: myCamp, active: spots, crag: routeSet, leads: allWalls.filter(b => b.lead), journal, post, spots, crags, routeSet, rappel, azWall, unlocked, get rappelLog() { return rappelLog; }, shoes: shoes.S, climb: climb.debug, npcs, belay: belay.debug, dws, az, azSet, inspect, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, colliders, lens, THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
+  // P2: only the three.js classes the check scripts use. Handing out the whole `THREE` namespace kept all of three.js in the start bundle (+41 KB gzip). Add a class here if a check needs it.
+  const DBG_THREE = { Vector2: THREE.Vector2, Vector3: THREE.Vector3, Raycaster: THREE.Raycaster, Box3: THREE.Box3, Matrix4: THREE.Matrix4, Quaternion: THREE.Quaternion, Color: THREE.Color };
+  window.__game = { camp: myCamp, active: spots, crag: routeSet, leads: allWalls.filter(b => b.lead), journal, post, spots, crags, routeSet, rappel, azWall, unlocked, get rappelLog() { return rappelLog; }, shoes: shoes.S, climb: climb.debug, npcs, belay: belay.debug, dws, az, azSet, inspect, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, colliders, lens, THREE: DBG_THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
     audioInfo, sun, amb, sunDir, trip, island: null, zones, backdrop, loadMs, heroView, islandFiles: BIN, dataMs, get firstLoadMs() { return firstLoadMs; }, goto: id => goTo(id), get here() { return here.z.id; }, live, flushExtras, pending, XDEF, ROCKS, ground, rawGround, slopeAt, stream, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null, draw: () => draw(0),
     get gear() { return n9?.gear; }, get n9() { return n9; }, step: (k = 1, dt = 1 / 60) => { for (let i = 0; i < k; i++) { T0 += dt; logic(dt, T0); } } };
 }

@@ -6,7 +6,7 @@ const [size, out, jsFile] = process.argv.slice(2), [W, H] = size.split('x').map(
 const EXE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', URL = process.env.G7URL || 'http://localhost:5195/?debug', sleep = ms => new Promise(r => setTimeout(r, ms));
 const port = 9500 + Math.floor(Math.random() * 400);
 // reusable profile on this drive (scripts/edgeProfile.mjs); edge.close() ends the whole Edge tree and frees the slot, and also runs on any exit
-const edge = launchEdge(EXE, ['--headless=new', `--remote-debugging-port=${port}`, '--use-angle=d3d11', '--ignore-gpu-blocklist', '--hide-scrollbars', '--mute-audio', `--window-size=${W},${H}`]);
+const edge = launchEdge(EXE, ['--headless=new', `--remote-debugging-port=${port}`, '--use-angle=d3d11', '--ignore-gpu-blocklist', '--hide-scrollbars', '--mute-audio', '--lang=en-US', '--accept-lang=en-US', `--window-size=${W},${H}`]);   // P2: English, whatever the machine's language
 let cleaned = false; const cleanup = () => { if (cleaned) return; cleaned = true; try { ws?.close(); } catch { /* ignore */ } edge.close(); };
 let ws; const bail = (msg, code = 1) => { console.log(msg); cleanup(); process.exit(code); };
 process.on('SIGINT', () => bail('interrupted', 130)); process.on('SIGTERM', () => bail('terminated', 143));
@@ -22,6 +22,8 @@ await send('Page.enable'); await send('Runtime.enable'); await send('Emulation.s
 if (mobile || process.env.TOUCH) await send('Emulation.setTouchEmulationEnabled', { enabled: true });
 // PERF1 FREEZE=1: the game's own loop never runs and Math.random is seeded, so two builds draw the same instants (only the body's step / draw move time)
 if (process.env.FREEZE) await send('Page.addScriptToEvaluateOnNewDocument', { source: `{ try { localStorage.clear(); } catch {} let s = 7; Math.random = () => ((s = s * 16807 % 2147483647) - 1) / 2147483646; const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = f => document.getElementById('load') ? raf(f) : 0; }` });
+// P2: every run starts from an empty save. The profile slots (edgeProfile.mjs) are reused, so a save an earlier run left behind (the language switched to Thai, a zone, a camp) came back.
+await send('Storage.clearDataForOrigin', { origin: URL.match(/^\w+:\/\/[^/]+/)[0], storageTypes: 'local_storage,indexeddb,cookies,websql,service_workers' });
 await send('Page.navigate', { url: URL });
 await ev(`new Promise(r=>{let n=0;const f=()=>window.__game?r(1):++n>250?r(0):setTimeout(f,100);f()})`);
 for (const s of ['climbDriver', 'climbChecks', 'climbShots', 'uiMeasure', 'sectorChecks', 'climbBudget', 'g12Checks', 'g13Checks', 'g13bChecks', 'g14Checks', 'g9Falls', 'g15Checks', 'g13cChecks', 'l1Checks', 'g7Overlap', 'g12bChecks', 'g16aChecks', 'g14cChecks', 'l1bChecks', 'l4Checks', 'gaugeChecks', 'w1Checks', 'p1Checks', 'l1cChecks', 'perf1Checks', 'l6Checks', 'l1dChecks', 'b1Checks']) await ev(`import('/scripts/${s}.js')`);
