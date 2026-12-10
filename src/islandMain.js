@@ -246,7 +246,7 @@ function buildExtra(Z, list) {
 function flushExtras(all = false) { let k = 0; while (pending.length && (all || k++ < 3)) { const { Z, list } = pending.shift(); buildExtra(Z, list); } }
 function setLive(Z, on) {
   if (on === live.has(Z)) return;
-  if (Z === CZ) { setNokHere(on); if (!on) npcs?.hide(); }   // N5: Nok is there while the Crags are shown
+  if (Z === CZ && !on) npcs?.hide();   // N5: Nok is drawn while the Crags are shown (the "Nok:" belay line follows the zone you are in: stream)
   if (on) { live.add(Z); if (Z.extra && !Z.queued) { Z.queued = true; for (let i = 0; i < Z.extra.length; i += 3) pending.push({ Z, list: Z.extra.slice(i, i + 3) }); } } else live.delete(Z);
   Z.group.visible = Z.ground.visible = on;
   for (const b of Z.walls) { const w = climb.walls[b.id]; if (w) w.group.visible = on && !b.onRock; if (b.onRock) { b.near = b.far = false; if (b.ring) b.ring.visible = b.arrow.visible = false; } }   // N2: a rock's holds are drawn only when you are close (see stream)
@@ -271,7 +271,7 @@ function stream() {
     if (!live.has(Z) ? d < OPEN.show : d > OPEN.hide) { setLive(Z, !live.has(Z)); changed = true; }
   }
   nearRocks(x, q);
-  if (best !== here) { here = best; const s = load(); s.island = { zone: here.z.id }; save(s); }
+  if (best !== here) { here = best; const s = load(); s.island = { zone: here.z.id }; save(s); if (modes.mode !== 'climb') setNokHere(here === CZ); }   // F1: Nok is named only in the Crags (not in a zone that just sees them)
   if (changed) refresh();
 }
 // debug and the rappel: stand somewhere (a zone's spawn unless given)
@@ -512,8 +512,9 @@ addEventListener('keydown', e => { if (e.code !== 'KeyP' || e.repeat || photo?.o
 let camDy = 0, camT = 0;
 const camClear = () => { let dy = 0; if (innerWidth < 700 && camPeb.style.display !== 'none') { const p = camPeb.getBoundingClientRect(), top = p.top - camDy, bot = p.bottom - camDy;
   for (const id of ['climbchip', 'climbhint', 'fallchip']) { const e = document.getElementById(id); if (!e || !e.offsetParent || getComputedStyle(e).visibility === 'hidden') continue; const r = e.getBoundingClientRect(); if (r.width && r.left < p.right && r.right > p.left && r.top < bot + dy && r.bottom > top + dy) dy = r.bottom + 8 - top; } }
+  if (camDy > dy && innerWidth < 700 && (modes.mode === 'climb' || modes.mode === 'fall') && document.getElementById('climbchip')?.offsetParent) dy = camDy;   // F1: stay down for the whole climb (it went back up every other look, over the chip)
   if (dy !== camDy) { camDy = dy; camPeb.style.translate = dy ? `0 ${dy}px` : ''; } };
-const logic4 = logic; logic = (dt, t) => { if (photo?.on) { photo.frame(dt, t); return; } logic4(dt, t); const d = modes.mode === 'inspect' || !photoEnv.can() ? 'none' : ''; if (camPeb.style.display !== d) camPeb.style.display = d; if ((camT += dt) > 0.25 || !camT) { camT = 0; camClear(); } };   // (belay.js hides the pebbles when a belay starts: this one stays)
+const logic4 = logic; logic = (dt, t) => { if (photo?.on) { photo.frame(dt, t); return; } logic4(dt, t); const d = modes.mode === 'inspect' || !photoEnv.can() ? 'none' : ''; if (camPeb.style.display !== d) camPeb.style.display = d; if ((camT += dt) > 0.25 || !camT || (innerWidth < 700 && modes.mode === 'climb')) { camT = 0; camClear(); } };   // (belay.js hides the pebbles when a belay starts: this one stays)
 if (window.__game) Object.defineProperties(window.__game, { photo: { get: () => photo }, loadPhoto: { value: loadPhoto }, openPhoto: { value: openPhoto }, camPeb: { value: camPeb } });
 const saved = load().island?.zone, wake = hike?.camps.spawnOf(wakeAt);   // N10: rested at a wild camp -> you wake up there
 goTo(wake ? wake.zone : zones.has(saved) ? saved : D.start, wake ? { pos: wake.pos, yaw: wake.yaw } : undefined, true);

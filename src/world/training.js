@@ -23,7 +23,7 @@ import { createTrainHud, GAME } from '../ui/trainHud.js';
 import { createMassage, hutParts, matParts, RUB } from './massage.js';
 
 const RAD = Math.PI / 180;
-export const TRAINING = { pillR: 2.4, stand: 1.7, holdsR: 18, circuits: [['V0', 12], ['V1', 17], ['V2', 22]], board: { w: 3.6, h: 3.1, d: 1.4, seg: [6, 7, 2] } };
+export const TRAINING = { pillR: 2.4, stand: 1.7, holdsR: 18, propsR: 40, circuits: [['V0', 12], ['V1', 17], ['V2', 22]], board: { w: 3.6, h: 3.1, d: 1.4, seg: [6, 7, 2] } };
 
 // a hangboard on a frame (local frame: you stand at +z), and a campus board leaning out over you
 function hangParts() {
@@ -136,7 +136,8 @@ export function createTraining({ D, group, camera, cam, hero, input, colliders, 
   return {
     hud, rub, circuits, defs, props, pills, stand, done, play, hook: trainHook, get run() { return run; }, get near() { return near; },
     update(dt) {
-      const live = isLive(); props.visible = live;
+      const live = isLive(); props.box ||= new THREE.Box3().setFromObject(props);
+      props.visible = live && Math.hypot(Math.max(props.box.min.x - hero.s.x, 0, hero.s.x - props.box.max.x), Math.max(props.box.min.z - hero.s.z, 0, hero.s.z - props.box.max.z)) < TRAINING.propsR;   // F1: not drawn from My Camp (its budget)
       for (const b of circuits) { const w = climbWalls[b.id]; if (w) w.group.visible = live && (modes.mode !== 'walk' || Math.hypot(hero.s.x - b.pos[0], hero.s.z - b.pos[1]) < TRAINING.holdsR); }   // the holds: near the wall only (Basecamp's budget)
       hud.update(dt); hud.tickNote(dt); rub.update(dt);
       // the circuit clock
