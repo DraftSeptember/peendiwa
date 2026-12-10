@@ -62,7 +62,8 @@ for (const size of ['1180x820', '1920x1080']) {
   ok(lines.some(l => l.trim() === 'errors: none'), at('page errors: ' + (lines.find(l => l.startsWith('errors:')) || 'no report').slice(0, 300)));
   if (!R) continue;
   if (process.env.N10_JSON) fs.writeFileSync(path.join(os.tmpdir(), `n10-${size}.json`), JSON.stringify(R, null, 1));
-  ok(R.marks.calls1 === 'MeshToonMaterial' && R.marks.tris < 6000, at(`the cairns, posts and camp rings are one mesh (${R.marks.tris} tris); trails ${R.trails.map(t => `${t.id} ${t.cairns} cairns / ${t.len} m`).join(', ')}`));
+  const K = R.marks;
+  ok(K.mat === 'MeshToonMaterial' && K.tris < 3000 && !K.shadow && K.nearCrags >= 1 && K.nearCrags <= 4 && K.nearCamp >= 1 && K.nearCamp <= 4, at(`the cairns, posts and camp rings: ${K.chunks} cell meshes, ${K.tris} tris in all, no shadow, only the cells near you drawn (${K.nearCrags} in the crags, ${K.nearCamp} at camp); trails ${R.trails.map(t => `${t.id} ${t.cairns} cairns / ${t.len} m`).join(', ')}`));
   for (const w of R.walk) ok(w.done && !w.stuck && w.got === w.of && w.done && /TRAIL WALKED/.test(w.stamp || '') && (w.stamp || '').includes(name('hike', w.id)),
     at(`walk ${w.id}: end to end in ${w.sec} s${w.stuck ? ' STUCK at ' + w.stuck.at + ' -> ' + w.stuck.to : ''}, cairns ${w.got}/${w.of}, saved done ${w.done}, stamp "${w.stamp}"`));
   for (const p of R.poi) {

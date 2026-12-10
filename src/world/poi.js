@@ -26,7 +26,7 @@ function tree(y) {
   for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + 0.4, g = new THREE.CylinderGeometry(0.22, 0.42, 2.6, 5); P.push(part(g, '#6e5035', Math.sin(a) * 1.5, y + 0.35, Math.cos(a) * 1.5, a, 1.15 * Math.cos(a), -1.15 * Math.sin(a))); }
   P.push(part(new THREE.DodecahedronGeometry(1.05, 0), '#9c978a', 1.6, y + 0.55, 1.1, 0.6));   // the boulder in its roots
   const C = [['#4f8a4a', 0, 9.6, 0, 3.6], ['#5c9a52', 2.6, 8.6, 1.2, 2.7], ['#467f44', -2.4, 8.9, -0.8, 2.8], ['#63a058', 0.6, 11.2, -1.4, 2.4], ['#4f8a4a', -1.0, 8.2, 2.4, 2.3]];
-  for (const [hex, x, yy, z, r] of C) P.push(part(new THREE.IcosahedronGeometry(r, 1), hex, x, y + yy, z));
+  for (const [hex, x, yy, z, r] of C) P.push(part(new THREE.IcosahedronGeometry(r, 0), hex, x, y + yy, z));
   return { parts: P, cols: [{ x: 0, z: 0, r: 1.6, h: 12 }] };
 }
 function falls(y) {
@@ -52,7 +52,8 @@ export function createPoi(env) {
     const [x, z] = p.propAt, yaw = Math.atan2(p.at[0] - x, p.at[1] - z), y = groundHeight(x, z);
     const made = p.prop.kind === 'arch' ? arch(SEA) : p.prop.kind === 'tree' ? tree(y) : falls(y);
     const m = new THREE.Mesh(mergeGeometries(made.parts), propMat()); made.parts.forEach(g => g.dispose());
-    m.position.set(x, 0, z); m.rotation.y = yaw; m.castShadow = m.receiveShadow = true; m.name = 'poi-' + p.id; scene.add(m);
+    m.position.set(x, 0, z); m.rotation.y = yaw; m.receiveShadow = true; m.castShadow = p.prop.kind !== 'falls';   // the falls' low rocks and water add little shadow (budget)
+    m.name = 'poi-' + p.id; scene.add(m);
     const c = Math.cos(yaw), s = Math.sin(yaw);
     for (const q of made.cols) colliders.push({ x: x + q.x * c + q.z * s, z: z - q.x * s + q.z * c, r: q.r, h: q.h, poi: p.id });
     p.prop.mesh = m;
