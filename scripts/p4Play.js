@@ -7,7 +7,7 @@
 //         and the time of each zone change.
 const sleep = ms => new Promise(r => setTimeout(r, ms)), step = (n = 1, dt = 1 / 30) => g.step(n, dt), sim = s => step(Math.round(s * 30));
 const settle = async () => { g.draw(); await sleep(120); g.draw(); await sleep(60); };
-const D = await (await fetch('/src/data/island.json')).json(), lang = await import('/src/data/lang.js');
+const D = (await import('/src/data/island.json')).default, lang = await import('/src/data/lang.js');
 const errs = []; { const ce = console.error.bind(console); console.error = (...a) => { errs.push(a.map(x => (x && x.message) || String(x)).join(' ').slice(0, 240)); ce(...a); }; addEventListener('error', e => errs.push('error: ' + (e.message || e.error))); addEventListener('unhandledrejection', e => errs.push('rejection: ' + (e.reason?.message || e.reason))); }
 const key = async (code, hold = 0) => { dispatchEvent(new KeyboardEvent('keydown', { code, key: code, bubbles: true })); if (hold) sim(hold); dispatchEvent(new KeyboardEvent('keyup', { code, key: code, bubbles: true })); await settle(); };
 

@@ -12,7 +12,7 @@ import { makeBubble } from '../ui/bubble.js';
 import { modes } from '../core/modes.js';
 import { load, save, getTicks } from '../core/save.js';
 import { NPCS, talking } from '../data/dialogue.js';
-import { t as tr } from '../data/lang.js';
+import { t as tr, pname } from '../data/lang.js';
 import { forecast, feelOf, SLOTS } from './conditions.js';
 
 export const NPC_RANGE = 2.2, HEAD_UP = 0.08; // bubble tail tip sits on the hat brim, this far above the head joint
@@ -38,7 +38,7 @@ const DAENG = { x: 3.2, z: 18 }; // open sand, no tree or palm within 3.6 m
 
 export const ticksDone = () => Object.keys(getTicks()).filter(id => C.boulders.some(b => b.id === id)).length;
 export const tickState = () => { const n = ticksDone(); return n === 0 ? 'none' : n >= C.boulders.length ? 'all' : 'some'; };
-function nextProblem() { const tk = getTicks(), b = ['easy', 'mid', 'hard'].map(id => C.boulders.find(q => q.id === id)).find(q => q && !tk[q.id]); return b ? `${b.name} (${b.grade})` : 'anything you like'; }
+function nextProblem() { const tk = getTicks(), b = ['easy', 'mid', 'hard'].map(id => C.boulders.find(q => q.id === id)).find(q => q && !tk[q.id]); return b ? `${pname(b)} (${b.grade})` : tr('nextAny'); }   // F2: the Thai name in Thai
 export const questDone = () => load().quest?.daeng === 'done';
 function completeQuest() { const s = load(); s.quest = { ...(s.quest && typeof s.quest === 'object' ? s.quest : {}), daeng: 'done' }; save(s); }
 

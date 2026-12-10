@@ -6,7 +6,7 @@ import { gear, ITEMS, SLOTS } from '../data/gear.js';
 import { panel, btn, head, itemName, slotName, effectLine, openGear, gearApi } from './inventory.js';
 import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 
-const T = gearApi.T, HUT = 5.9, REACH = 3.3;   // the gear hut of the Blender island stands at rest.shop (a solid disc of 5.9 m): the shop is its counter, you stand within REACH of its wall
+const T = gearApi.T, HUT = 5.9, REACH = 3.3;   // the gazebo of the Blender island stands at rest.shop, 7.4 m wide (F2: you walk in under its roof to the counter): the pill shows within HUT + REACH of its centre
 
 export function createShop({ pos, isLive, hero, camera, input, makeBubble, groundHeight }) {   // (makeBubble and groundHeight come from the island: modules that import `three` stay out of this chunk)
   const gy = groundHeight(pos[0], pos[1]), V = new camera.position.constructor();   // (a Vector3: no `three` import in the lazy chunk)

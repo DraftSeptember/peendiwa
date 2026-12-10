@@ -34,6 +34,28 @@ export function farPieces(T, list = T.trees) {
   return { pos, col, cut, part: PART.tree };
 }
 
+// F2: a far tree is a 5-triangle crown that starts above the ground (no trunk), yet its trunk is solid (islandMain.js trunkOf): where you can walk up to one
+// (the far trees close to a zone, outside every zone's near box: the gap between the woods and Basecamp) it stood as an invisible wall under a floating crown.
+// Those get a trunk: a square post of the collider's radius from the ground up into the crown, in the colour of the near model's foot (8 triangles each, in the backdrop's one call).
+const kitFoot = new Map();
+function footOf(kit) {
+  let f = kitFoot.get(kit); if (f) return f;
+  const n = kit.near, p = n.pos; let lo = 0; for (let i = 4; i < p.length; i += 3) if (p[i] < p[lo * 3 + 1]) lo = (i - 1) / 3;
+  let top = 1e9; for (let i = 1; i < kit.far.pos.length; i += 3) top = Math.min(top, kit.far.pos[i]);
+  f = { col: [n.col[lo * 3], n.col[lo * 3 + 1], n.col[lo * 3 + 2]], top }; kitFoot.set(kit, f); return f;
+}
+export function farTrunks(T, list) {
+  const use = list.filter(t => !T.kits[t.k].bush), pos = new Float32Array(use.length * 72), col = new Float32Array(use.length * 72), cut = new Float32Array(use.length * 72), q = new Float32Array(72); let o = 0;
+  for (const t of use) {
+    const kit = T.kits[t.k], f = footOf(kit), r = Math.max(0.3, kit.trunk * t.sh) / t.sh, y0 = -0.4 / t.sv, y1 = f.top + 0.25 / t.sv, c = [[-r, -r], [r, -r], [r, r], [-r, r]];
+    let k = 0; for (let i = 0; i < 4; i++) { const [ax, az] = c[i], [bx, bz] = c[(i + 1) % 4]; for (const [x, y, z] of [[ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y0, az], [bx, y1, bz], [ax, y1, az]]) { q[k++] = x; q[k++] = y; q[k++] = z; } }
+    transformInto(q, t, pos, o);
+    for (let i = 0; i < 72; i += 3) { col[o + i] = f.col[0]; col[o + i + 1] = f.col[1]; col[o + i + 2] = f.col[2]; cut[o + i] = t.x; cut[o + i + 1] = t.y; cut[o + i + 2] = t.z; }
+    o += 72;
+  }
+  return { pos, col, cut, part: PART.tree };
+}
+
 // P2: what a near tree casts into the sun's shadow map, in kit coords (a triangle list, outward faces: the shadow pass draws the back faces).
 // The crown is the model's points further than 1.8 trunk radii from the axis. A palm: a star of flat blades, one per 30 degrees that has fronds (the gaps are what
 // a palm's shade looks like), about 50 triangles instead of its 200-300. Any other tree: a six-sided double cone fitted to the crown, 12 triangles.
