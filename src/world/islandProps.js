@@ -28,7 +28,7 @@ let mat = null;
 // the props of a zone. skip(p) = true leaves one out (a moss boulder where a climbing boulder stands). -> { mesh | null, colliders, names }
 export function zoneProps(P, rect, skip = () => false) {
   const use = P.filter(p => inZoneBox(p, rect) && !skip(p)), colliders = [];
-  for (const p of use) if (!OPEN.test(p.name) && p.r < 9) colliders.push({ x: p.cx, z: p.cz, r: Math.max(0.4, p.r * 0.8), h: p.y1 - p.y0 + 1 });
+  for (const p of use) colliders.push(...propColliders(p));
   // the props the zone does not draw itself (skipped ones) are still drawn by the backdrop unless the box cuts them: a skipped prop sits inside the box, so it is gone
   if (!use.length) return { mesh: null, colliders, names: [] };
   const n = use.reduce((a, p) => a + p.block.pos.length, 0), pos = new Float32Array(n), col = new Float32Array(n); let o = 0;
@@ -41,3 +41,16 @@ export function zoneProps(P, rect, skip = () => false) {
 
 // N1: the solid circle of one prop (null for the open ones: decks, ropes, the pier, boats, portaledges, the fire logs, and the big ones that are not a single block)
 export const propCollider = p => OPEN.test(p.name) || p.r >= 9 ? null : { x: p.cx, z: p.cz, r: Math.max(0.4, p.r * 0.8), h: p.y1 - p.y0 + 1 };
+// F2: an open shelter (the shop's gazebo at Basecamp: four posts, a counter, a roof) is not one solid disc: what stands below 1.6 m (the posts, the counter) is solid,
+// in circles on a 0.6 m grid over its low triangles; under the roof you walk. The rest: propCollider.
+const SHELTER = /^Gazebo/, LOW = 1.6, CELL = 0.6;
+function lowCells(p) {
+  const a = p.block.pos, cells = new Map(), h = p.y1 - p.y0 + 1, add = (x, z) => { const i = Math.round(x / CELL), j = Math.round(z / CELL), k = i + ',' + j; if (!cells.has(k)) cells.set(k, { x: i * CELL, z: j * CELL, r: CELL * 0.72, h }); };
+  for (let t = 0; t < a.length; t += 9) {
+    if (a[t + 1] > p.y0 + LOW || a[t + 4] > p.y0 + LOW || a[t + 7] > p.y0 + LOW) continue;
+    const n = Math.max(1, Math.ceil(Math.max(Math.hypot(a[t + 3] - a[t], a[t + 5] - a[t + 2]), Math.hypot(a[t + 6] - a[t], a[t + 8] - a[t + 2])) / (CELL / 2)));
+    for (let u = 0; u <= n; u++) for (let v = 0; u + v <= n; v++) { const w = n - u - v; add((a[t] * w + a[t + 3] * u + a[t + 6] * v) / n, (a[t + 2] * w + a[t + 5] * u + a[t + 8] * v) / n); }
+  }
+  return [...cells.values()];
+}
+export const propColliders = p => (SHELTER.test(p.name) ? lowCells(p) : [propCollider(p)].filter(Boolean));

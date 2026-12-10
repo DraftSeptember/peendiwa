@@ -30,9 +30,9 @@ export const C = {
   world: { seed: 'peendiwa-1', genVersion: 1, size: 90, center: [0, -6], bound: 34, maxZ: 22, seaLevel: -0.12, camp: [0, 1], markerRange: 1.6, gateFade: 0.35, gateLabelRange: 17 },
   shadow: { size: 2048, half: 26, radius: 0, bias: -0.0008, normalBias: 0.1 },
   boulders: [
-    { id:'easy', kind:'slab', name:'Morning Papaya', grade:'V0', pos:[-17,-9], yaw:0.95, w:4.2, h:3.8, d:3.2, angle:-8 },
-    { id:'mid',  kind:'overhang', name:'Tufa Noodle',    grade:'V2', pos:[15,-16], yaw:-0.75, w:4.4, h:4.35, d:3.4, angle:15 },
-    { id:'hard', kind:'roof', name:'Long Tail',      grade:'V4', pos:[-3,-28], yaw:0.1,  w:5.0, h:4.5, d:3.6, angle:35 },
+    { id:'easy', kind:'slab', name:'Morning Papaya', nameTh:'มะละกอยามเช้า', grade:'V0', pos:[-17,-9], yaw:0.95, w:4.2, h:3.8, d:3.2, angle:-8 },
+    { id:'mid',  kind:'overhang', name:'Tufa Noodle', nameTh:'ก๋วยเตี๋ยวทูฟา',    grade:'V2', pos:[15,-16], yaw:-0.75, w:4.4, h:4.35, d:3.4, angle:15 },
+    { id:'hard', kind:'roof', name:'Long Tail', nameTh:'เรือหางยาว',      grade:'V4', pos:[-3,-28], yaw:0.1,  w:5.0, h:4.5, d:3.6, angle:35 },
   ],
   // L1 lead walls: a problem like a boulder (holds and bolts by hand in climb/problems.js). Kept apart from `boulders`, so the bouldering quest, map pebbles and tallies are as before.
   // oldAs: the V band that picks how much of other people's chalk it carries; seg: mesh segments (budget)

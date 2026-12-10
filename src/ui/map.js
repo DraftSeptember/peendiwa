@@ -126,7 +126,25 @@ export function drawMap(host, { ticks, tall, onPick, here }) {
     b.addEventListener('click', () => onPick(z.id)); wrap.append(b);
     inkEl(b.firstChild, { r: 10, seed: 91 + i, so: 0.3 });
   });
+  if ('ResizeObserver' in window) { const ro = new ResizeObserver(() => (wrap.isConnected ? unclutter(wrap) : ro.disconnect())); ro.observe(wrap); }   // F2: whenever the map gets its size (shown, turned, resized)
   if (here?.pos) { const h = document.createElement('span'); h.className = 'youhere'; h.innerHTML = hat(34); h.style.cssText = `left:${pct(here.pos[0], 0)};top:${pct(here.pos[1], 1)}`; h.dataset.at = here.pos.map(Math.round).join(','); wrap.append(h); }
+}
+
+// F2: on a small (phone) map the paper tags of neighbouring zones ran into each other (Sunlit Coast, Basecamp, My Camp): a tag that hits one placed before it
+// steps the shortest way off it (right, left, down or up, staying on the map). Nothing moves on a map where they are clear.
+function unclutter(wrap) {
+  const tags = [...wrap.querySelectorAll('.mlb')]; for (const e of tags) e.style.translate = '';
+  const W = wrap.getBoundingClientRect(); if (W.width < 2) return; const done = [];
+  for (const e of tags) {
+    const r0 = e.getBoundingClientRect(); let dx = 0, dy = 0;
+    for (let it = 0; it < 10; it++) {
+      const l = r0.left + dx, r = r0.right + dx, t = r0.top + dy, b = r0.bottom + dy, hit = done.find(o => l < o.right + 3 && r > o.left - 3 && t < o.bottom + 2 && b > o.top - 2); if (!hit) break;
+      const opts = [[hit.right + 3 - l, 0], [hit.left - 3 - r, 0], [0, hit.bottom + 2 - t], [0, hit.top - 2 - b]].filter(([x, y]) => l + x >= W.left + 2 && r + x <= W.right - 2 && t + y >= W.top + 2 && b + y <= W.bottom + 26);   // (a tag may hang over the map's bottom edge, as the coast's does)
+      if (!opts.length) break; const [mx, my] = opts.reduce((m, o) => (Math.hypot(...o) < Math.hypot(...m) ? o : m)); dx += mx; dy += my;
+    }
+    if (dx || dy) e.style.translate = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`;
+    const q = e.getBoundingClientRect(); done.push({ left: q.left, right: q.right, top: q.top, bottom: q.bottom });
+  }
 }
 
 const css = document.createElement('style');

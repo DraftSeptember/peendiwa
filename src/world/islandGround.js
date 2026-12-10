@@ -34,32 +34,46 @@ export function zoneGround(z, rawHeight = groundHeight) {   // N1: rawHeight = t
   const group = new THREE.Group(); group.name = 'groundGroup-' + z.id; group.visible = false; group.add(m);
   const sc = makeScatter(field, ramp); group.add(sc.group);
   // the scatter fills on the zone's first draw too, when the rocks, markers and colliders of the zone are all in place (islandMain builds them after this call)
-  m.onBeforeRender = () => {
-    if (m.material.map === hold) m.material.map = paint(field, x0, z0, Wm, Hm, hRel, nx, nz);   // the texture is painted when the zone is first drawn, not at load
+  // F2 (P4 L7): painting the texture and filling the scatter on the first draw cost the woods ~0.9 s at the zone change. group.prep(ms) does the same work ahead, in slices
+  // of about `ms` (the painting a few rows at a time, the scatter in one go), when the game is idle (islandMain.js); whatever is not done yet still happens on the first draw.
+  let pt = null;
+  const painted = () => m.material.map !== hold, paintStep = ms => { pt ||= painter(field, x0, z0, Wm, Hm, hRel, nx, nz); if (pt.step(ms)) m.material.map = pt.texture; return painted(); };
+  const fillNow = () => {
     if (sc.filled) return;
     const markers = []; group.parent?.children.forEach(o => { if (o.isMesh && o.geometry?.type === 'RingGeometry') markers.push([o.position.x, o.position.z]); });
     // N1: the island's colliders are one list; only the zone's own matter
     sc.fill({ height: groundHeight, sea: SEA, colliders: colliders.filter(c => c.x > z.rect[0] - 24 && c.x < z.rect[2] + 24 && c.z > z.rect[1] - 24 && c.z < z.rect[3] + 24).map(c => ({ x: c.x, z: c.z, r: c.r, h: c.h })), markers, seed: seedOf(z.id) });
   };
+  m.onBeforeRender = () => { if (!painted()) paintStep(Infinity); fillNow(); };   // the texture is painted when the zone is first drawn (or ahead, by prep), not at load
+  group.prep = ms => { const t0 = performance.now(); if (!painted() && !paintStep(ms)) return false; if (!sc.filled && performance.now() - t0 < ms * 0.5) fillNow(); return sc.filled; };
+  group.ready = () => painted() && sc.filled;
   return group;
 }
 
-// the colour texture of a zone's heightfield (sRGB bytes, mipmapped)
-function paint(field, x0, z0, Wm, Hm, hRel, nx, nz) {
+// the colour texture of a zone's heightfield (sRGB bytes, mipmapped). F2: painted in steps: step(ms) paints rows for about ms milliseconds, true when the texture is done
+function painter(field, x0, z0, Wm, Hm, hRel, nx, nz) {
   const TW = Math.min(TEX_MAX, Math.ceil(Wm / TEXEL)), TH = Math.min(TEX_MAX, Math.ceil(Hm / TEXEL)), data = new Uint8Array(TW * TH * 4), F = fieldNew(), c = [0, 0, 0], bc = [0, 0, 0];
   const hAt = (x, q) => {   // bilinear height (m above the sea) from the heightfield's own vertices
     const fx = Math.min(nx - 1e-6, Math.max(0, (x - x0) / CELL)), fz = Math.min(nz - 1e-6, Math.max(0, (q - z0) / CELL)), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, w = fz - j, k = j * (nx + 1) + i;
     return (hRel[k] * (1 - u) + hRel[k + 1] * u) * (1 - w) + (hRel[k + nx + 1] * (1 - u) + hRel[k + nx + 2] * u) * w;
   };
-  for (let j = 0; j < TH; j++) for (let i = 0; i < TW; i++) {
+  let j = 0, texture = null;
+  const row = j => { for (let i = 0; i < TW; i++) {
     const x = x0 + (i + 0.5) / TW * Wm, q = z0 + (j + 0.5) / TH * Hm;
     field.sample(x, q, hAt(x, q), F);
     // G-I4: the seam fades into the backdrop's own colour there (Blender's terrain colour), not a fixed one
     const seam = F.seam; F.seam = 0; groundColor(F, field.style, x, q, c);
     if (seam > 0 && backdropColor(x, q, bc)) for (let a = 0; a < 3; a++) c[a] += (bc[a] - c[a]) * seam;
     const o = (j * TW + i) * 4; data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]; data[o + 3] = 255;
-  }
-  const t = new THREE.DataTexture(data, TW, TH, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace;
-  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true;
-  return t;
+  } };
+  return {
+    get texture() { return texture; },
+    step(ms) {
+      if (texture) return true; const t0 = performance.now();
+      while (j < TH) { row(j++); if ((j & 7) === 0 && performance.now() - t0 > ms) return false; }
+      const t = new THREE.DataTexture(data, TW, TH, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace;
+      t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true;
+      texture = t; return true;
+    },
+  };
 }

@@ -36,8 +36,8 @@ import { islandModel, EDGE, parseUnlock, ISLAND_FILES } from './world/island.js'
 import { makeBackdrop, islandHeight, setIslandData, islandData, backdropHeight } from './world/islandBackdrop.js';
 import { zoneGround } from './world/islandGround.js'; import { cullScatter } from './world/islandScatter.js';   // P3: cullScatter   // A3: the zone ground (heightfield, painted texture, trails) and its scatter
 import { planCliffs, rappelWall } from './world/islandCliffs.js';
-import { loadTrees, farPieces as farTrees, nearTrees, trunkOf, TREES, SHADOW_LAYER } from './world/islandTrees.js';   // P2: SHADOW_LAYER
-import { loadProps, farPieces as farProps, zoneProps, propCollider } from './world/islandProps.js';
+import { loadTrees, farPieces as farTrees, farTrunks, nearTrees, trunkOf, TREES, SHADOW_LAYER } from './world/islandTrees.js';   // P2: SHADOW_LAYER
+import { loadProps, farPieces as farProps, zoneProps, propColliders } from './world/islandProps.js';
 import { listRocks, footprint } from './world/boulderRocks.js';   // N2
 import { defs as boulderDefs } from './world/islandBoulders.js';
 import { createKarstRoutes } from './climb/leadRoutes.js';
@@ -138,7 +138,7 @@ for (const Z of zones.values()) {
   if (pr.mesh) Z.group.add(pr.mesh);
   Z.props = pr;
 }
-for (const p of PR) { if (/^MossBoulder/.test(p.name)) continue; const c = propCollider(p); if (c) ALL.push(c); }
+for (const p of PR) { if (/^MossBoulder/.test(p.name)) continue; ALL.push(...propColliders(p)); }
 const ownRock = new Set();
 for (const r of ROCKS) {
   if (oldAt.some(([x, z]) => Math.hypot(x - r.cx, z - r.cz) < r.r + 3)) continue;   // the old procedural boulder stands there instead (its own colliders)
@@ -207,7 +207,10 @@ for (const Z of zones.values()) {
 }
 // N1: the trees no zone draws near (the far shapes of the backdrop) have their trunks too; a tree a zone removed (trail, spot) is gone from the backdrop as well, so there is no ghost to bump into
 const farList = TR.trees.filter(t => !dropSet.has(t)); for (const t of farList) if (!nearSet.has(t)) { const c = trunkOf(TR, t); if (c) ALL.push(c); }
-const backdrop = makeBackdrop(D, [farTrees(TR, farList), farProps(PR)]); scene.add(backdrop);
+// F2: the far trees you can walk up to (within TRUNK_RING m of a zone, outside every zone's near box) get a drawn trunk to go with their solid one (islandTrees.js farTrunks)
+const TRUNK_RING = 20, ZB = [...zones.values()], gapTrees = farList.filter(t => !nearSet.has(t) && ZB.some(Z => { const r = Z.z.rect; return t.x > r[0] - TRUNK_RING && t.x < r[2] + TRUNK_RING && t.z > r[1] - TRUNK_RING && t.z < r[3] + TRUNK_RING; })
+  && !ZB.some(Z => { const b = Z.treeBox; return t.x > b[0][0] && t.x < b[1][0] && t.z > b[0][2] && t.z < b[1][2]; }));
+const backdrop = makeBackdrop(D, [farTrees(TR, farList), farTrunks(TR, gapTrees), farProps(PR)]); scene.add(backdrop);
 { const sb = scene.onBeforeRender; scene.onBeforeRender = (r, s, cam) => { sb(r, s, cam); backdrop.cull(cam); sky.cull(cam); }; }   // P3: only the backdrop tiles in view, without what the zones shown cut out (world/islandBackdrop.js), and only the clouds in view (world/sky.js)
 for (const Z of zones.values()) ALL.push(...Z.colliders);
 setColliders(ALL);
@@ -433,6 +436,16 @@ if (window.__game) window.__game.life = life;
 let nature = null, natLoad = null; const loadNature = () => (natLoad ||= import('./world/nature.js').then(m => (nature = m.createNature({ life, hero, zones, dws, camera, modes, here: () => here?.z.id, SEA }))));
 (window.requestIdleCallback ? requestIdleCallback(() => loadNature(), { timeout: 5000 }) : setTimeout(loadNature, 3000));   // (debug too: the checks call loadNature themselves, and the first load stays as it was)
 if (window.__game) Object.defineProperties(window.__game, { nature: { get: () => nature }, loadNature: { value: loadNature } });
+// ---- F2 (P4 L7): the first frame of a zone painted its ground texture and filled its grass then (world/islandGround.js): woods ~0.9 s, crags ~0.7, Basecamp ~0.45 at the zone change.
+// When the browser is idle the zones not shown yet do it ahead, a slice of at most 10 ms at a time (Z.ground.prep), nearest first; a zone shown before it is done finishes on its first draw.
+const prepQ = () => [...zones.values()].filter(Z => !live.has(Z) && !Z.ground.ready?.()).sort((a, b) => rectGap(a.z.rect, hero.s.x, hero.s.z) - rectGap(b.z.rect, hero.s.x, hero.s.z));
+const idleSlice = cb => (window.requestIdleCallback ? requestIdleCallback(cb, { timeout: 4000 }) : setTimeout(() => cb({ timeRemaining: () => 8 }), 200));
+function prepIdle(dl) {
+  const Z = prepQ()[0]; if (!Z?.ground.prep) return;
+  Z.ground.prep(Math.max(2, Math.min(10, (dl?.timeRemaining?.() ?? 8) - 1))); idleSlice(prepIdle);
+}
+setTimeout(() => idleSlice(prepIdle), 2500);   // (after the first load has settled)
+if (window.__game) Object.defineProperty(window.__game, 'prepped', { get: () => [...zones.values()].filter(Z => Z.ground.ready?.()).map(Z => Z.z.id) });
 // ---- G-I3b3: the Monolith (world/islandPitch.js, a lazy chunk loaded when the wall base is first shown): three pitches on granite slabs in front of the backdrop's tiers, their tops the
 // belay ledges and the summit (the walk's ground and the walk rule ask the wall first), bringing Nok up (climb/belay.js bringUp), the summit's view and stamp, the rappels down with a photo
 // on the rope (climb/rappel.js), the group at the foot (Nok and Pim: join them, or watch them climb), two warm-up boulders. The rope of a pitch ends in the group's Nok; a pitch's anchor is no Sent card.
