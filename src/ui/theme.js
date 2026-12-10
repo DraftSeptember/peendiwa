@@ -77,5 +77,12 @@ export function keepOut(x0, y0, x1, y1, W, H) {
     else if (r.left <= W / 2 && r.right + 8 + (x1 - x0) <= W - 16) dx = Math.max(dx, r.right + 8 - x0);   // the place card: to the right, if it fits
     else dy = Math.max(dy, r.bottom + 8 - y0);   // too wide for the side (a phone): below the corner
   }
+  // P4: on a phone a wide pill went left off the pebbles, then back right off the place card, onto a pebble again: then left of the pebbles and below the card,
+  // else down below the top corners it still sits on
+  const R = cornerRects(), hit = (ax, ay) => R.filter(r => x0 + ax < r.right + 6 && x1 + ax > r.left - 6 && y0 + ay < r.bottom + 6 && y1 + ay > r.top - 6), up = r => r.top < H * 0.45;
+  if (!hit(dx, dy).length) return [dx, dy];
+  const peb = R.filter(r => up(r) && r.left > W / 2), ax = peb.length ? Math.min(0, Math.min(...peb.map(r => r.left)) - 8 - x1) : dx;
+  if (x0 + ax >= 16) { let ay = dy; for (let i = 0; i < 6; i++) { const h = hit(ax, ay).filter(up); if (!h.length) break; ay = Math.max(ay, ...h.map(r => r.bottom + 8 - y0)); } if (!hit(ax, ay).length) return [ax, ay]; }
+  for (let i = 0; i < 8; i++) { const h = hit(dx, dy).filter(up); if (!h.length) break; dy = Math.max(dy, ...h.map(r => r.bottom + 8 - y0)); }
   return [dx, dy];
 }

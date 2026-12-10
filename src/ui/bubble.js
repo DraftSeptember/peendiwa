@@ -51,6 +51,11 @@ export function makeBubble(html, { fill = '#f8f0da', onClick = null, seed = 7 } 
       let left = Math.max(MARGIN, Math.min(W - w - MARGIN, v2.x - w / 2));
       let top = v2.y + dy; if (top - h < MARGIN) top = Math.min(h + MARGIN, H - MARGIN); // head near the top edge: drop the box down
       const [ox, oy] = keepOut(left, top - h, left + w, top, W, H); left = Math.max(MARGIN, Math.min(W - w - MARGIN, left + ox)); top = Math.max(h + MARGIN, top + oy);   // N8: never over a corner's HUD
+      if (onClick) for (const o of el.parentElement.children) {   // P4: a pill never covers one shown before it (a wild camp's "Pitch tent" and its board's "Read board"): it steps above it, else below
+        if (o === el) break; if (o.tagName !== 'BUTTON' || !o.classList.contains('bub') || o.style.display === 'none') continue;
+        const ol = o.offsetLeft, ob = parseFloat(o.style.top), ot = ob - o.offsetHeight;
+        if (left < ol + o.offsetWidth + 6 && left + w > ol - 6 && top - h < ob + 6 && top > ot - 6) top = ot - 6 - h >= MARGIN ? ot - 6 : ob + 6 + h;
+      }
       const tx = Math.max(26, Math.min(w - 26, v2.x - left));
       el.style.left = left + 'px'; el.style.top = top + 'px';
       if (Math.abs(tx - tailX) > 0.5) { tailX = tx; this.redraw(); }
