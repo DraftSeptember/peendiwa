@@ -43,7 +43,9 @@ export function createPaddle({ scene, camera, cam, hero, isFree = () => true, ri
 
   // ---------- the water: deep enough, and nothing standing in it
   let boxes = [];
-  fetch('/island/markers.json').then(r => r.json()).then(mk => { boxes = Object.entries(mk.objects || {}).filter(([n]) => SOLID.test(n)).map(([n, b]) => ({ n, a: b.min[0], b: b.min[2], c: b.max[0], d: b.max[2] })); st.boxes = boxes.length; }).catch(() => {});
+  let boxLoad = null;   // fetched when the game is idle after its first load (or on the first boarding), never inside the timed first load
+  const loadBoxes = () => (boxLoad ||= fetch('/island/markers.json').then(r => r.json()).then(mk => { boxes = Object.entries(mk.objects || {}).filter(([n]) => SOLID.test(n)).map(([n, b]) => ({ n, a: b.min[0], b: b.min[2], c: b.max[0], d: b.max[2] })); st.boxes = boxes.length; }).catch(() => { boxLoad = null; }));
+  (window.requestIdleCallback ? cb => requestIdleCallback(cb, { timeout: 6000 }) : cb => setTimeout(cb, 3000))(loadBoxes);
   const grid = new Map(); let gridOf = null, gridN = -1;   // the live colliders that stand in water, by 8 m cell (rebuilt when the set changes)
   function wetColliders() {
     if (gridOf === colliders[0] && gridN === colliders.length) return; gridOf = colliders[0]; gridN = colliders.length; grid.clear();
@@ -82,7 +84,7 @@ export function createPaddle({ scene, camera, cam, hero, isFree = () => true, ri
   const canLand = () => st.on && !modes.uiOpen && !!st.dock && Math.abs(st.v) < PADDLE.landSpeed;
 
   function board(k) {
-    if (!canBoard()) return false; const n = nearBoat(), b = k !== undefined ? boats[k] : n.b;
+    if (!canBoard()) return false; loadBoxes(); const n = nearBoat(), b = k !== undefined ? boats[k] : n.b;
     st.on = true; st.k = b.i; st.v = 0; st.ph = 0; st.turning = false; st.boards++; b.dock = null; oar.visible = true;
     if (blocked(b.x, b.z, b.yaw)) { const e = escape(b); if (e) [b.x, b.z] = e; }
     hero.s.vx = hero.s.vz = 0; hero.s.speed = 0; place(0); cam.st.yaw = b.yaw; cam.st.pitch = 0.08; cam.update(1, hero, st.t || 0);
