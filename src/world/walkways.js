@@ -78,9 +78,10 @@ export function buildWalkways() {
     const frame = s => { const g = W.segs.find(q => s <= q.s0 + q.L + 1e-6) ?? W.segs.at(-1), t = s - g.s0; return { x: g.a[0] + g.dx * t, z: g.a[1] + g.dz * t, dx: g.dx, dz: g.dz }; };
     const side = (f, o) => [f.x + f.dz * o, f.z - f.dx * o];   // o metres to one side of the centre line
     // planks across the deck, 0.42 m deep with a 0.08 m gap, tilted with the deck; a hair of colour from plank to plank
+    const pAt = s => { const u = Math.max(0, Math.min(W.n - 1, s / DS)), i = Math.min(W.n - 2, Math.floor(u)); return W.p[i] + (W.p[i + 1] - W.p[i]) * (u - i); };
     for (let s = 0.25, k = 0; s < W.L; s += 0.5, k++) {
-      const i = Math.round(s / DS); if (!W.up[Math.min(W.n - 1, i)]) continue;
-      const f = frame(s), y = top(i), slope = (top(i + 1) - top(i - 1)) / (2 * DS);
+      const i = Math.floor(s / DS); if (!W.up[Math.min(W.n - 1, i)] || !W.up[Math.min(W.n - 1, i + 1)]) continue;   // walkTop's own rule: both ends of the step
+      const f = frame(s), y = pAt(s), slope = (pAt(s + 0.21) - pAt(s - 0.21)) / 0.42;
       parts.push(part(new THREE.BoxGeometry(vw * 2, 0.1, 0.42), WOOD[k % 3], f.x, y - 0.05, f.z, Math.atan2(f.dx, f.dz), -Math.atan(slope)));
     }
     // along each raised run: posts every ~3 m on both sides down into the ground (or the sea bed), a stringer under each side, a rail where it stands over 0.4 m up

@@ -108,15 +108,24 @@ if (want('marks')) {
     out.maxFloat = +out.maxFloat.toFixed(3); out.maxSink = +out.maxSink.toFixed(3); return out;
   };
   const hm = g.scene.getObjectByName('hike-marks'); R.marks = hm ? { cells: hm.children.length, ...hm.children.map(m => measure(m)).reduce((s, q) => ({ items: s.items + q.items, float: s.float.concat(q.float), sink: s.sink.concat(q.sink), maxFloat: Math.max(s.maxFloat, q.maxFloat), maxSink: Math.max(s.maxSink, q.maxSink) }), { items: 0, float: [], sink: [], maxFloat: -1, maxSink: -1 }) } : null;
-  // the boardwalk: down onto its planks at every plank's middle, 5 points across: the plank's top = the walk height (the hero stands on what is drawn), no hole over the water
+  // the walkways: down onto their planks at every plank's middle, 5 points across (1 at a bend): the plank's top = the walk height (the hero stands on what is drawn), no hole
   const wm = g.walkways.mesh, { WALKWAYS } = await import('/src/world/walkways.js'), ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0);
   if (wm) { wm.visible = true; wm.updateMatrixWorld(true); R.deck = { n: 0, maxOff: 0, holes: [], off: [] };
-    for (const w of WALKWAYS) for (let i = 1; i < w.pts.length; i++) { const [a, b] = [w.pts[i - 1], w.pts[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L;
-      for (let t = 0.5; t < L; t += 1) for (const s of [-0.8, -0.4, 0, 0.4, 0.8]) { const x = a[0] + dx * t + dz * s * w.hw, z = a[1] + dz * t - dx * s * w.hw;
-        ray.set(new THREE.Vector3(x, 60, z), DOWN); const h = ray.intersectObject(wm)[0], gy = ground(x, z);
-        if (!h) { if (gy <= SEA + w.top + 1e-3) R.deck.holes.push([+x.toFixed(1), +z.toFixed(1)]); continue; }
-        if (gy > SEA + w.top + 1e-3) continue;   // the beach is higher there (no plank drawn)
-        R.deck.n++; const off = h.point.y - gy; R.deck.maxOff = Math.max(R.deck.maxOff, Math.abs(off)); if (Math.abs(off) > 0.02) R.deck.off.push([+x.toFixed(1), +z.toFixed(1), +off.toFixed(3)]); } } R.deck.maxOff = +R.deck.maxOff.toFixed(4); }
+    for (const w of WALKWAYS) {
+      const P = w.pts ?? D.trails.find(t => t.id === w.trail).points, S = []; let L = 0;
+      for (let i = 1; i < P.length; i++) { const l = Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); S.push({ a: P[i - 1], dx: (P[i][0] - P[i - 1][0]) / l, dz: (P[i][1] - P[i - 1][1]) / l, l, s0: L }); L += l; }
+      for (let s = 0.25; s < L; s += 0.5) {   // the planks' middles
+        const q = S.find(q => s <= q.s0 + q.l) ?? S.at(-1), t = s - q.s0, bend = Math.min(t, q.l - t) < w.hw + 1.5;
+        for (const o of bend ? [0] : [-0.8, -0.4, 0, 0.4, 0.8]) {
+          const x = q.a[0] + q.dx * t + q.dz * o * w.hw, z = q.a[1] + q.dz * t - q.dx * o * w.hw, top = g.walkways.top(x, z), gy = ground(x, z);
+          if (top === -Infinity || Math.abs(gy - top) > 1e-3) continue;   // no deck here, or the island is higher (the plank's end in the slope)
+          ray.set(new THREE.Vector3(x, gy + 30, z), DOWN); const h = ray.intersectObject(wm)[0];
+          if (!h) { R.deck.holes.push([+x.toFixed(1), +z.toFixed(1)]); continue; }
+          R.deck.n++; const off = h.point.y - gy; R.deck.maxOff = Math.max(R.deck.maxOff, Math.abs(off)); if (Math.abs(off) > 0.02) R.deck.off.push([+x.toFixed(1), +z.toFixed(1), +off.toFixed(3)]);
+        }
+      }
+    }
+    R.deck.maxOff = +R.deck.maxOff.toFixed(4); }
 }
 return R;`;
 
@@ -151,7 +160,7 @@ try {
     }
     if (R.marks !== undefined) {
       ok(!!R.marks && R.marks.items > 50 && R.marks.float.length === 0 && R.marks.sink.length === 0, `${size} hike marks: ${R.marks?.items} items in ${R.marks?.cells} cells, float over 5 cm ${R.marks?.float.length} ${JSON.stringify(R.marks?.float.slice(0, 6))}, sink over 15 cm ${R.marks?.sink.length} ${JSON.stringify(R.marks?.sink.slice(0, 6))} (most ${R.marks?.maxFloat} up / ${R.marks?.maxSink} down)`);
-      ok(!!R.deck && R.deck.n > 200 && R.deck.off.length === 0 && R.deck.holes.length === 0, `${size} boardwalk: the planks' top is the walk height at ${R.deck?.n} points (most ${R.deck?.maxOff} m off, over 2 cm: ${R.deck?.off.length} ${JSON.stringify(R.deck?.off.slice(0, 4))}), holes over the water ${R.deck?.holes.length} ${JSON.stringify(R.deck?.holes.slice(0, 4))}`);
+      ok(!!R.deck && R.deck.n > 200 && R.deck.off.length === 0 && R.deck.holes.length === 0, `${size} walkways: the planks' top is the walk height at ${R.deck?.n} points (most ${R.deck?.maxOff} m off, over 2 cm: ${R.deck?.off.length} ${JSON.stringify(R.deck?.off.slice(0, 4))}), holes ${R.deck?.holes.length} ${JSON.stringify(R.deck?.holes.slice(0, 4))}`);
     }
   }
 } finally { server?.kill(); }
