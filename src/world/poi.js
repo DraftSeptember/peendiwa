@@ -12,7 +12,7 @@ import { getHike, setHike, today } from '../core/save.js';
 import { dock } from '../ui/theme.js';   // N8: the UI kit's corners
 import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 
-export const LOOK = { sec: 4.6, back: [4, 8], up: [1.4, 4.2], swing: 1.6, fov: 14, clear: 4.5, tilt: 0.12, pillR: 3.4, pillDY: 4, propShow: 150 };
+export const LOOK = { move: 4.9, sec: 4.6, back: [4, 8], up: [1.4, 4.2], swing: 1.6, fov: 14, clear: 4.5, tilt: 0.12, pillR: 3.4, pillDY: 4, propShow: 150 };
 const ease = k => k * k * (3 - 2 * k);
 
 // ---- the props (local frame: +z faces the stand point)
@@ -89,12 +89,15 @@ export function createPoi(env) {
   // lens (tested once, when the Look starts)
   function pose(s, tg, camUp) {   // camUp: a place that wants the camera higher (the summit: over the edge of the top)
     const dx = tg.x - s.x, dz = tg.z - s.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, F = new THREE.Vector3(s.x + ux * 8, Math.max(s.y + 1, groundHeight(s.x + ux * 8, s.z + uz * 8) + 1.6), s.z + uz * 8), C = new THREE.Vector3(), M = new THREE.Vector3().lerpVectors(s, F, 0.5);
-    for (const back of [LOOK.back[1], 5.5, 3.6]) for (const a of [0, 0.5, -0.5, 0.95, -0.95, 1.4, -1.4]) {
+    // O7: where the walking camera already stands on the way the Look would go (the Coast Rock: you look the way the camera looks), the first pass wants the camera at least
+    // MOVE m from where it is half way through, so the moment is a swing and not a stand-still; the second pass takes any clear place as before
+    const cam0 = camera.position;
+    for (const far of [LOOK.move, 0]) for (const back of [LOOK.back[1], 5.5, 3.6]) for (const a of [0, 0.5, -0.5, 0.95, -0.95, 1.4, -1.4]) {
       const bx = -(ux * Math.cos(a) - uz * Math.sin(a)), bz = -(uz * Math.cos(a) + ux * Math.sin(a)), up = camUp ?? (back > 5 ? LOOK.up[1] : 3);
       const clear = [0.45, 1].every(e => {   // halfway and at the end of the move (as looking() places the camera)
         const bk = back * (0.55 + 0.45 * e), sw = LOOK.swing * (2 * e - 1);
         C.set(s.x + bx * bk - bz * sw, s.y + LOOK.up[0] + (up - LOOK.up[0]) * e, s.z + bz * bk + bx * sw); const gy = groundHeight(C.x, C.z) + 0.8; if (C.y < gy) C.y = gy;
-        return !blocked(C, s) && !blocked(C, F) && !cluttered(C, M);
+        return (e === 1 || C.distanceTo(cam0) >= far) && !blocked(C, s) && !blocked(C, F) && !cluttered(C, M);
       });
       if (clear) return { bx, bz, back, up, a };
     }

@@ -27,12 +27,14 @@ R.textOk = keys.every(k => txt.en[k] && txt.en[k] !== k && txt.th[k] && txt.th[k
 
 // ---- 4 the link is locked, the ramp top shows the paper note and does not trip
 R.lockedAtStart = !g.unlocked('lead:crags>=1');
-g.teleport(-125, -6, 0); step(90);
+// O7: the rope now starts on the real cliff over the Azure ledge (O6: link crags-azure, its a end at the rim), not at the crags' ramp top
+const RIM = (await import('/src/data/island.json')).default.links.find(l => l.id === 'crags-azure').a.pos;
+g.teleport(RIM[0], RIM[1], 0); step(90);
 const lbs = () => [...document.querySelectorAll('.gatelb')].filter(e => e.style.display !== 'none').map(e => e.textContent.trim());
 R.onLedge = { y: r2(g.hero.s.y), here: g.here, mode: g.modes.mode, note: lbs() };
 for (const l of ['en', 'th']) { lang.setLang(l); step(5); R.onLedge['note_' + l] = lbs(); }
 lang.setLang(was);
-R.lockedHolds = g.here === 'crags' && g.modes.mode === 'walk' && R.onLedge.note.length === 1 && R.onLedge.note_en[0] === txt.en.ropeLocked && R.onLedge.note_th[0] === txt.th.ropeLocked && R.onLedge.y > g.groundHeight(-125, -6) - 3;
+R.lockedHolds = g.here === 'azure' && g.modes.mode === 'walk' && R.onLedge.note.length === 1 && R.onLedge.note_en[0] === txt.en.ropeLocked && R.onLedge.note_th[0] === txt.th.ropeLocked && R.onLedge.y > g.groundHeight(RIM[0], RIM[1]) - 3;
 g.teleport(-160, 10, 0); step(20); R.noteGoneAway = lbs().length === 0;
 
 // ---- 5 every route: climbDriver to the anchor (up to 3 tries, like __l1b.drive), lowered to the ground; the belay line on the HUD has no name
@@ -48,7 +50,7 @@ R.hudOk = R.hud_en?.startsWith('Nok: On belay') && R.hud_th?.startsWith('นก:
 
 // ---- 8 the rappel (the ticks from the climbs are still there): default / S / W, to the azure ledge, facing the wall
 const go = async hold => {
-  g.goto('crags'); g.teleport(-125, -6, 0); let f = 0; for (; f < 400 && g.modes.mode !== 'rappel'; f++) g.step(1, 1 / 60);
+  g.goto('azure'); g.teleport(RIM[0], RIM[1], 0); let f = 0; for (; f < 400 && g.modes.mode !== 'rappel'; f++) g.step(1, 1 / 60);
   if (g.modes.mode !== 'rappel') return { started: false, here: g.here, mode: g.modes.mode };
   const out = { started: true, here: g.here, top: r2(g.rappel.state.y) }; let n = 0;
   if (hold === 'S') g.input.keys.add('KeyS');
@@ -60,8 +62,9 @@ const go = async hold => {
 };
 R.rappel = { default: await go(null), fast: await go('S'), stopped: await go('W') };
 const d = R.rappel.default, sp = R.rappel.fast, st = R.rappel.stopped;
+// O7 (lead chose (a)): the 20 s was 24 m of rappel (the old pillar) at the default 1.5 m/s + 4 s; the rope now runs down the real cliff (O6), so the same rule on the measured drop (the 1.55 m/s speed check stays)
 const landed = x => x.started && x.mode === 'walk' && x.here === 'azure' && Math.abs(x.y - x.ledgeY) < 0.8 && x.facingWall > 0.9;
-R.rappelOk = landed(d) && d.sec <= 20 && d.maxV <= 1.55 && landed(sp) && sp.sec < d.sec && sp.maxV > 2.9 && landed(st) && Math.abs(st.heldW - st.top) < 0.05 && d.minOut > 0.3 && d.maxOut - d.minOut > 0.15;
+R.rappelOk = landed(d) && d.sec <= (d.top - d.ledgeY) / 1.5 + 4 && d.maxV <= 1.55 && landed(sp) && sp.sec < d.sec && sp.maxV > 2.9 && landed(st) && Math.abs(st.heldW - st.top) < 0.05 && d.minOut > 0.3 && d.maxOut - d.minOut > 0.15;
 
 // ---- 6 a fall from every bolt: caught, never the ground (hands about to clip bolt k, the bolts below it clipped)
 g.goto('crags'); step(30); R.falls = []; const island = (await import('/src/data/island.json')).default, ledgeRoute = island.routes.find(r => r.ledge);
