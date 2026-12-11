@@ -53,6 +53,7 @@ import { createNpcs, wallSpot, routeSpot, createFriend } from './world/npcs.js';
 import { createBelay } from './climb/belay.js';   // N5
 import { createDws } from './climb/dws.js';   // G-I3b2
 import { createMyCamp } from './world/myCamp.js';   // N6 (its ground style is set when this module loads, before the zones are built)
+import { initWalkways, walkTop, walkRuns, buildWalkways } from './world/walkways.js';   // O4: the boardwalk to the Azure ledge, the ramps up to the Crags and the Monolith foot
 import { createLife } from './world/life.js'; import { FIELD } from './world/islandField.js';   // N7
 
 // G-I4: the island's own data (blender/export_island.py -> public/island/): ground height, far mesh, trees, props. Fetched before anything is built.
@@ -82,7 +83,9 @@ function rawGround(x, q) { let h = islandHeight(D, x, q); for (const z of ledges
 // ground meshes use at their seam), so the player never floats over or sinks into what is drawn. Anywhere on the landmass can be walked: the sea (deeper than C.open.deep) and
 // ground steeper than C.open.slope are what stop you, not boxes.
 const rectGap = (r, x, q) => Math.hypot(Math.max(r[0] - x, 0, x - r[2]), Math.max(r[1] - q, 0, q - r[3]));
-function ground(x, q) { const h = rawGround(x, q); let d = 1e9; for (const z of LAND) d = Math.min(d, rectGap(z.rect, x, q)); if (d <= 5) return h; const t = smoothstep(5, 10, d), hb = backdropHeight(D, x, q); return hb === null ? h - 0.3 * t : lerp(h, hb + SEA - 0.05, t); }
+function land(x, q) { const h = rawGround(x, q); let d = 1e9; for (const z of LAND) d = Math.min(d, rectGap(z.rect, x, q)); if (d <= 5) return h; const t = smoothstep(5, 10, d), hb = backdropHeight(D, x, q); return hb === null ? h - 0.3 * t : lerp(h, hb + SEA - 0.05, t); }
+initWalkways(land, D);
+function ground(x, q) { const h = land(x, q), w = walkTop(x, q); return w > h ? w : h; }   // O4: the walkways' decks are ground too (world/walkways.js)
 setGround(ground);
 const OPEN = C.open, TANS = Math.tan(OPEN.slope * Math.PI / 180);
 const slopeAt = (x, q) => { const e = 0.8; return Math.hypot(ground(x + e, q) - ground(x - e, q), ground(x, q + e) - ground(x, q - e)) / (2 * e); };
@@ -154,6 +157,7 @@ for (const b of XDEF) { const yaw = b.yaw; b.front = new THREE.Vector3(Math.sin(
   for (const [Z, list] of skins) { const m = rockSkin(list, routed, SEA, ground); if (m) Z.group.add(m); } }
 
 const sunDir = new THREE.Vector3(...L.dir).normalize();
+const walkways = buildWalkways(); scene.add(walkways.mesh);   // O4
 const sky = makeSky(sunDir); scene.add(sky); const sea = makeSea(); scene.add(sea);
 const amb = new THREE.HemisphereLight(L.sky, L.bounce, L.hemiI); scene.add(amb);   // A1: cool blue-grey fill from the sky, warm bounce from the ground
 const sun = new THREE.DirectionalLight(L.sun, L.sunI);   // warm golden sun, high left of the start views
@@ -324,6 +328,7 @@ function startRappel(g) {
 }
 let rappelLog = null;
 function gates(dt) {   // N1: the rappel link is the only gate left (the trail links are signposts, the boat is not built yet)
+  walkways.update(hero.s.x, hero.s.z);   // O4: the walkways are drawn near them only
   const F = C.world.gateFade;
   if (trip.phase === 'idle') {
     const g = live.has(CZ) ? CZ.gates.find(q => q.rappel && Math.hypot(hero.s.x - q.pos[0], hero.s.z - q.pos[1]) < GATE_R && hero.s.y > q.minY) : null;
@@ -424,7 +429,7 @@ if (C.debug) {
   dbg.style.display = 'block';
   // P2: only the three.js classes the check scripts use. Handing out the whole `THREE` namespace kept all of three.js in the start bundle (+41 KB gzip). Add a class here if a check needs it.
   const DBG_THREE = { Vector2: THREE.Vector2, Vector3: THREE.Vector3, Raycaster: THREE.Raycaster, Box3: THREE.Box3, Matrix4: THREE.Matrix4, Quaternion: THREE.Quaternion, Color: THREE.Color };
-  window.__game = { camp: myCamp, active: spots, crag: routeSet, leads: allWalls.filter(b => b.lead), journal, post, spots, crags, routeSet, rappel, azWall, unlocked, get rappelLog() { return rappelLog; }, shoes: shoes.S, climb: climb.debug, npcs, belay: belay.debug, dws, az, azSet, inspect, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, colliders, lens, THREE: DBG_THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
+  window.__game = { walkways: { runs: walkRuns, top: walkTop, mesh: walkways.mesh }, camp: myCamp, active: spots, crag: routeSet, leads: allWalls.filter(b => b.lead), journal, post, spots, crags, routeSet, rappel, azWall, unlocked, get rappelLog() { return rappelLog; }, shoes: shoes.S, climb: climb.debug, npcs, belay: belay.debug, dws, az, azSet, inspect, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, colliders, lens, THREE: DBG_THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
     audioInfo, sun, amb, sunDir, trip, island: null, zones, backdrop, loadMs, heroView, islandFiles: BIN, dataMs, get firstLoadMs() { return firstLoadMs; }, goto: id => goTo(id), get here() { return here.z.id; }, live, flushExtras, pending, XDEF, ROCKS, ground, rawGround, slopeAt, stream, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null, draw: () => draw(0),
     get gear() { return n9?.gear; }, get n9() { return n9; }, step: (k = 1, dt = 1 / 60) => { for (let i = 0; i < k; i++) { T0 += dt; logic(dt, T0); } } };
 }

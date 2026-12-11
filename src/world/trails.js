@@ -70,22 +70,25 @@ export function createHike(env) {
   const stone = (r, sy, hex, x, y, z, ry, fine) => { const g = fine ? new THREE.IcosahedronGeometry(r, 0) : new THREE.OctahedronGeometry(r, 0); g.scale(1, sy, 1); put(part(g, hex, x, y, z, ry), x, z); };
   const G = { push: geo => { geo.computeBoundingBox(); const c = geo.boundingBox.getCenter(new THREE.Vector3()); put(geo, c.x, c.z); } };
   const GREY = ['#a8a394', '#b8b2a2', '#99948a'];
+  // O4: every stone and post stands on the lowest ground under its own footprint, 3 cm down (was the ground at its centre, or at the place's mark 1.1 m away: on a slope
+  // the downhill side floated, up to 0.14 m at a camp's fire ring); foot(x, z, r) = the bottom of a thing of radius r at (x, z)
+  const foot = (x, z, r) => { let m = groundHeight(x, z); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; m = Math.min(m, groundHeight(x + Math.cos(a) * r, z + Math.sin(a) * r)); } return m - 0.03; };
   for (const tr of trails) tr.list.forEach((c, i) => {
-    const s = i % 2 ? 1 : -1, x = c.x + c.nx * 1.5 * s, z = c.z + c.nz * 1.5 * s, y = groundHeight(x, z) - 0.05, ry = i * 1.7;
+    const s = i % 2 ? 1 : -1, x = c.x + c.nx * 1.5 * s, z = c.z + c.nz * 1.5 * s, y = foot(x, z, 0.45) + 0.075, ry = i * 1.7;   // the base stone's bottom is 0.075 under y
     c.at = [x, z];
     stone(0.45, 0.5, GREY[i % 3], x, y + 0.15, z, ry, true); stone(0.34, 0.55, GREY[(i + 1) % 3], x + 0.04, y + 0.48, z - 0.03, ry + 1); stone(0.22, 0.6, HIKE_COL[tr.id] ?? '#d9a43c', x - 0.02, y + 0.74, z + 0.02, ry + 2);
   });
   for (const p of D.poi) {
     if (p.zone === 'summit') continue;   // the summit is its own mark (and the slabs are not built until the wall base is shown)
-    const [x, z] = p.at, y = groundHeight(x, z);
-    G.push(part(new THREE.CylinderGeometry(0.07, 0.09, 1.35, 6), '#8a6f55', x + 1.1, y + 0.67, z));
+    const [x, z] = p.at, y = foot(x + 1.1, z, 0.09);
+    G.push(part(new THREE.CylinderGeometry(0.07, 0.09, 1.35, 6), '#8a6f55', x + 1.1, y + 0.675, z));
     const plate = new THREE.CylinderGeometry(0.26, 0.26, 0.06, 8); plate.rotateX(Math.PI / 2); G.push(part(plate, '#f2b441', x + 1.1, y + 1.42, z));
     const eye = new THREE.CylinderGeometry(0.1, 0.1, 0.07, 8); eye.rotateX(Math.PI / 2); G.push(part(eye, '#26312f', x + 1.1, y + 1.42, z + 0.01));
   }
   for (const c of D.wildCamps) {
     const [fx, fz] = c.fire;
-    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, x = fx + Math.sin(a) * 0.75, z = fz + Math.cos(a) * 0.75; stone(0.2, 0.6, GREY[k % 3], x, groundHeight(x, z) + 0.05, z, k); }
-    const [x, z] = c.at, y = groundHeight(x, z);
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, x = fx + Math.sin(a) * 0.75, z = fz + Math.cos(a) * 0.75; stone(0.2, 0.6, GREY[k % 3], x, foot(x, z, 0.2) + 0.12, z, k); }
+    const [x, z] = c.at, y = foot(x, z, 0.09);
     G.push(part(new THREE.CylinderGeometry(0.07, 0.09, 1.2, 6), '#8a6f55', x, y + 0.6, z));
     const sign = new THREE.ConeGeometry(0.32, 0.36, 3); G.push(part(sign, HIKE_COL[c.hike] ?? '#2fa3a0', x, y + 1.32, z));
   }
