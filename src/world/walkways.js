@@ -9,19 +9,19 @@
 // walkTop(x, z) is the deck's top there (else -Infinity); islandMain's ground() takes the higher of it and the island, so the hero's height, the walk rule and the
 // path-finding checks all stand on the deck. The walk height reaches EDGE m past the walkable core (hw): the walk rule's slope sample (0.8 m) then sees the drop at the core's
 // edge, so you walk the whole core and no further. The planks are drawn to hw + 0.5, the rails on posts at hw + 0.45: the hero's body (0.35) stops short of them.
-// Drawn as one mesh (planks, stringers, posts, rails), shown only within SHOW m of a walkway.
+// Drawn as one mesh per walkway (planks, posts, rails), shown only within SHOW m of its raised runs.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { part, propMat } from './campProps.js';
 import { C } from '../config.js';
 
-const SEA = C.world.seaLevel, SHOW = 130, DS = 0.5, EDGE = 0.8, PLANK = 0.5, RAIL = 0.45;
+const SEA = C.world.seaLevel, SHOW = 80, DS = 0.5, EDGE = 0.8, PLANK = 0.5, RAIL = 0.45;
 export const RAMP = 0.5;   // the steepest the boardwalk climbs (rise per metre, 26.6 deg); the trails' ramps climb up to `ramp` (0.65: a stair's pitch, 33 deg)
 // trail: a link trail of island.json (its points); pts: a centre line (x, z); floor: the lowest the deck goes, over the sea level; hw: half the walkable core's width
 export const WALKWAYS = [
   { id: 'coast-azure', pts: [[152, 152.5], [165, 151.5], [200, 148.5], [238, 141]], floor: 0.75, hw: 1.7 },
   { id: 'woods-crags', trail: 'woods-crags', ramp: 0.65, hw: 1.7 },
-  { id: 'woods-wallbase', trail: 'woods-wallbase', ramp: 0.65, hw: 1.7 },
+  { id: 'woods-wallbase', trail: 'woods-wallbase', ramp: 0.8, hw: 1.7 },   // 0.8 (38.7 deg): at 0.65 the ramp would back down from the trail's 0.98 pitch over the approach camp
 ];
 const WOOD = ['#a07a55', '#8f6b4a', '#b08660'], DARK = '#6b4f3a';
 
@@ -70,42 +70,51 @@ export function walkRuns() {
   });
 }
 
-// the walkways' mesh (after initWalkways)
+// the walkways' meshes (after initWalkways): one per walkway, drawn only within SHOW m of its raised runs. Lean: a plank is its top and two side skirts (dark: they read
+// as the stringers under it), 6 triangles; a post 4 sides, a rail 3 (~4.5k triangles for all three walkways).
+const quad = (a, b, c, d, out) => {   // two triangles a b c / a c d, turned so their normal faces `out`
+  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  return n[0] * out[0] + n[1] * out[1] + n[2] * out[2] >= 0 ? [...a, ...b, ...c, ...a, ...c, ...d] : [...a, ...c, ...b, ...a, ...d, ...c];
+};
+const geoOf = pos => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; };
 export function buildWalkways() {
-  const parts = [], runsOf = walkRuns();
+  const group = new THREE.Group(), runsOf = walkRuns(), mat = propMat(), items = [];
+  group.name = 'walkways';
   for (const W of ways) {
-    const { w } = W, vw = w.hw + PLANK, ro = w.hw + RAIL, top = i => W.p[Math.max(0, Math.min(W.n - 1, i))], land = i => W.land[Math.max(0, Math.min(W.n - 1, i))];
+    const { w } = W, parts = [], vw = w.hw + PLANK, ro = w.hw + RAIL, land = i => W.land[Math.max(0, Math.min(W.n - 1, i))];
+    const pAt = s => { const u = Math.max(0, Math.min(W.n - 1, s / DS)), i = Math.min(W.n - 2, Math.floor(u)); return W.p[i] + (W.p[i + 1] - W.p[i]) * (u - i); };
     const frame = s => { const g = W.segs.find(q => s <= q.s0 + q.L + 1e-6) ?? W.segs.at(-1), t = s - g.s0; return { x: g.a[0] + g.dx * t, z: g.a[1] + g.dz * t, dx: g.dx, dz: g.dz }; };
     const side = (f, o) => [f.x + f.dz * o, f.z - f.dx * o];   // o metres to one side of the centre line
-    // planks across the deck, 0.42 m deep with a 0.08 m gap, tilted with the deck; a hair of colour from plank to plank
-    const pAt = s => { const u = Math.max(0, Math.min(W.n - 1, s / DS)), i = Math.min(W.n - 2, Math.floor(u)); return W.p[i] + (W.p[i + 1] - W.p[i]) * (u - i); };
+    // planks across the deck, 0.42 m deep with a 0.08 m gap: their top is the deck's (the walk height) at both edges
     for (let s = 0.25, k = 0; s < W.L; s += 0.5, k++) {
       const i = Math.floor(s / DS); if (!W.up[Math.min(W.n - 1, i)] || !W.up[Math.min(W.n - 1, i + 1)]) continue;   // walkTop's own rule: both ends of the step
-      const f = frame(s), y = pAt(s), slope = (pAt(s + 0.21) - pAt(s - 0.21)) / 0.42;
-      parts.push(part(new THREE.BoxGeometry(vw * 2, 0.1, 0.42), WOOD[k % 3], f.x, y - 0.05, f.z, Math.atan2(f.dx, f.dz), -Math.atan(slope)));
+      const f = frame(s), y0 = pAt(s - 0.21), y1 = pAt(s + 0.21), P = (along, o, y) => [f.x + f.dx * along + f.dz * o, y, f.z + f.dz * along - f.dx * o];
+      const bl = P(-0.21, -vw, y0), br = P(-0.21, vw, y0), fl = P(0.21, -vw, y1), fr = P(0.21, vw, y1), dn = q => [q[0], q[1] - 0.28, q[2]];
+      parts.push(part(geoOf(quad(bl, br, fr, fl, [0, 1, 0])), WOOD[k % 3]));
+      parts.push(part(geoOf([...quad(bl, fl, dn(fl), dn(bl), [-f.dz, 0, f.dx]), ...quad(br, fr, dn(fr), dn(br), [f.dz, 0, -f.dx])]), DARK));
     }
-    // along each raised run: posts every ~3 m on both sides down into the ground (or the sea bed), a stringer under each side, a rail where it stands over 0.4 m up
+    // along each raised run: posts every ~3 m on both sides down into the ground (or the sea bed); a rail where it stands over 0.4 m up
     for (const r of runsOf.find(q => q.id === w.id).runs) {
       const L = r.to - r.from; if (L < 1) continue;
-      const nP = Math.max(1, Math.round(L / 3)), S = k => r.from + L * k / nP, I = k => Math.round(S(k) / DS), railed = k => top(I(k)) - land(I(k)) > 0.4;
+      const nP = Math.max(1, Math.round(L / 3)), S = k => r.from + L * k / nP, railed = k => k >= 0 && k <= nP && pAt(S(k)) - land(Math.round(S(k) / DS)) > 0.4;
       for (let k = 0; k <= nP; k++) {
-        const i = I(k), f = frame(S(k)), y = top(i), lo = Math.min(land(i), y) - 0.4, hi = y + (railed(k) || railed(k - 1) && k > 0 || railed(k + 1) && k < nP ? 0.95 : -0.1);
-        for (const o of [-1, 1]) { const [x, z] = side(f, o * ro); if (hi - lo > 0.3) parts.push(part(new THREE.CylinderGeometry(0.1, 0.13, hi - lo, 6, 1), DARK, x, (lo + hi) / 2, z)); }
+        const f = frame(S(k)), y = pAt(S(k)), lo = Math.min(land(Math.round(S(k) / DS)), y) - 0.4, hi = y + (railed(k) || railed(k - 1) || railed(k + 1) ? 0.95 : -0.1);
+        if (hi - lo > 0.3) for (const o of [-1, 1]) { const [x, z] = side(f, o * ro); parts.push(part(new THREE.CylinderGeometry(0.1, 0.13, hi - lo, 4, 1, true), DARK, x, (lo + hi) / 2, z, Math.PI / 4)); }
       }
-      for (let k = 0; k < nP; k++) {   // stringers and rails, post to post
-        const f0 = frame(S(k)), f1 = frame(S(k + 1)), y0 = top(I(k)), y1 = top(I(k + 1));
+      for (let k = 0; k < nP; k++) {
+        if (!railed(k) && !railed(k + 1)) continue;
+        const f0 = frame(S(k)), f1 = frame(S(k + 1)), y0 = pAt(S(k)), y1 = pAt(S(k + 1));
         for (const o of [-1, 1]) {
-          const [ax, az] = side(f0, o * (w.hw + 0.2)), [bx, bz] = side(f1, o * (w.hw + 0.2)), h = Math.hypot(bx - ax, bz - az), l = Math.hypot(h, y1 - y0), ry = Math.atan2(bx - ax, bz - az), rx = -Math.atan2(y1 - y0, h);
-          parts.push(part(new THREE.BoxGeometry(0.16, 0.26, l), DARK, (ax + bx) / 2, (y0 + y1) / 2 - 0.23, (az + bz) / 2, ry, rx));
-          if (!railed(k) && !railed(k + 1)) continue;
-          const [cx, cz] = side(f0, o * ro), [ex, ez] = side(f1, o * ro);
-          parts.push(part(new THREE.BoxGeometry(0.1, 0.1, Math.hypot(Math.hypot(ex - cx, ez - cz), y1 - y0)), WOOD[0], (cx + ex) / 2, (y0 + y1) / 2 + 0.9, (cz + ez) / 2, ry, rx));
+          const [ax, az] = side(f0, o * ro), [bx, bz] = side(f1, o * ro), h = Math.hypot(bx - ax, bz - az);
+          parts.push(part(new THREE.CylinderGeometry(0.06, 0.06, Math.hypot(h, y1 - y0), 3, 1, true), WOOD[0], (ax + bx) / 2, (y0 + y1) / 2 + 0.9, (az + bz) / 2, Math.atan2(bx - ax, bz - az), Math.PI / 2 - Math.atan2(y1 - y0, h)));
         }
       }
     }
+    if (!parts.length) continue;
+    const mesh = new THREE.Mesh(mergeGeometries(parts), mat); parts.forEach(g => g.dispose());
+    mesh.name = 'walkway-' + w.id; mesh.castShadow = mesh.receiveShadow = true; group.add(mesh);
+    const pts = []; for (const r of runsOf.find(q => q.id === w.id).runs) for (let s = r.from; s <= r.to + 4; s += 4) pts.push(W.at(Math.min(r.to, s)));
+    items.push({ mesh, pts });
   }
-  const mesh = new THREE.Mesh(mergeGeometries(parts), propMat()); parts.forEach(g => g.dispose());
-  mesh.name = 'walkways'; mesh.castShadow = mesh.receiveShadow = true;
-  const near = (hx, hz) => ways.some(W => W.segs.some(s => { const t = Math.max(0, Math.min(s.L, (hx - s.a[0]) * s.dx + (hz - s.a[1]) * s.dz)); return Math.hypot(hx - s.a[0] - s.dx * t, hz - s.a[1] - s.dz * t) < SHOW; }));
-  return { mesh, update(hx, hz) { mesh.visible = near(hx, hz); } };
+  return { mesh: group, update(hx, hz) { for (const it of items) it.mesh.visible = it.pts.some(([x, z]) => Math.abs(x - hx) < SHOW && Math.abs(z - hz) < SHOW && Math.hypot(x - hx, z - hz) < SHOW); } };
 }
