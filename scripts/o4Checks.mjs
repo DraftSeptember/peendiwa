@@ -1,4 +1,4 @@
-// O4 checks (owner 2026-12-11 item 2: one open world): node scripts/o4Checks.mjs [--only walk|budget|marks]
+// O4 checks (owner 2026-12-11 item 2: one open world): node scripts/o4Checks.mjs [--only walk|budget|marks|rappel]
 // Env: G7URL=http://localhost:<port>/?debug to use a dev server that is already running; otherwise a fresh one is started on port 5243 (and stopped again).
 // In headless Edge (scripts/g7Shot.mjs):
 //   walk    (1180x820) the seven land zones (Basecamp, Sunlit Coast, My Camp, Mossy Woods, Canopy Crags, Azure Cliffs, the Monolith foot): from every zone's spawn to every
@@ -10,6 +10,8 @@
 //   budget  (1180x820 and 1920x1080) along every path, a spot every 30 m (none within 20 m of another): <= 100 draw calls and <= 120k triangles, shadows included, 4 headings
 //   marks   (1180x820) every hike mark (cairns, the places' posts, the camp spots' rings and signs; world/trails.js), item by item as scripts/o1/meshes.js measures:
 //           float over 5 cm = 0, sink over 15 cm = 0. The boardwalk (world/walkways.js): the planks' top is the walk height within 2 cm, no hole over the water.
+//   rappel  (1180x820, O6) the rope on the cliff over the Azure ledge (link crags-azure): walked to from Mossy Woods on foot (the path as in walk), then the whole game
+//           loop walks onto the rim: the rappel starts there, runs to its end and leaves you on the ledge below, Azure all the way, no frame moving the hero over 50 m.
 import { guardPort, guardAlive } from './viteGuard.mjs';
 const fs = await import('node:fs'), { spawn, spawnSync } = await import('node:child_process'), { createRequire } = await import('node:module'), os = await import('node:os'), path = await import('node:path');
 const ROOT = new URL('..', import.meta.url), root = path.resolve(ROOT.pathname.replace(/^\/([A-Za-z]:)/, '$1')), req = createRequire(import.meta.url), sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -127,6 +129,30 @@ if (want('marks')) {
     }
     R.deck.maxOff = +R.deck.maxOff.toFixed(4); }
 }
+if (want('rappel')) {
+  const sv = await import('/src/core/save.js'), keep = JSON.stringify(sv.load()), s0 = sv.load(); s0.ticks = s0.ticks || {};
+  for (const id of [...g.leads.map(b => b.id), ...D.routes.filter(r => r.kind === 'lead').map(r => r.id)]) s0.ticks[id] = 1; sv.save(s0);   // the rope opens after a lead in the Crags
+  const L = D.links.find(l => l.id === 'crags-azure'), wsp = D.zones.find(z => z.id === 'woods').spawn.pos, p = path(wsp, L.a.pos), r = { path: !!p };
+  try {
+    if (p) {
+      g.goto('woods'); g.teleport(wsp[0], wsp[1], 0); g.stream(); const w = drive(p.slice(0, -1), false); r.walk = { done: w.done, sec: +w.sec.toFixed(1), th: p.th, stuck: w.stuck };
+      let len = 0; for (let i = 1; i < p.length; i++) len += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); r.walk.len = Math.round(len);
+      const mv = { x: 0, y: 0, mag: 0, run: false }, old = g.input.move; g.input.move = () => mv; let px = g.hero.s.x, pz = g.hero.s.z, jump = 0, f = 0, on = -1, zones = new Set(), veil = 0;
+      try {
+        for (; f < 60 * 120; f++) {
+          const s = g.hero.s;
+          if (on < 0) { const dx = L.a.pos[0] - s.x, dz = L.a.pos[1] - s.z, d = Math.hypot(dx, dz) || 1, yaw = g.cam.st.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw); mv.y = (dx * fx + dz * fz) / d; mv.x = (dx * -fz + dz * fx) / d; mv.mag = 1; } else { mv.x = mv.y = mv.mag = 0; }
+          g.step(1, DT); jump = Math.max(jump, Math.hypot(s.x - px, s.z - pz)); px = s.x; pz = s.z; zones.add(g.here); veil = Math.max(veil, +(document.getElementById('gatefade')?.style.opacity || 0));
+          if (on < 0 && g.modes.mode === 'rappel') on = f;
+          if (on >= 0 && g.modes.mode === 'walk' && g.trip.phase === 'idle') break;
+          if (on < 0 && f > 60 * 20) break;
+        }
+      } finally { g.input.move = old; }
+      const s = g.hero.s; Object.assign(r, { started: on >= 0, sec: on >= 0 ? +((f - on) / 60).toFixed(1) : 0, mode: g.modes.mode, jump: +jump.toFixed(2), veil: +veil.toFixed(2), zones: [...zones], end: [+s.x.toFixed(1), +s.z.toFixed(1), +s.y.toFixed(2)], ledgeY: +g.azWall.ledgeY.toFixed(2), topY: +g.azWall.topY.toFixed(2), log: g.rappelLog && { maxV: +g.rappelLog.maxV.toFixed(2), time: +g.rappelLog.time.toFixed(1) } });
+    }
+  } finally { localStorage.clear(); sv.save(JSON.parse(keep)); }
+  R.rappel = r;
+}
 return R;`;
 
 let server = null, url = process.env.G7URL;
@@ -140,7 +166,7 @@ if (!url) {
 const NAME = { camp: 'Basecamp', coast: 'Sunlit Coast', home: 'My Camp', woods: 'Mossy Woods', crags: 'Canopy Crags', azure: 'Azure Cliffs', wallbase: 'Monolith foot' };
 try {
   for (const size of ['1180x820', '1920x1080']) {
-    const W = [want('walk') && size === '1180x820' && 'walk', want('budget') && 'budget', want('marks') && size === '1180x820' && 'marks'].filter(Boolean); if (!W.length) continue;
+    const W = [want('walk') && size === '1180x820' && 'walk', want('budget') && 'budget', want('marks') && size === '1180x820' && 'marks', want('rappel') && size === '1180x820' && 'rappel'].filter(Boolean); if (!W.length) continue;
     const tmp = path.join(os.tmpdir(), `o4-body-${process.pid}.js`); fs.writeFileSync(tmp, `const WANT = ${JSON.stringify(W)};\n` + BODY);
     const b = spawnSync(process.execPath, ['scripts/g7Shot.mjs', size, '-', tmp], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, G7URL: url, G7TIMEOUT: '1500' } }); fs.rmSync(tmp, { force: true });
     const lines = b.stdout.trim().split('\n'); let R = null; try { R = JSON.parse(lines.find(l => l.startsWith('{'))); } catch { /* reported below */ }
@@ -161,6 +187,10 @@ try {
     if (R.marks !== undefined) {
       ok(!!R.marks && R.marks.items > 50 && R.marks.float.length === 0 && R.marks.sink.length === 0, `${size} hike marks: ${R.marks?.items} items in ${R.marks?.cells} cells, float over 5 cm ${R.marks?.float.length} ${JSON.stringify(R.marks?.float.slice(0, 6))}, sink over 15 cm ${R.marks?.sink.length} ${JSON.stringify(R.marks?.sink.slice(0, 6))} (most ${R.marks?.maxFloat} up / ${R.marks?.maxSink} down)`);
       ok(!!R.deck && R.deck.n > 200 && R.deck.off.length === 0 && R.deck.holes.length === 0, `${size} walkways: the planks' top is the walk height at ${R.deck?.n} points (most ${R.deck?.maxOff} m off, over 2 cm: ${R.deck?.off.length} ${JSON.stringify(R.deck?.off.slice(0, 4))}), holes ${R.deck?.holes.length} ${JSON.stringify(R.deck?.holes.slice(0, 4))}`);
+    }
+    if (R.rappel) {
+      const r = R.rappel, ok1 = r.path && r.walk?.done && r.started && r.mode === 'walk' && r.jump <= 50 && r.zones.length === 1 && r.zones[0] === 'azure' && Math.abs(r.end[2] - r.ledgeY) < 0.6;
+      ok(ok1, `${size} rappel over the Azure ledge: walked to the rim from Mossy Woods (${r.walk?.len} m, slope <= ${r.walk?.th}, ${r.walk?.sec} s), down ${r.topY} -> ${r.ledgeY} m in ${r.sec} s, largest move in one frame ${r.jump} m (max 50), veil ${r.veil}, zones ${r.zones}, ends at ${r.end} ${JSON.stringify(r).slice(0, ok1 ? 0 : 500)}`);
     }
   }
 } finally { server?.kill(); }

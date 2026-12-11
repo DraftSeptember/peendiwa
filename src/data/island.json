@@ -22,7 +22,7 @@
     { "id": "woods", "area": 2, "name": {"en": "Mossy Woods", "th": "ป่าหินซ่อนเร้น"}, "center": [45, 55], "size": [90, 90], "groundY": 3.9, "edge": "blob", "rock": "granite", "climb": {"kind": "boulder", "count": [6, 8], "height": [3, 6]}, "rest": {"kind": "cabin", "pos": [72, 69]}, "npc": "ranger", "spawn": {"pos": [35, 90]}, "water": null },
     { "id": "crags", "area": 3, "name": {"en": "Canopy Crags", "th": "หุบผาในป่า"}, "center": [-150, 22], "size": [80, 68], "groundY": 47.6, "edge": "blob", "rock": "limestone", "climb": {"kind": "lead", "count": [4, 6], "height": [15, 25]}, "rest": {"kind": "cliff-camp", "pos": [-165, -1]}, "npc": "bolter", "spawn": {"pos": [-120, 25]}, "water": null },
     { "id": "azure", "area": 4, "name": {"en": "Azure Cliffs", "th": "หน้าผาหลังเกาะ"}, "center": [246, 65], "size": [24, 170], "groundY": 0, "edge": "coast", "rock": "limestone", "climb": {"kind": "dws", "count": [6, 8], "height": [12, 20]}, "rest": {"kind": "boat", "pos": [254, 146]}, "npc": "captain", "spawn": {"pos": [250, 142]}, "water": {"tide": [-0.6, 0.6]} },
-    { "id": "wallbase", "area": 5, "name": {"en": "Monolith Foot", "th": "ตีนผายักษ์"}, "center": [40, -64], "size": [56, 20], "groundY": 69, "edge": "blob", "rock": "granite", "climb": {"kind": "boulder", "count": [2, 2], "height": [3, 5]}, "rest": null, "npc": null, "spawn": {"pos": [24, -70]}, "water": null },
+    { "id": "wallbase", "area": 5, "name": {"en": "Monolith Foot", "th": "ตีนผายักษ์"}, "center": [40, -64], "size": [56, 20], "groundY": 69, "edge": "blob", "rock": "granite", "climb": {"kind": "boulder", "count": [2, 2], "height": [3, 5]}, "rest": null, "npc": null, "spawn": {"pos": [64, -71]}, "water": null },
     { "id": "summit", "area": 5, "name": {"en": "The Top", "th": "ยอด"}, "center": [45, -128], "size": [20, 20], "groundY": 183.7, "edge": "blob", "rock": "granite", "climb": null, "rest": {"kind": "viewpoint", "pos": [45, -128]}, "npc": null, "spawn": {"pos": [45, -124]}, "water": null }
   ],
   "pitches": [
@@ -67,7 +67,7 @@
     { "id": "camp-woods", "kind": "trail", "a": {"zone": "camp", "pos": [12, 156]}, "b": {"zone": "woods", "pos": [33, 98]}, "look": "bridge", "oneWay": false, "unlock": "tutorial:coast" },
     { "id": "woods-crags", "kind": "trail", "a": {"zone": "woods", "pos": [2, 65]}, "b": {"zone": "crags", "pos": [-112, 31]}, "look": "tree-tunnel", "oneWay": false, "unlock": "sends:woods>=3" },
     { "id": "woods-wallbase", "kind": "trail", "a": {"zone": "woods", "pos": [65, 12]}, "b": {"zone": "wallbase", "pos": [46, -56]}, "look": "granite-gap", "oneWay": false, "unlock": "sends:woods>=3" },
-    { "id": "crags-azure", "kind": "rappel", "a": {"zone": "crags", "pos": [-125, -6]}, "b": {"zone": "azure", "pos": [248, 20]}, "look": "ridge-rappel", "oneWay": true, "unlock": "lead:crags>=1" },
+    { "id": "crags-azure", "kind": "rappel", "a": {"zone": "azure", "pos": [237, -5]}, "b": {"zone": "azure", "pos": [250, -3]}, "look": "ridge-rappel", "oneWay": true, "unlock": "lead:crags>=1" },
     { "id": "boat-camp-coast", "kind": "boat", "a": {"zone": "camp", "pos": [52, 188]}, "b": {"zone": "coast", "pos": [-125, 198]}, "look": "boat", "oneWay": false, "unlock": "met:captain" },
     { "id": "boat-camp-azure", "kind": "boat", "a": {"zone": "camp", "pos": [52, 188]}, "b": {"zone": "azure", "pos": [254, 146]}, "look": "boat", "oneWay": false, "unlock": "met:captain" },
     { "id": "boat-coast-azure", "kind": "boat", "a": {"zone": "coast", "pos": [-125, 198]}, "b": {"zone": "azure", "pos": [254, 146]}, "look": "boat", "oneWay": false, "unlock": "met:captain" },
@@ -99,7 +99,7 @@
     { "id": "camp-woods", "points": [[12, 156], [16, 148], [21, 140], [28, 124], [32, 108], [33, 98]] },
     { "id": "woods-crags", "points": [[2, 65], [-10, 60], [-33, 52], [-60, 44], [-84, 36], [-99, 28], [-112, 31]] },
     { "id": "woods-wallbase", "points": [[65, 12], [63, 4], [57, -12], [54, -28], [45, -44], [46, -56]] },
-    { "id": "crags-azure", "points": [[-125, -6], [248, 20]] }
+    { "id": "crags-azure", "points": [[237, -5], [250, -3]] }
   ],
   "problems": [
     { "id": "easy", "zone": "woods", "pos": [22.8, 47.4] },

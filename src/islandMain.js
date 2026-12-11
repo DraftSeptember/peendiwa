@@ -10,7 +10,7 @@ import { toon, ramp, groundLook } from './render/toon.js';
 import { lens, screenToRay, worldToScreen, distort, undistort } from './render/lens.js';
 import { createCam } from './render/cam.js';
 import { makeBoulders, boulderColliders, coarseShadow } from './world/boulders.js';
-import { drape, embed, settle } from './world/footing.js';   // O1b
+import { drape, settle } from './world/footing.js';   // O1b
 import { setGround, groundHeight } from './world/terrain.js';
 import { colliders, setColliders, setBounds, setWalkable } from './world/colliders.js';
 import { smoothstep, lerp } from './world/noise.js';   // N1
@@ -36,7 +36,8 @@ import D from './data/island.json';
 import { islandModel, EDGE, parseUnlock, ISLAND_FILES } from './world/island.js';
 import { makeBackdrop, islandHeight, setIslandData, islandData, backdropHeight } from './world/islandBackdrop.js';
 import { zoneGround } from './world/islandGround.js'; import { cullScatter } from './world/islandScatter.js';   // P3: cullScatter   // A3: the zone ground (heightfield, painted texture, trails) and its scatter
-import { planCliffs, rappelWall, rockSkin } from './world/islandCliffs.js';
+import { planCliffs, rockSkin } from './world/islandCliffs.js';
+import { cliffWall } from './world/rappelCliff.js';   // O6: the rappel on the real cliff above the Azure ledge
 import { loadTrees, farPieces as farTrees, farTrunks, nearTrees, trunkOf, TREES, SHADOW_LAYER } from './world/islandTrees.js';   // P2: SHADOW_LAYER
 import { loadProps, farPieces as farProps, zoneProps, propColliders } from './world/islandProps.js';
 import { listRocks, footprint } from './world/boulderRocks.js';   // N2
@@ -55,7 +56,7 @@ import { createBelay } from './climb/belay.js';   // N5
 import { createDws } from './climb/dws.js';   // G-I3b2
 import { warp, WARP_ZONES } from './ui/warp.js';   // O5: fast travel from the map
 import { createMyCamp } from './world/myCamp.js';   // N6 (its ground style is set when this module loads, before the zones are built)
-import { initWalkways, walkTop, walkRuns, buildWalkways, nearWalkway } from './world/walkways.js';   // O4: the boardwalk to the Azure ledge, the ramps up to the Crags and the Monolith foot
+import { initWalkways, walkTop, walkRuns, buildWalkways, nearWalkway, bedAt } from './world/walkways.js';   // O4: the boardwalk to the Azure ledge, the ramps up to the Crags and the Monolith foot
 import { createLife } from './world/life.js'; import { FIELD } from './world/islandField.js';   // N7
 
 // G-I4: the island's own data (blender/export_island.py -> public/island/): ground height, far mesh, trees, props. Fetched before anything is built.
@@ -122,16 +123,13 @@ for (const [id, defs] of Object.entries(PLACE)) {
 // ---- G-I3b1: Canopy Crags: the cliffs (limestone pillars, one mesh), the ramp to the rim ledge, and the lead routes laid on the cliffs (built once, below, after the climbing systems)
 const crags = planCliffs(D, 'crags', ground), CZ = zones.get('crags');
 CZ.group.add(crags.mesh); CZ.colliders.push(...crags.colliders); CZ.walls.push(...crags.routes);
-// the rappel: from the rim of the Crags (link end a) down the wall at the azure ledge (end b); the wall faces downhill there (the sea)
-const ropeLink = D.links.find(l => l.id === 'crags-azure'), AZ = zones.get('azure'), azZone = D.zones.find(z => z.id === 'azure'), azLedge = azZone.groundY + 0.4 + SEA;
-const seaward = ([x, z]) => Math.atan2(islandHeight(D, x - 8, z) - islandHeight(D, x + 8, z), islandHeight(D, x, z - 8) - islandHeight(D, x, z + 8));
-const azWall = rappelWall(ropeLink, azLedge, seaward(ropeLink.b.pos)), ropeY = ground(...ropeLink.a.pos);
-azWall.mesh.geometry = embed(azWall.mesh.geometry, ground);   // O1b: its foot 8 cm under the ground at its shallowest (the 4 m buried under that is cut away)
-AZ.group.add(azWall.mesh); AZ.colliders.push(azWall.collider);
-{ const [px, pz] = ropeLink.a.pos; for (const s of [-1.4, 1.4]) addPost(CZ, px + s, pz); }
+// the rappel (O6): from the rim of the cliff above the Azure ledge (link end a) down the island's own face to the ledge (end b): no pillar, no warp
+const ropeLink = D.links.find(l => l.id === 'crags-azure'), AZ = zones.get('azure'), azLedge = D.zones.find(z => z.id === 'azure').groundY + 0.4 + SEA;   // (the Azure climbs' ledge height, below)
+const azWall = cliffWall(ropeLink, ground), ropeY = ground(...ropeLink.a.pos);
+{ const [px, pz] = ropeLink.a.pos; for (const s of [-1.4, 1.4]) addPost(AZ, px, pz + s); }
 // P3: a zone's posts are one mesh (was one mesh per post: Basecamp's six were 12 draw calls with their shadows)
 for (const [Z, list] of posts) { const m = new THREE.Mesh(mergeGeometries(list), postMat); m.castShadow = true; m.name = 'posts-' + Z.z.id; Z.group.add(m); list.forEach(q => q.dispose()); }
-CZ.gates.push({ id: ropeLink.id, rappel: true, pos: ropeLink.a.pos, to: 'azure', unlock: ropeLink.unlock, minY: ropeY - 3, arrive: ropeLink.b.pos });
+AZ.gates.push({ id: ropeLink.id, rappel: true, pos: ropeLink.a.pos, to: 'azure', unlock: ropeLink.unlock, minY: ropeY - 3 });
 
 // ---- G-I4: what Blender built in each zone: the props (one mesh per zone); the near trees go in after the climbing (below)
 // N1: the colliders of the island are one list, built once: every prop, the footprint of every rock (a ring of small circles round it, not one disc over it), the feet of the big
@@ -324,7 +322,7 @@ const ropeLb = makeBubble('', { seed: 83 }); ropeLb.el.classList.add('gatelb');
 const ropeText = () => `<div class="t1">${tr(unlocked(ropeLink.unlock) ? 'ropeOpen' : 'ropeLocked')}</div>`; onLang(() => { if (ropeLb.visible) ropeLb.set(ropeText()); });
 const bubV = new THREE.Vector3();
 function ropeSign() {
-  const [px, pz] = ropeLink.a.pos, d = Math.hypot(hero.s.x - px, hero.s.z - pz), on = live.has(CZ) && modes.mode === 'walk' && !modes.uiOpen && d < 14 && Math.abs(hero.s.y - ropeY) < 6;
+  const [px, pz] = ropeLink.a.pos, d = Math.hypot(hero.s.x - px, hero.s.z - pz), on = live.has(AZ) && modes.mode === 'walk' && !modes.uiOpen && d < 14 && Math.abs(hero.s.y - ropeY) < 6;
   if (on) { bubV.set(px, ropeY + 2.9, pz); ropeLb.set(ropeText()); ropeLb.show(true); ropeLb.place(bubV, camera); } else ropeLb.show(false);
 }
 function startRappel(g) {
@@ -335,7 +333,7 @@ function gates(dt) {   // N1: the rappel link is the only gate left (the trail l
   walkways.update(hero.s.x, hero.s.z);   // O4: the walkways are drawn near them only
   const F = C.world.gateFade;
   if (trip.phase === 'idle') {
-    const g = live.has(CZ) ? CZ.gates.find(q => q.rappel && Math.hypot(hero.s.x - q.pos[0], hero.s.z - q.pos[1]) < GATE_R && hero.s.y > q.minY) : null;
+    const g = live.has(AZ) ? AZ.gates.find(q => q.rappel && Math.hypot(hero.s.x - q.pos[0], hero.s.z - q.pos[1]) < GATE_R && hero.s.y > q.minY) : null;
     if (!g) { trip.armed = true; return; }   // (also while the Crags are not shown: coming back to the link arms it again)
     if (modes.mode !== 'walk' || !trip.armed || modes.uiOpen || !unlocked(g.unlock)) return;
     Object.assign(trip, { to: g, t: 0, phase: 'out', armed: false }); modes.uiOpen = true; return;
@@ -343,7 +341,8 @@ function gates(dt) {   // N1: the rappel link is the only gate left (the trail l
   trip.t += dt; const k = Math.min(1, trip.t / F);
   veil.style.opacity = trip.phase === 'out' ? k : 1 - k;
   if (k < 1) return;
-  if (trip.phase === 'out') { goTo(trip.to.to, { pos: trip.to.arrive, yaw: trip.to.yaw ?? 0 }); if (trip.to.rappel) startRappel(trip.to); trip.phase = 'in'; trip.t = 0; } else { trip.phase = 'idle'; if (modes.mode !== 'rappel') modes.uiOpen = false; }
+  // the map's Go (O5) goes to the place; the rappel (O6) puts you on the rope at the rim you stand on (the veil over the step onto it, no warp)
+  if (trip.phase === 'out') { if (trip.to.rappel) startRappel(trip.to); else goTo(trip.to.to, { pos: trip.to.arrive, yaw: trip.to.yaw ?? 0 }); trip.phase = 'in'; trip.t = 0; } else { trip.phase = 'idle'; if (modes.mode !== 'rappel') modes.uiOpen = false; }
 }
 
 // ui
@@ -433,7 +432,7 @@ if (C.debug) {
   dbg.style.display = 'block';
   // P2: only the three.js classes the check scripts use. Handing out the whole `THREE` namespace kept all of three.js in the start bundle (+41 KB gzip). Add a class here if a check needs it.
   const DBG_THREE = { Vector2: THREE.Vector2, Vector3: THREE.Vector3, Raycaster: THREE.Raycaster, Box3: THREE.Box3, Matrix4: THREE.Matrix4, Quaternion: THREE.Quaternion, Color: THREE.Color };
-  window.__game = { walkways: { runs: walkRuns, top: walkTop, mesh: walkways.mesh }, camp: myCamp, active: spots, crag: routeSet, leads: allWalls.filter(b => b.lead), journal, post, spots, crags, routeSet, rappel, azWall, unlocked, get rappelLog() { return rappelLog; }, shoes: shoes.S, climb: climb.debug, npcs, belay: belay.debug, dws, az, azSet, inspect, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, colliders, lens, THREE: DBG_THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
+  window.__game = { walkways: { runs: walkRuns, top: walkTop, bed: bedAt, mesh: walkways.mesh }, camp: myCamp, active: spots, crag: routeSet, leads: allWalls.filter(b => b.lead), journal, post, spots, crags, routeSet, rappel, azWall, unlocked, get rappelLog() { return rappelLog; }, shoes: shoes.S, climb: climb.debug, npcs, belay: belay.debug, dws, az, azSet, inspect, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, colliders, lens, THREE: DBG_THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
     audioInfo, sun, amb, sunDir, trip, island: null, zones, backdrop, loadMs, heroView, islandFiles: BIN, dataMs, get firstLoadMs() { return firstLoadMs; }, goto: id => goTo(id), get here() { return here.z.id; }, live, flushExtras, pending, XDEF, ROCKS, ground, rawGround, slopeAt, stream, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null, draw: () => draw(0),
     get gear() { return n9?.gear; }, get n9() { return n9; }, step: (k = 1, dt = 1 / 60) => { for (let i = 0; i < k; i++) { T0 += dt; logic(dt, T0); } } };
 }
@@ -528,7 +527,7 @@ if (window.__game) Object.defineProperties(window.__game, { boards: { get: () =>
 // does not count). A "Go" on the map fades you to its spawn (the trip of the rappel link: the same veil). The kayak is climb/dws.js -> world/paddle.js.
 {
   const seen = new Set((load().warp?.seen ?? []).filter(id => WARP_ZONES.includes(id))), log = [];
-  warp.seen = id => seen.has(id);
+  warp.seen = id => seen.has(id); warp.here = () => here?.z.id;
   warp.can = () => modes.mode === 'walk' && !dws.on && trip.phase === 'idle' && !hero.s.busy;
   warp.go = id => {
     const Z = zones.get(id); if (!Z || !seen.has(id) || !warp.can()) return false;

@@ -10,6 +10,7 @@ import { findProblem } from '../world/gen/layout.js';
 import { LEAD_GRADES } from '../world/gen/leadRoute.js';
 import { ROUTES } from '../world/gen/names.js';
 import { inkEl, INK } from './ink.js';
+import { walkMapLines } from '../world/walkways.js';   // O6: the boardwalk and the ramps
 import { t, lang } from '../data/lang.js';
 import { getHike } from '../core/save.js';   // N10
 import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
@@ -92,6 +93,8 @@ function svg(ticks) {
   D.zones.forEach((zz, i) => { s += path(wob(squircle(zz.center[0], zz.center[1], zz.size[0], zz.size[1]), 40 + i, true, 1), FILL[zz.id] ?? '#ddd', INK, 1.8, ` fill-opacity=".92" data-zone="${zz.id}"`); });
   // trails (dashed, brown), the rope shortcut (dotted), the boat lines (dotted, over the water)
   D.trails.forEach((tr, i) => { s += tr.id === 'crags-azure' ? path(wob(tr.points, 70 + i, false, 0.4), 'none', '#a94722', 2, ' stroke-dasharray="1 7" opacity=".8" data-rope="1"') : path(wob(tr.points, 60 + i, false, 0.5), 'none', '#8a5a3a', 2.2, ` stroke-dasharray="6 4" data-trail="${tr.id}"`); });
+  // O6: the boardwalk to the Azure ledge and the wooden ramps (world/walkways.js): a plank band, dark edges, pale boards
+  for (const w of walkMapLines()) { const d = 'M' + w.pts.map(p => p.join(' ')).join('L'); s += path(d, 'none', '#5c3f27', 5.2, ' stroke-linecap="round"') + path(d, 'none', '#e3c996', 3, ` stroke-dasharray="1.4 1" data-walkway="${w.id}"`); }
   for (const l of D.links) if (l.kind === 'boat') s += path(`M${l.a.pos.join(' ')}Q${f((l.a.pos[0] + l.b.pos[0]) / 2)} ${f(Math.max(l.a.pos[1], l.b.pos[1]) + 30)} ${l.b.pos.join(' ')}`, 'none', '#fffaec', 1.8, ' stroke-dasharray="2 6" opacity=".95"');
   // N10: the hiking trails (dashed in the trail's blaze colour, solid once walked), the wild camps (a tent, filled once pitched), the places to see (an eye, filled once seen;
   // a place that is a viewpoint is its star). H = save.js hike
@@ -146,15 +149,18 @@ export function drawMap(host, { ticks, tall, onPick, here }) {
 function unclutter(wrap) {
   const tags = [...wrap.querySelectorAll('.mlb')]; for (const e of tags) e.style.translate = '';
   const W = wrap.getBoundingClientRect(); if (W.width < 2) return; const done = [];
+  // O6: on the tall (phone) map a name with a "Go" keeps the room under it for its Go (laid out as one block, the Go is put there below)
+  const tall = wrap.classList.contains('tall'), goOf = new Map([...wrap.querySelectorAll('.mwarp')].map(g => [g.tag, g]));
+  const boxOf = (e, r) => { const g = tall && goOf.get(e); if (!g) return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; const w = g.offsetWidth || 44, h = g.offsetHeight || 30, cx = (r.left + r.right) / 2; return { left: Math.min(r.left, cx - w / 2), right: Math.max(r.right, cx + w / 2), top: r.top, bottom: r.bottom + 3 + h }; };
   for (const e of tags) {
-    const r0 = e.getBoundingClientRect(); let dx = 0, dy = 0;
+    const r0 = boxOf(e, e.getBoundingClientRect()), hang = tall && goOf.has(e) ? -2 : 26; let dx = 0, dy = Math.min(0, W.bottom + hang - r0.bottom);   // (a name with its Go stays inside the map)
     for (let it = 0; it < 10; it++) {
       const l = r0.left + dx, r = r0.right + dx, t = r0.top + dy, b = r0.bottom + dy, hit = done.find(o => l < o.right + 3 && r > o.left - 3 && t < o.bottom + 2 && b > o.top - 2); if (!hit) break;
-      const opts = [[hit.right + 3 - l, 0], [hit.left - 3 - r, 0], [0, hit.bottom + 2 - t], [0, hit.top - 2 - b]].filter(([x, y]) => l + x >= W.left + 2 && r + x <= W.right - 2 && t + y >= W.top + 2 && b + y <= W.bottom + 26);   // (a tag may hang over the map's bottom edge, as the coast's does)
+      const opts = [[hit.right + 3 - l, 0], [hit.left - 3 - r, 0], [0, hit.bottom + 2 - t], [0, hit.top - 2 - b]].filter(([x, y]) => l + x >= W.left + 2 && r + x <= W.right - 2 && t + y >= W.top + 2 && b + y <= W.bottom + hang);   // (a tag may hang over the map's bottom edge, as the coast's does)
       if (!opts.length) break; const [mx, my] = opts.reduce((m, o) => (Math.hypot(...o) < Math.hypot(...m) ? o : m)); dx += mx; dy += my;
     }
     if (dx || dy) e.style.translate = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`;
-    const q = e.getBoundingClientRect(); done.push({ left: q.left, right: q.right, top: q.top, bottom: q.bottom });
+    done.push(boxOf(e, e.getBoundingClientRect()));
   }
   // O5: each "Go" tag sits just right of its name tag (or left of it near the map's right edge)
   // (right, left, below or above it: the first place that covers no other name tag, no other Go and no place's middle (where its patch is tapped), inside the map)
@@ -163,8 +169,8 @@ function unclutter(wrap) {
     const q = g.tag.getBoundingClientRect(), w = g.offsetWidth || 44, h = g.offsetHeight || 30, cy = q.top + q.height / 2, cx = q.left + q.width / 2;
     const side = [[q.right + 4, cy - h / 2], [q.left - 4 - w, cy - h / 2]], under = [[cx - w / 2, q.bottom + 3], [cx - w / 2, q.top - 3 - h]];
     const opts = (wrap.classList.contains('tall') ? [under[0], ...side, under[1]] : [...side, ...under]).map(([l, t]) => ({ l, t, r: l + w, b: t + h }));   // (the phone's narrow map: under the name first)
-    const inside = o => o.l >= W.left + 2 && o.r <= W.right - 2 && o.t >= W.top + 2 && o.b <= W.bottom + 26, others = [...done.filter(o => !(o.left === q.left && o.top === q.top)), ...placed];
-    const o = opts.find(c => inside(c) && !others.some(b => hits(c, b))) ?? opts.find(inside) ?? opts[0];
+    const inside = o => o.l >= W.left + 2 && o.r <= W.right - 2 && o.t >= W.top + 2 && o.b <= W.bottom + 26, others = [...done.filter(o => !(o.left <= q.left + 0.5 && o.right >= q.right - 0.5 && o.top === q.top)), ...placed];
+    const o = tall ? opts[0] : opts.find(c => inside(c) && !others.some(b => hits(c, b))) ?? opts.find(inside) ?? opts[0];   // (O6: the phone's: always under its name, kept free above)
     g.style.left = `${o.l - W.left}px`; g.style.top = `${o.t + h / 2 - W.top}px`; placed.push({ left: o.l, right: o.r, top: o.t, bottom: o.b });
   }
 }

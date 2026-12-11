@@ -7,7 +7,9 @@
 const { splitItems } = await import('/src/world/islandProps.js'), THREE = g.THREE;
 for (const f of ['loadTrain', 'loadBoards']) try { await g[f]?.(); } catch { /* not in this build */ }
 try { await g.camp?.ready?.(); } catch { /* none */ }
-const SKIP = /^(props$|ground-|islandBackdrop|rock-|holds-|cliffs-|karst-|treeShadows|sea|sky|water|cloud|hero|rig|npc|nok|ring|arrow|marker|shadow|camp-grid|ghost)/i;
+// (O6: walkway-*: the boardwalk and the ramps of world/walkways.js stand on posts set 0.4 m into the ground or the sea bed, as Blender's pier does; scripts/o4Checks.mjs
+// measures their planks against the walk height)
+const SKIP = /^(props$|ground-|islandBackdrop|rock-|holds-|cliffs-|karst-|treeShadows|sea|sky|water|cloud|hero|rig|npc|nok|ring|arrow|marker|shadow|camp-grid|ghost|walkway-)/i;
 const res = {}, fails = [], v = new THREE.Vector3();
 for (const [id, Z] of g.zones) {
   g.goto(id); g.step(2); g.draw();

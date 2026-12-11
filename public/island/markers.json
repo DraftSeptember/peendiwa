@@ -82,16 +82,16 @@
   },
   "link_crags-azure_a": {
    "pos": [
-    -125.0,
-    53.26,
-    -6.0
+    237.0,
+    42.48,
+    -5.0
    ]
   },
   "link_crags-azure_b": {
    "pos": [
-    248.0,
-    -26.25,
-    20.0
+    250.0,
+    -16.02,
+    -3.0
    ]
   },
   "link_pitch3-summit_b": {
@@ -315,9 +315,9 @@
   },
   "spawn_wallbase": {
    "pos": [
-    24.0,
+    64.0,
     68.96,
-    -70.0
+    -71.0
    ]
   },
   "spawn_woods": {
@@ -2977,7 +2977,7 @@
     5
    ]
   },
-  "props": 6991,
+  "props": 6943,
   "trees": 2600
  },
  "source": "island_world.blend",
