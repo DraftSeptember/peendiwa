@@ -5,6 +5,9 @@
 import * as THREE from 'three';
 import { ramp } from '../render/toon.js';
 import { islandModel, readHeight, readBackdrop } from './island.js';
+import { bakeGround } from './islandField.js';
+import { smoothstep, lerp } from './noise.js';
+import { setGroundMaps, groundMaps, groundMaterial } from './groundLook.js';
 
 export const ISLAND_FOG = { near: 250, far: 1400 };   // the G-I2 debug view's fog; the game's air haze is C.light (A1)
 const HIDE_MARGIN = 10, HIDE_UP = 25, SEA_CELL = -2.5, BOXES = 4;   // N1: up to BOXES zones are cut out at once (the open island streams its zones)
@@ -57,6 +60,41 @@ export function backdropColor(x, z, out) {
   for (let a = 0; a < 3; a++) out[a] = ks.reduce((s, q, i) => s + rgb[q * 3 + a] * wt[i], 0);
   return out;
 }
+// O1: the island's ground normal (smooth: from the terrain grid's height, central differences), interpolated over the same two triangles per cell as the mesh.
+// The backdrop's terrain uses it per vertex and the zone ground blends to it at its seam, so the two light the same where they meet.
+let GN = null;
+const gridNormals = () => {
+  if (GN) return GN; const { nx, nz, cell, h } = BK.grid; GN = new Float32Array(nx * nz * 3);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const H = (a, b) => h[Math.min(nz - 1, Math.max(0, b)) * nx + Math.min(nx - 1, Math.max(0, a))], dx = (H(i + 1, j) - H(i - 1, j)) / (2 * cell), dz = (H(i, j + 1) - H(i, j - 1)) / (2 * cell), l = Math.hypot(dx, 1, dz), k = (j * nx + i) * 3;
+    GN[k] = -dx / l; GN[k + 1] = 1 / l; GN[k + 2] = -dz / l;
+  }
+  return GN;
+};
+export function backdropNormal(x, z, out) {
+  const c = cellAt(x, z); if (!c) return null; const N = gridNormals(), { G: { nx }, k, u, w } = c;
+  const tri = u + w <= 1 ? [[k, 1 - u - w], [k + 1, u], [k + nx, w]] : [[k + nx + 1, u + w - 1], [k + nx, 1 - u], [k + 1, 1 - w]];
+  out[0] = out[1] = out[2] = 0; for (const [q, f] of tri) for (let a = 0; a < 3; a++) out[a] += N[q * 3 + a] * f;
+  const l = Math.hypot(out[0], out[1], out[2]) || 1; out[0] /= l; out[1] /= l; out[2] /= l; return out;
+}
+// O1: the ground maps (islandField bakeGround: paths, ground kind), baked once from island.json, the zones' rects and Blender's terrain colour
+export function ensureGround(D) {
+  if (groundMaps()) return groundMaps();
+  const model = islandModel(D), zones = D.zones.filter(z => z.id !== 'summit').map(z => model.zone(z.id)).filter(z => z?.rect);
+  return setGroundMaps(bakeGround(D, zones, (x, z, out) => backdropColor(x, z, out), (x, z) => islandHeight(D, x, z)));
+}
+// O1: the walk height of the open island, the same function as islandMain.js ground() (which the game sets with setGround, after the island files are read): the island's
+// own height inside the zones (Azure's ledge raised over the sea), blending to the backdrop's low-poly surface 5..10 m outside them. The props and trees are settled on it
+// when their files are read (islandProps.js, islandTrees.js), before islandMain has made its own. land: the zones that are built (not the summit).
+export function walkGround(D, sea) {
+  const model = islandModel(D), land = D.zones.filter(z => z.id !== 'summit').map(z => model.zone(z.id)), ledges = land.filter(z => z.water && z.groundY <= 0);
+  const inR = (z, x, q) => x > z.rect[0] && x < z.rect[2] && q > z.rect[1] && q < z.rect[3];
+  const gap = (r, x, q) => Math.hypot(Math.max(r[0] - x, 0, x - r[2]), Math.max(r[1] - q, 0, q - r[3]));
+  const raw = (x, q) => { let h = islandHeight(D, x, q); for (const z of ledges) if (inR(z, x, q)) h = Math.max(h, z.groundY + 0.4); return h + sea; };
+  const near = (x, q) => { let d = 1e9; for (const z of land) d = Math.min(d, gap(z.rect, x, q)); return d; };
+  const ground = (x, q) => { const h = raw(x, q), d = near(x, q); if (d <= 5) return h; const t = smoothstep(5, 10, d), hb = backdropHeight(D, x, q); return hb === null ? h - 0.3 * t : lerp(h, hb + sea - 0.05, t); };
+  return { raw, ground, near, land };
+}
 export const inBox = (q, b) => !!b && q[0] > b[0][0] && q[0] < b[1][0] && q[1] > b[0][1] && q[1] < b[1][1] && q[2] > b[0][2] && q[2] < b[1][2];
 // is an island point cut out of the backdrop for this scene (part: 'mono' for the Monolith, anything else for the rest)
 export const hiddenAt = (h, q, part) => !!h && inBox(q, part === 'mono' ? h.mono : h.ground);
@@ -69,7 +107,8 @@ export function buildBackdropGeometry(D, extra = []) {
   const pos = new Float32Array(N * 3), col = new Float32Array(N * 3), cut = new Float32Array(N * 3), part = new Float32Array(N); let n = 0;
   const lin = c => (c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   const LUT = Array.from({ length: 256 }, (_, i) => lin(i));
-  const vert = (i, j) => { const k = j * nx + i, o = n * 3; pos[o] = cut[o] = x0 + i * cell; pos[o + 1] = cut[o + 1] = h[k]; pos[o + 2] = cut[o + 2] = z0 + j * cell; for (let a = 0; a < 3; a++) col[o + a] = LUT[rgb[k * 3 + a]]; part[n++] = PART.ground; };
+  const GNm = gridNormals(), nor = new Float32Array(nt * 9);   // O1: the terrain's smooth normals, put back after computeVertexNormals (which makes them flat)
+  const vert = (i, j) => { const k = j * nx + i, o = n * 3; nor.set(GNm.subarray(k * 3, k * 3 + 3), o); pos[o] = cut[o] = x0 + i * cell; pos[o + 1] = cut[o + 1] = h[k]; pos[o + 2] = cut[o + 2] = z0 + j * cell; for (let a = 0; a < 3; a++) col[o + a] = LUT[rgb[k * 3 + a]]; part[n++] = PART.ground; };
   for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
     const k = j * nx + i; if (Math.max(h[k], h[k + 1], h[k + nx], h[k + nx + 1]) < SEA_CELL) continue;
     vert(i, j); vert(i, j + 1); vert(i + 1, j); vert(i + 1, j); vert(i, j + 1); vert(i + 1, j + 1); stats.terrain += 2;
@@ -84,6 +123,7 @@ export function buildBackdropGeometry(D, extra = []) {
   g.setAttribute('position', new THREE.BufferAttribute(sub(pos), 3)); g.setAttribute('color', new THREE.BufferAttribute(sub(col), 3));
   g.setAttribute('cutp', new THREE.BufferAttribute(sub(cut), 3)); g.setAttribute('part', new THREE.BufferAttribute(sub(part), 1));
   g.computeVertexNormals(); g.computeBoundingSphere();   // not indexed: one normal per triangle = flat low-poly shading
+  g.attributes.normal.array.set(nor.subarray(0, stats.terrain * 9));   // O1: but the terrain is smooth, like the zone ground it meets
   stats.tris = n / 3; stats.backdrop = stats.terrain + stats.monolith + stats.rocks;
   return { geometry: g, stats };
 }
@@ -93,6 +133,7 @@ export function makeBackdrop(D, extra) {
   const model = islandModel(D), { geometry, stats } = buildBackdropGeometry(D, extra), v3 = () => ({ value: new THREE.Vector3() });
   const arr = () => ({ value: Array.from({ length: BOXES }, () => new THREE.Vector3()) });
   const U = { gMin: arr(), gMax: arr(), mMin: v3(), mMax: v3(), tMin: arr(), tMax: arr() };
+  ensureGround(D);
   const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp() });   // A1: the same soft ramp, lights and haze as the zone ground
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
@@ -107,8 +148,9 @@ export function makeBackdrop(D, extra) {
  }`);
   };
   mat.customProgramCacheKey = () => 'island-backdrop-n1';
+  groundMaterial(mat, { off: 0, when: 'vPart < 0.5', n7: true, key: 'backdrop' });   // O1: its terrain is drawn by the zone ground's own shader (groundLook.js)
   const mesh = new THREE.Mesh(geometry, mat);
-  mesh.name = 'islandBackdrop'; mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = false;
+  mesh.name = 'islandBackdrop'; mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = true;   // O1: shadows land on it too (you walk on it between zones)
   mesh.userData.stats = stats;
   const put = (lo, hi, b) => { if (b) { lo.value.set(...b[0]); hi.value.set(...b[1]); } else { lo.value.set(0, 0, 0); hi.value.set(0, 0, 0); } };   // an empty box hides nothing
   const putN = (lo, hi, boxes) => { for (let i = 0; i < BOXES; i++) { const b = boxes[i]; if (b) { lo.value[i].set(...b[0]); hi.value[i].set(...b[1]); } else { lo.value[i].set(0, 0, 0); hi.value[i].set(0, 0, 0); } } };

@@ -6,11 +6,20 @@
 import * as THREE from 'three';
 import { ramp } from '../render/toon.js';
 import { readKits, readTrees } from './island.js';
-import { PART } from './islandBackdrop.js';
+import { PART, walkGround } from './islandBackdrop.js';
+import { C } from '../config.js';
+import D from '../data/island.json' with { type: 'json' };   // (with: node scripts import this file too)
 
 export const TREES = { budget: 30000, margin: 30, trail: 5.5, spot: 3.5, zone: { woods: 16500, crags: 26500 } };   // P2: woods 18500 -> 16500 (the woods' busiest spots were over 120k tris)
 export const SHADOW_LAYER = 1;   // P2: the shadow proxy is only on this layer: the sun's shadow camera sees it, the game camera does not (it was a draw call of nothing)
-export function loadTrees(kitsBuf, treesBuf) { return { kits: readKits(kitsBuf), trees: readTrees(treesBuf) }; }
+export function loadTrees(kitsBuf, treesBuf) { const T = { kits: readKits(kitsBuf), trees: readTrees(treesBuf) }; settleTrees(T, walkGround(D, C.world.seaLevel).ground); return T; }
+// O1: every tree stands on the ground the game draws (islandBackdrop walkGround), drawn at sea level like the backdrop (nearTrees' group is lowered by it): its foot
+// (the model's lowest point, a ring of the trunk's radius round the axis) goes 3 cm under the ground where it stands highest. t.y0: Blender's height, for the record.
+export const kitBase = kit => { let m = 1e9; const p = kit.near.pos; for (let i = 1; i < p.length; i += 3) m = Math.min(m, p[i]); return m; };
+export const treeFoot = (T, t) => { const kit = T.kits[t.k], r = Math.max(0.2, kit.trunk * t.sh); return { y: t.y + kitBase(kit) * t.sv, ring: [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r * 0.7, r * 0.7], [-r * 0.7, r * 0.7], [r * 0.7, -r * 0.7], [-r * 0.7, -r * 0.7]] }; };
+export function settleTrees(T, ground, sea = C.world.seaLevel) {
+  for (const t of T.trees) { const f = treeFoot(T, t); let hi = -1e9; for (const [a, b] of f.ring) hi = Math.max(hi, f.y + sea - ground(t.x + a, t.z + b)); t.y0 = t.y; t.y -= hi + 0.03; }
+}
 
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), s = new THREE.Vector3();
 const place = t => m4.compose(v.set(t.x, t.y, t.z), q.setFromAxisAngle(Y, t.yaw), s.set(t.sh, t.sv, t.sh));
@@ -159,7 +168,7 @@ export function nearTrees(T, rect, keep = () => true, opt = {}) {
   }
   const near = take.filter(t => d(t) < margin);
   mat ||= new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp() });
-  const group = new THREE.Group(); group.name = 'nearTrees'; const byKind = new Map(), colliders = [], col = new THREE.Color();
+  const group = new THREE.Group(); group.name = 'nearTrees'; group.position.y = C.world.seaLevel; const byKind = new Map(), colliders = [], col = new THREE.Color();
   for (const t of near) { if (!byKind.has(t.k)) byKind.set(t.k, []); byKind.get(t.k).push(t); }
   for (const [k, list] of [...byKind].sort((a, b) => a[0] - b[0])) {
     const im = new THREE.InstancedMesh(kitGeo(T.kits[k]), mat, list.length); im.name = 'trees-' + T.kits[k].name;

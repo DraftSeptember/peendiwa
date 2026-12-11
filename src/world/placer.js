@@ -56,10 +56,13 @@ export function createPlacer({ group, hero, camera, modes, colliders, camp, jour
   // ---- the placed things: two merged meshes, the large things with their shadow ('camp-decor') and the small ones without ('camp-decor-small')
   const mk = (name, shadow) => { const m = new THREE.Mesh(new THREE.BufferGeometry(), propMat()); m.castShadow = shadow; m.receiveShadow = true; m.visible = false; m.name = name; group.add(m); return m; };
   const mesh = mk('camp-decor', true), small = mk('camp-decor-small', false), meshes = [mesh, small];
-  const yOf = (k, x, z) => { const hs = foot(k, x, z); return ITEMS[k].flat ? Math.max(...hs) + 0.01 : hs.reduce((a, b) => a + b, 0) / hs.length; };
+  // O1: a thing stands 3 cm into the ground where its footprint is lowest (none of its foot floats); a flat thing (the rug) lies on the ground's plane under it (tiltOf), 1 cm up
+  const yOf = (k, x, z) => { const hs = foot(k, x, z); return ITEMS[k].flat ? hs.reduce((a, b) => a + b, 0) / hs.length + 0.012 : Math.min(...hs) - 0.03; };
+  const tiltOf = (k, x, z, g) => { if (!ITEMS[k].flat) return g; const hs = foot(k, x, z), r = ITEMS[k].r * 0.8; return g.rotateZ(Math.atan((hs[1] - hs[2]) / (2 * r))).rotateX(-Math.atan((hs[3] - hs[4]) / (2 * r))); };
   function rebuild() {
     for (const [m, key] of [[mesh, 'lit'], [small, 'flat']]) {
-      const gs = items.map(i => partsOf(i.k)[key]?.clone().rotateY(i.yaw).translate(i.x, i.y, i.z)).filter(Boolean); m.geometry.dispose(); m.geometry = gs.length ? mergeGeometries(gs) : new THREE.BufferGeometry(); m.geometry.computeBoundingSphere(); m.userData.n = gs.length;
+      for (const i of items) i.y = yOf(i.k, i.x, i.z);   // O1: (a save made before keeps its things too: they settle again)
+      const gs = items.map(i => { const g = partsOf(i.k)[key]?.clone(); return g && tiltOf(i.k, i.x, i.z, g.rotateY(i.yaw)).translate(i.x, i.y, i.z); }).filter(Boolean); m.geometry.dispose(); m.geometry = gs.length ? mergeGeometries(gs) : new THREE.BufferGeometry(); m.geometry.computeBoundingSphere(); m.userData.n = gs.length;
     }
     cull();
   }

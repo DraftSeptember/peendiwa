@@ -46,7 +46,7 @@ export function makeField(D, id) {
     return (node(i, j) * (1 - fu) + node(i + 1, j) * fu) * (1 - fv) + (node(i, j + 1) * (1 - fu) + node(i + 1, j + 1) * fu) * fv; };
   // trails: every segment of D.trails that comes within 40 m of the zone; half-width 1.0 m (a trail is 2 m of worn dirt)
   const trail = [];
-  for (const t of D.trails || []) for (let i = 1; i < t.points.length; i++) {
+  for (const t of walkTrails(D)) for (let i = 1; i < t.points.length; i++) {
     const [ax, az] = t.points[i - 1], [bx, bz] = t.points[i];
     if (Math.max(ax, bx) < near[0] || Math.min(ax, bx) > near[2] || Math.max(az, bz) < near[1] || Math.min(az, bz) > near[3]) continue;
     trail.push([ax, az, bx, bz, 1.0]);
@@ -88,8 +88,7 @@ export function makeField(D, id) {
     for (const [ax, az, bx, bz, w] of foot) { if (x < Math.min(ax, bx) - 3 || x > Math.max(ax, bx) + 3 || q < Math.min(az, bz) - 3 || q > Math.max(az, bz) + 3) continue; const d = segDist(x, q, ax, az, bx, bz) - (w + rag * 0.8 * w); path = Math.max(path, (1 - smoothstep(-0.2, 0.25, d)) * 0.8); core = Math.max(core, (1 - smoothstep(-w, 0, d)) * 0.6); }
     for (const [sx, sz, r] of spots) { if (Math.abs(x - sx) > r + 4 || Math.abs(q - sz) > r + 4) continue; const d = Math.hypot(x - sx, q - sz) - (r + rag * 1.3); path = Math.max(path, 1 - smoothstep(-0.5, 0.4, d)); core = Math.max(core, 1 - smoothstep(-r, -0.2, d)); }
     if (clearing && Math.abs(x - clearing.x) < clearing.r + 14 && Math.abs(q - clearing.z) < clearing.r + 14) { const d = Math.hypot(x - clearing.x, q - clearing.z) - (clearing.r + rag * 5 + (L[1] - 0.5) * 3); path = Math.max(path, (1 - smoothstep(-2.5, 0.6, d)) * 0.92); core = Math.max(core, 1 - smoothstep(-clearing.r, -3, d)); }
-    // trails and patches run on past the edge and fade out before the backdrop's cut (10 m): the backdrop has no path
-    const trim = 1 - smoothstep(6, 9.5, rd); path *= trim; core *= trim;
+    // O1: the trails run on past the edge (the backdrop's ground draws the same paths now: groundLook.js)
     const free = 1 - path;
     out.path = path; out.wear = core * path;
     out.hi = smoothstep(0.48, 0.74, L[0]) * free; out.lo = smoothstep(0.5, 0.76, L[2]) * free;
@@ -142,3 +141,61 @@ export function groundColor(F, S, x, q, out) {
   return c;
 }
 export { lerp };
+
+// ---- O1: one ground for the whole island. The zone grounds and the backdrop's terrain are drawn by the same shader (groundLook.js) from two island-wide maps
+// baked here: the paths (worn dirt and its darker core, 0.5 m) and the ground kind (sand, grass, forest weights and how stony, 2 m). Inside a zone and ~20 m round it the
+// kind is the zone's STYLE; further out it is read from Blender's terrain colour. Everything else (patches, clover, ripples, grain, slope, wet sand) is worked out per
+// pixel in world space, so the detail has the same size everywhere and nothing changes at a zone's edge.
+// the trails you walk (a rappel or a boat line in D.trails is not a path on the ground)
+export const walkTrails = D => (D.trails || []).filter(t => { const l = (D.links || []).find(q => q.id === t.id); return !l || l.kind === 'trail'; });
+// every path shape on the island: trails (w 1.0), the footpath from each trail end to its zone's spawn, the worn spots at gates and spawn, Basecamp's clearing
+export function pathShapes(D, ids) {
+  const trail = [], foot = [], spots = [], clear = [];
+  for (const t of walkTrails(D)) for (let i = 1; i < t.points.length; i++) trail.push([...t.points[i - 1], ...t.points[i], 1.0]);
+  for (const z of D.zones) {
+    if (ids && !ids.includes(z.id)) continue; const sp = z.spawn?.pos; if (!sp) continue;
+    for (const L of (D.links || []).filter(l => l.kind === 'trail')) for (const e of [L.a, L.b]) if (e.zone === z.id) { spots.push([e.pos[0], e.pos[1], 2.6]); foot.push([e.pos[0], e.pos[1], sp[0], sp[1], 0.42]); }
+    spots.push([sp[0], sp[1], 2.1]);
+    if (z.id === 'camp' && z.rest?.pos) clear.push([z.rest.pos[0], z.rest.pos[1], 11]);
+  }
+  return { trail, foot, spots, clear };
+}
+// path (0..1) and wear (the darker core, 0..1) at a point: the same shapes and ragged edges as a zone's field (sample above)
+export function pathAt(S, x, q, out) {
+  const rag = vnoise(x * 1.4 + 11, q * 1.4 + 5) - 0.5; let path = 0, core = 0;
+  for (const [ax, az, bx, bz, w] of S.trail) { if (x < Math.min(ax, bx) - 3 || x > Math.max(ax, bx) + 3 || q < Math.min(az, bz) - 3 || q > Math.max(az, bz) + 3) continue; const d = segDist(x, q, ax, az, bx, bz) - (w + rag * 0.7 * w); path = Math.max(path, 1 - smoothstep(-0.3, 0.3, d)); core = Math.max(core, 1 - smoothstep(-w, -0.1, d)); }
+  for (const [ax, az, bx, bz, w] of S.foot) { if (x < Math.min(ax, bx) - 3 || x > Math.max(ax, bx) + 3 || q < Math.min(az, bz) - 3 || q > Math.max(az, bz) + 3) continue; const d = segDist(x, q, ax, az, bx, bz) - (w + rag * 0.8 * w); path = Math.max(path, (1 - smoothstep(-0.2, 0.25, d)) * 0.8); core = Math.max(core, (1 - smoothstep(-w, 0, d)) * 0.6); }
+  for (const [sx, sz, r] of S.spots) { if (Math.abs(x - sx) > r + 4 || Math.abs(q - sz) > r + 4) continue; const d = Math.hypot(x - sx, q - sz) - (r + rag * 1.3); path = Math.max(path, 1 - smoothstep(-0.5, 0.4, d)); core = Math.max(core, 1 - smoothstep(-r, -0.2, d)); }
+  for (const [cx, cz, r] of S.clear) { if (Math.abs(x - cx) > r + 14 || Math.abs(q - cz) > r + 14) continue; const d = Math.hypot(x - cx, q - cz) - (r + rag * 5 + (vnoise(x * 0.13 + 1, q * 0.13 + 9) - 0.5) * 3); path = Math.max(path, (1 - smoothstep(-2.5, 0.6, d)) * 0.92); core = Math.max(core, 1 - smoothstep(-r, -3, d)); }
+  out[0] = path; out[1] = core * path; return out;
+}
+// the ground kind of a zone: [sand, grass, forest, stony]
+const KIND = { sand: [1, 0, 0], grass: [0, 1, 0], forest: [0, 0, 1] };
+export const zoneKind = id => { const S = STYLE[id] || STYLE.camp; return [...KIND[S.base], S.stony]; };
+// Blender's terrain colour -> the same four weights (nearest of four colours, soft); grey rock counts as stony forest ground
+const PROTO = [[225, 205, 155], [125, 158, 84], [106, 142, 72], [150, 150, 122]];
+export function kindOfColour(rgb, out) {
+  let s = 0; const w = PROTO.map(p => { const d2 = (rgb[0] - p[0]) ** 2 + (rgb[1] - p[1]) ** 2 + (rgb[2] - p[2]) ** 2, v = Math.exp(-d2 / (2 * 22 * 22)) + 1e-6; s += v; return v; });
+  out[0] = w[0] / s; out[1] = w[1] / s; out[2] = (w[2] + w[3]) / s; out[3] = w[3] / s; return out;
+}
+// the two maps. zones: [{ id, rect }]; blender(x, z, out) -> sRGB of Blender's terrain there or null; h(x, z) -> island height (m over the sea)
+// returns { path: { x0, z0, cell, nx, nz, data }, kind: { ... } }, RGBA bytes, texel (i, j) centred at x0 + (i + 0.5) * cell
+export function bakeGround(D, zones, blender, h, ext = [-320, -320, 320, 320]) {
+  const S = pathShapes(D, zones.map(z => z.id)), o = [0, 0], bc = [0, 0, 0], k4 = [0, 0, 0, 0];
+  // paths: the box round every shape, 4 m more, and one empty texel all round (clamp-to-edge then reads no path outside)
+  const bx = [1e9, 1e9, -1e9, -1e9], grow = (x, z, r) => { bx[0] = Math.min(bx[0], x - r); bx[1] = Math.min(bx[1], z - r); bx[2] = Math.max(bx[2], x + r); bx[3] = Math.max(bx[3], z + r); };
+  for (const [ax, az, cx, cz] of [...S.trail, ...S.foot]) { grow(ax, az, 5); grow(cx, cz, 5); } for (const [x, z, r] of [...S.spots, ...S.clear]) grow(x, z, r + 16);
+  const PC = 0.5, pnx = Math.ceil((bx[2] - bx[0]) / PC) + 2, pnz = Math.ceil((bx[3] - bx[1]) / PC) + 2, px0 = bx[0] - PC, pz0 = bx[1] - PC, pd = new Uint8Array(pnx * pnz * 4);
+  for (let j = 1; j < pnz - 1; j++) for (let i = 1; i < pnx - 1; i++) { pathAt(S, px0 + (i + 0.5) * PC, pz0 + (j + 0.5) * PC, o); const k = (j * pnx + i) * 4; pd[k] = Math.round(o[0] * 255); pd[k + 1] = Math.round(o[1] * 255); pd[k + 3] = 255; }
+  // kind: the zone's own within ~20 m of its rect (a ragged edge), Blender's colour beyond; under the sea: sand
+  const KC = 2, knx = Math.round((ext[2] - ext[0]) / KC), knz = Math.round((ext[3] - ext[1]) / KC), kd = new Uint8Array(knx * knz * 4), zk = zones.map(z => zoneKind(z.id));
+  for (let j = 0; j < knz; j++) for (let i = 0; i < knx; i++) {
+    const x = ext[0] + (i + 0.5) * KC, q = ext[1] + (j + 0.5) * KC, jag = (vnoise(x * 0.05 + 3, q * 0.05 + 7) - 0.5) * 14 + (vnoise(x * 0.17, q * 0.17) - 0.5) * 4;
+    const acc = [0, 0, 0, 0]; let wz = 0;
+    zones.forEach((z, n) => { const w = 1 - smoothstep(4, 24, rectDist(x, q, z.rect) + jag); if (w > 0) { wz += w; for (let a = 0; a < 4; a++) acc[a] += zk[n][a] * w; } });
+    if (wz > 1) { for (let a = 0; a < 4; a++) acc[a] /= wz; wz = 1; }
+    if (wz < 1) { if (h(x, q) < -0.4 || !blender(x, q, bc)) { k4[0] = 1; k4[1] = k4[2] = k4[3] = 0; } else kindOfColour(bc, k4); for (let a = 0; a < 4; a++) acc[a] += k4[a] * (1 - wz); }
+    const k = (j * knx + i) * 4, s = acc[0] + acc[1] + acc[2] || 1; kd[k] = Math.round(acc[0] / s * 255); kd[k + 1] = Math.round(acc[1] / s * 255); kd[k + 2] = Math.round(acc[2] / s * 255); kd[k + 3] = Math.round(Math.min(1, acc[3]) * 255);
+  }
+  return { path: { x0: px0, z0: pz0, cell: PC, nx: pnx, nz: pnz, data: pd }, kind: { x0: ext[0], z0: ext[1], cell: KC, nx: knx, nz: knz, data: kd } };
+}
