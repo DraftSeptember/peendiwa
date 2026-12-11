@@ -1,7 +1,7 @@
 // G-I3b1 checks (Canopy Crags cliffs + the guided rappel): node scripts/gi3b1Checks.mjs
 // Env: G7URL=http://localhost:<port>/?debug to use a dev server that is already running; otherwise one is started on port 5197 (and stopped again).
 // 1 the json checks (gi1Check) and the old-world checks (gi2Check) still print ALL OK · 2 JS <= 320 KB gzip in a real build · 3 in headless Edge (scripts/gi3b1Browser.js through g7Shot.mjs):
-//   every route climbed to its anchor and lowered to the ground, a fall from every bolt never the ground, the link locked then open, the rappel to the azure ledge in <= 20 s facing the wall,
+//   every route climbed to its anchor and lowered to the ground, a fall from every bolt never the ground, the link locked then open, the rappel to the azure ledge in <= drop / 1.5 m/s + 4 s (O7: was 20 s for the old 24 m wall; 31.7 s for the 41.56 m cliff) facing the wall,
 //   budget in the crags, no show/hide by distance, EN and TH text, 0 page errors.
 import { guardPort, guardAlive } from './viteGuard.mjs';   // P3: never test another server on the port
 import { spawn, spawnSync } from 'node:child_process';

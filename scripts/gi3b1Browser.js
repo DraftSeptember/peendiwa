@@ -62,8 +62,9 @@ const go = async hold => {
 };
 R.rappel = { default: await go(null), fast: await go('S'), stopped: await go('W') };
 const d = R.rappel.default, sp = R.rappel.fast, st = R.rappel.stopped;
+// O7 (lead chose (a)): the 20 s was 24 m of rappel (the old pillar) at the default 1.5 m/s + 4 s; the rope now runs down the real cliff (O6), so the same rule on the measured drop (the 1.55 m/s speed check stays)
 const landed = x => x.started && x.mode === 'walk' && x.here === 'azure' && Math.abs(x.y - x.ledgeY) < 0.8 && x.facingWall > 0.9;
-R.rappelOk = landed(d) && d.sec <= 20 && d.maxV <= 1.55 && landed(sp) && sp.sec < d.sec && sp.maxV > 2.9 && landed(st) && Math.abs(st.heldW - st.top) < 0.05 && d.minOut > 0.3 && d.maxOut - d.minOut > 0.15;
+R.rappelOk = landed(d) && d.sec <= (d.top - d.ledgeY) / 1.5 + 4 && d.maxV <= 1.55 && landed(sp) && sp.sec < d.sec && sp.maxV > 2.9 && landed(st) && Math.abs(st.heldW - st.top) < 0.05 && d.minOut > 0.3 && d.maxOut - d.minOut > 0.15;
 
 // ---- 6 a fall from every bolt: caught, never the ground (hands about to clip bolt k, the bolts below it clipped)
 g.goto('crags'); step(30); R.falls = []; const island = (await import('/src/data/island.json')).default, ledgeRoute = island.routes.find(r => r.ledge);
