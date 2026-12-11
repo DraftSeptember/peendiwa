@@ -6,6 +6,7 @@ import { pillar } from './karst.js';
 import { layOn } from './gen/leadFaces.js';
 import { frontZ } from './gen/raster.js';
 import { hashStr } from './gen/rng.js';
+import { vnoise } from './noise.js';
 import { toon } from '../render/toon.js';
 import { C } from '../config.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -113,4 +114,54 @@ export function rappelWall(link, ledgeY, yaw = Math.PI, height = 24) {
   const mesh = new THREE.Mesh(g, toon('vc', { pal: 'rock' })); mesh.name = 'rappel-wall'; mesh.receiveShadow = true;
   const back = -12 + dz;   // the pillar's centre in its own frame (0, back), turned
   return { mesh, x: lx, z: lz, yaw, depth: y => at(y), ledgeY, topY: ledgeY + height, collider: { x: lx + back * Math.sin(yaw), z: lz + back * Math.cos(yaw), r: R * 0.7, h: 99 } };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------
+// O2 (owner 2026-12-11 items 6, 7): the skin of Blender's climbable rocks (the beach rocks of the backdrop, the moss boulders of the props). Those meshes keep their flat
+// colours and are drawn as they were; the skin is the same triangles (cut finer, so the colours can make patches), drawn a hair in front of them (polygon offset, no z-fight)
+// with the rock material (render/toon.js: strata, joints, streaks, flutes, ink). Nothing moves: the climbing still raycasts the rock's own triangles.
+// A rock with a problem on it reads clean and pale (chalked limestone); a rock without one weathered: grey, rust patches, algae at its foot, moss on its top.
+const SKIN = { edge: 1.25, cuts: { foot: 4, prop: 2 }, algae: 0.9, mossUp: [0.55, 0.42] };
+const PALC = ['lime', 'limeShade', 'stain', 'leafDark', 'leaf'].map(k => new THREE.Color(C.pal[k]));   // the rock palette (render/toon.js ROCK), so the snap keeps every patch
+const [LI, SH, ST, MD, ML] = PALC;
+function skinColour(p, ny, route, low, r, gh) {
+  const [x, y, z] = p, nz = vnoise(x * 0.55 + z * 0.4 + r.seed, y * 0.45), nb = vnoise(x * 0.23 - z * 0.31 + 7 + r.seed, y * 0.2 + 3), streak = vnoise((x + z) * 0.9 + r.seed, y * 0.12);
+  if (route) {   // clean limestone: pale, the overhangs in shade, a few rust runs, a little moss on flat tops (and, in the woods, round the foot)
+    if (r.src === 'prop' && (y < gh(x, z) + 0.25 + 0.5 * nb || (ny > 0.35 && nb > 0.55))) return nb > 0.6 ? ML : MD;
+    if (ny < -0.3 || (ny < 0.15 && nz > 0.8)) return SH;
+    if (Math.abs(ny) < 0.6 && streak > 0.86) return ST;
+    if (ny > (r.src === 'prop' ? 0.55 : 0.75) && nb > 0.5) return r.src === 'prop' ? ML : SH;
+    return LI;
+  }
+  // weathered: grey with rust and pale patches, green at the foot (algae by the sea, moss in the woods) and on the tops
+  if (y < low || y < gh(x, z) + 0.35 + 0.3 * nb) return MD;
+  if (ny > SKIN.mossUp[r.src === 'prop' ? 1 : 0] && nb > 0.35) return nb > 0.6 ? ML : MD;
+  if (nz > 0.8 || (Math.abs(ny) < 0.6 && streak > 0.84)) return ST;
+  if (nb < 0.25 && ny > -0.2) return LI;
+  return SH;
+}
+// rocks: listRocks() entries; routed: Set (or Map) of rock keys with a problem; sea: the sea level; gh(x, z): the ground height (the weathered foot). -> a Mesh, or null when there is nothing to skin
+export function rockSkin(rocks, routed, sea, gh = () => -1e9) {
+  if (!rocks.length) return null;
+  const pos = [], col = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), q = [0, 0, 0];
+  let cast = true;
+  for (const r of rocks) {
+    const route = routed.has(r.key), P = r.pos; r.seed ??= (hashStr(r.key) % 997) / 13;
+    const low = r.src === 'foot' ? sea + SKIN.algae : r.ymin + 0.35; if (r.src !== 'foot') cast = false;
+    for (let t = 0; t < P.length; t += 9) {
+      a.fromArray(P, t); b.fromArray(P, t + 3); c.fromArray(P, t + 6);
+      const ny = e1.subVectors(b, a).cross(e2.subVectors(c, a)).normalize().y, L = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)), k = Math.min(SKIN.cuts[r.src] ?? 2, Math.max(1, Math.ceil(L / SKIN.edge)));
+      const at = (i, j) => { const u = i / k, v = j / k, w = 1 - u - v; q[0] = a.x * w + b.x * u + c.x * v; q[1] = a.y * w + b.y * u + c.y * v; q[2] = a.z * w + b.z * u + c.z * v; pos.push(q[0], q[1], q[2]); const cc = skinColour(q, ny, route, low, r, gh); col.push(cc.r, cc.g, cc.b); };
+      for (let i = 0; i < k; i++) for (let j = 0; j < k - i; j++) {   // k * k small triangles, wound as the rock's own
+        at(i, j); at(i + 1, j); at(i, j + 1);
+        if (j < k - i - 1) { at(i + 1, j); at(i + 1, j + 1); at(i, j + 1); }
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals(); g.computeBoundingSphere();   // not indexed: flat facets, as the low-poly rock it covers
+  const m = new THREE.Mesh(g, toon('vc', { pal: 'rock', polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }));
+  m.name = 'rock-skin'; m.receiveShadow = true; m.castShadow = cast;   // the beach rocks of the backdrop cast no shadow of their own; the moss boulders' props do already
+  m.userData.tris = pos.length / 9;
+  return m;
 }

@@ -71,6 +71,10 @@ float n3(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(m
 // G13c: flat smears painted by the boulder's own material (same mesh, same draw call). Per smear A = [u, y, depth on the face, strength 0..1], B = [half width, half height, skew, 0].
 const FLATS = { br: 0, rv: 1, ca: 1 };   // PERF1: not stored in the face cache (rv, ca are set by learn() on every build)
 const MAXS = 20, MAXS_LEAD = 40;   // smears per wall: a lead route has more holds
+// O2 (owner 2026-12-11 item 7): the problems on these zones' rocks show their route from the start: every hold full and chalked (not flush, G13c), the start ticks drawn, and a small
+// start tag on the rock at the foot of the line. The holds wear the rock's shade colour there, so the knobs and their chalk stand out on the pale stone. Looks only: the feel radius, the grip points and the learning stay as they are.
+export const MARKED = new Set(['coast']);
+const TAG = { y: 0.72, w: 0.34, h: 0.24, col: '#f2b441', mark: '#3d3530' };
 function rockChalk(mesh, base, right, front, MAXS) {
   const was = mesh.material, m = was.clone(), U = { sA: { value: Array.from({ length: MAXS }, () => new THREE.Vector4()) }, sB: { value: Array.from({ length: MAXS }, () => new THREE.Vector4(1, 1, 0, 0)) }, sN: { value: 0 }, sO: { value: base.clone() }, sR: { value: right.clone() }, sF: { value: front.clone() } };
   m.onBeforeCompile = (sh, r) => {
@@ -286,7 +290,7 @@ export function makeWall(b, groundHeight) {
   // ---- holds
   const o = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, to = { p: new THREE.Vector3(), n: new THREE.Vector3(), t: new THREE.Vector3() }, geos = [], rockC = ROCKC[b.id.split('-')[0]] || HUBC;
   let vc = 0;
-  const maxS = b.maxS || (b.lead ? MAXS_LEAD : MAXS), old = oldChalk(b.id, b.oldAs ?? b.grade, prob.holds.length);
+  const maxS = b.maxS || (b.lead ? MAXS_LEAD : MAXS), old = oldChalk(b.id, b.oldAs ?? b.grade, prob.holds.length), marked = !!b.onRock && MARKED.has(b.zone); wall.marked = marked;
   let smp = null; const sample = dev ? () => null : (x, y) => (smp ||= rockSampler(mesh.geometry))(x, y);
   // the rock under a point of a hold frame (basis m at `at`), found along the face's front direction
   const surfIn = (m, at) => { const bx = new THREE.Vector3(), by = new THREE.Vector3(), bz = new THREE.Vector3(); m.extractBasis(bx, by, bz); const w = new THREE.Vector3(), nn = new THREE.Vector3(), q = {};
@@ -305,9 +309,17 @@ export function makeWall(b, groundHeight) {
     hold.rv = 1; hold.ca = 1; hold.stage = 0; hold.old = old.holds.has(h.i); hold.br = 0;
     if (w) { hold.vr = w.vr.slice(); hold.cr = w.cr.slice(); hold.tr = w.tr && w.tr.slice(); continue; }
     frame(hold);
-    const gs = holdGeos({ ...h, shade }, rockC, surfIn(_m, hold.pos)), v0 = vc; for (const g of gs) { place(g, _m); geos.push(g); vc += g.attributes.position.count; }
+    const gs = holdGeos({ ...h, shade: shade || marked }, rockC, surfIn(_m, hold.pos)), v0 = vc; for (const g of gs) { place(g, _m); geos.push(g); vc += g.attributes.position.count; }
     hold.vr = [v0, vc]; hold.cr = [vc - gs.at(-1).attributes.position.count, vc];   // the chalk patch's vertex range (in-reach lift)
     hold.tr = null; if (h.i < 2) { const tk = tick(wall, h.u, h.y - HALF[h.type][1] - 0.12, to, rockC); geos.push(tk); hold.tr = [vc, vc + tk.attributes.position.count]; hold.cr[1] = vc += tk.attributes.position.count; }   // start holds: a short chalk tick under them (own chalk: from stage 1)
+  }
+  // O2: the start tag: a marigold plate with an ink up-chevron, on the rock under the start holds (merged into the holds' mesh: no draw call; shown always: ca stays 1, bd 0)
+  if (marked && !was) {
+    const st = wall.holds.filter(h => h.i < 2), u = st.reduce((a, h) => a + h.u, 0) / Math.max(1, st.length);
+    wall.surf(u, TAG.y, o); const spot = { pos: o.p.clone(), n: o.n.clone(), t: o.t.clone(), side: new THREE.Vector3().crossVectors(o.t, o.n).negate() }; frame(spot);
+    const arm = (dx, ang) => { const g = box(0.15, 0.035, 0.014, 0, 0, 0, TAG.mark); g.rotateZ(ang); g.translate(dx, 0.0, 0.045); return g; };
+    const parts = [box(TAG.w, TAG.h, 0.05, 0, 0, 0.01, TAG.col), arm(-0.04, Math.PI / 4), arm(0.04, -Math.PI / 4)].map(g => { g.deleteAttribute('uv'); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); return morphAttrs(g, null, 0); });
+    const tg = mergeGeometries(parts); place(tg, _m); geos.push(tg); vc += tg.attributes.position.count; wall.tag = spot.pos;
   }
   // decoys: old chalk on spots that are no hold
   wall.decoys = [];
@@ -345,12 +357,12 @@ export function makeWall(b, groundHeight) {
   };
   // G13b / G13c: each hold's shape and chalk follow its stage (saved mastery, tick marks): 0 flush, only a stranger's old chalk if it has any; 1 flush with own chalk; 2 half out; 3 full.
   // A new wall shows it at once; later learn() sets new looks and morph(dt) eases to them over revealT (reduced motion: step). Only called when the player is at the wall (climb start, inspect).
-  const fill = h => { const A = hm.geometry.attributes; smear(h); A.rv.array.fill(h.rv, h.vr[0], h.vr[1]); A.ca.array.fill(h.ca, h.vr[0], h.vr[1]); if (h.tr) A.ca.array.fill(h.stage ? h.ca : 0, h.tr[0], h.tr[1]); };
+  const fill = h => { const A = hm.geometry.attributes; smear(h); A.rv.array.fill(h.rv, h.vr[0], h.vr[1]); A.ca.array.fill(h.ca, h.vr[0], h.vr[1]); if (h.tr) A.ca.array.fill(h.stage || marked ? h.ca : 0, h.tr[0], h.tr[1]); };
   const flag = () => { hm.geometry.attributes.rv.needsUpdate = hm.geometry.attributes.ca.needsUpdate = true; };
   wall.learn = (now = false) => {
     const tiers = holdTiers(b.id, wall.holds.length);
     for (const h of wall.holds) {
-      const s = tiers[h.i], to = C.climb.mastery.reveal[s], caTo = s ? 1 : h.old ? BR.oldChalk : 0; h.stage = s;
+      const s = tiers[h.i], to = marked ? 1 : C.climb.mastery.reveal[s], caTo = s || marked ? 1 : h.old ? BR.oldChalk : 0; h.stage = s;
       if (now || still) { h.rv = h.rvTo = to; h.ca = h.caTo = caTo; h.ease = null; fill(h); flag(); } else if (to !== h.rvTo || caTo !== h.caTo) { h.rvTo = to; h.caTo = caTo; h.ease = { from: h.rv, ca: h.ca, t: 0 }; }
     }
   };
