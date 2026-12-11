@@ -26,12 +26,12 @@ function zoneTick() {   // a new zone: every speech bubble out of date
   const z = SPEECH.here?.(); if (z === SPEECH.zone) return; const was = SPEECH.zone; SPEECH.zone = z; if (was === undefined) return;
   SPEECH.epoch++; for (const b of SPEECH.all) if (b.visible) b.el.style.visibility = 'hidden';
 }
-function speechOk(b, world, camera, sx, sy) {
-  if (b.ep !== SPEECH.epoch) return false;
-  const f = SPEECH.from?.(); if (f && Math.hypot(world.x - f.x, world.y - (f.y + 1.4), world.z - f.z) > SPEECH.far) return false;
-  camera.updateMatrixWorld(); _sv.copy(world).applyMatrix4(camera.matrixWorldInverse); if (_sv.z > -0.05) return false;   // behind the camera (its matrix as it is now: the frame may not be drawn yet)
-  if (sx < 0 || sx > lens.size.w || sy < 0 || sy > lens.size.h) return false;
-  if (SPEECH.inZone && !SPEECH.inZone(world.x, world.z)) return false;
+function speechOk(b, world, camera, sx, sy) {   // (SPEECH.why: the last reason one was hidden, for the checks)
+  if (b.ep !== SPEECH.epoch) return !(SPEECH.why = 'old');
+  const f = SPEECH.from?.(); if (f && Math.hypot(world.x - f.x, world.y - (f.y + 1.4), world.z - f.z) > SPEECH.far) return !(SPEECH.why = 'far');
+  camera.updateMatrixWorld(); _sv.copy(world).applyMatrix4(camera.matrixWorldInverse); if (_sv.z > -0.05) return !(SPEECH.why = 'behind');   // behind the camera (its matrix as it is now: the frame may not be drawn yet)
+  if (sx < 0 || sx > lens.size.w || sy < 0 || sy > lens.size.h) return !(SPEECH.why = 'off screen');
+  if (SPEECH.inZone && !SPEECH.inZone(world.x, world.z)) return !(SPEECH.why = 'zone');
   return true;
 }
 // how many speech bubbles are up on the screen now (checks)

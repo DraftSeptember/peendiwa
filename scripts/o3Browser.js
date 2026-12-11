@@ -104,7 +104,10 @@ if (CASE === 'bump') {
 
 // ---- speech bubbles: 5 zone changes with a bubble up (a word over the hero, a plaza line), each clears them at once; one 20 m off shows, 30 m off not; behind the camera not
 if (CASE === 'bubbles') {
-  const So = await g.loadSocial(), P = So.plaza, B = await import('/src/ui/bubble.js'), shown = () => B.speechShown();
+  const So = await g.loadSocial(), P = So.plaza;
+  // the speech bubbles up on the page (the said lines: the cheer word / thanks / reply, the plaza's people, Nok, Fah, Nok on belay). Counted in the DOM: an import of ui/bubble.js
+  // here can be a second copy of the module (the dev server serves the game's own copy as bubble.js?t=... after an edit)
+  const shown = () => [...document.querySelectorAll('.bub.socsay, .bub.plazab, .bub.npcb, #nokbubble')].filter(e => e.style.display !== 'none' && e.style.visibility !== 'hidden').length;
   const say = (who) => { if (who) P.say(who, 'Hello there', 10); else { So.word.set(`<div class="t1">Go go ${Math.random().toFixed(3)}</div>`); So.S.wordT = 10; } };
   R.zones = [];
   for (const [a, b] of [['camp', 'coast'], ['coast', 'woods'], ['woods', 'crags'], ['crags', 'home'], ['home', 'camp'], ['camp', 'woods']]) {
