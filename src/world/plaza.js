@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { part, propMat } from './campProps.js';
+import { embed } from './footing.js';
 import { makePerson, walkPath, turnPerson, posePerson } from './npcs.js';
 import { makeBubble } from '../ui/bubble.js';
 import { createRig } from '../char/rig.js';
@@ -48,22 +49,22 @@ export function createPlaza({ D, scene, camera, hero, groundHeight: gh, collider
   }
   { // the old tree: a thick trunk, roots, a low crown
     const y = gh(cx, cz);
-    G.push(part(new THREE.CylinderGeometry(0.62, 1.05, 4.6, 8), '#74563a', cx, y + 2.2, cz));
-    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + 0.3; G.push(part(new THREE.CylinderGeometry(0.16, 0.32, 1.9, 5), '#6e5035', cx + Math.sin(a) * 1.05, y + 0.22, cz + Math.cos(a) * 1.05, a, 1.2 * Math.cos(a), -1.2 * Math.sin(a))); }
+    G.push(embed(part(new THREE.CylinderGeometry(0.62, 1.05, 4.6, 8), '#74563a', cx, y + 2.2, cz), gh));   // O1b: trunk, roots and stones in the ground under each (embed: the part under it is cut away)
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + 0.3; G.push(embed(part(new THREE.CylinderGeometry(0.16, 0.32, 1.9, 5), '#6e5035', cx + Math.sin(a) * 1.05, y + 0.22, cz + Math.cos(a) * 1.05, a, 1.2 * Math.cos(a), -1.2 * Math.sin(a)), gh)); }
     for (const [hex, x, yy, z, r] of [['#4f8a4a', 0, 6.4, 0, 3.1], ['#5c9a52', 2.1, 5.7, 0.9, 2.3], ['#467f44', -2.0, 5.9, -0.7, 2.4], ['#63a058', 0.4, 7.6, -1.1, 2.0], ['#4f8a4a', -0.8, 5.5, 2.0, 2.0]]) G.push(part(new THREE.IcosahedronGeometry(r, 0), hex, cx + x, y + yy, cz + z));
-    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; G.push(part(new THREE.DodecahedronGeometry(0.22, 0), i % 2 ? '#9c978a' : '#b0aa9a', cx + Math.sin(a) * 1.75, y + 0.06, cz + Math.cos(a) * 1.75, a)); }
+    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; G.push(embed(part(new THREE.DodecahedronGeometry(0.22, 0), i % 2 ? '#9c978a' : '#b0aa9a', cx + Math.sin(a) * 1.75, y + 0.06, cz + Math.cos(a) * 1.75, a), gh)); }
     colliders.push({ x: cx, z: cz, r: 1.35, h: 8, n12: 'tree' });
   }
   { // the plaza boulder: a squat block, a line of coloured holds up its face, a pad in front
-    const y0 = Math.min(...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([u, v]) => gh(bx + Math.cos(yawB) * u * BW / 2 + nx * v * BDp / 2, bz - Math.sin(yawB) * u * BW / 2 + nz * v * BDp / 2))) - 0.25;
-    const rock = new THREE.BoxGeometry(BW, BH + 0.25, BDp, 2, 2, 1), pa = rock.attributes.position;
+    const y0 = Math.min(...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([u, v]) => gh(bx + Math.cos(yawB) * u * BW / 2 + nx * v * BDp / 2, bz - Math.sin(yawB) * u * BW / 2 + nz * v * BDp / 2))) - 0.08;   // O1b: 8 cm under its lowest corner (was 25: the whole foot sank), the top where it was
+    const rock = new THREE.BoxGeometry(BW, BH + 0.08, BDp, 2, 2, 1), pa = rock.attributes.position;
     for (let i = 0; i < pa.count; i++) { const ux = pa.getX(i), uy = pa.getY(i), uz = pa.getZ(i); if (uy > 0) { pa.setX(i, ux * 0.86); pa.setZ(i, uz * 0.8 - 0.06); pa.setY(i, uy + Math.sin(ux * 3.1 + uz * 2.3) * 0.12); } }
-    rock.computeVertexNormals(); G.push(part(rot(rock, yawB), '#a39c8c', bx, y0 + (BH + 0.25) / 2, bz));
+    rock.computeVertexNormals(); G.push(part(rot(rock, yawB), '#a39c8c', bx, y0 + (BH + 0.08) / 2, bz));
     const HOLD = ['#e46f61', '#f2b441', '#2fa3a0', '#7d5aa6'];
     for (let i = 0; i < 8; i++) { const u = (i % 2 ? 0.32 : -0.28) + Math.sin(i * 1.7) * 0.1, hy = face.y + 0.45 + i * 0.27, hx = face.x + Math.cos(yawB) * u + nx * 0.06, hz = face.z - Math.sin(yawB) * u + nz * 0.06; G.push(part(new THREE.IcosahedronGeometry(0.1, 0), HOLD[i % 4], hx, hy, hz, i)); }
     G.push(part(rot(new THREE.BoxGeometry(1.7, 0.14, 1.3), yawB), '#2f7f86', face.x + nx * 0.85, gh(face.x + nx * 0.85, face.z + nz * 0.85) + 0.06, face.z + nz * 0.85));
     for (const u of [-0.8, 0, 0.8]) colliders.push({ x: bx + Math.cos(yawB) * u, z: bz - Math.sin(yawB) * u, r: 1.0, h: BH, n12: 'boulder' });
-    face.top = y0 + BH + 0.25 - face.y;   // the top of the block over the face's foot
+    face.top = y0 + BH + 0.08 - face.y;   // the top of the block over the face's foot
   }
   const mesh = new THREE.Mesh(mergeGeometries(G), propMat()); G.forEach(g => g.dispose()); mesh.name = 'plaza'; mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh);
 

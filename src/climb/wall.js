@@ -405,18 +405,24 @@ export function makeWall(b, groundHeight) {
   if (z1 - z0 < K.padSize[1]) z1 = Math.min(z0 + K.padSize[1], mk - K.padGap);
   z0 = Math.min(z0, z1 - K.padSize[1]); z0 = Math.max(z0, z1 - K.padMax[1]); if (z0 < rock - 0.4) z0 = rock - 0.4;   // base depth when the route is short, never more than padMax
   const uc = (Math.min(...hu) + Math.max(...hu)) / 2, PD = z1 - z0, PW = Math.min(K.padMax[0], Math.max(K.padSize[0], Math.max(...hu) - Math.min(...hu) + 1.8)), zc = (z0 + z1) / 2;
-  const cx = ref.x + front.x * zc + right.x * uc, cz = ref.z + front.z * zc + right.z * uc, gh = groundHeight(cx, cz);
-  const padGeo = new THREE.BoxGeometry(PW, C.climb.padH, PD), side = toon('#2fa3a0');
+  const cx = ref.x + front.x * zc + right.x * uc, cz = ref.z + front.z * zc + right.z * uc;
+  const padGeo = new THREE.BoxGeometry(PW, C.climb.padH, PD, 4, 1, 4), side = toon('#2fa3a0');
   const vcPad = true; if (vcPad) { // generated pads are vertex coloured so a sector's pads merge into one draw call. P2: every pad is: a box with a material per face was 6 draw calls (and 6 more in the shadow pass)
     const cl = [], a = new THREE.Color('#2fa3a0'), t = new THREE.Color('#f2b441'); for (let i = 0; i < padGeo.attributes.position.count; i++) { const c = padGeo.attributes.normal.getY(i) > 0.5 ? t : a; cl.push(c.r, c.g, c.b); }
     padGeo.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); padGeo.deleteAttribute('uv'); padGeo.clearGroups();
   }
   const pad = new THREE.Mesh(padGeo, vcPad ? toon('vc') : [side, side, toon('#f2b441'), side, side, side]);
-  pad.position.set(cx, gh + C.climb.padH / 2 - 0.01, cz); pad.rotation.y = b.yaw; pad.castShadow = true; pad.receiveShadow = false; wall.group.add(pad);
+  // O1b: a pad is soft: it lies along the ground under it (each of its 5 x 5 columns 2 cm into the ground; was: flat at the ground under its middle, up to 0.75 m in the air
+  // on a slope). Its top is the ground + its thickness (wall.floor, pad.topAt); pad.top is that at its middle.
+  const PH = C.climb.padH, pp = padGeo.attributes.position, yc = Math.cos(b.yaw), ys = Math.sin(b.yaw), g0 = groundHeight(cx, cz);
+  pad.position.set(cx, g0 + PH / 2 - 0.02, cz); pad.rotation.y = b.yaw;
+  for (let i = 0; i < pp.count; i++) { const lx = pp.getX(i), lz = pp.getZ(i); pp.setY(i, pp.getY(i) + groundHeight(cx + yc * lx + ys * lz, cz - ys * lx + yc * lz) - g0); }
+  padGeo.computeBoundingBox(); padGeo.computeBoundingSphere(); pad.castShadow = true; pad.receiveShadow = false; wall.group.add(pad);
+  const topAt = (x, z) => groundHeight(x, z) + PH - 0.02;
   if (b.dws) pad.visible = false;   // G-I3b2: no crash pad over the sea (the water is the pad)
-  wall.pad = { x: cx, z: cz, hw: PW / 2, hd: PD / 2, top: b.dws ? -99 : gh + C.climb.padH - 0.01, mesh: pad };
+  wall.pad = { x: cx, z: cz, hw: PW / 2, hd: PD / 2, top: b.dws ? -99 : topAt(cx, cz), topAt: b.dws ? () => -99 : topAt, mesh: pad };
   // floor under (x,z): pad top inside the pad, else terrain
-  wall.floor = (x, z) => { const dx = x - cx, dz = z - cz, lu = dx * right.x + dz * right.z, lf = dx * front.x + dz * front.z; return (Math.abs(lu) < wall.pad.hw && Math.abs(lf) < wall.pad.hd) ? Math.max(groundHeight(x, z), wall.pad.top) : groundHeight(x, z); };   // (N9: the box is the pad's own, a bigger pad from gear widens it)
+  wall.floor = (x, z) => { const dx = x - cx, dz = z - cz, lu = dx * right.x + dz * right.z, lf = dx * front.x + dz * front.z; return (Math.abs(lu) < wall.pad.hw && Math.abs(lf) < wall.pad.hd) ? Math.max(groundHeight(x, z), wall.pad.topAt(x, z)) : groundHeight(x, z); };   // (N9: the box is the pad's own, a bigger pad from gear widens it)
   wall.onPad = (x, z) => wall.floor(x, z) > groundHeight(x, z) + 0.01;
   if (!was && !b.sector) keep(b.id, sig, { P, geo: pack(baseGeo, FLATS), z: smears.map(s => s.A.z), h: wall.holds.map(h => ({ shade: h.shade, vr: h.vr, cr: h.cr, tr: h.tr, sd: h.sd })) });
   return wall;

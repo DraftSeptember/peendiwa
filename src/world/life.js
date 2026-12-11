@@ -49,6 +49,9 @@ export function createLife(ctx) {
     for (const q of QV) { const o = nv++, x = q[0], y = q[1];
       P[o * 3] = E[0] * x + E[4] * y + E[12]; P[o * 3 + 1] = E[1] * x + E[5] * y + E[13]; P[o * 3 + 2] = E[2] * x + E[6] * y + E[14]; K[o * 4] = c.r; K[o * 4 + 1] = c.g; K[o * 4 + 2] = c.b; K[o * 4 + 3] = 0; U[o * 2] = q[2]; U[o * 2 + 1] = q[3]; }
   }
+  // O1b: a leaf in the air stays clear of the ground (its tips reach 0.27 m from its middle: never brushing the ground, never under a slope); a bird on the ground stands on it
+  // (its folded wing tips touch it, the whole bird follows the slope under it); a flying bird keeps 0.9 m over the ground (0.6 m, gliding with its wings down, as it lands)
+  const LEAF_UP = 0.7, PERCH = 0.18, gMax = (x, z, r) => Math.max(groundHeight(x, z), groundHeight(x + r, z), groundHeight(x - r, z), groundHeight(x, z + r), groundHeight(x, z - r));   // the highest ground its tips reach (a rock edge)
   const LEAF = mk([[0, 0, 0.14], [0.08, 0, 0], [0, 0, -0.11], [0, 0, 0.14], [0, 0, -0.11], [-0.08, 0, 0]]);
 
   // ---- leaves: the ambient ones
@@ -65,7 +68,7 @@ export function createLife(ctx) {
       if (land(x, z) && Math.hypot(x - S.x, z - S.z) < R * 1.05) break; x = undefined;
     }
     if (x === undefined) { l.on = false; return; }
-    Object.assign(l, { x, z, y: groundHeight(x, z) + 0.3, age: 0, life: 14 + r() * 18, on: true, vx: 0, vz: 0, sz: 0.7 + r() * 0.7 });
+    Object.assign(l, { x, z, y: groundHeight(x, z) + LEAF_UP, age: 0, life: 14 + r() * 18, on: true, vx: 0, vz: 0, sz: 0.7 + r() * 0.7 });
   }
   lf.forEach(l => spawnLeaf(l, true));
   const guide = Object.freeze({ k: 0, id: null, ang: 0, dir: [0, 0] });   // (calm: world/nature.js reads it)
@@ -79,7 +82,7 @@ export function createLife(ctx) {
         const sp = (0.9 + G * 1.5) * (0.7 + 0.5 * l.sz), cur = Math.sin(t * 0.7 + l.ph) * 0.5;
         l.vx += (wd.x * sp - wd.y * cur - l.vx) * Math.min(1, dt * 1.5); l.vz += (wd.y * sp + wd.x * cur - l.vz) * Math.min(1, dt * 1.5);
         l.x += l.vx * dt; l.z += l.vz * dt;
-        const lift = 0.25 + 0.45 * (0.5 + 0.5 * Math.sin(t * 1.7 + l.ph)) * (0.4 + G * 0.5); l.y += (groundHeight(l.x, l.z) + lift - l.y) * Math.min(1, dt * 3);
+        const gl = groundHeight(l.x, l.z), lift = LEAF_UP + 0.45 * (0.5 + 0.5 * Math.sin(t * 1.7 + l.ph)) * (0.4 + G * 0.5); l.y += (gl + lift - l.y) * Math.min(1, dt * 3); l.y = Math.max(l.y, gMax(l.x, l.z, 0.3) + LEAF_UP);
         if (l.age > l.life || Math.hypot(l.x - S.x, l.z - S.z) > R * 1.1 || !land(l.x, l.z)) l.on = false;
       }
       const d = Math.hypot(l.x - S.x, l.z - S.z), s = l.sz * 1.4 * smoothstep(0, 0.6, l.age) * (1 - smoothstep(R * 0.7, R, d));
@@ -100,7 +103,7 @@ export function createLife(ctx) {
       if (x < x0 + 6 || x > x1 - 6 || z < z0 + 6 || z > z1 - 6 || groundHeight(x, z) < SEA + 0.9 || colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r + 3)) continue;
       flock.x = x; flock.z = z; break;
     }
-    bd.forEach(b => { const a = r() * TAU, d = Math.sqrt(r()) * 2.4; b.px = flock.x + Math.cos(a) * d; b.pz = flock.z + Math.sin(a) * d; Object.assign(b, { x: b.px, z: b.pz, y: groundHeight(b.px, b.pz) + 0.06, st: 'perch', yaw: r() * TAU, sp: 0 }); });
+    bd.forEach(b => { const a = r() * TAU, d = Math.sqrt(r()) * 2.4; b.px = flock.x + Math.cos(a) * d; b.pz = flock.z + Math.sin(a) * d; Object.assign(b, { x: b.px, z: b.pz, y: groundHeight(b.px, b.pz) + PERCH, st: 'perch', yaw: r() * TAU, sp: 0 }); });
   }
   function updateBirds(dt, t) {
     const hd = Math.hypot(S.x - flock.x, S.z - flock.z);
@@ -110,19 +113,21 @@ export function createLife(ctx) {
     for (let i = 0; i < nB; i++) {
       const b = bd[i], gy = groundHeight(b.x, b.z); let sit = b.st === 'perch';
       if (b.st === 'fly' && b.delay > 0) { b.delay -= dt; sit = true; }   // each bird waits a moment after the first: the flock scatters, it does not jump as one
-      if (sit) { b.y = groundHeight(b.px, b.pz) + 0.06; setBird(b, true, 0); continue; }
+      if (sit) { b.y = groundHeight(b.x, b.z) + PERCH; setBird(b, true, 0); continue; }
       const tx = b.st === 'fly' ? flock.x : b.px, tz = b.st === 'fly' ? flock.z : b.pz, dx = tx - b.x, dz = tz - b.z, far = Math.hypot(dx, dz), diff = Math.atan2(Math.sin(Math.atan2(dx, dz) - b.yaw), Math.cos(Math.atan2(dx, dz) - b.yaw));
       if (b.st === 'fly') { b.yaw += far > 40 ? Math.sign(diff) * Math.min(Math.abs(diff), 0.9 * dt) : b.turn * dt; b.sp += (6 - b.sp) * dt; b.y += (gy + b.alt + Math.sin(t * 0.6 + b.ph) * 1.5 - b.y) * Math.min(1, dt); }
       else {   // home: turn to its own spot, slow down, drop
-        b.yaw += Math.sign(diff) * Math.min(Math.abs(diff), 1.6 * dt); b.sp += ((far > 12 ? 6 : 1.4 + far * 0.35) - b.sp) * dt * 1.5; b.y += (groundHeight(b.px, b.pz) + 0.06 + Math.min(b.alt, far * 0.45) - b.y) * Math.min(1, dt * 1.2);
-        if (far < 0.6 && b.y - groundHeight(b.px, b.pz) < 0.5) { b.st = 'perch'; b.x = b.px; b.z = b.pz; b.sp = 0; }
+        b.yaw += Math.sign(diff) * Math.min(Math.abs(diff), 1.6 * dt); b.sp += ((far > 12 ? 6 : 1.4 + far * 0.35) - b.sp) * dt * 1.5; b.y += (groundHeight(b.px, b.pz) + PERCH + Math.min(b.alt, far * 0.45) - b.y) * Math.min(1, dt * 1.2);
+        if (far < 0.6 && b.y - groundHeight(b.px, b.pz) < 1.0) { b.st = 'perch'; b.x = b.px; b.z = b.pz; b.y = groundHeight(b.x, b.z) + PERCH; b.sp = 0; setBird(b, true, 0); continue; }
       }
       b.x += Math.sin(b.yaw) * b.sp * dt; b.z += Math.cos(b.yaw) * b.sp * dt;
-      setBird(b, false, b.st === 'home' && b.y - gy < 0.8 ? 0.8 : 1);
+      const glide = b.st === 'home' && far < 3; b.y = Math.max(b.y, gMax(b.x, b.z, 0.65) + (glide ? 0.6 : 0.9));
+      setBird(b, false, glide ? 0 : b.st === 'home' && b.y - gy < 0.8 ? 0.8 : 1);
     }
     seg.b = nv;
   }
-  const setBird = (b, sit, fp) => { dummy.rotation.set(0, b.yaw, 0); dummy.position.set(b.x, b.y, b.z); dummy.scale.setScalar(sit ? 0.62 : 1); dummy.updateMatrix(); emit(bird, b.c, 1, fp); };
+  const setBird = (b, sit, fp) => { dummy.rotation.set(0, b.yaw, 0); dummy.position.set(b.x, b.y, b.z); dummy.scale.setScalar(sit ? 0.62 : 1); dummy.updateMatrix(); const o0 = nv; emit(bird, b.c, 1, fp);
+    if (sit) { const g0 = groundHeight(b.x, b.z); for (let o = o0; o < nv; o++) P[o * 3 + 1] += groundHeight(P[o * 3], P[o * 3 + 2]) - g0; } };   // O1b: along the slope under it
 
   // ---- butterflies: each hovers round a flower of the zone's scatter and moves on to another now and then
   const wing = mk([[0, 0, 0.05], [-0.16, 0, 0.1], [-0.12, 0, -0.07], [0, 0, 0.05], [0.16, 0, 0.1], [0.12, 0, -0.07], [0, 0, 0.07], [-0.02, 0, -0.1], [0.02, 0, -0.1]], i => i > 5 ? [0.28, 0.24, 0.22] : [1, 1, 1]);
@@ -142,7 +147,7 @@ export function createLife(ctx) {
       b.a += dt * (1.1 + 0.5 * Math.sin(b.ph + t * 0.3));
       const ox = b.tx + Math.cos(b.a) * b.rad, oz = b.tz + Math.sin(b.a * 1.3) * b.rad, oy = b.ty + 0.25 + 0.2 * Math.sin(t * 2.6 + b.ph);
       let mx = ox - b.x, my = oy - b.y, mz = oz - b.z; const len = Math.hypot(mx, my, mz), step = Math.min(len, (2.2 + len * 0.6) * dt); if (len > 1e-4) { mx *= step / len; my *= step / len; mz *= step / len; }
-      b.x += mx; b.y += my; b.z += mz; if (Math.hypot(mx, mz) > 1e-4) b.yaw = Math.atan2(mx, mz);
+      b.x += mx; b.y += my; b.z += mz; b.y = Math.max(b.y, gMax(b.x, b.z, 0.2) + 0.55); if (Math.hypot(mx, mz) > 1e-4) b.yaw = Math.atan2(mx, mz);   // O1b: its wings never dip into a slope
       dummy.rotation.set(0.25 * Math.sin(t * 5 + b.ph), b.yaw, 0.15 * Math.sin(t * 3 + b.ph)); dummy.position.set(b.x, b.y, b.z); dummy.scale.setScalar(0.95); dummy.updateMatrix(); emit(wing, b.c, 2, 1);
     }
     seg.f = nv;
@@ -155,7 +160,7 @@ export function createLife(ctx) {
     if (id !== ffZone) { ffZone = id; const Z = zones.get(id), rest = Z.z.rest?.pos || Z.z.spawn.pos; fa.forEach((f, i) => { const c = i % 2 ? rest : Z.z.spawn.pos, a = r() * TAU, d = Math.sqrt(r()) * (i % 2 ? 11 : 15); f.ax = c[0] + Math.cos(a) * d; f.az = c[1] + Math.sin(a) * d; }); }
     if (!on) { seg.g = nv; return; }
     for (let i = 0; i < nL; i++) {
-      const f = fa[i], p = f.ph, x = f.ax + Math.sin(t * 0.31 + p) * 1.6 + Math.sin(t * 0.73 + p * 2) * 0.6, z = f.az + Math.cos(t * 0.27 + p * 1.7) * 1.6 + Math.sin(t * 0.61 + p) * 0.6, y = groundHeight(f.ax, f.az) + 0.5 + (Math.sin(t * 0.4 + p * 3) + 1) * 0.9;
+      const f = fa[i], p = f.ph, x = f.ax + Math.sin(t * 0.31 + p) * 1.6 + Math.sin(t * 0.73 + p * 2) * 0.6, z = f.az + Math.cos(t * 0.27 + p * 1.7) * 1.6 + Math.sin(t * 0.61 + p) * 0.6, y = gMax(x, z, 0.45) + 0.75 + (Math.sin(t * 0.4 + p * 3) + 1) * 0.9;   // O1b: over the ground its glow reaches (was: the ground where it circles)
       const g = smoothstep(0.15, 0.9, 0.5 + 0.5 * Math.sin(t * 1.9 + p * 5)) * night.v;
       dummy.position.set(x, y, z); dummy.quaternion.copy(camera.quaternion); dummy.scale.setScalar(f.sz * (1 + 0.4 * g)); dummy.updateMatrix(); col.setRGB(1, 0.86, 0.42).multiplyScalar(0.15 + 0.85 * g); emitGlow(col);
     }

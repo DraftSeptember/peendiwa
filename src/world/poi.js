@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { part, propMat } from './campProps.js';
+import { drape, embed } from './footing.js';
 import { inkEl } from '../ui/ink.js';
 import { t, onLang } from '../data/lang.js';
 import { getHike, setHike, today } from '../core/save.js';
@@ -15,31 +16,33 @@ export const LOOK = { sec: 4.6, back: [4, 8], up: [1.4, 4.2], swing: 1.6, fov: 1
 const ease = k => k * k * (3 - 2 * k);
 
 // ---- the props (local frame: +z faces the stand point)
+// O1b: foot(g): a part that stands in the ground (embed: down if it floats, cut away under the ground); foot(g, lift): flat on the ground (drape: a pool, its foam)
+const foot = (g, lift) => { g.userData.foot = lift ?? 'embed'; return g; };
 function arch(SEA) {
   const P = [], top = new THREE.TorusGeometry(4.4, 1.45, 5, 11, Math.PI);   // the half ring stands in the x-y plane
   P.push(part(top, '#a79a88', 0, SEA + 3.2, 0));
-  for (const s of [-1, 1]) { P.push(part(new THREE.CylinderGeometry(1.5, 2.2, 6.5, 7), '#9a8e7d', s * 4.4, SEA + 0.1, 0, s)); P.push(part(new THREE.DodecahedronGeometry(1.6, 0), '#b3a794', s * 5.6, SEA - 0.2, 0.8, s * 2)); }
+  for (const s of [-1, 1]) { P.push(foot(part(new THREE.CylinderGeometry(1.5, 2.2, 6.5, 7), '#9a8e7d', s * 4.4, SEA + 0.1, 0, s))); P.push(part(new THREE.DodecahedronGeometry(1.6, 0), '#b3a794', s * 5.6, SEA - 0.2, 0.8, s * 2)); }
   P.push(part(new THREE.DodecahedronGeometry(1.1, 0), '#a79a88', -1.2, SEA + 8.6, 0.2, 1.1));
   return { parts: P, cols: [] };
 }
 function tree(y) {
   const P = [];
-  P.push(part(new THREE.CylinderGeometry(0.85, 1.45, 7.5, 8), '#7a5a3c', 0, y + 3.6, 0));
-  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + 0.4, g = new THREE.CylinderGeometry(0.22, 0.42, 2.6, 5); P.push(part(g, '#6e5035', Math.sin(a) * 1.5, y + 0.35, Math.cos(a) * 1.5, a, 1.15 * Math.cos(a), -1.15 * Math.sin(a))); }
-  P.push(part(new THREE.DodecahedronGeometry(1.05, 0), '#9c978a', 1.6, y + 0.55, 1.1, 0.6));   // the boulder in its roots
+  P.push(foot(part(new THREE.CylinderGeometry(0.85, 1.45, 7.5, 8), '#7a5a3c', 0, y + 3.6, 0)));
+  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + 0.4, g = new THREE.CylinderGeometry(0.22, 0.42, 2.6, 5); P.push(foot(part(g, '#6e5035', Math.sin(a) * 1.5, y + 0.35, Math.cos(a) * 1.5, a, 1.15 * Math.cos(a), -1.15 * Math.sin(a)))); }
+  P.push(foot(part(new THREE.DodecahedronGeometry(1.05, 0), '#9c978a', 1.6, y + 0.55, 1.1, 0.6)));   // the boulder in its roots
   const C = [['#4f8a4a', 0, 9.6, 0, 3.6], ['#5c9a52', 2.6, 8.6, 1.2, 2.7], ['#467f44', -2.4, 8.9, -0.8, 2.8], ['#63a058', 0.6, 11.2, -1.4, 2.4], ['#4f8a4a', -1.0, 8.2, 2.4, 2.3]];
   for (const [hex, x, yy, z, r] of C) P.push(part(new THREE.IcosahedronGeometry(r, 0), hex, x, y + yy, z));
   return { parts: P, cols: [{ x: 0, z: 0, r: 1.6, h: 12 }] };
 }
 function falls(y) {
   const P = [];
-  P.push(part(new THREE.DodecahedronGeometry(2.6, 0), '#8f8b7c', 0, y + 1.4, -0.6, 0.3), part(new THREE.DodecahedronGeometry(2.2, 0), '#7d8a68', -2.2, y + 2.4, -1.2, 1.2), part(new THREE.DodecahedronGeometry(2.0, 0), '#86917a', 2.1, y + 2.6, -1.4, 2.1));
+  P.push(foot(part(new THREE.DodecahedronGeometry(2.6, 0), '#8f8b7c', 0, y + 1.4, -0.6, 0.3)), foot(part(new THREE.DodecahedronGeometry(2.2, 0), '#7d8a68', -2.2, y + 2.4, -1.2, 1.2)), foot(part(new THREE.DodecahedronGeometry(2.0, 0), '#86917a', 2.1, y + 2.6, -1.4, 2.1)));
   P.push(part(new THREE.BoxGeometry(2.4, 0.5, 2.6), '#6f8a5a', 0, y + 4.1, -0.8));   // the mossy lip
   const water = new THREE.PlaneGeometry(1.1, 3.9); P.push(part(water, '#cfeef0', 0, y + 2.15, 1.65, 0, -0.12));
-  const pool = new THREE.CircleGeometry(2.4, 14); pool.rotateX(-Math.PI / 2); P.push(part(pool, '#6fb8c4', 0, y + 0.06, 3.4));
-  const foam = new THREE.CircleGeometry(0.9, 9); foam.rotateX(-Math.PI / 2); P.push(part(foam, '#eef8f6', 0, y + 0.08, 2.3));
-  for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2; P.push(part(new THREE.IcosahedronGeometry(0.36, 0), k % 2 ? '#9c978a' : '#a8a394', Math.sin(a) * 2.6, y + 0.1, 3.4 + Math.cos(a) * 2.6, k)); }
-  for (const [x, z] of [[-1.8, 1.4], [1.9, 1.2], [-3.1, 0.3]]) P.push(part(new THREE.ConeGeometry(0.55, 1.1, 5), '#5f9a55', x, y + 0.45, z));   // ferns
+  const pool = new THREE.CircleGeometry(2.4, 14); pool.rotateX(-Math.PI / 2); P.push(foot(part(pool, '#6fb8c4', 0, y + 0.06, 3.4), 0.03));
+  const foam = new THREE.CircleGeometry(0.9, 9); foam.rotateX(-Math.PI / 2); P.push(foot(part(foam, '#eef8f6', 0, y + 0.08, 2.3), 0.045));
+  for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2; P.push(foot(part(new THREE.IcosahedronGeometry(0.36, 0), k % 2 ? '#9c978a' : '#a8a394', Math.sin(a) * 2.6, y + 0.1, 3.4 + Math.cos(a) * 2.6, k))); }
+  for (const [x, z] of [[-1.8, 1.4], [1.9, 1.2], [-3.1, 0.3]]) P.push(foot(part(new THREE.ConeGeometry(0.55, 1.1, 5), '#5f9a55', x, y + 0.45, z)));   // ferns
   return { parts: P, cols: [{ x: 0, z: -0.8, r: 2.6, h: 5 }, { x: -2.2, z: -1.2, r: 2, h: 5 }, { x: 2.1, z: -1.4, r: 1.9, h: 5 }] };
 }
 
@@ -53,8 +56,9 @@ export function createPoi(env) {
   function build(p) {   // the prop, facing the stand point
     const [x, z] = p.propAt, yaw = Math.atan2(p.at[0] - x, p.at[1] - z), y = groundHeight(x, z);
     const made = p.prop.kind === 'arch' ? arch(SEA) : p.prop.kind === 'tree' ? tree(y) : falls(y);
-    const m = new THREE.Mesh(mergeGeometries(made.parts), propMat()); made.parts.forEach(g => g.dispose());
-    m.position.set(x, 0, z); m.rotation.y = yaw; m.receiveShadow = true; m.castShadow = p.prop.kind !== 'falls';   // the falls' low rocks and water add little shadow (budget)
+    const parts = made.parts.map(g => { g.rotateY(yaw).translate(x, 0, z); const f = g.userData.foot; return f === 'embed' ? embed(g, groundHeight) : f !== undefined ? drape(g, groundHeight, f) : g; });   // O1b: in place (world space), each foot on the ground
+    const m = new THREE.Mesh(mergeGeometries(parts), propMat()); made.parts.forEach(g => g.dispose()); parts.forEach(g => g.dispose());
+    m.receiveShadow = true; m.castShadow = p.prop.kind !== 'falls';   // the falls' low rocks and water add little shadow (budget)
     m.name = 'poi-' + p.id; scene.add(m);
     const c = Math.cos(yaw), s = Math.sin(yaw);
     for (const q of made.cols) colliders.push({ x: x + q.x * c + q.z * s, z: z - q.x * s + q.z * c, r: q.r, h: q.h, poi: p.id });

@@ -70,7 +70,23 @@ export function settleProps(P, ground) {
   return all;
 }
 export let settled = null;   // the last settle (o1Checks reads it)
-export const loadProps = buf => { const P = readProps(buf); settled = settleProps(P, walkGround(D, SEA).ground); return P; };
+// O1b (O2's report): Blender's chalk squares on the face of coast-b1 (Det_Coast_Chalk, 4 cm off the rock) read as flat white squares over the problem, whose chalk the
+// climbing draws itself (climb/wall.js): the items of that prop within r m of the problem's foot are left out
+const DROP = [{ name: 'Det_Coast_Chalk', at: [-140.1, 183.67], r: 3 }];
+export function dropItems(P, list = DROP) {
+  let n = 0;
+  for (const d of list) for (const p of P) {
+    if (p.name !== d.name) continue;
+    const pos = p.block.pos, col = p.block.col, keep = new Uint8Array(pos.length / 9).fill(1);
+    for (const it of splitItems(pos)) { const b = it.b; if (Math.hypot((b[0] + b[3]) / 2 - d.at[0], (b[2] + b[5]) / 2 - d.at[1]) < d.r) { for (const t of it.ts) keep[t] = 0; n++; } }
+    if (keep.every(Boolean)) continue;
+    const ts = [...keep.keys()].filter(t => keep[t]), np = new Float32Array(ts.length * 9), nc = new Float32Array(ts.length * 9);
+    ts.forEach((t, k) => { np.set(pos.subarray(t * 9, t * 9 + 9), k * 9); nc.set(col.subarray(t * 9, t * 9 + 9), k * 9); });
+    p.block.pos = np; p.block.col = nc; if (p.block.tris !== undefined) p.block.tris = ts.length;
+  }
+  return n;
+}
+export const loadProps = buf => { const P = readProps(buf); dropItems(P); settled = settleProps(P, walkGround(D, SEA).ground); return P; };
 // walk-through or out of reach: no collider (decks and ropes hang over the terraces, the pier and boats stand in the water, the portaledges hang on the Monolith)
 const OPEN = /^(Pier|CragDecks|Rope|Canoe|Portaledge|FishingBoat|Rowboat|Camp_FireLogs|Det_)/;   // Det_*: small details (pads, lights, chalk, holds): walk through them
 export const PROP_MARGIN = 10;
