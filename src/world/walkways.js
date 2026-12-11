@@ -26,6 +26,7 @@ export const WALKWAYS = [
 const WOOD = ['#a07a55', '#8f6b4a', '#b08660'], DARK = '#6b4f3a';
 
 let ways = [];   // { w, segs: [{a, dx, dz, L, s0}], L, n, p (deck top every DS m), up (drawn and walked there), land, at(s), box }
+const GX = -340, GC = 2, GN = 340, near = new Uint8Array(GN * GN);   // the island in 2 m cells: 1 where a walkway may be (walkTop's quick no)
 // bed(x, z): the island's ground without the walkways; D: island.json
 export function initWalkways(bed, D) {
   ways = WALKWAYS.map(w => {
@@ -40,11 +41,13 @@ export function initWalkways(bed, D) {
     for (let i = 0; i < n; i++) up[i] = p[i] > land[i] + 0.05 ? 1 : 0;
     for (let i = 0; i < n; i++) if (!up[i] && ((i && up[i - 1] === 1) || up[i + 1] === 1)) up[i] = 2;   // one step past each end, lying on the ground: the deck lands there
     const xs = pts.map(q => q[0]), zs = pts.map(q => q[1]), r = w.hw + EDGE;
+    for (let q = 0; q <= L; q += 1) { const [x, z] = at(q), R = Math.ceil((r + GC) / GC); const ci = Math.floor((x - GX) / GC), cj = Math.floor((z - GX) / GC); for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) { const i = ci + di, j = cj + dj; if (i >= 0 && j >= 0 && i < GN && j < GN) near[j * GN + i] = 1; } }
     return { w, segs, L, n, p, up, land, at, box: [Math.min(...xs) - r, Math.min(...zs) - r, Math.max(...xs) + r, Math.max(...zs) + r] };
   });
 }
 // the deck's top at (x, z), or -Infinity off every walkway
 export function walkTop(x, z) {
+  const ci = Math.floor((x - GX) / GC), cj = Math.floor((z - GX) / GC); if (ci < 0 || cj < 0 || ci >= GN || cj >= GN || !near[cj * GN + ci]) return -Infinity;
   let y = -Infinity;
   for (const W of ways) {
     const b = W.box; if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) continue;
