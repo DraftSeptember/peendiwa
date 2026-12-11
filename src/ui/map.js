@@ -13,6 +13,11 @@ import { inkEl, INK } from './ink.js';
 import { t, lang } from '../data/lang.js';
 import { getHike } from '../core/save.js';   // N10
 import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
+import { S as STR } from '../data/strings.js';
+import { warp, WARP_ZONES } from './warp.js';   // O5: fast travel
+
+Object.assign(STR.en, { warpGo: 'Go', warpTo: p => `Go to ${p}`, warpHint: 'Go: travel to a place you have been' });
+Object.assign(STR.th, { warpGo: 'ไป', warpTo: p => `ไปที่ ${p}`, warpHint: 'ไป: เดินทางไปที่ที่เคยไปแล้ว' });
 
 const th = () => (lang === 'th' ? 'th' : 'en');
 export const PLACES = D.zones.map(z => z.id);
@@ -125,6 +130,12 @@ export function drawMap(host, { ticks, tall, onPick, here }) {
     b.innerHTML = `<span class="inked mlb ${side}" style="left:calc(50% + ${(dx / VB[2] * 100).toFixed(2)}cqw);top:calc(50% + ${(dz / VB[3] * 100).toFixed(2)}cqh)"><b>${placeName(z.id)}</b>${n ? `<small>${k}/${n}</small>` : ''}</span>`;
     b.addEventListener('click', () => onPick(z.id)); wrap.append(b);
     inkEl(b.firstChild, { r: 10, seed: 91 + i, so: 0.3 });
+    // O5: a place you have reached (and are not at) gets a "Go" tag beside its name: it warps you to the place's spawn
+    if (WARP_ZONES.includes(z.id) && warp.can() && warp.seen(z.id) && here?.id !== z.id) {
+      const g = document.createElement('button'); g.className = 'inked mwarp'; g.dataset.warp = z.id; g.dataset.k = 'w-' + z.id; g.innerHTML = `${t('warpGo')}<svg viewBox="-6 -6 12 12" width="12" height="12" aria-hidden="true"><path d="M-3-4l6 4-6 4z" fill="${INK}"/></svg>`;
+      g.setAttribute('aria-label', t('warpTo', placeName(z.id))); g.tag = b.firstChild; g.addEventListener('click', e => { e.stopPropagation(); warp.go(z.id); }); wrap.append(g);
+      inkEl(g, { r: 12, fill: "#f2b441", seed: 141 + i, so: 0.3 }, true);
+    }
   });
   if ('ResizeObserver' in window) { const ro = new ResizeObserver(() => (wrap.isConnected ? unclutter(wrap) : ro.disconnect())); ro.observe(wrap); }   // F2: whenever the map gets its size (shown, turned, resized)
   if (here?.pos) { const h = document.createElement('span'); h.className = 'youhere'; h.innerHTML = hat(34); h.style.cssText = `left:${pct(here.pos[0], 0)};top:${pct(here.pos[1], 1)}`; h.dataset.at = here.pos.map(Math.round).join(','); wrap.append(h); }
@@ -145,6 +156,16 @@ function unclutter(wrap) {
     if (dx || dy) e.style.translate = `${dx.toFixed(1)}px ${dy.toFixed(1)}px`;
     const q = e.getBoundingClientRect(); done.push({ left: q.left, right: q.right, top: q.top, bottom: q.bottom });
   }
+  // O5: each "Go" tag sits just right of its name tag (or left of it near the map's right edge)
+  // (right, left, below or above it: the first place that covers no other name tag and no other Go, inside the map)
+  const placed = [], hits = (a, b) => a.l < b.right + 2 && a.r > b.left - 2 && a.t < b.bottom + 2 && a.b > b.top - 2;
+  for (const g of wrap.querySelectorAll('.mwarp')) {
+    const q = g.tag.getBoundingClientRect(), w = g.offsetWidth || 44, h = g.offsetHeight || 30, cy = q.top + q.height / 2, cx = q.left + q.width / 2;
+    const opts = [[q.right + 4, cy - h / 2], [q.left - 4 - w, cy - h / 2], [cx - w / 2, q.bottom + 3], [cx - w / 2, q.top - 3 - h]].map(([l, t]) => ({ l, t, r: l + w, b: t + h }));
+    const inside = o => o.l >= W.left + 2 && o.r <= W.right - 2 && o.t >= W.top + 2 && o.b <= W.bottom + 26, others = [...done.filter(o => !(o.left === q.left && o.top === q.top)), ...placed];
+    const o = opts.find(c => inside(c) && !others.some(b => hits(c, b))) ?? opts.find(inside) ?? opts[0];
+    g.style.left = `${o.l - W.left}px`; g.style.top = `${o.t + h / 2 - W.top}px`; placed.push({ left: o.l, right: o.r, top: o.t, bottom: o.b });
+  }
 }
 
 const css = document.createElement('style');
@@ -158,6 +179,8 @@ css.textContent = `.jc.wide{width:min(1000px,100%);height:min(780px,100%)}.jin.m
 .mp{position:absolute;padding:0;border:0;background:none;border-radius:40%;cursor:pointer;color:inherit;touch-action:manipulation;transform:translate(-50%,-50%)}
 /* N8: on the tall (phone) map the 44 px tap boxes of Basecamp and My Camp overlap: there the paper tags are what you tap */.mapw.tall .mp{pointer-events:none}.mapw.tall .mp .mlb{pointer-events:auto}
 .mp:focus-visible{outline:3px solid #a94722;outline-offset:2px}
+.mwarp{position:absolute;transform:translate(0,-50%);display:flex;align-items:center;gap:3px;min-height:30px;padding:2px 9px 2px 10px;border:0;background:none;font:inherit;font-size:14px;font-weight:800;color:inherit;cursor:pointer;touch-action:manipulation;white-space:nowrap;z-index:2}
+.mwarp::before{content:'';position:absolute;inset:-7px -4px}.mwarp:focus-visible{outline:3px solid #a94722;outline-offset:2px}
 .mlb.inked{display:flex;flex-direction:column;align-items:center;width:max-content;padding:1px 7px 2px;white-space:nowrap;line-height:1.2;transform:translate(-50%,0)}
 .mlb.l{transform:translate(0,-50%)}.mlb.r{transform:translate(-100%,-50%)}.mlb.u{transform:translate(-50%,-100%)}
 .mlb b{font-size:14px}.mlb small{font-size:13px}

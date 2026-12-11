@@ -52,6 +52,7 @@ import { setNokHere } from './data/dialogue.js';
 import { createNpcs, wallSpot, routeSpot, createFriend } from './world/npcs.js';   // N5 (createFriend: N15)
 import { createBelay } from './climb/belay.js';   // N5
 import { createDws } from './climb/dws.js';   // G-I3b2
+import { warp, WARP_ZONES } from './ui/warp.js';   // O5: fast travel from the map
 import { createMyCamp } from './world/myCamp.js';   // N6 (its ground style is set when this module loads, before the zones are built)
 import { createLife } from './world/life.js'; import { FIELD } from './world/islandField.js';   // N7
 
@@ -515,6 +516,22 @@ const loadBoards = () => (boardLoad ||= import('./world/board.js').then(m => (bo
 const logic15 = logic; logic = (dt, t) => { logic15(dt, t); boards?.update(dt, t); };
 { const dd = dws.draw; dws.draw = (r, s) => { dd(r, s); boards?.draw(r); }; }   // Fah is drawn with the others, between the rig's begin and end
 if (window.__game) Object.defineProperties(window.__game, { boards: { get: () => boards }, loadBoards: { value: loadBoards }, boardKind: { value: boardKind } });
+// ---- O5: fast travel from the map (ui/warp.js, ui/map.js). A place counts as reached once you have stood in it (within 8 m of its box; passing by in the kayak
+// does not count). A "Go" on the map fades you to its spawn (the trip of the rappel link: the same veil). The kayak is climb/dws.js -> world/paddle.js.
+{
+  const seen = new Set((load().warp?.seen ?? []).filter(id => WARP_ZONES.includes(id))), log = [];
+  warp.seen = id => seen.has(id);
+  warp.can = () => modes.mode === 'walk' && !dws.on && trip.phase === 'idle' && !hero.s.busy;
+  warp.go = id => {
+    const Z = zones.get(id); if (!Z || !seen.has(id) || !warp.can()) return false;
+    journal.hide(); const [x, z] = Z.z.spawn.pos; Object.assign(trip, { to: { to: id, arrive: [x, z], yaw: faceMonolith(x, z) }, t: 0, phase: 'out', armed: false }); modes.uiOpen = true; log.push(id); return true;
+  };
+  const logicO5 = logic; logic = (dt, t) => {
+    logicO5(dt, t); const id = here?.z.id;
+    if (id && !seen.has(id) && WARP_ZONES.includes(id) && !dws.on && rectGap(here.z.rect, hero.s.x, hero.s.z) < 8) { seen.add(id); const s = load(); s.warp = { seen: [...seen] }; save(s); }
+  };
+  if (window.__game) Object.defineProperties(window.__game, { warp: { value: Object.assign(warp, { log, seenSet: seen }) }, paddle: { get: () => dws.paddle } });
+}
 // ---- N12: fist bump, cheer and the plaza (world/social.js + world/plaza.js, one lazy chunk). A small village plaza on the green between Basecamp's west tents (island.json plaza):
 // benches round an old tree, a plaza boulder, four climbers who sit, chat, walk out to the routes and back, and lap the boulder. F / "Fist bump" by someone (the plaza's four, Nok at the
 // Crags): the fists meet, a spark, a line back, and the first bump makes a friend (journal, Climber page). H / "Cheer" when someone climbs within 25 m (Nok on belay, the Monolith group,

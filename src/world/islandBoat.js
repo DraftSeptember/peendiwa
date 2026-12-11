@@ -51,3 +51,20 @@ export function createBoat() {
   const seat = (out = new THREE.Vector3()) => { const s = Math.sin(S.yaw), c = Math.cos(S.yaw); return out.set(S.x - s * 0.35, SEA + B.deck + 0.04 + Math.sin(S.t * 1.7) * 0.035, S.z - c * 0.35); };
   return { group, S, row, update, seat, get state() { return S.state; }, get yaw() { return S.yaw; }, get moored() { return S.state === 'moored'; }, get out() { return S.state === 'spot'; }, way, total };
 }
+
+// O5: the kayak you paddle yourself (world/paddle.js drives it). A sit-on-top kayak, bow +z, 3.6 m: one vertex-coloured mesh (hull, deck stripe, seat, the
+// foot well), and the double paddle as its own mesh (it is turned in the hands each frame). Two kayaks at most are in the scene (the pier's, Azure's): 2 meshes, 2 shadows.
+export const KAYAK = { len: 3.6, wid: 0.78, seat: -0.25, deck: 0.2, paddle: 2.2 };
+export function kayakGeo() {
+  const L = KAYAK.len, W = KAYAK.wid, s = new THREE.Shape(); s.moveTo(0, -L / 2); s.quadraticCurveTo(W * 0.62, -L * 0.22, W / 2, 0); s.quadraticCurveTo(W * 0.5, L * 0.28, 0, L / 2); s.quadraticCurveTo(-W * 0.5, L * 0.28, -W / 2, 0); s.quadraticCurveTo(-W * 0.62, -L * 0.22, 0, -L / 2);
+  const shape = (d, y, sx = 1, sz = 1) => new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 6 }).rotateX(-Math.PI / 2).rotateY(Math.PI).scale(sx, 1, sz).translate(0, y, 0);
+  const hull = shape(0.32, -0.14), stripe = shape(0.04, 0.17, 1.03, 1.01), well = shape(0.03, 0.19, 0.62, 0.5).translate(0, 0, KAYAK.seat + 0.55);
+  const seat = new THREE.BoxGeometry(0.46, 0.08, 0.5).translate(0, 0.22, KAYAK.seat), back = new THREE.BoxGeometry(0.44, 0.26, 0.07).translate(0, 0.33, KAYAK.seat - 0.27);
+  const hatch = new THREE.CylinderGeometry(0.15, 0.15, 0.05, 10).translate(0, 0.2, -1.05);
+  return mergeGeometries([paint(hull, '#e2763a'), paint(stripe, '#f4ecd8'), paint(well, '#c4713c'), paint(seat, '#2fa3a0'), paint(back, '#2fa3a0'), paint(hatch, '#26312f')]);
+}
+export function paddleGeo() {   // along +x, centred: the shaft and two blades (feathered a little)
+  const P = KAYAK.paddle;
+  return mergeGeometries([paint(new THREE.CylinderGeometry(0.022, 0.022, P - 0.3, 6).rotateZ(Math.PI / 2), '#8a6f55'),
+    paint(new THREE.BoxGeometry(0.42, 0.02, 0.17).translate(P / 2 - 0.12, 0, 0), '#f2b441'), paint(new THREE.BoxGeometry(0.42, 0.02, 0.17).rotateX(0.5).translate(-P / 2 + 0.12, 0, 0), '#f2b441')]);
+}
