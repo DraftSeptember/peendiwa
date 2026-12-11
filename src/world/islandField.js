@@ -161,13 +161,19 @@ export function pathShapes(D, ids) {
   return { trail, foot, spots, clear };
 }
 // path (0..1) and wear (the darker core, 0..1) at a point: the same shapes and ragged edges as a zone's field (sample above)
+// each kind of shape: the box it can reach, and what it adds at a point (o = [path, core], kept as the max). rag: the ragged-edge noise at the point
+const segBox = s => [Math.min(s[0], s[2]) - 3, Math.min(s[1], s[3]) - 3, Math.max(s[0], s[2]) + 3, Math.max(s[1], s[3]) + 3];
+const SHAPE = {
+  trail: [segBox, ([ax, az, bx, bz, w], x, q, rag, o) => { const d = segDist(x, q, ax, az, bx, bz) - (w + rag * 0.7 * w); o[0] = Math.max(o[0], 1 - smoothstep(-0.3, 0.3, d)); o[1] = Math.max(o[1], 1 - smoothstep(-w, -0.1, d)); }],
+  foot: [segBox, ([ax, az, bx, bz, w], x, q, rag, o) => { const d = segDist(x, q, ax, az, bx, bz) - (w + rag * 0.8 * w); o[0] = Math.max(o[0], (1 - smoothstep(-0.2, 0.25, d)) * 0.8); o[1] = Math.max(o[1], (1 - smoothstep(-w, 0, d)) * 0.6); }],
+  spots: [([x, z, r]) => [x - r - 4, z - r - 4, x + r + 4, z + r + 4], ([sx, sz, r], x, q, rag, o) => { const d = Math.hypot(x - sx, q - sz) - (r + rag * 1.3); o[0] = Math.max(o[0], 1 - smoothstep(-0.5, 0.4, d)); o[1] = Math.max(o[1], 1 - smoothstep(-r, -0.2, d)); }],
+  clear: [([x, z, r]) => [x - r - 14, z - r - 14, x + r + 14, z + r + 14], ([cx, cz, r], x, q, rag, o) => { const d = Math.hypot(x - cx, q - cz) - (r + rag * 5 + (vnoise(x * 0.13 + 1, q * 0.13 + 9) - 0.5) * 3); o[0] = Math.max(o[0], (1 - smoothstep(-2.5, 0.6, d)) * 0.92); o[1] = Math.max(o[1], 1 - smoothstep(-r, -3, d)); }],
+};
+const ragAt = (x, q) => vnoise(x * 1.4 + 11, q * 1.4 + 5) - 0.5;
 export function pathAt(S, x, q, out) {
-  const rag = vnoise(x * 1.4 + 11, q * 1.4 + 5) - 0.5; let path = 0, core = 0;
-  for (const [ax, az, bx, bz, w] of S.trail) { if (x < Math.min(ax, bx) - 3 || x > Math.max(ax, bx) + 3 || q < Math.min(az, bz) - 3 || q > Math.max(az, bz) + 3) continue; const d = segDist(x, q, ax, az, bx, bz) - (w + rag * 0.7 * w); path = Math.max(path, 1 - smoothstep(-0.3, 0.3, d)); core = Math.max(core, 1 - smoothstep(-w, -0.1, d)); }
-  for (const [ax, az, bx, bz, w] of S.foot) { if (x < Math.min(ax, bx) - 3 || x > Math.max(ax, bx) + 3 || q < Math.min(az, bz) - 3 || q > Math.max(az, bz) + 3) continue; const d = segDist(x, q, ax, az, bx, bz) - (w + rag * 0.8 * w); path = Math.max(path, (1 - smoothstep(-0.2, 0.25, d)) * 0.8); core = Math.max(core, (1 - smoothstep(-w, 0, d)) * 0.6); }
-  for (const [sx, sz, r] of S.spots) { if (Math.abs(x - sx) > r + 4 || Math.abs(q - sz) > r + 4) continue; const d = Math.hypot(x - sx, q - sz) - (r + rag * 1.3); path = Math.max(path, 1 - smoothstep(-0.5, 0.4, d)); core = Math.max(core, 1 - smoothstep(-r, -0.2, d)); }
-  for (const [cx, cz, r] of S.clear) { if (Math.abs(x - cx) > r + 14 || Math.abs(q - cz) > r + 14) continue; const d = Math.hypot(x - cx, q - cz) - (r + rag * 5 + (vnoise(x * 0.13 + 1, q * 0.13 + 9) - 0.5) * 3); path = Math.max(path, (1 - smoothstep(-2.5, 0.6, d)) * 0.92); core = Math.max(core, 1 - smoothstep(-r, -3, d)); }
-  out[0] = path; out[1] = core * path; return out;
+  const rag = ragAt(x, q), o = [0, 0];
+  for (const [k, [box, add]] of Object.entries(SHAPE)) for (const s of S[k]) { const b = box(s); if (x >= b[0] && x <= b[2] && q >= b[1] && q <= b[3]) add(s, x, q, rag, o); }
+  out[0] = o[0]; out[1] = o[1] * o[0]; return out;
 }
 // the ground kind of a zone: [sand, grass, forest, stony]
 const KIND = { sand: [1, 0, 0], grass: [0, 1, 0], forest: [0, 0, 1] };
@@ -186,7 +192,16 @@ export function bakeGround(D, zones, blender, h, ext = [-320, -320, 320, 320]) {
   const bx = [1e9, 1e9, -1e9, -1e9], grow = (x, z, r) => { bx[0] = Math.min(bx[0], x - r); bx[1] = Math.min(bx[1], z - r); bx[2] = Math.max(bx[2], x + r); bx[3] = Math.max(bx[3], z + r); };
   for (const [ax, az, cx, cz] of [...S.trail, ...S.foot]) { grow(ax, az, 5); grow(cx, cz, 5); } for (const [x, z, r] of [...S.spots, ...S.clear]) grow(x, z, r + 16);
   const PC = 0.5, pnx = Math.ceil((bx[2] - bx[0]) / PC) + 2, pnz = Math.ceil((bx[3] - bx[1]) / PC) + 2, px0 = bx[0] - PC, pz0 = bx[1] - PC, pd = new Uint8Array(pnx * pnz * 4);
-  for (let j = 1; j < pnz - 1; j++) for (let i = 1; i < pnx - 1; i++) { pathAt(S, px0 + (i + 0.5) * PC, pz0 + (j + 0.5) * PC, o); const k = (j * pnx + i) * 4; pd[k] = Math.round(o[0] * 255); pd[k + 1] = Math.round(o[1] * 255); pd[k + 3] = 255; }
+  // each shape is drawn over its own box only (the same sums as pathAt at every texel, far fewer of them)
+  const PP = new Float32Array(pnx * pnz), PK = new Float32Array(pnx * pnz), RG = new Float32Array(pnx * pnz).fill(NaN), acc = [0, 0];
+  for (const [kk, [box, add]] of Object.entries(SHAPE)) for (const s of S[kk]) {
+    const b = box(s), i0 = Math.max(1, Math.ceil((b[0] - px0) / PC - 0.5)), i1 = Math.min(pnx - 2, Math.floor((b[2] - px0) / PC - 0.5)), j0 = Math.max(1, Math.ceil((b[1] - pz0) / PC - 0.5)), j1 = Math.min(pnz - 2, Math.floor((b[3] - pz0) / PC - 0.5));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const x = px0 + (i + 0.5) * PC, q = pz0 + (j + 0.5) * PC, n = j * pnx + i; if (x < b[0] || x > b[2] || q < b[1] || q > b[3]) continue;
+      let rag = RG[n]; if (rag !== rag) rag = RG[n] = ragAt(x, q); acc[0] = PP[n]; acc[1] = PK[n]; add(s, x, q, rag, acc); PP[n] = acc[0]; PK[n] = acc[1];
+    }
+  }
+  for (let j = 1; j < pnz - 1; j++) for (let i = 1; i < pnx - 1; i++) { const n = j * pnx + i, k = n * 4; pd[k] = Math.round(PP[n] * 255); pd[k + 1] = Math.round(PK[n] * PP[n] * 255); pd[k + 3] = 255; }
   // kind: the zone's own within ~20 m of its rect (a ragged edge), Blender's colour beyond; under the sea: sand
   const KC = 2, knx = Math.round((ext[2] - ext[0]) / KC), knz = Math.round((ext[3] - ext[1]) / KC), kd = new Uint8Array(knx * knz * 4), zk = zones.map(z => zoneKind(z.id));
   for (let j = 0; j < knz; j++) for (let i = 0; i < knx; i++) {
