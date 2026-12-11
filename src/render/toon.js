@@ -121,6 +121,8 @@ function rockSurface(N) {
 }
 // N7 look, one patch for the lot. f = { rim (0 = none), rock (strata, drips and lichen from the noise texture in world space, three projections), ground (soft world-space grain) }
 // rim: a thin warm light on the sun side of the silhouette, so the hero and the rock keep their outline against the green without any ink
+// O2: rockMask (a GLSL bool expression) limits the rock surface and its ink to some fragments of a mixed mesh, e.g. the island backdrop's Monolith and rocks:
+//   lookPatch(sh, { rock: true, rockMask: '(vPart > 0.5 && vPart < 1.5) || (vPart > 2.5 && vPart < 3.5)' })
 export function lookPatch(sh, f) {
   const N = C.n7;
   if (f.rock || f.ground) {
@@ -128,14 +130,15 @@ export function lookPatch(sh, f) {
     sh.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
   }
   let add = '';
-  if (f.rock) add += rockSurface(N);
+  const mk = f.rockMask ? `if (${f.rockMask})` : '';
+  if (f.rock) add += mk + rockSurface(N);
   if (f.ground) add += `
  { vec4 n = texture2D(uN, vWP.xz * 0.37), m = texture2D(uN, vWP.xz * 0.043); float fd = 1.0 - smoothstep(45.0, 140.0, length(vViewPosition));
  diffuseColor.rgb *= 1.0 + ((n.b - 0.5) * ${N.ground.grain.toFixed(2)} + (n.g - 0.5) * ${N.ground.mid.toFixed(2)}) * fd + (m.r - 0.5) * ${N.ground.broad.toFixed(2)}; }`;
   if (add) sh.fragmentShader = 'varying vec3 vWP; varying vec3 vWN; uniform sampler2D uN;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', add + '\n#include <emissivemap_fragment>');
   // O2: the rock's ink: a soft dark-warm line where the surface turns away from the eye (its silhouette and every fold), near only
   if (f.rock) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
- { float nv = abs(dot(normalize(normal), normalize(vViewPosition))), near = 1.0 - smoothstep(${RK.inkFar[0].toFixed(1)}, ${RK.inkFar[1].toFixed(1)}, length(vViewPosition));
+ ${mk} { float nv = abs(dot(normalize(normal), normalize(vViewPosition))), near = 1.0 - smoothstep(${RK.inkFar[0].toFixed(1)}, ${RK.inkFar[1].toFixed(1)}, length(vViewPosition));
    outgoingLight = mix(outgoingLight, ${lin(RK.ink)}, (1.0 - smoothstep(${RK.edge[0].toFixed(2)}, ${RK.edge[1].toFixed(2)}, nv)) * ${RK.edgeAmt.toFixed(2)} * near); }
 #include <opaque_fragment>`);
   if (f.rim) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
