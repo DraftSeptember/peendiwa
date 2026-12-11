@@ -157,8 +157,8 @@ function unclutter(wrap) {
     const q = e.getBoundingClientRect(); done.push({ left: q.left, right: q.right, top: q.top, bottom: q.bottom });
   }
   // O5: each "Go" tag sits just right of its name tag (or left of it near the map's right edge)
-  // (right, left, below or above it: the first place that covers no other name tag and no other Go, inside the map)
-  const placed = [], hits = (a, b) => a.l < b.right + 2 && a.r > b.left - 2 && a.t < b.bottom + 2 && a.b > b.top - 2;
+  // (right, left, below or above it: the first place that covers no other name tag, no other Go and no place's middle (where its patch is tapped), inside the map)
+  const placed = [...wrap.querySelectorAll('.mp')].map(e => { const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; return { left: x - 12, right: x + 12, top: y - 12, bottom: y + 12 }; }), hits = (a, b) => a.l < b.right + 2 && a.r > b.left - 2 && a.t < b.bottom + 2 && a.b > b.top - 2;
   for (const g of wrap.querySelectorAll('.mwarp')) {
     const q = g.tag.getBoundingClientRect(), w = g.offsetWidth || 44, h = g.offsetHeight || 30, cy = q.top + q.height / 2, cx = q.left + q.width / 2;
     const side = [[q.right + 4, cy - h / 2], [q.left - 4 - w, cy - h / 2]], under = [[cx - w / 2, q.bottom + 3], [cx - w / 2, q.top - 3 - h]];

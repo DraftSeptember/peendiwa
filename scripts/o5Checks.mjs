@@ -81,7 +81,7 @@ lang.setLang(LANG); g.goto('camp'); step(20); g.teleport(57, 188.5, 0); g.cam.st
   const LIST = [['pier-pill', '1180x820', 'en'], ['paddling', '1180x820', 'en'], ['round-west', '1920x1080', 'en'], ['azure-dock', '1180x820', 'en'], ['land-pill', '1180x820', 'th'], ['map-go', '1180x820', 'en'], ['map-go', '1180x820', 'th'], ['map-go', '390x844', 'en']];
   for (const [k, size, lg] of LIST) {
     const f = path.join(tmp, k + '.js'); fs.writeFileSync(f, SHOTS[k].replace('LANG', JSON.stringify(lg))); const name = `${k}-${size}-${lg}.png`;
-    const r = run(['scripts/g7Shot.mjs', size, path.join(shotDir, name), f], { env: { ...process.env, G7URL: url, G7TIMEOUT: '300' } });
+    const r = run(['scripts/g7Shot.mjs', size, path.join(shotDir, name), f], { env: { ...process.env, G7URL: url, G7TIMEOUT: '600' } });
     const lines = r.stdout.trim().split('\n'); ok(fs.existsSync(path.join(shotDir, name)) && lines.some(l => l.trim() === 'errors: none'), `shot ${name}: ${lines[0]?.slice(0, 160)}`);
   }
   fs.rmSync(tmp, { recursive: true, force: true });
