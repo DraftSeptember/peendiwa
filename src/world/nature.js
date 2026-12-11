@@ -147,8 +147,8 @@ export function createNature(ctx) {
     const n0 = n, nOn = low ? 1 : crabs.length;
     for (let i = 0; i < nOn; i++) {
       const c = crabs[i]; if (Math.hypot(c.x - S.x, c.z - S.z) > 45 || !room(42)) continue;
-      const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw), gy = groundHeight(c.x, c.z) + 0.07, s = 1.3;
-      const V = (x, y, z, cc, sh) => vert(c.x + (x * cs + z * sn) * s, gy + y * s, c.z + (-x * sn + z * cs) * s, col.copy(cc).multiplyScalar(sh), 1);
+      const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw), s = 1.3;
+      const V = (x, y, z, cc, sh) => { const X = c.x + (x * cs + z * sn) * s, Z = c.z + (-x * sn + z * cs) * s; vert(X, groundHeight(X, Z) - 0.01 + y * s, Z, col.copy(cc).multiplyScalar(sh), 1); };   // O1b: along the sand under it
       for (let k = 0; k < 6; k++) { const [ax, az] = HEX[k], [bx, bz] = HEX[(k + 1) % 6]; V(0, 0.09, 0, CB, 1.08); V(ax, 0.05, az, CB, 0.9); V(bx, 0.05, bz, CB, 0.9); }
       for (const m of [1, -1]) { V(0.06 * m, 0.06, 0.08, CB, 1); V(0.16 * m, 0.06, 0.2, CB, 1.1); V(0.03 * m, 0.06, 0.18, CB, 1);
         for (let j = 0; j < 3; j++) { const z0 = -0.06 + j * 0.05, lift = Math.max(0, Math.sin(c.ph + j * 2.1 + (m > 0 ? 0 : Math.PI))) * 0.05; V(0.1 * m, 0.05, z0, CL, 1); V(0.1 * m, 0.05, z0 + 0.03, CL, 1); V(0.25 * m, lift, z0 - 0.03, CL, 0.85); } }

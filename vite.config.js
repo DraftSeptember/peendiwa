@@ -16,4 +16,5 @@ const slimThree = {
     return { code, map: null };
   },
 };
-export default { server: { port: 5188, strictPort: true }, build: { modulePreload: { polyfill: false }, chunkSizeWarningLimit: 900, rollupOptions: { output: { codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 2 }, { name: 'start', tags: ['$initial'], priority: 1 }] } } } }, plugins: [slimThree] };
+export default { server: { port: 5188, strictPort: true, watch: { ignored: ['**/.cache/**'] } },   // O1b: the suites' scratch files (.cache) never reload the page mid-run
+  build: { modulePreload: { polyfill: false }, chunkSizeWarningLimit: 900, rollupOptions: { output: { codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 2 }, { name: 'start', tags: ['$initial'], priority: 1 }] } } } }, plugins: [slimThree] };

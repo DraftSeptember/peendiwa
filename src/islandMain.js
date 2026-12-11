@@ -10,6 +10,7 @@ import { toon, ramp, groundLook } from './render/toon.js';
 import { lens, screenToRay, worldToScreen, distort, undistort } from './render/lens.js';
 import { createCam } from './render/cam.js';
 import { makeBoulders, boulderColliders, coarseShadow } from './world/boulders.js';
+import { drape, embed, settle } from './world/footing.js';   // O1b
 import { setGround, groundHeight } from './world/terrain.js';
 import { colliders, setColliders, setBounds, setWalkable } from './world/colliders.js';
 import { smoothstep, lerp } from './world/noise.js';   // N1
@@ -94,7 +95,7 @@ for (const z of LAND) { const gr = zoneGround(z, rawGround), group = new THREE.G
 
 // ---- trail links: two yellow posts at each end, on the zone's edge. N1: they are plain signposts now (you just walk on); the entries stay in Z.gates (post: true) so the trees keep clear of them
 const postMat = toon(C.pal.marigold), postGeo = new THREE.CylinderGeometry(0.16, 0.2, 2.2, 6).translate(0, 1.1, 0);
-const posts = new Map(), addPost = (Z, x, q) => { if (!posts.has(Z)) posts.set(Z, []); posts.get(Z).push(postGeo.clone().translate(x, ground(x, q), q)); };   // P3: merged per zone below
+const posts = new Map(), addPost = (Z, x, q) => { if (!posts.has(Z)) posts.set(Z, []); const g = postGeo.clone().translate(x, ground(x, q), q); settle(g, ground); posts.get(Z).push(g); };   // P3: merged per zone below. O1b: its whole foot in the ground (world/footing.js)
 for (const L of D.links.filter(l => l.kind === 'trail')) for (const [here, there] of [[L.a, L.b], [L.b, L.a]]) {
   const Z = zones.get(here.zone); if (!Z) continue;
   const [cx, cz] = Z.z.center, [px, pz] = here.pos, l = Math.hypot(cx - px, cz - pz), ix = (cx - px) / l, iz = (cz - pz) / l;
@@ -121,6 +122,7 @@ CZ.group.add(crags.mesh); CZ.colliders.push(...crags.colliders); CZ.walls.push(.
 const ropeLink = D.links.find(l => l.id === 'crags-azure'), AZ = zones.get('azure'), azZone = D.zones.find(z => z.id === 'azure'), azLedge = azZone.groundY + 0.4 + SEA;
 const seaward = ([x, z]) => Math.atan2(islandHeight(D, x - 8, z) - islandHeight(D, x + 8, z), islandHeight(D, x, z - 8) - islandHeight(D, x, z + 8));
 const azWall = rappelWall(ropeLink, azLedge, seaward(ropeLink.b.pos)), ropeY = ground(...ropeLink.a.pos);
+azWall.mesh.geometry = embed(azWall.mesh.geometry, ground);   // O1b: its foot 8 cm under the ground at its shallowest (the 4 m buried under that is cut away)
 AZ.group.add(azWall.mesh); AZ.colliders.push(azWall.collider);
 { const [px, pz] = ropeLink.a.pos; for (const s of [-1.4, 1.4]) addPost(CZ, px + s, pz); }
 // P3: a zone's posts are one mesh (was one mesh per post: Basecamp's six were 12 draw calls with their shadows)
@@ -170,7 +172,7 @@ const rappel = createRappel({ scene, hero, cam, modes });
 // markers: ring + arrow + paper label, as in the old camp
 const ringMat = new THREE.MeshBasicMaterial({ color: C.pal.marigold, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false }), arrowMat = toon(C.pal.marigold);
 function markUp(b) {   // N2: one function for the woods boulders, the lead wall and the problems on Blender's rocks (built when their zone is shown)
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.78, 28).rotateX(-Math.PI / 2), ringMat); ring.position.set(b.marker.x, b.marker.y + 0.04, b.marker.z); ring.renderOrder = 2;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.78, 28).rotateX(-Math.PI / 2), ringMat); ring.position.set(b.marker.x, b.marker.y + 0.04, b.marker.z); ring.renderOrder = 2; drape(ring.geometry, ground, 0.03, ring.position);   // O1b: flat on the slope
   const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 4).rotateX(Math.PI), arrowMat); arrow.castShadow = !b.lead && !b.onRock;
   b.mesh.parent.add(ring, arrow); b.ring = ring; b.arrow = arrow;
 }

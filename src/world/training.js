@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { part, tri, propMat } from './campProps.js';
+import { follow, settle } from './footing.js';
 import { stream } from './gen/rng.js';
 import { genProblem } from './gen/problem.js';
 import { makeBubble } from '../ui/bubble.js';
@@ -64,7 +65,7 @@ export function createTraining({ D, group, camera, cam, hero, input, colliders, 
   const hud = createTrainHud({ onDone: (k, score, pass) => done(k, score, pass) });
 
   // ---- the props: one mesh
-  const parts = [], put = (list, k) => { const s = at(SP[k]); for (const g of list) { g.rotateY(s.yaw); g.translate(s.x, groundHeight(s.x, s.z), s.z); parts.push(g); } };
+  const parts = [], put = (list, k) => { const s = at(SP[k]); for (const g of list) { g.rotateY(s.yaw); g.translate(s.x, groundHeight(s.x, s.z), s.z); parts.push(g); } if (k === 'mat') follow(list, groundHeight, s.x, s.z, -0.01); else settle(list, groundHeight); };   // O1b: as one piece, on the ground under its whole foot (the mat lies along it)
   put(hangParts(), 'hang'); put(campusParts(), 'campus'); put(hutParts(), 'hut'); put(matParts(), 'mat');
   const props = new THREE.Mesh(mergeGeometries(parts), propMat()); parts.forEach(g => g.dispose()); props.name = 'n16-props'; props.castShadow = props.receiveShadow = true; group.add(props);
   for (const k of ['hang', 'campus']) { for (const sd of [-1, 1]) { const p = at(SP[k], sd * 0.95, 0); colliders.push({ x: p.x, z: p.z, r: 0.2, h: 2.6, n16: k }); } }

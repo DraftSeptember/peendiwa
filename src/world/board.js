@@ -5,6 +5,7 @@
 // A lazy chunk loaded when the game is idle (JS at start <= 320 KB gzip); the board's mesh is one draw call, made once and shared, on the zone's own group (streamed with it).
 import * as THREE from 'three';
 import { part, solid, propMat } from './campProps.js';
+import { settleMesh } from './footing.js';
 import { makeBubble } from '../ui/bubble.js';
 import { t, onLang, pname } from '../data/lang.js';
 import { getBoard, setBoard } from '../core/save.js';
@@ -61,7 +62,7 @@ export function createBoards(env) {
     const Z = zones.get(s.zone), y = groundHeight(s.pos[0], s.pos[1]), yaw = Math.atan2(s.face[0] - s.pos[0], s.face[1] - s.pos[1]);
     let m = null;
     if (!s.island) {
-      m = new THREE.Mesh(geo, propMat()); m.castShadow = m.receiveShadow = true; m.name = 'board-' + s.id; m.position.set(s.pos[0], y, s.pos[1]); m.rotation.y = yaw; Z?.group.add(m);
+      m = new THREE.Mesh(geo, propMat()); m.castShadow = m.receiveShadow = true; m.name = 'board-' + s.id; m.position.set(s.pos[0], y, s.pos[1]); m.rotation.y = yaw; settleMesh(m, groundHeight); Z?.group.add(m);   // O1b: both legs in the ground (was: at the ground under its middle)
       const c = { x: s.pos[0], z: s.pos[1], r: 0.45, h: 2.2, board: s.id }; colliders.push(c); Z?.colliders?.push(c);
     }
     // the reading spot: in front of the board
