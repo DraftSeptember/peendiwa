@@ -19,6 +19,7 @@ import { t as tr, onLang } from '../data/lang.js';
 import { load, save } from '../core/save.js';
 import { createBelayCam } from './belayCam.js';
 import { createBoat } from '../world/islandBoat.js';
+import { createPaddle } from '../world/paddle.js';   // O5: the kayak you paddle yourself
 import { dock } from '../ui/theme.js';   // N8: the UI kit's corners
 
 const D = C.dws, SEA = C.world.seaLevel, SIDES = ['L', 'R'], sstep = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
@@ -43,6 +44,9 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
   const st = { mode: 'none', splashed: false, sinkT: -1, depth: 0, out: 0, cheer: 0, reply: 0, fade: 0, lap: 0, hint: '', hintT: 0, near: false, swims: 0, outs: 0, lastLadder: -1, rows: 0, watched: 0 };
   const boatPose = newPose(), seat = new THREE.Vector3(), V = new THREE.Vector3(), V2 = new THREE.Vector3(), sim = { x: 0, y: 0, z: 0, yaw: 0, phase: 0, speed: 0, t: 0 };
   const view = createBelayCam(camera);
+  // O5: the kayaks (pier, Azure dock). Its pill and the rowboat's share E: the nearer one takes it. The rowboat is a rock to the kayak.
+  const paddle = createPaddle({ scene, camera, cam, hero, isFree: () => st.mode === 'none' && !mine() && dbg.phase === 'idle',
+    rival: () => (boatPill.visible ? Math.hypot(hero.s.x - D.boat.moor[0], hero.s.z - D.boat.moor[1]) : Infinity), extra: () => ({ x: boat.S.x, z: boat.S.z, r: 2.6 }) });
 
   // ---------- the splash: two rings and a spray of droplets (one instanced mesh), pooled
   const ringMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8, depthWrite: false }), ringGeo = new THREE.RingGeometry(0.4, 0.55, 28).rotateX(-Math.PI / 2);
@@ -190,7 +194,7 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
   setBoatPill();
   const emote = makeBubble('', { seed: 91 }), thanks = makeBubble('', { seed: 93 }), tip = makeBubble('', { seed: 95 });
   function say(text, sec = 3, tag = '') { st.hint = text; st.hintT = sec; st.hintTag = tag; tip.set(`<div style="font-size:16px;font-weight:700;line-height:1.35">${text}</div>`); }
-  const canBoard = () => st.mode === 'none' && isLive() && modes.mode === 'walk' && !modes.uiOpen && boat.moored && Math.hypot(hero.s.x - D.boat.moor[0], hero.s.z - D.boat.moor[1] + 8) < D.boatRange + 6 && hero.s.x > 232;
+  const canBoard = () => st.mode === 'none' && !paddle.on && isLive() && modes.mode === 'walk' && !modes.uiOpen && boat.moored && Math.hypot(hero.s.x - D.boat.moor[0], hero.s.z - D.boat.moor[1] + 8) < D.boatRange + 6 && hero.s.x > 232;
   function board() { if (!canBoard()) return false; st.mode = 'row'; st.rows++; boat.row('spot'); boatFigure(0, 0); cam.st.yaw = Math.atan2(D.boat.spot[0] - hero.s.x, D.boat.spot[1] - hero.s.z); cam.st.pitch = 0.05; setBar(); return true; }
   function watchStart() { if (st.mode !== 'out') return; st.mode = 'watch'; st.zoomed = false; st.watched++; view.begin(); npc.state = 'wait'; npc.t = D.npc.start; setBar(); }
   function watchStop() { if (st.mode !== 'watch') return; npcStop(); view.end(); st.mode = 'out'; restoreHero(); copyPose(boatPose, hero.pose); setBar(); }
@@ -205,7 +209,7 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
     emote.set(`<div class="t1">${tr('dwsGo')}</div>`); st.replyAt = D.cheer.reply;
   }
   input.on('key', c => {
-    if (c === 'KeyE' && st.mode === 'none' && canBoard() && !hero.s.busy && boatPill.visible) board();
+    if (c === 'KeyE' && st.mode === 'none' && canBoard() && !hero.s.busy && boatPill.visible && !(paddle.pill.visible && paddle.nearBoat() && paddle.nearBoat().d <= Math.hypot(hero.s.x - D.boat.moor[0], hero.s.z - D.boat.moor[1]))) board();
     else if (st.mode === 'out') { if (c === 'KeyW') watchStart(); else if (c === 'KeyS') swimToWall(); else if (c === 'KeyB') rowBack(); }
     else if (st.mode === 'watch') { if (c === 'KeyH') cheer(); else if (c === 'Escape') watchStop(); else if (c === 'KeyS') swimToWall(); }
   });
@@ -213,6 +217,7 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
   // ---------- one frame (the island's logic calls this before the mode switch; `on` says the hero is mine and the walk update must not run)
   const orbitO = { wall: null, belayer: new THREE.Vector3(), hips: new THREE.Vector3(), head: new THREE.Vector3(), feet: [new THREE.Vector3(), new THREE.Vector3()], clip: new THREE.Vector3(), fall: false, drag: false };
   function update(dt, t) {
+    paddle.update(dt, t);   // O5: the kayaks, wherever they are
     if (!isLive() && st.mode === 'none') { boatPill.show(false); return; }
     boat.update(dt, t); fxUpdate(dt);
     // a body that comes off a route is thrown clear of the ledge (the lip is 0.4 m above the sea: it must be over the water by the time it is down there): an outward speed from the hips' height
@@ -252,7 +257,7 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
   }
 
   const api = {
-    get on() { return st.mode !== 'none'; }, get mode() { return st.mode; }, get npcOn() { return npcOn(); }, st, npc, boat, view, ladders, update, onEnd, board, canBoard, watchStart, watchStop, swimToWall, rowBack, cheer, splash, startSwim, climbOut, bar, P, boatPill, emote, thanks, tip,
+    get on() { return st.mode !== 'none' || paddle.on; }, paddle, get mode() { return st.mode; }, get npcOn() { return npcOn(); }, st, npc, boat, view, ladders, update, onEnd, board, canBoard, watchStart, watchStop, swimToWall, rowBack, cheer, splash, startSwim, climbOut, bar, P, boatPill, emote, thanks, tip,
     npcStart, npcStop, boatPose, ladderAt, sink, get falling() { return falling(); }, swimBlocked,
     draw(rig, shoes) { if (heroOn() && st.mode !== 'swim' && npcOn()) rig.draw(boatPose, undefined, 1, shoes); },   // the player's figure in the boat while the body in `hero.pose` is Nok's
     onTop() { st.topped = true; setBar(); say(tr('dwsJump'), 12, 'top'); }, get hero() { return hero.s; },
