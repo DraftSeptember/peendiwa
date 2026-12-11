@@ -4,9 +4,73 @@
 import * as THREE from 'three';
 import { ramp } from '../render/toon.js';
 import { readProps } from './island.js';
-import { PART } from './islandBackdrop.js';
+import { PART, walkGround } from './islandBackdrop.js';
+import { C } from '../config.js';
+import D from '../data/island.json' with { type: 'json' };   // (with: node scripts import this file too)
 
-export const loadProps = buf => readProps(buf);
+// O1: every built thing stands on the ground the game draws. Blender's objects are often many things in one (a Det_ object is a dozen pads, holds and chalk marks),
+// so each is split into its items (connected pieces, and pieces whose boxes touch), and each item is settled on the walk height (islandBackdrop walkGround: the same
+// as what is drawn, inside the zones and between them):
+//   - its contacts (its base) are the vertices within 0.05 m of its lowest point; it is moved up or down as one piece so the contact that stands highest over the ground is 3 cm
+//     into it (a wide base: by the lowest ground under it, sunk a little). Nothing of the base floats, and the base is never deeper than needed.
+//   - on very uneven ground (the contacts' gaps differ by more than 0.8 m: a deck across a terrace edge) it stays where it is and the contacts that float are
+//     lowered to the ground (its posts reach down).
+//   - an item that is not on the ground (a hold, chalk or a route mark on a rock or wall: small and over 0.15 m up, or anything over 0.6 m up) moves with the item
+//     it is on, if that one moved; else it stays.
+//   - the moss boulders (rocks: the climbing on them is built from these, boulderRocks.js) only move as a whole, down when their foot floats.
+//   - FLOAT_OK: on the water or hanging (the pier and its posts, the boats, the portaledges, the ropes): as Blender has them.
+// SEA: the zone's props are drawn at sea level like the backdrop's (zoneProps), except the moss boulders, whose climbing is at their own height.
+export const FLOAT_OK = /^(Pier|Canoe|Rowboat|FishingBoat|Portaledge|Rope)/;
+const ROCK = /^MossBoulder/, SEA = C.world.seaLevel, SINK = 0.03, FOOT = 0.05;
+export const propOff = p => (ROCK.test(p.name) ? 0 : SEA);
+// the items of a triangle soup: [{ ts: [triangle index], b: [x0, y0, z0, x1, y1, z1] }]
+export function splitItems(pos) {
+  const n = pos.length / 9, par = Int32Array.from({ length: n }, (_, i) => i), f = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }, key = new Map();
+  for (let t = 0; t < n; t++) for (let v = 0; v < 9; v += 3) { const o = t * 9 + v, k = Math.round(pos[o] * 200) + ',' + Math.round(pos[o + 1] * 200) + ',' + Math.round(pos[o + 2] * 200); if (key.has(k)) par[f(t)] = f(key.get(k)); else key.set(k, t); }
+  const comp = new Map(); for (let t = 0; t < n; t++) { const r = f(t); if (!comp.has(r)) comp.set(r, []); comp.get(r).push(t); }
+  const L = [...comp.values()].map(ts => { const b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (const t of ts) for (let v = 0; v < 9; v += 3) for (let a = 0; a < 3; a++) { b[a] = Math.min(b[a], pos[t * 9 + v + a]); b[a + 3] = Math.max(b[a + 3], pos[t * 9 + v + a]); } return { ts, b }; });
+  const touch = (A, B, m = 0.15) => A[0] - m < B[3] && B[0] - m < A[3] && A[1] - m < B[4] && B[1] - m < A[4] && A[2] - m < B[5] && B[2] - m < A[5];
+  for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) if (touch(L[i].b, L[j].b)) {
+    const A = L[i].b, B = L[j].b; L[i] = { ts: L[i].ts.concat(L[j].ts), b: [Math.min(A[0], B[0]), Math.min(A[1], B[1]), Math.min(A[2], B[2]), Math.max(A[3], B[3]), Math.max(A[4], B[4]), Math.max(A[5], B[5])] }; L.splice(j, 1); j = i;
+  }
+  return L;
+}
+// the gaps of an item's contacts over the ground (m, + = above): [{ o: vertex offset, g }]
+export function contacts(pos, it, off, ground, band = FOOT) {
+  const out = []; for (const t of it.ts) for (let v = 0; v < 9; v += 3) { const o = t * 9 + v; if (pos[o + 1] > it.b[1] + band) continue; out.push({ o, g: pos[o + 1] + off - ground(pos[o], pos[o + 2]) }); }
+  return out;
+}
+export function settleProps(P, ground) {
+  const all = [];
+  for (const p of P) {
+    if (FLOAT_OK.test(p.name)) { p.settle = { kind: 'as-is' }; continue; }
+    const pos = p.block.pos, off = propOff(p), rock = ROCK.test(p.name);
+    for (const it of splitItems(pos)) {
+      const cs = contacts(pos, it, off, ground), lo = Math.min(...cs.map(c => c.g)), hi = Math.max(...cs.map(c => c.g)), w = Math.max(it.b[3] - it.b[0], it.b[5] - it.b[2]);
+      const I = { p, it, cs, lo, hi, shift: 0, kind: 'ground' }; all.push(I);
+      if (rock) { I.kind = 'rock'; if (hi > -SINK) I.shift = -SINK - hi; }
+      else if ((w < 1.2 && lo > 0.15) || lo > 0.6) I.kind = 'on';
+      else if (hi - lo > 0.8) I.kind = 'feet';
+      else I.shift = -SINK - hi;
+    }
+  }
+  const moved = all.filter(I => I.kind !== 'on' && I.shift);
+  for (const I of all) {
+    const pos = I.p.block.pos;
+    if (I.kind === 'on') {   // it moves with what it stands on: the item whose box (0.5 m round) holds its middle
+      const b = I.it.b, cx = (b[0] + b[3]) / 2, cz = (b[2] + b[5]) / 2, cy = b[1];
+      const host = moved.find(H => H !== I && cx > H.it.b[0] - 0.5 && cx < H.it.b[3] + 0.5 && cz > H.it.b[2] - 0.5 && cz < H.it.b[5] + 0.5 && cy > H.it.b[1] - 0.5 && cy < H.it.b[4] + 0.5);
+      if (host) { I.shift = host.shift; I.host = host.p.name; }
+    }
+    if (I.shift) for (const t of I.it.ts) for (let v = 1; v < 9; v += 3) pos[t * 9 + v] += I.shift;
+    if (I.kind === 'feet') for (const c of I.cs) if (c.g > -SINK) pos[c.o + 1] -= c.g + SINK;
+    if (I.shift || I.kind === 'feet') { const b = I.it.b; b[1] = 1e9; b[4] = -1e9; for (const t of I.it.ts) for (let v = 1; v < 9; v += 3) { b[1] = Math.min(b[1], pos[t * 9 + v]); b[4] = Math.max(b[4], pos[t * 9 + v]); } }
+  }
+  for (const p of P) { let y0 = 1e9, y1 = -1e9; const a = p.block.pos; for (let i = 1; i < a.length; i += 3) { y0 = Math.min(y0, a[i]); y1 = Math.max(y1, a[i]); } p.y0 = y0; p.y1 = y1; }
+  return all;
+}
+export let settled = null;   // the last settle (o1Checks reads it)
+export const loadProps = buf => { const P = readProps(buf); settled = settleProps(P, walkGround(D, SEA).ground); return P; };
 // walk-through or out of reach: no collider (decks and ropes hang over the terraces, the pier and boats stand in the water, the portaledges hang on the Monolith)
 const OPEN = /^(Pier|CragDecks|Rope|Canoe|Portaledge|FishingBoat|Rowboat|Camp_FireLogs|Det_)/;   // Det_*: small details (pads, lights, chalk, holds): walk through them
 export const PROP_MARGIN = 10;
@@ -32,7 +96,7 @@ export function zoneProps(P, rect, skip = () => false) {
   // the props the zone does not draw itself (skipped ones) are still drawn by the backdrop unless the box cuts them: a skipped prop sits inside the box, so it is gone
   if (!use.length) return { mesh: null, colliders, names: [] };
   const n = use.reduce((a, p) => a + p.block.pos.length, 0), pos = new Float32Array(n), col = new Float32Array(n); let o = 0;
-  for (const p of use) { pos.set(p.block.pos, o); col.set(p.block.col, o); o += p.block.pos.length; }
+  for (const p of use) { pos.set(p.block.pos, o); col.set(p.block.col, o); const off = propOff(p); if (off) for (let i = o + 1; i < o + p.block.pos.length; i += 3) pos[i] += off; o += p.block.pos.length; }   // O1: at sea level, as the backdrop draws them
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
   mat ||= new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp() });
   const mesh = new THREE.Mesh(g, mat); mesh.name = 'props'; mesh.castShadow = true; mesh.receiveShadow = true;

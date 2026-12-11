@@ -38,9 +38,11 @@ function woodPile() { const P = []; for (let i = 0; i < 6; i++) { const row = i 
 
 // the camp's own mesh, and the colliders of what stands solid in it (the tent, the sign, the pile of wood)
 export function buildCamp(group, colliders) {
-  const at = (parts, x, z, yaw = 0, y = groundHeight(x, z)) => parts.map(g => g.clone().rotateY(yaw).translate(x, y, z));
-  const P = [...at(tentParts(), L.tent[0], L.tent[1], L.tentYaw), ...at(signParts(), L.sign[0], L.sign[1], -0.35), ...at(woodPile(), L.wood[0], L.wood[1], 0.5)];
-  for (const s of L.seats) P.push(...at(logParts(), s.x, s.z, s.log));
+  // O1: each stands 3 cm into the ground where it is lowest under its footprint (a ring of r m round it), so no edge of it floats
+  const low = (x, z, r) => { let m = groundHeight(x, z); for (const f of [0.5, 1]) for (let a = 0; a < 16; a++) m = Math.min(m, groundHeight(x + Math.cos(a * Math.PI / 8) * r * f, z + Math.sin(a * Math.PI / 8) * r * f)); return m - 0.03; };
+  const at = (parts, x, z, yaw = 0, r = 0.3) => { const y = low(x, z, r); return parts.map(g => g.clone().rotateY(yaw).translate(x, y, z)); };
+  const P = [...at(tentParts(), L.tent[0], L.tent[1], L.tentYaw, 1.7), ...at(signParts(), L.sign[0], L.sign[1], -0.35, 0.1), ...at(woodPile(), L.wood[0], L.wood[1], 0.5, 0.65)];
+  for (const s of L.seats) P.push(...at(logParts(), s.x, s.z, s.log, 0.85));
   group.add(solid(P, 'my-camp'));
   colliders.push({ x: L.tent[0], z: L.tent[1], r: 1.55, h: 2 }, { x: L.sign[0], z: L.sign[1], r: 0.3, h: 2 }, { x: L.wood[0], z: L.wood[1], r: 0.6, h: 1 });
 }
