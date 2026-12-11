@@ -56,7 +56,7 @@ import { createBelay } from './climb/belay.js';   // N5
 import { createDws } from './climb/dws.js';   // G-I3b2
 import { warp, WARP_ZONES } from './ui/warp.js';   // O5: fast travel from the map
 import { createMyCamp } from './world/myCamp.js';   // N6 (its ground style is set when this module loads, before the zones are built)
-import { initWalkways, walkTop, walkRuns, buildWalkways, nearWalkway } from './world/walkways.js';   // O4: the boardwalk to the Azure ledge, the ramps up to the Crags and the Monolith foot
+import { initWalkways, walkTop, walkRuns, buildWalkways, nearWalkway, bedAt } from './world/walkways.js';   // O4: the boardwalk to the Azure ledge, the ramps up to the Crags and the Monolith foot
 import { createLife } from './world/life.js'; import { FIELD } from './world/islandField.js';   // N7
 
 // G-I4: the island's own data (blender/export_island.py -> public/island/): ground height, far mesh, trees, props. Fetched before anything is built.
@@ -341,8 +341,8 @@ function gates(dt) {   // N1: the rappel link is the only gate left (the trail l
   trip.t += dt; const k = Math.min(1, trip.t / F);
   veil.style.opacity = trip.phase === 'out' ? k : 1 - k;
   if (k < 1) return;
-  // O6: 'out' ends on the rope at the rim you stand on (a short veil over the step onto it, no warp)
-  if (trip.phase === 'out') { startRappel(trip.to); trip.phase = 'in'; trip.t = 0; } else { trip.phase = 'idle'; if (modes.mode !== 'rappel') modes.uiOpen = false; }
+  // the map's Go (O5) goes to the place; the rappel (O6) puts you on the rope at the rim you stand on (the veil over the step onto it, no warp)
+  if (trip.phase === 'out') { if (trip.to.rappel) startRappel(trip.to); else goTo(trip.to.to, { pos: trip.to.arrive, yaw: trip.to.yaw ?? 0 }); trip.phase = 'in'; trip.t = 0; } else { trip.phase = 'idle'; if (modes.mode !== 'rappel') modes.uiOpen = false; }
 }
 
 // ui
@@ -432,7 +432,7 @@ if (C.debug) {
   dbg.style.display = 'block';
   // P2: only the three.js classes the check scripts use. Handing out the whole `THREE` namespace kept all of three.js in the start bundle (+41 KB gzip). Add a class here if a check needs it.
   const DBG_THREE = { Vector2: THREE.Vector2, Vector3: THREE.Vector3, Raycaster: THREE.Raycaster, Box3: THREE.Box3, Matrix4: THREE.Matrix4, Quaternion: THREE.Quaternion, Color: THREE.Color };
-  window.__game = { walkways: { runs: walkRuns, top: walkTop, mesh: walkways.mesh }, camp: myCamp, active: spots, crag: routeSet, leads: allWalls.filter(b => b.lead), journal, post, spots, crags, routeSet, rappel, azWall, unlocked, get rappelLog() { return rappelLog; }, shoes: shoes.S, climb: climb.debug, npcs, belay: belay.debug, dws, az, azSet, inspect, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, colliders, lens, THREE: DBG_THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
+  window.__game = { walkways: { runs: walkRuns, top: walkTop, bed: bedAt, mesh: walkways.mesh }, camp: myCamp, active: spots, crag: routeSet, leads: allWalls.filter(b => b.lead), journal, post, spots, crags, routeSet, rappel, azWall, unlocked, get rappelLog() { return rappelLog; }, shoes: shoes.S, climb: climb.debug, npcs, belay: belay.debug, dws, az, azSet, inspect, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, colliders, lens, THREE: DBG_THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
     audioInfo, sun, amb, sunDir, trip, island: null, zones, backdrop, loadMs, heroView, islandFiles: BIN, dataMs, get firstLoadMs() { return firstLoadMs; }, goto: id => goTo(id), get here() { return here.z.id; }, live, flushExtras, pending, XDEF, ROCKS, ground, rawGround, slopeAt, stream, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null, draw: () => draw(0),
     get gear() { return n9?.gear; }, get n9() { return n9; }, step: (k = 1, dt = 1 / 60) => { for (let i = 0; i < k; i++) { T0 += dt; logic(dt, T0); } } };
 }

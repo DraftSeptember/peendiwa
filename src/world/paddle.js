@@ -17,6 +17,7 @@ import { S as STR } from '../data/strings.js';
 import { t as tr, onLang } from '../data/lang.js';
 import { C } from '../config.js';
 import { kayakGeo, paddleGeo, KAYAK } from './islandBoat.js';
+import { bedAt, walkPosts } from './walkways.js';   // O6: the sea bed under the boardwalk (it passes under the deck) and the deck's posts
 
 Object.assign(STR.en, { kayak: 'Paddle', kayakOut: 'Get out', kayakHint: 'Steer with the stick or WASD', kayakEdge: 'Open sea: turning back' });
 Object.assign(STR.th, { kayak: 'พายเรือ', kayakOut: 'ขึ้นฝั่ง', kayakHint: 'บังคับด้วยจอยหรือ WASD', kayakEdge: 'ทะเลเปิด เรือหันกลับเอง' });
@@ -27,7 +28,7 @@ export const PADDLE = { speed: 5.2, run: 7.6, back: 1.6, turn: 1.6, accel: 2.2, 
 export const EDGE = { c: [2, -20], soft: 380, hard: 420 };
 // the docks: berths [x, z, yaw] (yaw: the bow, x = sin, z = cos; bow out to sea), where you stand once you land [x, z, yaw], the zone. home: the kayak kept there.
 export const DOCKS = [
-  { id: 'pier', zone: 'camp', berth: [[58.5, 195.5, 0], [62.5, 196.5, 0.3]], land: [58, 188.6, Math.PI], home: 0 },
+  { id: 'pier', zone: 'camp', berth: [[66.2, 235, 0], [60, 240.3, Math.PI / 2]], land: [61.5, 235, -Math.PI / 2], home: 0 },   // O6: at the T end of the pier (its deck is walked: world/walkways.js DECKS)
   { id: 'azure', zone: 'azure', berth: [[247.5, 154, 0], [243.8, 154.6, -0.2]], land: [248, 146.6, Math.PI], home: 1 },
   { id: 'coast', zone: 'coast', berth: [[-135, 206, -Math.PI / 4], [-139.5, 207.5, -Math.PI / 4]], land: [-128.5, 200, Math.PI * 0.75] },
 ];
@@ -48,12 +49,12 @@ export function createPaddle({ scene, camera, cam, hero, isFree = () => true, ri
   (window.requestIdleCallback ? cb => requestIdleCallback(cb, { timeout: 6000 }) : cb => setTimeout(cb, 3000))(loadBoxes);
   const grid = new Map(); let gridOf = null, gridN = -1;   // the live colliders that stand in water, by 8 m cell (rebuilt when the set changes)
   function wetColliders() {
-    if (gridOf === colliders[0] && gridN === colliders.length) return; gridOf = colliders[0]; gridN = colliders.length; grid.clear();
-    for (const q of colliders) { if (!q || groundHeight(q.x, q.z) > SEA + 0.3) continue; const k = `${Math.floor(q.x / 8)},${Math.floor(q.z / 8)}`; (grid.get(k) || grid.set(k, []).get(k)).push(q); }
+    if (gridOf === colliders[0] && gridN === colliders.length + walkPosts().length) return; gridOf = colliders[0]; gridN = colliders.length + walkPosts().length; grid.clear();
+    for (const q of [...colliders, ...walkPosts()]) { if (!q || bedAt(q.x, q.z) > SEA + 0.3) continue; const k = `${Math.floor(q.x / 8)},${Math.floor(q.z / 8)}`; (grid.get(k) || grid.set(k, []).get(k)).push(q); }
   }
   const PAD = KAYAK.wid / 2 + 0.15;
   function solid(x, z) {
-    if (groundHeight(x, z) > DRAFT) return true;
+    if (bedAt(x, z) > DRAFT) return true;   // the island's own ground: the boardwalk's deck is over the water, not in it
     for (const q of boxes) if (x > q.a - PAD && x < q.c + PAD && z > q.b - PAD && z < q.d + PAD) return true;
     const cell = grid.get(`${Math.floor(x / 8)},${Math.floor(z / 8)}`); if (cell) for (const q of cell) if (Math.hypot(x - q.x, z - q.z) < q.r + PAD) return true;
     const e = extra(); if (e && Math.hypot(x - e.x, z - e.z) < e.r) return true;   // the rowboat at Azure

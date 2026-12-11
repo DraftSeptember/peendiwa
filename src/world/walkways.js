@@ -19,16 +19,26 @@ const SEA = C.world.seaLevel, SHOW = 80, DS = 0.5, EDGE = 0.8, PLANK = 0.5, RAIL
 export const RAMP = 0.5;   // the steepest the boardwalk climbs (rise per metre, 26.6 deg); the trails' ramps climb up to `ramp` (0.65: a stair's pitch, 33 deg)
 // trail: a link trail of island.json (its points); pts: a centre line (x, z); floor: the lowest the deck goes, over the sea level; hw: half the walkable core's width
 export const WALKWAYS = [
-  { id: 'coast-azure', pts: [[152, 152.5], [165, 151.5], [200, 148.5], [238, 141]], floor: 0.75, hw: 1.7 },
+  { id: 'coast-azure', pts: [[152, 152.5], [165, 151.5], [200, 148.5], [238, 141]], floor: 1.8, hw: 1.7 },   // O6: 1.8 m over the sea: a kayak passes under it (world/paddle.js)
   { id: 'woods-crags', trail: 'woods-crags', ramp: 0.65, hw: 1.7 },
   { id: 'woods-wallbase', trail: 'woods-wallbase', ramp: 0.8, hw: 1.7 },   // 0.8 (38.7 deg): at 0.65 the ramp would back down from the trail's 0.98 pitch over the approach camp
 ];
 const WOOD = ['#a07a55', '#8f6b4a', '#b08660'], DARK = '#6b4f3a';
 
-let ways = [];   // { w, segs: [{a, dx, dz, L, s0}], L, n, p (deck top every DS m), up (drawn and walked there), land, at(s), box }
+// O6 (lead's decision 5): the beach pier's deck and its T end (Blender's Pier_Deck, Pier_T: their boxes in public/island/markers.json, top = max y + the sea's
+// offset, as the props are drawn) are walked on: flat, to their edges (past them the drop to the sea is the rail, as on the boardwalk). o4Checks compares them with
+// markers.json. The kayak's pier berth is at the T's end (world/paddle.js DOCKS).
+export const DECKS = [
+  { id: 'Pier_Deck', box: [49.9, 186, 54.1, 238], top: 1.77 },
+  { id: 'Pier_T', box: [50, 232.9, 64, 237.1], top: 1.77 },
+];
+let ways = [], bedFn = () => -Infinity;
+const posts = [];   // O6: every post drawn { x, z, r } (the kayak steers between those that stand in the water)   // { w, segs: [{a, dx, dz, L, s0}], L, n, p (deck top every DS m), up (drawn and walked there), land, at(s), box }
 const GX = -340, GC = 2, GN = 340, near = new Uint8Array(GN * GN);   // the island in 2 m cells: 1 where a walkway may be (walkTop's quick no)
 // bed(x, z): the island's ground without the walkways; D: island.json
 export function initWalkways(bed, D) {
+  bedFn = bed;
+  for (const d of DECKS) { const [x0, z0, x1, z1] = d.box; for (let x = x0 - GC; x <= x1 + GC; x += 1) for (let z = z0 - GC; z <= z1 + GC; z += 1) { const i = Math.floor((x - GX) / GC), j = Math.floor((z - GX) / GC); if (i >= 0 && j >= 0 && i < GN && j < GN) near[j * GN + i] = 1; } }
   ways = WALKWAYS.map(w => {
     const pts = w.trail ? D.trails.find(t => t.id === w.trail).points : w.pts, segs = []; let L = 0;
     for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); segs.push({ a, dx: (b[0] - a[0]) / l, dz: (b[1] - a[1]) / l, L: l, s0: L }); L += l; }
@@ -49,6 +59,7 @@ export function initWalkways(bed, D) {
 export function walkTop(x, z) {
   const ci = Math.floor((x - GX) / GC), cj = Math.floor((z - GX) / GC); if (ci < 0 || cj < 0 || ci >= GN || cj >= GN || !near[cj * GN + ci]) return -Infinity;
   let y = -Infinity;
+  for (const d of DECKS) if (x >= d.box[0] && x <= d.box[2] && z >= d.box[1] && z <= d.box[3]) y = Math.max(y, d.top + SEA);
   for (const W of ways) {
     const b = W.box; if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) continue;
     let bd = W.w.hw + EDGE, bs = -1;   // the nearest point of the centre line (a capsule round each segment: no gap on the outer side of a bend, no step at it)
@@ -83,6 +94,7 @@ const quad = (a, b, c, d, out) => {   // two triangles a b c / a c d, turned so 
 };
 const geoOf = pos => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; };
 export function buildWalkways() {
+  posts.length = 0;
   const group = new THREE.Group(), runsOf = walkRuns(), mat = propMat(), items = [];
   group.name = 'walkways';
   for (const W of ways) {
@@ -104,7 +116,7 @@ export function buildWalkways() {
       const nP = Math.max(1, Math.round(L / 3)), S = k => r.from + L * k / nP, railed = k => k >= 0 && k <= nP && pAt(S(k)) - land(Math.round(S(k) / DS)) > 0.4;
       for (let k = 0; k <= nP; k++) {
         const f = frame(S(k)), y = pAt(S(k)), lo = Math.min(land(Math.round(S(k) / DS)), y) - 0.4, hi = y + (railed(k) || railed(k - 1) || railed(k + 1) ? 0.95 : -0.1);
-        if (hi - lo > 0.3) for (const o of [-1, 1]) { const [x, z] = side(f, o * ro); parts.push(part(new THREE.CylinderGeometry(0.1, 0.13, hi - lo, 4, 1, true), DARK, x, (lo + hi) / 2, z, Math.PI / 4)); }
+        if (hi - lo > 0.3) for (const o of [-1, 1]) { const [x, z] = side(f, o * ro); posts.push({ x, z, r: 0.13 }); parts.push(part(new THREE.CylinderGeometry(0.1, 0.13, hi - lo, 4, 1, true), DARK, x, (lo + hi) / 2, z, Math.PI / 4)); }
       }
       for (let k = 0; k < nP; k++) {
         if (!railed(k) && !railed(k + 1)) continue;
@@ -123,3 +135,8 @@ export function buildWalkways() {
   }
   return { mesh: group, update(hx, hz) { for (const it of items) it.mesh.visible = it.pts.some(([x, z]) => Math.abs(x - hx) < SHOW && Math.abs(z - hz) < SHOW && Math.hypot(x - hx, z - hz) < SHOW); } };
 }
+// O6: the island's own ground under the decks (the kayak floats on the sea over the bed, not over the boardwalk) and the posts (after buildWalkways)
+export const bedAt = (x, z) => bedFn(x, z);
+export const walkPosts = () => posts;
+// O6: the raised runs as lines for the journal's map (ui/map.js): [{ id, pts: [[x, z], ...] }], a point every 2 m
+export const walkMapLines = () => ways.flatMap(W => walkRuns().find(r => r.id === W.w.id).runs.map(r => { const pts = []; for (let q = r.from; q < r.to; q += 2) pts.push(W.at(q).map(v => +v.toFixed(1))); pts.push(W.at(r.to).map(v => +v.toFixed(1))); return { id: W.w.id, pts }; }));

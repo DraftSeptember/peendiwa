@@ -10,6 +10,7 @@ import { findProblem } from '../world/gen/layout.js';
 import { LEAD_GRADES } from '../world/gen/leadRoute.js';
 import { ROUTES } from '../world/gen/names.js';
 import { inkEl, INK } from './ink.js';
+import { walkMapLines } from '../world/walkways.js';   // O6: the boardwalk and the ramps
 import { t, lang } from '../data/lang.js';
 import { getHike } from '../core/save.js';   // N10
 import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
@@ -92,6 +93,8 @@ function svg(ticks) {
   D.zones.forEach((zz, i) => { s += path(wob(squircle(zz.center[0], zz.center[1], zz.size[0], zz.size[1]), 40 + i, true, 1), FILL[zz.id] ?? '#ddd', INK, 1.8, ` fill-opacity=".92" data-zone="${zz.id}"`); });
   // trails (dashed, brown), the rope shortcut (dotted), the boat lines (dotted, over the water)
   D.trails.forEach((tr, i) => { s += tr.id === 'crags-azure' ? path(wob(tr.points, 70 + i, false, 0.4), 'none', '#a94722', 2, ' stroke-dasharray="1 7" opacity=".8" data-rope="1"') : path(wob(tr.points, 60 + i, false, 0.5), 'none', '#8a5a3a', 2.2, ` stroke-dasharray="6 4" data-trail="${tr.id}"`); });
+  // O6: the boardwalk to the Azure ledge and the wooden ramps (world/walkways.js): a plank band, dark edges, pale boards
+  for (const w of walkMapLines()) { const d = 'M' + w.pts.map(p => p.join(' ')).join('L'); s += path(d, 'none', '#5c3f27', 5.2, ' stroke-linecap="round"') + path(d, 'none', '#e3c996', 3, ` stroke-dasharray="1.4 1" data-walkway="${w.id}"`); }
   for (const l of D.links) if (l.kind === 'boat') s += path(`M${l.a.pos.join(' ')}Q${f((l.a.pos[0] + l.b.pos[0]) / 2)} ${f(Math.max(l.a.pos[1], l.b.pos[1]) + 30)} ${l.b.pos.join(' ')}`, 'none', '#fffaec', 1.8, ' stroke-dasharray="2 6" opacity=".95"');
   // N10: the hiking trails (dashed in the trail's blaze colour, solid once walked), the wild camps (a tent, filled once pitched), the places to see (an eye, filled once seen;
   // a place that is a viewpoint is its star). H = save.js hike
