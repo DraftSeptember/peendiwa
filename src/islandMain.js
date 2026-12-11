@@ -527,7 +527,7 @@ if (window.__game) Object.defineProperties(window.__game, { boards: { get: () =>
 // does not count). A "Go" on the map fades you to its spawn (the trip of the rappel link: the same veil). The kayak is climb/dws.js -> world/paddle.js.
 {
   const seen = new Set((load().warp?.seen ?? []).filter(id => WARP_ZONES.includes(id))), log = [];
-  warp.seen = id => seen.has(id);
+  warp.seen = id => seen.has(id); warp.here = () => here?.z.id;
   warp.can = () => modes.mode === 'walk' && !dws.on && trip.phase === 'idle' && !hero.s.busy;
   warp.go = id => {
     const Z = zones.get(id); if (!Z || !seen.has(id) || !warp.can()) return false;

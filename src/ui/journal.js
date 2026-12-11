@@ -22,6 +22,7 @@ import { trainHook } from '../climb/trainHook.js';
 import { album, downloadPng } from '../photo/store.js';   // N14: the Photos page
 import { EVENTS, eventOf, progressOf, nameOf, rewardName, nextEvents } from '../data/events.js';   // N13
 import { gear } from '../data/gear.js';
+import { warp, WARP_ZONES } from './warp.js';   // O6: a place's page has the map's Go
 import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -69,6 +70,7 @@ const HCSS = '.hk{padding:7px 0;border-bottom:2px dashed #26312f55;position:rela
 const CSS = PCSS + HCSS + '.me h3{margin:12px 0 4px;font-size:19px;line-height:1.3}.at{padding:7px 0;border-bottom:2px dashed #26312f55}.at .hd{display:flex;justify-content:space-between;gap:10px;font-weight:800;font-size:16px}.at small,.me li small{display:block;font-size:14px;line-height:1.35}'
   + '.xb{height:12px;margin:5px 0 3px;border:2px solid var(--ink);border-radius:8px;background:#fff8;overflow:hidden}.xb i{display:block;height:100%;background:var(--mari)}.me ul{list-style:none;margin:0;padding:0}.me li{padding:5px 0;font-size:15px}.me li.own b::before{content:"\\2713  ";color:var(--stamp)}.me li.warn{color:var(--stamp);font-weight:700}'
   + '.jin.mev.wide{gap:0}.jin.mev:not(.wide) .pg{flex:none}.me .pg .top{display:flex;align-items:center;gap:10px}.me .top h2{padding-right:0}'
+  + '.zgo{margin-left:auto;flex:none;display:flex;align-items:center;gap:4px;min-height:44px;padding:4px 14px;border:0;background:none;font:inherit;font-size:16px;font-weight:800;color:inherit;cursor:pointer;touch-action:manipulation}.zgo:focus-visible{outline:3px solid #a94722;outline-offset:2px}'
   + '.rnote{margin:2px 0 6px;font-size:15px;line-height:1.4;text-align:center}.rnote p{margin:3px 0}'
   + '.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:45;width:max-content;max-width:min(360px,calc(100vw - 32px));padding:9px 16px 11px;pointer-events:none;line-height:1.35}.toast b{display:block;font-size:17px}.toast small{display:block;font-size:14px;font-weight:600}';
 // L1d: what a lead route is like: its line in the notebook, the name of its crux, its feature
@@ -144,7 +146,7 @@ export function createJournal({ onMusic = () => false, isMusic = () => true, onS
     const pic = `<div class="tp">${topo(p, 'jt')}${tk[p.id] ? `<span class="stamp" style="left:-26px;top:20px">${esc(t('stamp'))}</span>` : isProject(p) && getProj(p.id).fresh ? `<span class="stamp hpnew" style="left:-14px;top:12px">${esc(t('hpStamp'))}</span>` : ''}</div>${about(p)}${projLine(p)}${belayNote(p)}<div class="leg">${TYPES.map((k, i) => `<span>${shape(i)}${esc(t('h_' + k))}</span>`).join('')}</div>`;
     jin.className = 'jin v2 listv' + (wide ? ' wide' : '');
     jin.innerHTML = head(all ? t('book') : placeName(place), !all) + `<div class="mbody"><div class="pg"><div class="sub">${esc(t('tally', list.filter(b => tk[b.id]).length, list.length))}</div>${all ? '' : `<p class="znote">${esc(t('zoneNotes')[place])}</p>`}${rows}</div>${wide ? '<div class="sep"></div>' : ''}<div class="pg pic">${pic}</div></div>`;
-    finish(!all, 'p-' + from); if (isProject(p)) seenHp(p.id);
+    finish(!all, 'p-' + from); if (!all) goTag(); if (isProject(p)) seenHp(p.id);
     jin.querySelectorAll('.row').forEach((r, i) => r.addEventListener('click', () => { sel = list[i].id; api.render(); focusTo(jb, 'r' + i); }));
   }
   // a place with no route yet: what is there (viewpoints, boat stops, the trails and ropes that lead out) and, at the Monolith, its pitches
@@ -155,8 +157,15 @@ export function createJournal({ onMusic = () => false, isMusic = () => true, onS
       ...(place === 'wallbase' ? [li(esc(monoName()), t('pitchesN', D.pitches.length, Math.round(D.pitches[0].base), Math.round(D.landforms.find(q => q.kind === 'monolith').topY))) + `<li><span>${esc(t('soon'))}</span><small></small></li>`] : [])].join('');
     jin.className = 'jin v2 infov' + (innerWidth >= 720 ? ' wide' : '');
     jin.innerHTML = head(placeName(place), true) + `<div class="mbody"><div class="pg"><div class="sub">${esc(t('noRoutes'))}</div><p class="znote">${esc(t('zoneNotes')[place])}</p><ul class="zl">${rows}</ul></div></div>`;
-    finish(true, 'p-' + place);
+    finish(true, 'p-' + place); goTag();
   }
+  // O6 (lead's decision 6): a place you have reached (and are not at) has a "Go" on its page: the map's warp (ui/warp.js) to its spawn
+  const goTag = () => {
+    const top = jin.querySelector('.top'); if (!top || !WARP_ZONES.includes(place) || !warp.seen(place) || !warp.can() || warp.here() === place) return;
+    const g = document.createElement('button'); g.className = 'inked zgo'; g.dataset.k = 'zgo'; g.dataset.warp = place;
+    g.innerHTML = `${esc(t('warpGo'))}<svg viewBox="-6 -6 12 12" width="12" height="12" aria-hidden="true"><path d="M-3-4l6 4-6 4z" fill="${INK}"/></svg>`;
+    g.setAttribute('aria-label', t('warpTo', placeName(place))); g.addEventListener('click', () => warp.go(place)); top.appendChild(g); inkEl(g, { r: 12, fill: '#f2b441', seed: 149, so: 0.3 }, true);
+  };
   const backTo = k => {
     const bh = jin.querySelector('.bk'); set(bh, [['back', t('mapT'), '#e9e2cf', 53, () => go(null, k)]]);
     const bk = bh.firstElementChild; bk.setAttribute('aria-label', t('mapBack')); bk.querySelector('.fr').insertAdjacentHTML('afterend', icon(ICONS.back)); inkEl(bk, { r: 14, fill: '#e9e2cf', seed: 53 });
