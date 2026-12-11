@@ -100,6 +100,14 @@ if (P.on) { const b = P.boat; b.x = 66.5; b.z = 240.5; step(30); P.land(); step(
     let n = 0; for (; n < 240 && g.trip.phase !== 'idle'; n++) step(1); step(20);
     const sp = g.zones.get(id).z.spawn.pos; R.warp.list.push({ id, had, closed, sec: r2(n / 60), here: g.here, off: r2(Math.hypot(g.hero.s.x - sp[0], g.hero.s.z - sp[1])), ui: g.modes.uiOpen, mode: g.modes.mode });
   }
+  // O6: the same from each place's page in the journal (its "Go"); none on the page of the place you are in
+  R.warp.pages = []; g.journal.show('camp'); await new Promise(r => setTimeout(r, 150)); R.warp.pageHere = !!g.journal.el.querySelector('.zgo'); g.journal.hide(); step(5);
+  for (const id of [...Z.filter(z => z !== 'camp'), 'camp']) {
+    g.journal.show(id); await new Promise(r => setTimeout(r, 150));
+    const btn = g.journal.el.querySelector(`.zgo[data-warp="${id}"]`); const had = !!btn, label = btn?.getAttribute('aria-label'); btn?.click(); const closed = !g.journal.open; if (!had) g.journal.hide();
+    let n = 0; for (; n < 240 && g.trip.phase !== 'idle'; n++) step(1); step(20);
+    const sp = g.zones.get(id).z.spawn.pos; R.warp.pages.push({ id, had, label, closed, here: g.here, off: r2(Math.hypot(g.hero.s.x - sp[0], g.hero.s.z - sp[1])), mode: g.modes.mode });
+  }
   // a place not reached yet has no tag; no warp from the kayak
   localStorage.setItem(KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(KEY)), warp: { seen: [] } })); W.seenSet.clear(); W.seenSet.add('camp');
   g.journal.show(); await new Promise(r => setTimeout(r, 300)); R.warp.onlyCampSeen = tags(); g.journal.hide(); step(5);
