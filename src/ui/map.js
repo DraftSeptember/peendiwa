@@ -161,7 +161,8 @@ function unclutter(wrap) {
   const placed = [], hits = (a, b) => a.l < b.right + 2 && a.r > b.left - 2 && a.t < b.bottom + 2 && a.b > b.top - 2;
   for (const g of wrap.querySelectorAll('.mwarp')) {
     const q = g.tag.getBoundingClientRect(), w = g.offsetWidth || 44, h = g.offsetHeight || 30, cy = q.top + q.height / 2, cx = q.left + q.width / 2;
-    const opts = [[q.right + 4, cy - h / 2], [q.left - 4 - w, cy - h / 2], [cx - w / 2, q.bottom + 3], [cx - w / 2, q.top - 3 - h]].map(([l, t]) => ({ l, t, r: l + w, b: t + h }));
+    const side = [[q.right + 4, cy - h / 2], [q.left - 4 - w, cy - h / 2]], under = [[cx - w / 2, q.bottom + 3], [cx - w / 2, q.top - 3 - h]];
+    const opts = (wrap.classList.contains('tall') ? [under[0], ...side, under[1]] : [...side, ...under]).map(([l, t]) => ({ l, t, r: l + w, b: t + h }));   // (the phone's narrow map: under the name first)
     const inside = o => o.l >= W.left + 2 && o.r <= W.right - 2 && o.t >= W.top + 2 && o.b <= W.bottom + 26, others = [...done.filter(o => !(o.left === q.left && o.top === q.top)), ...placed];
     const o = opts.find(c => inside(c) && !others.some(b => hits(c, b))) ?? opts.find(inside) ?? opts[0];
     g.style.left = `${o.l - W.left}px`; g.style.top = `${o.t + h / 2 - W.top}px`; placed.push({ left: o.l, right: o.r, top: o.t, bottom: o.b });

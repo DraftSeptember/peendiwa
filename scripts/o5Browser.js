@@ -42,7 +42,7 @@ const lap = [[67, 205], [70, 248], ...ring([70, 262], null, 345, 36, -1), [70, 2
 R.lap = paddle(lap, { maxSec: 900, every: 25 });
 R.lap.dist = Math.round(P.st.dist); R.lap.bumps = P.st.bumps; R.lap.unstuck = P.st.unstuck; R.lap.dock = P.st.dock?.id; R.lap.canLand = P.canLand();
 R.lap.landed = P.land(); step(30); R.lap.hero = [r1(g.hero.s.x), r1(g.hero.s.y), r1(g.hero.s.z)]; R.lap.heroOnLand = g.hero.s.y > g.ground(g.hero.s.x, g.hero.s.z) - 0.05 && g.ground(g.hero.s.x, g.hero.s.z) > -0.3;
-R.lap.parked = [r1(P.boats[0].x), r1(P.boats[0].z)]; R.lap.walks = (() => { g.input.keys.add('KeyW'); step(60); g.input.keys.delete('KeyW'); step(5); return !D.on && g.modes.mode === 'walk'; })();
+R.lap.walks = (() => { g.input.keys.add('KeyW'); step(60); g.input.keys.delete('KeyW'); step(5); return !D.on && g.modes.mode === 'walk'; })(); R.lap.parked = [r1(P.boats[0].x), r1(P.boats[0].z)];   // (after its 0.9 s glide to the berth)
 
 // ---- 3 pier -> Sunlit Coast (land at another dock); the edge; ramming the shore; put inside the land
 onPier(); P.board(); step(5);
