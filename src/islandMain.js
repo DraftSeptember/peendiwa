@@ -35,7 +35,7 @@ import D from './data/island.json';
 import { islandModel, EDGE, parseUnlock, ISLAND_FILES } from './world/island.js';
 import { makeBackdrop, islandHeight, setIslandData, islandData, backdropHeight } from './world/islandBackdrop.js';
 import { zoneGround } from './world/islandGround.js'; import { cullScatter } from './world/islandScatter.js';   // P3: cullScatter   // A3: the zone ground (heightfield, painted texture, trails) and its scatter
-import { planCliffs, rappelWall } from './world/islandCliffs.js';
+import { planCliffs, rappelWall, rockSkin } from './world/islandCliffs.js';
 import { loadTrees, farPieces as farTrees, farTrunks, nearTrees, trunkOf, TREES, SHADOW_LAYER } from './world/islandTrees.js';   // P2: SHADOW_LAYER
 import { loadProps, farPieces as farProps, zoneProps, propColliders } from './world/islandProps.js';
 import { listRocks, footprint } from './world/boulderRocks.js';   // N2
@@ -148,6 +148,10 @@ BKD.feet.forEach(([x, z, rad, top], i) => { if (!ownRock.has(i) && top > ground(
 // N2: the problems on Blender's rocks (scripts/n2Gen.mjs -> public/island/boulders.json): defined now (markers, so the trees keep clear), built when their zone is first shown
 const XDEF = boulderDefs(BOULDERS);
 for (const b of XDEF) { const yaw = b.yaw; b.front = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)); b.marker = new THREE.Vector3(b.markerAt[0], ground(...b.markerAt), b.markerAt[1]); (zones.get(b.zone).extra ||= []).push(b); }
+// O2: Blender's rocks in (or within 6 m of) a zone get the rock surface: a skin over them in that zone (world/islandCliffs.js rockSkin); the rocks with a problem read pale and clean, the rest weathered
+{ const routed = new Map(XDEF.map(b => [b.rock, b.zone])), skins = new Map(), inZ = (Z, r) => { const q = Z.z.rect; return r.cx > q[0] - 6 && r.cx < q[2] + 6 && r.cz > q[1] - 6 && r.cz < q[3] + 6; };
+  for (const r of ROCKS) { if (oldAt.some(([x, z]) => Math.hypot(x - r.cx, z - r.cz) < r.r + 3)) continue; const Z = zones.get(routed.get(r.key)) ?? [...zones.values()].find(q => inZ(q, r)); if (Z) (skins.get(Z) ?? skins.set(Z, []).get(Z)).push(r); }
+  for (const [Z, list] of skins) { const m = rockSkin(list, routed, SEA, ground); if (m) Z.group.add(m); } }
 
 const sunDir = new THREE.Vector3(...L.dir).normalize();
 const sky = makeSky(sunDir); scene.add(sky); const sea = makeSea(); scene.add(sea);

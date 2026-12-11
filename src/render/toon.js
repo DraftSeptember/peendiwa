@@ -74,8 +74,55 @@ function swayPatch(sh) {
  { float h = clamp(position.y / 4.6, 0.0, 1.2), ph = uSway + instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 0.4; transformed.x += sin(ph) * ${C.cond.sway.amp.toFixed(3)} * h * h; transformed.z += sin(ph * 0.8 + 1.3) * ${(C.cond.sway.amp / 2).toFixed(3)} * h * h; }`);
 }
 const lin = h => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; };
+// O2 (owner 2026-12-11 item 6): every rock's surface, in world space (three projections of the noise texture, so it never stretches or swims and needs no UVs):
+// strata (beds about 0.45 m thick, warped and tilted a little, each its own tone, a broken dark bedding line between them, the top lip of a bed lit, its foot in shade),
+// joints (thin dark cracks, mostly vertical, in patches), water streaks (long grey-black and rust runs down steep faces), flutes (grooves and ridges down the fall line,
+// following the rock's own shape), the old lichen on the tops. Lines are anti-aliased by their screen width and fade out with distance, so far rock stays calm.
+const RK = {
+  strata: 1.45, warp: 1.8, tilt: 0.05, bedTone: 0.16, lip: 0.18, bedLine: 0.55,
+  flute: 3.6, fluteDeep: 0.24, fluteLit: 0.08,
+  crack: 0.6, crackW: 0.012, streakDark: 0.34, streakRust: 0.3, mottle: 0.4,
+  ink: '#3d3530', dark: '#5f625c', rust: '#a0683f', near: [28, 85], edge: [0.1, 0.32], edgeAmt: 0.42, inkFar: [40, 110],
+};
+function rockSurface(N) {
+  return `
+ { vec3 Nw = normalize(vWN), w = pow(abs(Nw), vec3(4.0)); w /= w.x + w.y + w.z;
+   vec4 n = texture2D(uN, vWP.zy * 0.085) * w.x + texture2D(uN, vWP.xz * 0.085) * w.y + texture2D(uN, vWP.xy * 0.085) * w.z;
+   vec4 m = texture2D(uN, vWP.zy * 0.31) * w.x + texture2D(uN, vWP.xz * 0.31) * w.y + texture2D(uN, vWP.xy * 0.31) * w.z;
+   float dist = length(vViewPosition), fd = 1.0 - smoothstep(110.0, 320.0, dist), fn = 1.0 - smoothstep(${RK.near[0].toFixed(1)}, ${RK.near[1].toFixed(1)}, dist);
+   float steep = smoothstep(0.25, 0.75, 1.0 - abs(Nw.y)), wx = w.x / max(w.x + w.z, 1e-4), wz = 1.0 - wx;
+   // strata: bed number and the place inside the bed (0 foot .. 1 top); beds of uneven thickness; a line only where a bed boundary is marked (about half of them)
+   float yy = vWP.y + (n.r - 0.5) * ${RK.warp.toFixed(2)} + (vWP.x * 0.7 + vWP.z) * ${RK.tilt.toFixed(3)};
+   float bed = (yy + 0.32 * sin(yy * 0.61 + 1.7)) * ${RK.strata.toFixed(2)}, lay = fract(bed), bid = floor(bed);
+   float hb = fract(sin(bid * 12.9898 + 4.1) * 43758.5453), hu = fract(sin((bid + 1.0) * 12.9898 + 4.1) * 43758.5453), aw = fwidth(bed);
+   float mk = step(0.45, lay < 0.5 ? hb : hu);   // the boundary nearest to this point is marked
+   float bl = (1.0 - smoothstep(0.0, aw * 1.1 + 0.028, min(lay, 1.0 - lay))) * smoothstep(0.35, 0.5, m.g * 0.6 + n.b * 0.4) * steep * mk;
+   float ledge = mk * steep * (smoothstep(0.78, 0.97, lay) - 0.8 * (1.0 - smoothstep(0.02, 0.16, lay)));   // a marked bed's top lip catches the light, the foot of the bed above it sits in shade
+   // flutes: grooves (-1) and ridges (+1) down the fall line, read across it in each side projection
+   float gr = sin(vWP.z * ${RK.flute.toFixed(2)} * (0.8 + 0.4 * n.r) + (n.g - 0.5) * 9.0 + m.g * 2.5) * wx + sin(vWP.x * ${RK.flute.toFixed(2)} * (0.8 + 0.4 * n.r) + (n.g - 0.5) * 9.0 + m.g * 2.5) * wz;
+   float fl = steep * smoothstep(0.48, 0.68, n.a * 0.6 + m.r * 0.4) * fd;
+   // joints: where a stretched noise crosses its middle; in patches, on the steep faces
+   float cv = mix(texture2D(uN, vec2(vWP.x * 0.05, vWP.y * 0.0055)).g, texture2D(uN, vec2(vWP.z * 0.05, vWP.y * 0.0055)).g, wx) - 0.5;
+   float ck = (1.0 - smoothstep(0.0, fwidth(cv) * 1.3 + ${RK.crackW.toFixed(3)}, abs(cv))) * smoothstep(0.45, 0.62, n.a) * steep;
+   // water streaks: long runs down the steep faces, darker just under a bed's lip
+   float sv = mix(texture2D(uN, vec2(vWP.x * 0.16, vWP.y * 0.009 + 0.3)).r, texture2D(uN, vec2(vWP.z * 0.16, vWP.y * 0.009 + 0.3)).r, wx);
+   float su = mix(texture2D(uN, vec2(vWP.x * 0.11 + 0.5, vWP.y * 0.007)).b, texture2D(uN, vec2(vWP.z * 0.11 + 0.5, vWP.y * 0.007)).b, wx);
+   float sd = smoothstep(0.56, 0.74, sv) * steep * (0.75 + 0.25 * lay), sr = smoothstep(0.66, 0.8, su) * steep * (1.0 - sd);
+   float li = smoothstep(${N.rock.lichen[0].toFixed(2)}, ${N.rock.lichen[1].toFixed(2)}, m.a * 0.6 + n.g * 0.4) * (0.2 + 0.8 * smoothstep(0.15, 0.7, Nw.y + 0.2));
+   vec3 c = diffuseColor.rgb;
+   c *= 1.0 + fd * ((n.g - 0.5) * ${RK.mottle.toFixed(2)} + (hb - 0.5) * ${RK.bedTone.toFixed(2)} + ledge * ${RK.lip.toFixed(2)} + (m.b - 0.5) * 0.08);
+   c *= 1.0 - ${RK.fluteDeep.toFixed(2)} * smoothstep(0.35, 0.95, -gr) * fl;
+   c += ${RK.fluteLit.toFixed(2)} * smoothstep(0.55, 1.0, gr) * fl;
+   c = mix(c, ${lin(RK.dark)} * (0.85 + n.b * 0.3), ${RK.streakDark.toFixed(2)} * sd * fd);
+   c = mix(c, ${lin(RK.rust)} * (0.85 + m.b * 0.3), ${RK.streakRust.toFixed(2)} * sr * fd);
+   c = mix(c, ${lin(N.rock.lichenCol)} * (0.9 + m.b * 0.3), li * fd * ${N.rock.lichenAmt.toFixed(2)} * 0.8);
+   c = mix(c, ${lin(RK.ink)}, max(bl * ${RK.bedLine.toFixed(2)}, ck * ${RK.crack.toFixed(2)}) * fn);
+   diffuseColor.rgb = c; }`;
+}
 // N7 look, one patch for the lot. f = { rim (0 = none), rock (strata, drips and lichen from the noise texture in world space, three projections), ground (soft world-space grain) }
 // rim: a thin warm light on the sun side of the silhouette, so the hero and the rock keep their outline against the green without any ink
+// O2: rockMask (a GLSL bool expression) limits the rock surface and its ink to some fragments of a mixed mesh, e.g. the island backdrop's Monolith and rocks:
+//   lookPatch(sh, { rock: true, rockMask: '(vPart > 0.5 && vPart < 1.5) || (vPart > 2.5 && vPart < 3.5)' })
 export function lookPatch(sh, f) {
   const N = C.n7;
   if (f.rock || f.ground) {
@@ -83,20 +130,17 @@ export function lookPatch(sh, f) {
     sh.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
   }
   let add = '';
-  if (f.rock) add += `
- { vec3 w = pow(abs(normalize(vWN)), vec3(4.0)); w /= w.x + w.y + w.z;
-   vec4 n = texture2D(uN, vWP.zy * 0.085) * w.x + texture2D(uN, vWP.xz * 0.085) * w.y + texture2D(uN, vWP.xy * 0.085) * w.z;
- vec4 m = texture2D(uN, vWP.zy * 0.31) * w.x + texture2D(uN, vWP.xz * 0.31) * w.y + texture2D(uN, vWP.xy * 0.31) * w.z;
- float fd = 1.0 - smoothstep(110.0, 320.0, length(vViewPosition));
- float st = smoothstep(0.3, 0.7, sin(vWP.y * ${N.rock.strata.toFixed(2)} + n.r * 7.0) * 0.5 + 0.5);
- float dr = smoothstep(0.55, 0.8, m.g) * (1.0 - abs(normalize(vWN).y)) ;
- float li = smoothstep(${N.rock.lichen[0].toFixed(2)}, ${N.rock.lichen[1].toFixed(2)}, m.a * 0.6 + n.g * 0.4) * (0.3 + 0.7 * smoothstep(0.1, 0.7, normalize(vWN).y + 0.25));
- diffuseColor.rgb *= 1.0 + fd * ((n.g - 0.5) * ${N.rock.mottle.toFixed(2)} + (st - 0.5) * ${N.rock.band.toFixed(2)} + (m.b - 0.5) * 0.1 - dr * 0.12);
- diffuseColor.rgb = mix(diffuseColor.rgb, ${lin(N.rock.lichenCol)} * (0.9 + m.b * 0.3), li * fd * ${N.rock.lichenAmt.toFixed(2)}); }`;
+  const mk = f.rockMask ? `if (${f.rockMask})` : '';
+  if (f.rock) add += mk + rockSurface(N);
   if (f.ground) add += `
  { vec4 n = texture2D(uN, vWP.xz * 0.37), m = texture2D(uN, vWP.xz * 0.043); float fd = 1.0 - smoothstep(45.0, 140.0, length(vViewPosition));
  diffuseColor.rgb *= 1.0 + ((n.b - 0.5) * ${N.ground.grain.toFixed(2)} + (n.g - 0.5) * ${N.ground.mid.toFixed(2)}) * fd + (m.r - 0.5) * ${N.ground.broad.toFixed(2)}; }`;
   if (add) sh.fragmentShader = 'varying vec3 vWP; varying vec3 vWN; uniform sampler2D uN;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', add + '\n#include <emissivemap_fragment>');
+  // O2: the rock's ink: a soft dark-warm line where the surface turns away from the eye (its silhouette and every fold), near only
+  if (f.rock) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
+ ${mk} { float nv = abs(dot(normalize(normal), normalize(vViewPosition))), near = 1.0 - smoothstep(${RK.inkFar[0].toFixed(1)}, ${RK.inkFar[1].toFixed(1)}, length(vViewPosition));
+   outgoingLight = mix(outgoingLight, ${lin(RK.ink)}, (1.0 - smoothstep(${RK.edge[0].toFixed(2)}, ${RK.edge[1].toFixed(2)}, nv)) * ${RK.edgeAmt.toFixed(2)} * near); }
+#include <opaque_fragment>`);
   if (f.rim) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
 #if NUM_DIR_LIGHTS > 0
  { float nv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), lit = smoothstep(-0.25, 0.55, dot(normal, directionalLights[0].direction));
