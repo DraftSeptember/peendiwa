@@ -1,6 +1,6 @@
 // N7: the island's wind. One set of uniforms (time, direction, gust strength, the hero's position) shared by every swaying shader: the grass tufts and flowers
 // (islandScatter.js), the near trees (life.js hands their material to windPatch) and the leaves (life.js). Wind blows along WIND.dir (a unit vector in x, z) and
-// comes in gusts; the guiding wind (G key) bends it towards a target for as long as the key is held. A wave rolls through the grass along the wind.
+// comes in gusts. A wave rolls through the grass along the wind. (O3, owner 2026-12-11: the guiding wind that turned it towards a climb is gone.)
 import * as THREE from 'three';
 import { C } from '../config.js';
 
@@ -10,12 +10,9 @@ export const WIND = {
   trail: { value: new THREE.Vector4(0, -999, 0, 0) }, front: { value: new THREE.Vector4(1, 0, 0, 0) },   // N18 (world/nature.js): the wake behind the hero (radius 0 = none); the gust front: direction x z, where it is along it, strength
   ang: 0, gust: 1,   // the current angle (rad, 0 = +x, towards +z) and strength (JS copies: the leaves read them)
 };
-const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
-// guide: { k 0..1 (how much of the wind is the guiding gust), ang (rad, the target's direction) } or null
-export function updateWind(t, hero, guide) {
+export function updateWind(t, hero) {
   const N = C.n7.wind;
-  let a = N.dir + 0.35 * Math.sin(t * 0.045) + 0.18 * Math.sin(t * 0.13 + 1), g = N.base + N.gust * (0.55 * Math.sin(t * 0.21) + 0.45 * Math.sin(t * 0.63 + 2));
-  if (guide && guide.k > 0) { a += wrap(guide.ang - a) * guide.k; g += N.guide * guide.k; }
+  let g = N.base + N.gust * (0.55 * Math.sin(t * 0.21) + 0.45 * Math.sin(t * 0.63 + 2)); const a = N.dir + 0.35 * Math.sin(t * 0.045) + 0.18 * Math.sin(t * 0.13 + 1);
   WIND.ang = a; WIND.gust = g = Math.max(0.25, g); WIND.t.value = t;
   WIND.d.value.set(Math.cos(a), Math.sin(a)); WIND.g.value = g;
   if (hero) WIND.hero.value.set(hero.x, hero.y, hero.z, C.n7.pushR);

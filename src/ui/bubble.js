@@ -15,6 +15,29 @@ const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('
 const graphemes = s => (seg ? Array.from(seg.segment(s), q => q.segment) : Array.from(s));
 const span = (c, p) => { const e = document.createElement('span'); e.className = c; e.setAttribute('aria-hidden', 'true'); p.appendChild(e); return e; };
 
+// O3 (owner 2026-12-11: "speech bubbles float across scenes"): a speech bubble (a said line: not a pill, a label or a sign) shows only while its speaker is in the zone you
+// are in, on screen and within SPEECH.far m of you; a change of zone clears every one at once (one that is said again after it shows).
+// islandMain sets here () -> your zone's id, inZone (x, z) -> the point is in your zone, from () -> where you are {x, y, z}.
+export const SPEECH = { far: 25, inZone: null, here: null, from: null, zone: undefined, epoch: 0, all: new Set() };
+export function setSpeechGate(o) { Object.assign(SPEECH, o); }
+const NOT_SPEECH = ['gatelb', 'routesign', 'pitchpill', 'socpill', 'lookpill', 'belaypill'];
+const _sv = new THREE.Vector3();
+function zoneTick() {   // a new zone: every speech bubble out of date
+  const z = SPEECH.here?.(); if (z === SPEECH.zone) return; const was = SPEECH.zone; SPEECH.zone = z; if (was === undefined) return;
+  SPEECH.epoch++; for (const b of SPEECH.all) if (b.visible) b.el.style.visibility = 'hidden';
+}
+function speechOk(b, world, camera, sx, sy) {
+  if (b.ep !== SPEECH.epoch) return false;
+  const f = SPEECH.from?.(); if (f && Math.hypot(world.x - f.x, world.y - (f.y + 1.4), world.z - f.z) > SPEECH.far) return false;
+  camera.updateMatrixWorld(); _sv.copy(world).applyMatrix4(camera.matrixWorldInverse); if (_sv.z > -0.05) return false;   // behind the camera (its matrix as it is now: the frame may not be drawn yet)
+  if (sx < 0 || sx > lens.size.w || sy < 0 || sy > lens.size.h) return false;
+  if (SPEECH.inZone && !SPEECH.inZone(world.x, world.z)) return false;
+  return true;
+}
+// how many speech bubbles are up on the screen now (checks)
+export const speechShown = () => [...SPEECH.all].filter(b => b.visible && b.el.style.visibility !== 'hidden').length;
+if (typeof requestAnimationFrame === 'function') { const loop = () => { zoneTick(); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+
 export function makeBubble(html, { fill = '#f8f0da', onClick = null, seed = 7 } = {}) {
   const el = document.createElement(onClick ? 'button' : 'div'); el.className = 'inked bub'; el.style.display = 'none'; el.style.transform = 'translate(0,-100%)';
   const txt = document.createElement('div'); el.appendChild(txt);
@@ -23,16 +46,17 @@ export function makeBubble(html, { fill = '#f8f0da', onClick = null, seed = 7 } 
   else { el.addEventListener('pointerdown', e => e.stopPropagation()); el.addEventListener('click', () => onClick()); }
   ui().appendChild(el);
   let last = '', tailX = -1, typed = null, rest = null, chars = [], shown = 0, acc = 0, cps = 40;
+  const speech = () => fill !== '#f2b441' && !NOT_SPEECH.some(c => el.classList.contains(c));   // (the classes come after makeBubble: asked each time)
   const b = {
-    el, visible: false, typing: false, tip: { x: 0, y: 0 }, // tip: screen position of the tail tip after place()
+    el, visible: false, typing: false, tip: { x: 0, y: 0 }, ep: SPEECH.epoch, // tip: screen position of the tail tip after place(); ep: the zone epoch it was said in (O3)
     set(h) {
       typed = rest = null; this.typing = false; el.classList.remove('talk');
       if (npcOf()) el.setAttribute('aria-label', NPCS[npcOf()].name);
-      if (h !== last) { last = h; txt.innerHTML = h; this.redraw(); }
+      if (h !== last) { last = h; txt.innerHTML = h; this.redraw(); zoneTick(); this.ep = SPEECH.epoch; }
     },
     // type plain text on, character by character; the box is sized for the full text from the start
     say(text, speed = 40) {
-      last = ''; chars = graphemes(text); shown = 0; acc = 0; cps = reduced() ? 1e6 : speed; this.typing = true; el.removeAttribute('aria-label');
+      last = ''; chars = graphemes(text); shown = 0; acc = 0; cps = reduced() ? 1e6 : speed; this.typing = true; el.removeAttribute('aria-label'); zoneTick(); this.ep = SPEECH.epoch;
       const npc = npcOf(); if (npc) { el.classList.add('talk'); const p = pageInfo(npc, text); tab.textContent = NPCS[npc].name; dots.textContent = Array.from({ length: p.n }, (_, i) => (i === p.i ? '●' : '○')).join(''); go.textContent = p.i === p.n - 1 ? '✕' : '▾'; }
       txt.textContent = ''; typed = document.createElement('span'); rest = document.createElement('span'); rest.style.visibility = 'hidden'; rest.textContent = text;
       txt.append(typed, rest); this.redraw(); if (reduced()) this.skip();   // reduced motion: the whole line at once
@@ -44,15 +68,16 @@ export function makeBubble(html, { fill = '#f8f0da', onClick = null, seed = 7 } 
     skip() { if (!this.typing) return; shown = chars.length; this.typing = false; this.paint(); },
     paint() { typed.textContent = chars.slice(0, shown).join(''); rest.textContent = chars.slice(shown).join(''); },
     redraw() { inkEl(el, { fill, seed, tail: true, tx: tailX < 0 ? undefined : tailX, r: 14 }); },
-    show(v) { if (v === this.visible) return; this.visible = v; el.style.display = v ? 'block' : 'none'; if (v) this.redraw(); },
+    show(v) { if (v === this.visible) return; this.visible = v; el.style.display = v ? 'block' : 'none'; if (v) { zoneTick(); this.ep = SPEECH.epoch; if (speech()) SPEECH.all.add(this); this.redraw(); } },
     place(world, camera, dy = 0) {
       worldToScreen(world, camera, v2);
+      if (speech()) { SPEECH.all.add(this); zoneTick(); const on = speechOk(this, world, camera, v2.x, v2.y); el.style.visibility = on ? '' : 'hidden'; if (!on) return; }   // O3
       const w = el.offsetWidth, h = el.offsetHeight, W = lens.size.w, H = lens.size.h;
       let left = Math.max(MARGIN, Math.min(W - w - MARGIN, v2.x - w / 2));
       let top = v2.y + dy; if (top - h < MARGIN) top = Math.min(h + MARGIN, H - MARGIN); // head near the top edge: drop the box down
       const [ox, oy] = keepOut(left, top - h, left + w, top, W, H); left = Math.max(MARGIN, Math.min(W - w - MARGIN, left + ox)); top = Math.max(h + MARGIN, top + oy);   // N8: never over a corner's HUD
       for (const o of el.parentElement.children) {   // P4: a pill never covers one shown before it (a wild camp's "Pitch tent" and its board's "Read board"): it steps above it, else below
-        if (o === el) break; if (!o.classList.contains('bub') || o.style.display === 'none') continue;   // F2: any bubble, said or tapped (Nok's "Slack!" and the Cheer pill at a belay)
+        if (o === el) break; if (!o.classList.contains('bub') || o.style.display === 'none' || o.style.visibility === 'hidden') continue;   // F2: any bubble, said or tapped (Nok's "Slack!" and the Cheer pill at a belay)
         const ol = o.offsetLeft, ob = parseFloat(o.style.top), ot = ob - o.offsetHeight;
         if (left < ol + o.offsetWidth + 6 && left + w > ol - 6 && top - h < ob + 6 && top > ot - 6) top = ot - 6 - h >= MARGIN ? ot - 6 : ob + 6 + h;
       }

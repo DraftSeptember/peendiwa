@@ -9,6 +9,7 @@ const meas = () => { const i = g.renderer.info; i.autoReset = false; i.reset(); 
 // ---- 0 the lazy chunk: loaded once (debug loads it at boot, a player at the first idle moment)
 R.lazy = { fetched: performance.getEntriesByType('resource').some(e => /\/world\/social\.js/.test(e.name)) };
 const So = await g.loadSocial(), P = So.plaza; R.lazy.made = !!g.social && g.social === So;
+const meet = () => { for (let i = 0; i < 60 * 3 && !So.S.bump?.met; i++) step(1); step(1); };   // O3: the two walk in first, then the fists go out: step to the meet
 
 // ---- 1 the plaza: its people go about their day for two minutes of game time (sit, chat with a word in a bubble, out to the routes and back, laps on the plaza boulder)
 g.goto('camp'); step(5); g.teleport(9, 168, 0); step(2);
@@ -36,18 +37,18 @@ g.goto('camp'); step(5); g.teleport(9, 168, 0); step(2);
   P.force('mali', 'sit'); const m = P.byId.mali; for (let i = 0; i < 60 * 40 && m.phase2 !== 'there'; i++) step(1);
   const b = P.benches[0]; g.teleport(m.x + Math.sin(b.yaw) * 1.3, m.z + Math.cos(b.yaw) * 1.3, b.yaw + Math.PI); step(3);
   const o = { near: So.S.near?.id, pill: So.pills.bump.b.visible && So.pills.bump.b.el.textContent };
-  key('KeyF'); step(Math.round(60 * 0.36) + 1);
+  key('KeyF'); meet();
   o.meet = r2(g.hero.pose.rHand.distanceTo(m.pose.rHand)); o.held = m.hold && g.hero.s.speed < 0.05; o.spark = So.S.sparkling; o.pillGone = !So.pills.bump.b.visible;
   step(30); o.line = m.bubble.visible && m.bubble.el.textContent; o.note = So.note.style.display !== 'none' && So.note.textContent; o.friends = So.getFriends();
   step(60 * 1.5); o.free = !m.hold && !So.S.bump; o.handBack = r2(g.hero.pose.rHand.distanceTo(m.pose.rHand));
-  step(60 * 4); key('KeyF'); step(40); o.again = { bumps: So.S.bumps, first: So.S.log.filter(q => q[0] === 'bump').map(q => q[2]), note: So.note.style.display !== 'none' };
+  step(60 * 4); key('KeyF'); meet(); step(20); o.again = { bumps: So.S.bumps, first: So.S.log.filter(q => q[0] === 'bump').map(q => q[2]), note: So.note.style.display !== 'none' };
   step(60 * 2); R.bump = o;
 }
 // Nok at the Crags, by her wall: the same, she answers in her own bubble
 {
   g.goto('crags'); step(30); const nok = g.npcs.byId.nok; for (let i = 0; i < 60 * 30 && g.npcs.nokSpot.left > 0.05; i++) step(1);
   g.teleport(nok.x + Math.sin(nok.yaw) * 1.5, nok.z + Math.cos(nok.yaw) * 1.5, nok.yaw + Math.PI); step(3);
-  const o = { near: So.S.near?.id, pill: So.pills.bump.b.visible }; key('KeyF'); step(Math.round(60 * 0.36) + 1);
+  const o = { near: So.S.near?.id, pill: So.pills.bump.b.visible }; key('KeyF'); meet();
   o.meet = r2(g.hero.pose.rHand.distanceTo(nok.pose.rHand)); step(20); o.line = So.reply.visible && So.reply.el.textContent; o.note = So.note.textContent; step(60 * 3); o.friends = Object.keys(So.getFriends()).sort();
   R.bumpNok = o;
 }
@@ -96,7 +97,7 @@ for (const l of ['th', 'en']) {
   await book(0); $('[data-k=l]')?.click(); await w(250); g.journal.hide(); await w(100); step(2); const o = { lang: document.documentElement.lang };
   const [who, bi] = l === 'th' ? ['ken', 1] : ['tong', 2]; P.force(who, 'sit'); const k = P.byId[who]; for (let i = 0; i < 60 * 40 && k.phase2 !== 'there'; i++) step(1);
   const b = P.benches[bi]; g.teleport(k.x + Math.sin(b.yaw) * 1.3, k.z + Math.cos(b.yaw) * 1.3, b.yaw + Math.PI); step(3);
-  o.bumpPill = So.pills.bump.b.el.textContent; key('KeyF'); step(50); o.line = k.bubble.el.textContent; o.note = So.note.textContent; step(60 * 2);
+  o.bumpPill = So.pills.bump.b.el.textContent; key('KeyF'); meet(); step(20); o.line = k.bubble.el.textContent; o.note = So.note.textContent; step(60 * 2);
   P.force('ploy', 'climb'); const p = P.byId.ploy; for (let i = 0; i < 60 * 40 && p.phase2 !== 'on'; i++) step(1); g.teleport(-2, 164, -Math.PI / 2); step(3);
   o.cheerPill = So.pills.cheer.b.el.textContent; So.S.cool = 0; key('KeyH'); step(3); o.word = So.word.el.textContent; step(60 * 2);
   await book(2); o.title = [...$$('.me h3')].map(e => e.textContent).find(t => /Friends|เพื่อน/.test(t)); o.since = $('.friends li[data-f] small')?.textContent; g.journal.hide(); await w(100);
@@ -107,7 +108,7 @@ for (const l of ['th', 'en']) {
 {
   g.goto('camp'); step(5); for (let i = 0; i < 20; i++) step(20); const B = [];
   for (const [x, z, yaw] of [[0, 168, Math.PI], [8, 160, -Math.PI / 2], [-3, 152, 0], [0, 163.5, Math.PI], [-12, 166, Math.PI / 2], [14, 172, -2.4]]) for (const cy of [0, 1.6, 3.2, 4.7]) { g.teleport(x, z, yaw); g.cam.st.yaw = yaw + cy; g.cam.st.pitch = 0.1; step(2); g.draw(); B.push({ at: [x, z, r1(cy)], ...meas() }); }
-  P.force('tong', 'chat'); const t2 = P.byId.tong; for (let i = 0; i < 60 * 40 && t2.phase2 !== 'there'; i++) step(1); g.teleport(t2.x + 1.2, t2.z, -Math.PI / 2); step(3); key('KeyF'); step(22); g.draw(); B.push({ at: ['bump'], ...meas() });
+  P.force('tong', 'chat'); const t2 = P.byId.tong; for (let i = 0; i < 60 * 40 && t2.phase2 !== 'there'; i++) step(1); g.teleport(t2.x + 1.2, t2.z, -Math.PI / 2); step(3); key('KeyF'); meet(); g.draw(); B.push({ at: ['bump'], ...meas() });
   step(90); P.force('ploy', 'climb'); const p = P.byId.ploy; for (let i = 0; i < 60 * 40 && p.phase2 !== 'on'; i++) step(1); g.teleport(-2, 164, -Math.PI / 2); g.cam.st.yaw = -Math.PI / 2; step(3); So.S.cool = 0; key('KeyH'); step(12); g.draw(); B.push({ at: ['cheer'], ...meas() });
   R.budget = { n: B.length, worst: B.reduce((a, b) => (b.tris > a.tris ? b : a)), most: B.reduce((a, b) => (b.calls > a.calls ? b : a)), far: P.far.mesh.count, all: B.map(b => b.tris) };
 }

@@ -42,28 +42,14 @@ if (CASE.name === 'grass') {   // the grass bends away from the hero: the same f
   return { tuft: [tx, tz], screen: [Math.round(px), Math.round(py)], diffPx: diff, boxPx: tot, onScreen: best >= 0 && tot > 0 };
 }
 
-if (CASE.name === 'guide') {   // hold G: the wind turns to the nearest unclimbed problem and leaves stream that way; after a tick the next one is chosen
-  const S = await import('/src/core/save.js'), s0 = S.load(), all = [];
-  for (const [, Z] of g.zones) for (const w of Z.walls) all.push({ id: w.id, x: w.marker.x, z: w.marker.z });   // every problem: the walls, the crags' routes and (N2) the boulders (g.XDEF, built or not)
-  for (const w of g.XDEF) if (!all.some(q => q.id === w.id)) all.push({ id: w.id, x: w.marker.x, z: w.marker.z });
-  const want = (x, z, ticked) => { let b = null, bd = 1e9; for (const q of all) { if (ticked[q.id]) continue; const d = Math.hypot(q.x - x, q.z - z); if (d < bd) { bd = d; b = q; } } return b && { id: b.id, ang: Math.atan2(b.z - z, b.x - x), d: bd }; };
-  const R = { cases: [] }, run = async (zone, x, z, ticked) => {
-    const sv = S.load(); sv.ticks = ticked; S.save(sv); g.goto(zone); g.teleport(x, z, 0); sim(0.3);
-    const W0 = [L.WIND.ang]; L.setGuide(true); sim(1.5); const w = want(x, z, ticked), hero = g.state;
-    const out = L.leaves.filter(l => l.g && l.on), ahead = out.filter(l => { const dx = l.x - hero.x, dz = l.z - hero.z, h = Math.hypot(dx, dz) || 1; return (dx * Math.cos(w.ang) + dz * Math.sin(w.ang)) / h > 0.9; });
-    const windErr = Math.abs(Math.atan2(Math.sin(L.WIND.ang - w.ang), Math.cos(L.WIND.ang - w.ang)));
-    const gErr = Math.abs(Math.atan2(Math.sin(L.guide.ang - w.ang), Math.cos(L.guide.ang - w.ang)));
-    const strength = L.WIND.gust, gid = L.guide.id; L.setGuide(false); sim(3);
-    R.cases.push({ zone, expected: w.id, got: gid ?? null, releasedClear: L.guide.id === null, guideErrDeg: +(gErr * 180 / Math.PI).toFixed(1), windErrDeg: +(windErr * 180 / Math.PI).toFixed(1), leaves: out.length, ahead: ahead.length, strength: +strength.toFixed(2), afterRelease: +L.WIND.gust.toFixed(2) });
-    return w;
-  };
-  const w1 = await run('woods', 60, 70, {});   // nearest of all
-  await run('woods', 60, 70, { [w1.id]: true });   // that one climbed: the next
-  await run('crags', -120, 25, {});
-  const sv = S.load(); sv.ticks = s0.ticks || {}; S.save(sv);   // put the saved ticks back
-  // no key held: no streak, no target
-  g.goto('woods'); g.teleport(60, 70, 0); sim(2); R.idle = { id: L.guide.id ?? null, streak: L.leaves.filter(l => l.g && l.on).length };
-  return R;
+if (CASE.name === 'guide') {   // O3 (owner 2026-12-11): the guiding gust is gone. Hold G while walking: the wind stays the ambient one, no streak, no G line on the place card
+  g.goto('woods'); g.teleport(60, 70, 0); sim(0.5);
+  const amb = t => 0.55 + 0.35 * Math.sin(t * 0.045) + 0.18 * Math.sin(t * 0.13 + 1);   // (world/wind.js's ambient angle at time t; C.n7.wind.dir 0.55)
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyG', bubbles: true })); const a0 = L.WIND.ang; sim(2); const a1 = L.WIND.ang, gust = L.WIND.gust, t1 = L.WIND.t.value;
+  window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyG', bubbles: true })); sim(0.2);
+  const lang = await import('/src/data/lang.js');
+  return { setGuide: typeof L.setGuide, streak: L.leaves.filter(l => l.g).length, guideK: L.guide?.k ?? 0, turned: +Math.abs(Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0))).toFixed(3), gust: +gust.toFixed(2),
+    kh: !!document.querySelector('#placecard .kh'), hint: typeof lang.t('gustHint') === 'string' && lang.t('gustHint') !== 'gustHint' ? lang.t('gustHint') : null, ambOk: Math.abs(Math.atan2(Math.sin(a1 - amb(t1)), Math.cos(a1 - amb(t1)))) < 0.01 };
 }
 
 if (CASE.name === 'budget') {   // draw calls and triangles at every zone spawn and a spread of spots (zone centre, each wall's marker, each gate)

@@ -144,7 +144,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
   function jump() {
     if (S.phase !== 'top' || !S.wall?.b.dws || S.nok) return;
     for (const j of JOINTS) prevPose[j].copy(pose[j]);   // (the top phase does not keep the last frame: the fall starts from rest)
-    S.rd = createRagdoll(pose, prevPose, S.lastDt, { wall: S.wall }); for (const x of S.rd.pts) x.q.addScaledVector(S.wall.front, -2.2 / 60);
+    S.rd = createRagdoll(pose, prevPose, S.lastDt, { wall: S.wall }); for (const x of S.rd.pts) x.q.addScaledVector(S.wall.front, -2.2 / 60); S.rd.update(0, pose);
     S.phase = 'fall'; S.fallT = 0; S.jumped = true; modes.setMode('fall'); ring.visible = false; ui.hint('', 0);
   }
   // (a deep water fall: the camera stays above the surface, the body goes in alone)
@@ -540,7 +540,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     dyno.reset(); S.proj.broke(); if (lead.catchFall()) return;
     for (const k of SIDES) if (isG(S.hands[k])) slipped(S.hands[k].hold.i);
     for (const k of SIDES) { S.hands[k].src = null; if (S.hands[k].state === 'drag') S.hands[k].state = 'dangle'; S.hands[k].hold = S.hands[k].state === 'dangle' ? null : S.hands[k].hold; }
-    for (const k of SIDES) S.feet[k].src = null; S.rd = createRagdoll(pose, prevPose, S.lastDt, { wall: S.wall }); S.phase = 'fall'; S.fallT = 0; S.falls++; S.land = S.nok ? null : padHook.land(S.wall, pose.hips); modes.setMode('fall'); ring.visible = false;   // N17: what the body will land on
+    for (const k of SIDES) S.feet[k].src = null; S.rd = createRagdoll(pose, prevPose, S.lastDt, { wall: S.wall }); S.rd.update(0, pose); S.phase = 'fall'; S.fallT = 0; S.falls++; S.land = S.nok ? null : padHook.land(S.wall, pose.hips); modes.setMode('fall'); ring.visible = false;   // N17: what the body will land on
     S.shake = null; S.slideRun = 0; S.last.fall = { pump: S.pump, core: S.core, off: S.offT }; if (S.attempted) report(fallEvent);
   }
   function complete() {
