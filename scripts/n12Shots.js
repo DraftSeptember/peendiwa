@@ -1,7 +1,7 @@
 // N12 shots: scripts/n12Checks.mjs prepends `const SHOT = '<name>', LANG = 'en' | 'th';` and runs this through g7Shot.mjs (FREEZE=1), which photographs the page after it returns.
 const w = ms => new Promise(r => setTimeout(r, ms)), $ = s => document.querySelector(s);
 const step = n => g.step(n, 1 / 60), key = c => { window.dispatchEvent(new KeyboardEvent('keydown', { code: c, bubbles: true })); window.dispatchEvent(new KeyboardEvent('keyup', { code: c, bubbles: true })); };
-const So = await g.loadSocial(), P = So.plaza;
+const So = await g.loadSocial(), P = So.plaza, meet = (n = 2) => { for (let i = 0; i < 60 * 3 && !So.S.bump?.met; i++) step(1); step(n); };   // O3: the walk in comes first
 async function book(tab) { if (!g.journal.open) { g.journal.show(); await w(250); } $(`[data-k=tab-${tab}]`)?.click(); await w(150); }
 if (LANG === 'th') { await book(0); $('[data-k=l]')?.click(); await w(250); g.journal.hide(); await w(100); }
 key('ShiftLeft'); step(45);   // a keyboard player: the key caps show (and the place card has settled on its new size)
@@ -18,10 +18,10 @@ if (SHOT === 'plaza') {   // the plaza from the camp path: benches round the old
   sitBy('mali', 0); P.force('ken', 'chat'); P.force('tong', 'chat'); onBoulder('ploy', 70); for (let i = 0; i < 60 * 9; i++) step(1);
   g.teleport(7.5, 163.2, -Math.PI / 2); cam(toward(-3, 160.5) + 0.35, 0.06, 6);
 } else if (SHOT === 'bump') {   // F by Mali on her bench: the fists meet, the spark, her line
-  const m = sitBy('mali', 0); cam(toward(m.x, m.z) + 1.35, 0.1, 3.2); key('KeyF'); step(24);
+  const m = sitBy('mali', 0); cam(toward(m.x, m.z) + 1.35, 0.1, 3.2); key('KeyF'); meet(3);
 } else if (SHOT === 'bump-nok') {   // Nok at the Crags
   g.goto('crags'); step(30); const nok = g.npcs.byId.nok; for (let i = 0; i < 60 * 30 && g.npcs.nokSpot.left > 0.05; i++) step(1);
-  g.teleport(nok.x + Math.sin(nok.yaw) * 1.5, nok.z + Math.cos(nok.yaw) * 1.5, nok.yaw + Math.PI); step(3); cam(toward(nok.x, nok.z) + 1.4, 0.1, 3.4); key('KeyF'); step(26);
+  g.teleport(nok.x + Math.sin(nok.yaw) * 1.5, nok.z + Math.cos(nok.yaw) * 1.5, nok.yaw + Math.PI); step(3); cam(toward(nok.x, nok.z) + 1.4, 0.1, 3.4); key('KeyF'); meet(5);
 } else if (SHOT === 'pills') {   // walking up to the plaza boulder while Ploy is on it and Ken sits close: both pills
   onBoulder('ploy', 10); P.force('ken', 'stand'); const k = P.byId.ken; Object.assign(k, { path: [], x: -4.6, z: 160.2, phase2: 'there', left: 60 }); g.teleport(-3.6, 161.7, -Math.PI / 2 - 0.5); cam(toward(-6.4, 161.4) + 0.8, 0.1, 5);
 } else if (SHOT === 'cheer') {   // H while Ploy is on the plaza boulder: arms up, the word, the sparkle round her

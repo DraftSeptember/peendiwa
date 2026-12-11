@@ -122,13 +122,31 @@ export function createRig(maxChars = 8, lo = false) {   // N12 lo: a far copy fo
 }
 
 // N12 social poses, laid over any standing pose (walk, idle). k 0..1 eases each one in and out.
-const _bq = new THREE.Vector3(), _bs = new THREE.Vector3(), _bp = new THREE.Vector3(), _UP = new THREE.Vector3(0, 1, 0);
-// a fist bump: the right fist goes out to `at` (a point between the two people, at chest height), the elbow out and down
+// O3 (owner 2026-12-11: "the fist bump stretches the arms"): an arm keeps the two bone lengths the pose under it gave it (walk 0.39 + 0.39, a seat 0.28 + 0.26); the hand
+// goes only as far as that arm reaches (REACH of it, so the elbow never locks straight). It used to be put on the target, up to 1.2 m from the shoulder, with 0.28 + 0.26 bones.
+const _bq = new THREE.Vector3(), _bs = new THREE.Vector3(), _bp = new THREE.Vector3(), _UP = new THREE.Vector3(0, 1, 0), _bc = new THREE.Vector3(), REACH = 0.97;
+function armTo(p, sh, el, hand, to, pole) {
+  const l1 = p[sh].distanceTo(p[el]), l2 = p[el].distanceTo(p[hand]), max = (l1 + l2) * REACH;
+  p[hand].copy(to); _bq.subVectors(to, p[sh]); const L = _bq.length(); if (L > max) p[hand].copy(p[sh]).addScaledVector(_bq, max / L);
+  ik2(p[sh], p[hand], l1, l2, pole, p[el]);
+}
+// the four bone lengths of a pose's arms, and putting them back: the hand stays where the pose put it (pulled in to REACH if it is too far), the elbow bends the way it did.
+// world/social.js holds a person's arms at their lengths from the start of a bump (a plaza person's walk has 0.39 + 0.39 arms, their idle 0.28 + 0.26)
+export const armLens = p => ({ l: [p.lSh.distanceTo(p.lEl), p.lEl.distanceTo(p.lHand)], r: [p.rSh.distanceTo(p.rEl), p.rEl.distanceTo(p.rHand)] });
+export function keepArms(p, L) {
+  for (const k of ['l', 'r']) {
+    const sh = p[k + 'Sh'], el = p[k + 'El'], hand = p[k + 'Hand'], [l1, l2] = L[k], max = (l1 + l2) * REACH;
+    _bq.subVectors(hand, sh); const d = _bq.length(); if (d > max) hand.copy(sh).addScaledVector(_bq, max / d);
+    _bp.copy(el).sub(_bc.lerpVectors(sh, hand, 0.5)); if (_bp.lengthSq() < 1e-6) _bp.set(0, -1, 0);
+    ik2(sh, hand, l1, l2, _bp, el);
+  }
+}
+// a fist bump: the right fist goes out towards `at` (a point between the two people, at chest height), the elbow out and down; world/social.js walks the two in close enough first
 export function bumpPose(p, at, k) {
   if (!(k > 0)) return;
-  p.rHand.lerp(at, Math.min(1, k));
+  _bs.copy(p.rHand).lerp(at, Math.min(1, k));
   _bp.subVectors(p.rSh, p.lSh).normalize().multiplyScalar(0.6).addScaledVector(_UP, -0.5);
-  ik2(p.rSh, p.rHand, 0.28, 0.26, _bp, p.rEl);
+  armTo(p, 'rSh', 'rEl', 'rHand', _bs, _bp);
   p.head.addScaledVector(_UP, 0.01 * k);
 }
 // a cheer: both arms up over the head, the hands waving; t is the clock
@@ -136,10 +154,9 @@ export function cheerPose(p, k, t) {
   if (!(k > 0)) return;
   _bs.subVectors(p.lSh, p.rSh); if (_bs.lengthSq() < 1e-6) _bs.set(1, 0, 0); _bs.normalize();
   for (const [h, el, sh, sd, ph] of [['lHand', 'lEl', 'lSh', 1, 0], ['rHand', 'rEl', 'rSh', -1, Math.PI]]) {
-    _bq.copy(p[sh]).addScaledVector(_UP, 0.5).addScaledVector(_bs, sd * (0.15 + 0.07 * Math.sin(t * 13 + ph)));
-    p[h].lerp(_bq, Math.min(1, k));
+    const to = _bc.copy(p[sh]).addScaledVector(_UP, 0.5).addScaledVector(_bs, sd * (0.15 + 0.07 * Math.sin(t * 13 + ph))).lerp(p[h], 1 - Math.min(1, k));
     _bp.copy(_bs).multiplyScalar(sd).addScaledVector(_UP, -0.25);
-    ik2(p[sh], p[h], 0.28, 0.26, _bp, p[el]);
+    armTo(p, sh, el, h, to, _bp);
   }
   p.head.addScaledVector(_UP, 0.025 * k);
 }

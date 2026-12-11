@@ -42,7 +42,7 @@ import { listRocks, footprint } from './world/boulderRocks.js';   // N2
 import { defs as boulderDefs } from './world/islandBoulders.js';
 import { createKarstRoutes } from './climb/leadRoutes.js';
 import { createRappel } from './climb/rappel.js';
-import { makeBubble } from './ui/bubble.js';
+import { makeBubble, setSpeechGate } from './ui/bubble.js';
 import { getTicks } from './core/save.js';
 import { t as tr, onLang } from './data/lang.js';
 import { S } from './data/strings.js';   // N17 (the scan's words are added from its lazy chunk)
@@ -347,7 +347,7 @@ const openBook = (page = 'last') => { if (trip.phase === 'idle') journal.toggle(
 applyTheme();
 const buttons = createButtons({ onJournal: () => openBook(), onMap: () => openBook(null), onMusic: C.sound ? () => toggleMusic() : null, music });
 // N8: the place card, top left: where you are and how much of it you have climbed (a trail's progress goes under it: world/trails.js). Walking only; an open card hides it.
-const placeCard = dock(Object.assign(document.createElement('div'), { id: 'placecard', className: 'inked hud' }), 'tl', 0); placeCard.setAttribute('role', 'status'); placeCard.innerHTML = '<b></b><small></small><small class="kh"><span class="key">G</span><i></i></small>';   // (G: the guiding gust, world/life.js; its line shows for a keyboard player only)
+const placeCard = dock(Object.assign(document.createElement('div'), { id: 'placecard', className: 'inked hud' }), 'tl', 0); placeCard.setAttribute('role', 'status'); placeCard.innerHTML = '<b></b><small></small>';   // (O3: no G line: the guiding gust is gone)
 const zoneOf = (() => { const m = {}; for (const p of D.problems) (m[p.zone] ||= new Set()).add(p.id); for (const r of D.routes) { const c = D.cliffs.find(q => q.id === r.cliff); if (c) (m[c.zone] ||= new Set()).add(r.id); } return m; })();
 let pcKey = '', pcN = 0;
 function updatePlaceCard() {
@@ -356,7 +356,7 @@ function updatePlaceCard() {
   for (const b of C.karstWalls) if (b.onRock && b.zone) (zoneOf[b.zone] ||= new Set()).add(b.id);
   const id = here.z.id, ids = zoneOf[id], tk = getTicks(), n = ids ? [...ids].filter(q => tk[q]).length : 0, name = D.zones.find(z => z.id === id)?.name[document.documentElement.lang === 'th' ? 'th' : 'en'] ?? id;
   const line = ids?.size ? tr('tally', n, ids.size) : '', key = name + '|' + line + '|' + (document.documentElement.dataset.kb || ''); if (key === pcKey) return; pcKey = key;
-  placeCard.querySelector('b').textContent = name; placeCard.querySelector('small').textContent = line; placeCard.querySelector('.kh i').textContent = tr('gustHint'); inkEl(placeCard, { r: 12, seed: 133 });   // (the outline is the card's first child)
+  placeCard.querySelector('b').textContent = name; placeCard.querySelector('small').textContent = line; inkEl(placeCard, { r: 12, seed: 133 });   // (the outline is the card's first child)
 }
 onLang(() => { pcKey = ''; });
 C.karstWalls.splice(0, C.karstWalls.length, ...routeSet.faces.flatMap(f => f.routes), ...azSet.routes, ...XDEF);   // (N2: and the problems on the Blender rocks, so findProblem finds woods-b3 for the journal, the Sent card and the chip)   // the Crags' routes (name, grade, holds) are found by findProblem: the journal, the Sent card and the climb chip read them there
@@ -425,10 +425,9 @@ if (C.debug) {
     get gear() { return n9?.gear; }, get n9() { return n9; }, step: (k = 1, dt = 1 / 60) => { for (let i = 0; i < k; i++) { T0 += dt; logic(dt, T0); } } };
 }
 // ---- N7 (night run): wind, life and the look. render/toon.js (ramp, rim, height fog, rock and ground noise), world/wind.js, world/life.js: grass and trees sway and part round the hero, leaves blow along the
-// trails, birds lift off, butterflies, fireflies, the shore's foam, drifting clouds, and the guiding gust (hold G: the wind turns to the nearest problem not climbed, with a streak of leaves)
+// trails, birds lift off, butterflies, fireflies, the shore's foam, drifting clouds. (O3, owner 2026-12-11: the guiding gust, hold G, is gone; the wind only sways the grass and trees.)
 FIELD.height = groundHeight; zones.forEach(Z => groundLook(Z.ground.children[0].material));   // the ground's slope and height tint its texture; its grain comes from the noise texture
-const life = createLife({ scene, camera, hero, sky, sea, D, zones, islandHeight, SEA, here: () => here?.z.id, walking: () => modes.mode === 'walk' && !modes.uiOpen, keys: input.keys,
-  goals: () => { const tk = getTicks(), seen = new Set(); return [...allWalls, ...XDEF, ...crags.routes].filter(b => !tk[b.id] && !seen.has(b.id) && seen.add(b.id)).map(b => ({ id: b.id, x: b.marker.x, z: b.marker.z })); } });
+const life = createLife({ scene, camera, hero, sky, sea, D, zones, islandHeight, SEA, here: () => here?.z.id });
 const logic0 = logic; logic = (dt, t) => { logic0(dt, t); life.update(dt, t); };   // after the hero has moved
 if (window.__game) window.__game.life = life;
 // ---- N18: nature that reacts to you (world/nature.js, a lazy chunk loaded when the game is idle; it draws into N7's life mesh, no draw call of its own): bushes bend round the hero and
@@ -523,6 +522,8 @@ if (C.debug) loadSocial(); else (window.requestIdleCallback ? cb => requestIdleC
 { const nu = npcs.update; npcs.update = (dt, t) => { nu(dt, t); social?.afterNpcs(dt, t); }; }   // Nok's half of a bump
 const logic3 = logic; logic = (dt, t) => { logic3(dt, t); social?.update(dt, t); };   // the plaza's people are drawn after the rest (rig.end again, as the Monolith group)
 if (window.__game) Object.defineProperties(window.__game, { social: { get: () => social }, loadSocial: { value: loadSocial } });
+// O3: speech bubbles (ui/bubble.js) only for a speaker in your zone (its rect, 3 m of slack for a cliff's foot), on screen, within 25 m; a new zone clears them
+setSpeechGate({ here: () => here?.z.id, inZone: (x, z) => !here || rectGap(here.z.rect, x, z) <= 3, from: () => hero.s });
 // ---- N14: photo mode (src/photo/*, a lazy chunk loaded on the first P or tap of the camera pebble, top right): Auto (a phone: turn, zoom, tap, three filters, selfie and poses) or Pro
 // (a free orbit, focal length, exposure, depth of field, grid, hide HUD), in walk, climb, belay, the boat and the rappel. The game pauses while it is open (its logic gives way to the
 // photo's frame: life and the sea keep moving); the shots go to the journal's Photos page (photo/store.js, IndexedDB). On a Monolith rappel P keeps the rope photo it had (G-I3b3).

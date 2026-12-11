@@ -1,4 +1,4 @@
-// N7 (the look and the life of the island: light, shader, rock and ground detail, wind, leaves, birds, butterflies, fireflies, the shore, the guiding gust): node scripts/n7Checks.mjs
+// N7 (the look and the life of the island: light, shader, rock and ground detail, wind, leaves, birds, butterflies, fireflies, the shore; O3: no guiding gust): node scripts/n7Checks.mjs
 // Env: G7URL=http://localhost:<port>/?debug to use a dev server that is already running; otherwise a fresh one is started on port 5213 (and stopped again).
 //      N7_SIZES=1180x820,1920x1080 (default)   N7_NOREG=1 skips the regression runs (gi3b1Checks, gi4Checks, which also build the bundle and check JS <= 320 KB gzip)
 //      N7_PREFIX=after (default): the shots go to docs/cards/shots-n7/<prefix>-<zone>-<W>x<H>.png. The "before" set was taken the same way on main 372c89f (N7_PREFIX=before, N7_SHOTS_ONLY=1).
@@ -60,13 +60,9 @@ for (const size of sizes) {
     ok(R.home.state === 'perch' && R.home.perched === R.far.n && R.home.maxDist < 0.01, `hero far away for 60 s: they come back to their spots (${R.home.perched} perched)`);
   });
   T('grass', { name: 'grass' }, R => ok(R.onScreen && R.diffPx >= 40, `grass bends round the hero: the same frame drawn with the hero beside / away from a tuft differs in ${R.diffPx} of ${R.boxPx} pixels round the tuft`));
-  T('guide', { name: 'guide' }, R => {
-    for (const c of R.cases) {
-      ok(c.got === c.expected && c.guideErrDeg <= 3 && c.windErrDeg <= 8, `${c.zone}: G points at "${c.got}" (nearest unclimbed "${c.expected}"), direction off by ${c.guideErrDeg} deg, the wind turned to within ${c.windErrDeg} deg`);
-      ok(c.leaves >= 8 && c.ahead >= 0.8 * c.leaves && c.strength > c.afterRelease + 0.5 && c.releasedClear, `${c.zone}: ${c.leaves} streak leaves, ${c.ahead} of them ahead towards the target; the gust (${c.strength}) eases off after release (${c.afterRelease})`);
-    }
-    ok(R.cases[1].expected !== R.cases[0].expected, `after one problem is ticked the next nearest is chosen ("${R.cases[0].expected}" -> "${R.cases[1].expected}")`);
-    ok(R.idle.id === null && R.idle.streak === 0, `without the key: no target, no streak`);
+  T('guide', { name: 'guide' }, R => {   // O3 (owner 2026-12-11): the guiding gust is gone; the ambient wind stays
+    ok(R.setGuide === 'undefined' && R.streak === 0 && R.guideK === 0 && R.turned < 0.05 && R.ambOk && R.gust <= 1.3, `no guiding gust: hold G 2 s, no setGuide (${R.setGuide}), ${R.streak} streak leaves, the wind turned ${R.turned} rad (the ambient angle at that time: ${R.ambOk}), strength ${R.gust} (ambient <= 1.25)`);
+    ok(!R.kh && R.hint === null, `no G line on the place card (${R.kh}), no gust hint string (${R.hint})`);
   });
   T('budget', { name: 'budget' }, R => {
     const mc = Math.max(...R.map(r => r.calls)), mt = Math.max(...R.map(r => r.tris)), over = R.filter(r => r.calls > BUDGET.calls || r.tris > BUDGET.tris);

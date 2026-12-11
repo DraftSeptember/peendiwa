@@ -1,12 +1,17 @@
 // N12: fist bump and cheer (owner: "fist bump to greet, or cheer someone up while another player or character is climbing"). A lazy chunk with world/plaza.js.
-// - Fist bump: walk up to someone (the plaza's four, Nok at the Crags) and press F or the pill. Both fists go out and meet (char/rig.js bumpPose), a spark where they touch,
+// - Fist bump: walk up to someone (the plaza's four, Nok at the Crags) and press F or the pill. O3: the two walk in until they stand SOC.gap apart (a seated one stays put), then
+//   both fists go out, at the arm's own length, and meet in the middle (char/rig.js bumpPose), a spark where they touch,
 //   a line back (EN/TH). The first bump with each one makes them a friend (save `friends` {id: date}; the journal's Climber page lists them).
 // - Cheer: when someone climbs within 25 m (Nok on belay at the Crags, the Monolith group on their pitches, Nok's deep water laps, a plaza climber on the plaza boulder),
 //   the pill "Cheer" or H: arms up (rig.js cheerPose) and a word, a sparkle round the climber, a thank-you, and they hold on longer on that try
 //   (the fall that was coming does not come, the pump eases; the group, who never fall, find a burst of pace). The deep water cheer keeps its own pill and key (climb/dws.js): this adds the rest.
 import * as THREE from 'three';
 import { createPlaza } from './plaza.js';
-import { bumpPose, cheerPose } from '../char/rig.js';
+import { bumpPose, cheerPose, armLens, keepArms } from '../char/rig.js';
+import { walkPose } from '../char/walk.js';
+import { posePerson } from './npcs.js';
+import { resolve } from './colliders.js';
+import { C } from '../config.js';
 import { makeBubble } from '../ui/bubble.js';
 import { inkEl } from '../ui/ink.js';
 import { dock } from '../ui/theme.js';
@@ -14,7 +19,7 @@ import { t, onLang } from '../data/lang.js';
 import { load, save } from '../core/save.js';
 import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 
-export const SOC = { bumpR: 2.4, bumpSec: 1.25, meet: 0.36, busy: 1.0, cheerR: 25, cheerSec: 1.5, thanksAt: 0.9, thanksSec: 1.9, cool: 1.6, pump: 30, groupPace: 1.6, groupSec: 6, noteSec: 3.2 };
+export const SOC = { bumpR: 2.4, gap: 0.8, walkV: 1.3, walkMax: 2.5, bumpSec: 1.25, meet: 0.36, busy: 1.0, cheerR: 25, cheerSec: 1.5, thanksAt: 0.9, thanksSec: 1.9, cool: 1.6, pump: 30, groupPace: 1.6, groupSec: 6, noteSec: 3.2 };
 const UP = new THREE.Vector3(0, 1, 0), today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 export const FRIENDS = ['mali', 'tong', 'ploy', 'ken', 'nok'];
 export function getFriends() { const f = load().friends; const out = {}; if (f && typeof f === 'object' && !Array.isArray(f)) for (const id of FRIENDS) if (typeof f[id] === 'string' && /^\d{4}-\d\d-\d\d$/.test(f[id])) out[id] = f[id]; return out; }
@@ -87,7 +92,7 @@ export function createSocial(env) {
   function bump(who = S.near) {
     if (!who || !can()) return false;
     const yaw = Math.atan2(who.x - hero.s.x, who.z - hero.s.z), first = !getFriends()[who.id];
-    S.bump = { who, t: 0, yaw, at: new THREE.Vector3(), met: false, first, said: false }; S.bumps++; S.log.push(['bump', who.id, first]);
+    S.bump = { who, t: 0, walk: 0, near: false, yaw, at: new THREE.Vector3(), met: false, first, said: false, phase: 0, heroL: armLens(hero.pose), otherL: armLens(who.n.pose) }; S.bumps++; S.log.push(['bump', who.id, first]);   // O3 heroL, otherL: both keep these arms
     if (who.kind === 'plaza') who.n.hold = true;
     if (first) { const s = load(), f = getFriends(); f[who.id] = today(); s.friends = f; save(s); }
     return true;
@@ -97,8 +102,20 @@ export function createSocial(env) {
   function bumpAt(b) {   // where the fists meet: between the two chests, a little low
     const hc = hero.pose.chest, oc = b.who.pose.chest; b.at.lerpVectors(hc, oc, 0.5); b.at.y = Math.min(hc.y, oc.y) + 0.02; return b.at;
   }
+  // O3: the walk in. Each frame both close the gap to SOC.gap (the other one only when standing; the hero alone when they sit or the other is held up), at a walk.
+  // The hero steps through resolve (the other's own circle stops them), the other one straight (the hero's circle is no collider). Then the bump's clock starts.
+  const whoXZ = w => (w.n ? w.n : w);
+  function walkIn(b, dt) {
+    if (b.near) return 0; const o = whoXZ(b.who), dx = o.x - hero.s.x, dz = o.z - hero.s.z, d = Math.hypot(dx, dz); b.walk += dt;
+    if (d <= SOC.gap + 0.02 || b.walk >= SOC.walkMax) { b.near = true; b.yaw = Math.atan2(dx, dz); return 0; }
+    const both = b.who.kind === 'nok' || b.who.n?.act !== 'sit', m = Math.min(SOC.walkV * dt, (d - SOC.gap) / (both ? 2 : 1)), ux = dx / d, uz = dz / d;
+    const [hx, hz] = resolve(hero.s.x + ux * m, hero.s.z + uz * m, C.walk.radius), hm = Math.hypot(hx - hero.s.x, hz - hero.s.z); hero.s.x = hx; hero.s.z = hz; hero.s.y = env.groundHeight(hx, hz);
+    b.yaw = Math.atan2(dx, dz); b.phase += hm / 1.7 * Math.PI * 2; b.heroV = hm / Math.max(dt, 1e-4);
+    if (both) { const om = Math.min(SOC.walkV * dt, Math.max(0, d - hm - SOC.gap)); o.x -= ux * om; o.z -= uz * om; o.y = env.groundHeight(o.x, o.z); if (o.col) { o.col.x = o.x; o.col.z = o.z; } b.otherV = om / Math.max(dt, 1e-4); b.otherPh = (b.otherPh || 0) + om / 1.7 * Math.PI * 2; b.moved = (b.moved || 0) + om; }
+    return hm;
+  }
   function bumpStep(dt) {
-    const b = S.bump; if (!b) return; b.t += dt;
+    const b = S.bump; if (!b) return; if (b.near) b.t += dt;
     hero.s.yaw += Math.atan2(Math.sin(b.yaw - hero.s.yaw), Math.cos(b.yaw - hero.s.yaw)) * Math.min(1, dt * 12);
     const w = b.who; if (w.kind === 'plaza') { const want = Math.atan2(hero.s.x - w.n.x, hero.s.z - w.n.z); if (w.n.act !== 'sit') w.n.yaw += Math.atan2(Math.sin(want - w.n.yaw), Math.cos(want - w.n.yaw)) * Math.min(1, dt * 12); }
     if (!b.met && b.t >= SOC.meet) { b.met = true; burst(bumpAt(b), 12, ['#fff6c8', '#f2b441', '#ffffff'], 1.4, 0.55, 0.8); }
@@ -109,15 +126,18 @@ export function createSocial(env) {
     }
     if (b.t >= SOC.bumpSec) { if (w.kind === 'plaza') w.n.hold = false; S.bump = null; }
   }
-  function heroPose() {   // islandMain: right after the hero's walk pose
+  function heroPose(dt = 1 / 60) {   // islandMain: right after the hero's walk pose (a bump holds the stick still: the walk in moves the hero here)
     if (modes.mode !== 'walk') return;
-    const b = S.bump; if (b) bumpPose(hero.pose, bumpAt(b), bumpK(b.t));
+    const b = S.bump;
+    if (b && !b.near) { b.heroV = 0; walkIn(b, dt); const s = hero.s; walkPose({ x: s.x, y: s.y, z: s.z, yaw: s.yaw, phase: s.phase + b.phase, speed: b.heroV, t: s.t }, hero.pose); }
+    if (b) { keepArms(hero.pose, b.heroL); bumpPose(hero.pose, bumpAt(b), bumpK(b.t)); }
     const c = S.cheer; if (c?.walk) cheerPose(hero.pose, ease(env01(c.t, 0, 0.25)) * (1 - ease(env01(c.t, SOC.cheerSec - 0.3, SOC.cheerSec))), S.time);
   }
   function afterNpcs() {   // islandMain: after Nok's pose at the Crags
     const b = S.bump; if (!b || b.who.kind !== 'nok') return; const n = b.who.n;
     n.yaw = Math.atan2(hero.s.x - n.x, hero.s.z - n.z); n.bubble?.show(false);
-    bumpPose(n.pose, bumpAt(b), bumpK(b.t));
+    if (!b.near && b.otherV) walkPose({ x: n.x, y: n.y, z: n.z, yaw: n.yaw, phase: b.otherPh, speed: b.otherV, t: S.time }, n.pose);   // walking in: her own feet (npcs.js posed her still)
+    keepArms(n.pose, b.otherL); bumpPose(n.pose, bumpAt(b), bumpK(b.t));
   }
 
   // ---- the cheer
@@ -154,7 +174,7 @@ export function createSocial(env) {
     // the deep water cheer (its pill or H) brings the boost and the sparkle
     const dc = dws?.st.cheer ?? 0; if (dc > 0 && S.dwsCheer <= 0 && S.target?.kind === 'dws') boost(S.target); S.dwsCheer = dc;
     // the plaza after the bump's poses, then its people and their words
-    if (S.bump?.who.kind === 'plaza') { const b = S.bump; bumpPose(b.who.n.pose, bumpAt(b), bumpK(b.t)); }
+    if (S.bump?.who.kind === 'plaza') { const b = S.bump, n = b.who.n; if (!b.near && b.otherV) { n.speed = b.otherV; n.phase = b.otherPh; posePerson(n, tm); n.speed = 0; } keepArms(n.pose, b.otherL); bumpPose(n.pose, bumpAt(b), bumpK(b.t)); }
     plaza.bubbles(dt);
     if (plaza.draw(rig)) rig.end();
     // the pills

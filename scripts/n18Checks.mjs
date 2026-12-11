@@ -100,7 +100,7 @@ for (const size of sizes) {
   T('details', { name: 'details' }, R => {
     ok(R.falls.sources > 20 && R.falls.on >= 8 && R.falls.fell >= 6 && R.falls.high >= 3, `leaves fall from the trees: ${R.falls.on} falling from ${R.falls.sources} crowns, ${R.falls.fell} of 10 lower after 1 s, ${R.falls.high} still above 1.5 m`);
     ok(R.gust.peak > 0.6 && R.gust.end === 0 && R.gust.moved > 30 && R.gust.diffPx > 400, `the breeze: a gust front runs ${R.gust.moved.toFixed(0)} m downwind (strength peaks ${R.gust.peak}, then 0); the grass under it moves (${R.gust.diffPx} pixels)`);
-    ok(R.guideGust.fronts >= 1 && R.guideGust.along < 10, `G (the guiding gust) sends a front towards its target (${R.guideGust.fronts}, ${R.guideGust.along} deg off)`);
+    ok(R.guideGust.fronts === 0 && R.guideGust.setGuide === 'undefined', `O3: no guiding gust: holding G sends no front (${R.guideGust.fronts}), no setGuide (${R.guideGust.setGuide})`);
     const f = R.ff; ok(f.homeEve.glows > 0 && f.homeEve.night > 0.9 && f.woodsEve.glows > 0 && f.woodsEve.night > 0.9, `evening: fireflies at My Camp (${f.homeEve.glows}) and in the woods (${f.woodsEve.glows})`);
     ok(f.homeMorn.glows === 0 && f.woodsMorn.glows === 0 && f.campMorn.glows > 0, `morning: none at My Camp or in the woods; Basecamp keeps N7's (${f.campMorn.glows})`);
   });

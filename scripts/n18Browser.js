@@ -98,7 +98,7 @@ if (CASE.name === 'animals') {
   return R;
 }
 
-// 4 the small things: leaves fall from the trees, the breeze's gust front runs over the grass (and when the guiding gust starts), fireflies at My Camp and in the woods in the evening
+// 4 the small things: leaves fall from the trees, the breeze's gust front runs over the grass, fireflies at My Camp and in the woods in the evening
 if (CASE.name === 'details') {
   const N = await nat(), R = {}, cond = await import('/src/world/conditions.js');
   g.goto('woods'); sim(4); const fall = N.falls.filter(f => f.on), y0 = fall.slice(0, 10).map(f => f.y), up = fall.slice(0, 10).map(f => f.y - ground(f.x, f.z)); sim(1); const y1 = fall.slice(0, 10).map(f => f.y);
@@ -110,8 +110,8 @@ if (CASE.name === 'details') {
   await settle(); const cv = g.renderer.domElement, take = () => { g.draw(); const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const x = c.getContext('2d'); x.drawImage(cv, 0, 0); return x.getImageData(0, 0, c.width, c.height); };
   const s = g.state, wd = L.WIND.d.value; G.set(wd.x, wd.y, wd.x * s.x + wd.y * s.z + 4, 1); const A = take(); G.w = 0; const B = take(); let d = 0; for (let i = 0; i < A.data.length; i += 4) if (Math.abs(A.data[i] - B.data[i]) + Math.abs(A.data[i + 1] - B.data[i + 1]) + Math.abs(A.data[i + 2] - B.data[i + 2]) > 24) d++;
   R.gust.diffPx = d;
-  // G (the guiding gust) sends a front towards its target
-  const n0 = N.stats.gusts; L.setGuide(true); for (let i = 0; i < 45; i++) { s.speed = 2; L.update(1 / 30, 900 + i / 30); } L.setGuide(false); R.guideGust = { fronts: N.stats.gusts - n0, along: +(Math.acos(Math.max(-1, Math.min(1, G.x * Math.cos(L.guide.ang) + G.y * Math.sin(L.guide.ang)))) * 180 / Math.PI).toFixed(1) };
+  // O3 (owner 2026-12-11): the guiding gust is gone: holding G sends no front
+  const n0 = N.stats.gusts; window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyG', bubbles: true })); for (let i = 0; i < 45; i++) { s.speed = 2; L.update(1 / 30, 900 + i / 30); } window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyG', bubbles: true })); R.guideGust = { fronts: N.stats.gusts - n0, setGuide: typeof L.setGuide };
   sim(8);
   // fireflies: the evening (clock slot 2) lights them at My Camp and in the woods; the morning does not
   const ff = async (zone, slot) => { cond.clock.slot = slot; g.goto(zone); sim(3); return { night: +L.night.v.toFixed(2), glows: (L.seg.g - L.seg.f) / 6 }; };
