@@ -27,12 +27,14 @@ R.textOk = keys.every(k => txt.en[k] && txt.en[k] !== k && txt.th[k] && txt.th[k
 
 // ---- 4 the link is locked, the ramp top shows the paper note and does not trip
 R.lockedAtStart = !g.unlocked('lead:crags>=1');
-g.teleport(-125, -6, 0); step(90);
+// O7: the rope now starts on the real cliff over the Azure ledge (O6: link crags-azure, its a end at the rim), not at the crags' ramp top
+const RIM = (await import('/src/data/island.json')).default.links.find(l => l.id === 'crags-azure').a.pos;
+g.teleport(RIM[0], RIM[1], 0); step(90);
 const lbs = () => [...document.querySelectorAll('.gatelb')].filter(e => e.style.display !== 'none').map(e => e.textContent.trim());
 R.onLedge = { y: r2(g.hero.s.y), here: g.here, mode: g.modes.mode, note: lbs() };
 for (const l of ['en', 'th']) { lang.setLang(l); step(5); R.onLedge['note_' + l] = lbs(); }
 lang.setLang(was);
-R.lockedHolds = g.here === 'crags' && g.modes.mode === 'walk' && R.onLedge.note.length === 1 && R.onLedge.note_en[0] === txt.en.ropeLocked && R.onLedge.note_th[0] === txt.th.ropeLocked && R.onLedge.y > g.groundHeight(-125, -6) - 3;
+R.lockedHolds = g.here === 'azure' && g.modes.mode === 'walk' && R.onLedge.note.length === 1 && R.onLedge.note_en[0] === txt.en.ropeLocked && R.onLedge.note_th[0] === txt.th.ropeLocked && R.onLedge.y > g.groundHeight(RIM[0], RIM[1]) - 3;
 g.teleport(-160, 10, 0); step(20); R.noteGoneAway = lbs().length === 0;
 
 // ---- 5 every route: climbDriver to the anchor (up to 3 tries, like __l1b.drive), lowered to the ground; the belay line on the HUD has no name
@@ -48,7 +50,7 @@ R.hudOk = R.hud_en?.startsWith('Nok: On belay') && R.hud_th?.startsWith('นก:
 
 // ---- 8 the rappel (the ticks from the climbs are still there): default / S / W, to the azure ledge, facing the wall
 const go = async hold => {
-  g.goto('crags'); g.teleport(-125, -6, 0); let f = 0; for (; f < 400 && g.modes.mode !== 'rappel'; f++) g.step(1, 1 / 60);
+  g.goto('azure'); g.teleport(RIM[0], RIM[1], 0); let f = 0; for (; f < 400 && g.modes.mode !== 'rappel'; f++) g.step(1, 1 / 60);
   if (g.modes.mode !== 'rappel') return { started: false, here: g.here, mode: g.modes.mode };
   const out = { started: true, here: g.here, top: r2(g.rappel.state.y) }; let n = 0;
   if (hold === 'S') g.input.keys.add('KeyS');

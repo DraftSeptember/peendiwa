@@ -78,6 +78,8 @@ R.cheer = {};
 { // the Monolith group: Pim on lead (the group never falls: a cheer is a burst of pace for a few seconds)
   g.goto('wallbase'); step(2); await g.loadPitch(); step(10); const d = g.pitch.debug; d.gs.speed = 12;
   for (let i = 0; i < 60 * 120 && !(d.gs.step === 'lead' && d.G.pim.mode === 'climb'); i++) step(1); d.gs.speed = 1; step(60);
+  // O7: O6 moved the Monolith Foot spawn to (64,-71) (gentle ground, 22 deg); the group's cheer reaches 25 m and Pim is 30 m from there, so stand where the spawn was before O6
+  g.teleport(24, -70, 0); step(10);
   const pim = d.G.pim, o = { dist: r1(Math.hypot(pim.pose.chest.x - g.hero.s.x, pim.pose.chest.z - g.hero.s.z)), who: null };
   cheerOn(o, () => { step(10); return armsUp(); }); o.who = So.S.lastBoost?.id; o.pace = d.gs.speed; step(50); o.thanks = So.thanks.visible && So.thanks.el.textContent; step(60 * 6); o.paceAfter = d.gs.speed; R.cheer.group = o;
 }

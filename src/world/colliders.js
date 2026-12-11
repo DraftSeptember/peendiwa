@@ -13,9 +13,13 @@ let walkable = null, last = null; const TELEPORT = 3;
 export function setWalkable(fn) { walkable = fn; last = null; }
 // push (x,z,radius) out of circles and inside the valley; returns [x,z]
 export function resolve(x, z, rad) {
-  for (let it = 0; it < 2; it++) for (const c of colliders) {
-    const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz), m = c.r + rad;
-    if (d < m) { const k = d > 1e-6 ? (m - d) / d : 0; if (d > 1e-6) { x += dx * k; z += dz * k; } else x += m; }
+  // O7: where circles overlap (four in a cluster at -86,-20), being pushed out of one can put you inside the next: go round again until a whole pass moves nothing (at most 12)
+  for (let it = 0, moved = true; it < 12 && moved; it++) {
+    moved = false;
+    for (const c of colliders) {
+      const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz), m = c.r + rad;
+      if (d < m) { const k = d > 1e-6 ? (m - d) / d : 0; if (d > 1e-6) { x += dx * k; z += dz * k; } else x += m; moved = true; }
+    }
   }
   if (walkable && rad === C.walk.radius) {   // the hero's own steps only (the ragdoll and the NPCs call resolve with other radii)
     const far = !last || Math.hypot(x - last[0], z - last[1]) > TELEPORT;
