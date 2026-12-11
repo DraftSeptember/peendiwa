@@ -57,6 +57,8 @@ export function walkTop(x, z) {
   }
   return y;
 }
+// is (x, z) on a raised walkway or within r m of one (the far trees keep off them: islandMain)
+export const nearWalkway = (x, z, r = 1) => { if (walkTop(x, z) > -Infinity) return true; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; if (walkTop(x + Math.cos(a) * r, z + Math.sin(a) * r) > -Infinity) return true; } return false; };
 // each walkway's raised runs (metres along it, where it starts, the most it stands over the ground, how long it climbs): for the checks and the hand-over
 export function walkRuns() {
   return ways.map(W => {

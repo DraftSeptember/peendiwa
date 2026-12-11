@@ -53,7 +53,7 @@ import { createNpcs, wallSpot, routeSpot, createFriend } from './world/npcs.js';
 import { createBelay } from './climb/belay.js';   // N5
 import { createDws } from './climb/dws.js';   // G-I3b2
 import { createMyCamp } from './world/myCamp.js';   // N6 (its ground style is set when this module loads, before the zones are built)
-import { initWalkways, walkTop, walkRuns, buildWalkways } from './world/walkways.js';   // O4: the boardwalk to the Azure ledge, the ramps up to the Crags and the Monolith foot
+import { initWalkways, walkTop, walkRuns, buildWalkways, nearWalkway } from './world/walkways.js';   // O4: the boardwalk to the Azure ledge, the ramps up to the Crags and the Monolith foot
 import { createLife } from './world/life.js'; import { FIELD } from './world/islandField.js';   // N7
 
 // G-I4: the island's own data (blender/export_island.py -> public/island/): ground height, far mesh, trees, props. Fetched before anything is built.
@@ -214,7 +214,7 @@ for (const Z of zones.values()) {
   nt.list.forEach(t => nearSet.add(t)); nt.dropped.forEach(t => dropSet.add(t));
 }
 // N1: the trees no zone draws near (the far shapes of the backdrop) have their trunks too; a tree a zone removed (trail, spot) is gone from the backdrop as well, so there is no ghost to bump into
-const farList = TR.trees.filter(t => !dropSet.has(t)); for (const t of farList) if (!nearSet.has(t)) { const c = trunkOf(TR, t); if (c) ALL.push(c); }
+const farList = TR.trees.filter(t => !dropSet.has(t) && !(nearWalkway(t.x, t.z, 1.2) && !nearSet.has(t)));   // O4: no far tree stands on a walkway's deck for (const t of farList) if (!nearSet.has(t)) { const c = trunkOf(TR, t); if (c) ALL.push(c); }
 // F2: the far trees you can walk up to (within TRUNK_RING m of a zone, outside every zone's near box) get a drawn trunk to go with their solid one (islandTrees.js farTrunks)
 const TRUNK_RING = 20, ZB = [...zones.values()], gapTrees = farList.filter(t => !nearSet.has(t) && ZB.some(Z => { const r = Z.z.rect; return t.x > r[0] - TRUNK_RING && t.x < r[2] + TRUNK_RING && t.z > r[1] - TRUNK_RING && t.z < r[3] + TRUNK_RING; })
   && !ZB.some(Z => { const b = Z.treeBox; return t.x > b[0][0] && t.x < b[1][0] && t.z > b[0][2] && t.z < b[1][2]; }));
