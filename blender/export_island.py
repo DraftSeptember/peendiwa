@@ -15,7 +15,9 @@ VERSION = 1
 CELL_BACK = 8            # backdrop terrain grid (m); the 2 m terrain is far too dense for a far mesh
 BACK_MAX = 10000         # backdrop triangle cap (design 3)
 KIT_MAX = 300            # near tree kit triangle cap
-PROPS_MAX = 8000
+PROPS_MAX = 8000         # props drawn from afar (in every scene)
+DET_MAX = 4000           # 'Det_*' detail props: drawn only in their own zone (the game's FAR_SKIP), so they cost only there
+DETAIL = ('Det_', 'Mono_Detail')   # detail objects: no rock footprint (no collider), and Det_ props are near-only
 SKIP_PROPS = {'ChalkLines'}   # thin chalk marks on the Monolith and the azure cliffs: the climbing cards draw their own
 
 # ---------------------------------------------------------------------------------------------------------------------------------- colours
@@ -172,12 +174,15 @@ def export_island(out_dir):
     blocks = []
     mono = Block(); feet = []
     for o in coll('04_Monolith'):
-        mono.add(obj_tris(o)); a, c = bbox(o); feet.append(((a[0] + c[0]) / 2, (a[2] + c[2]) / 2, min(c[0] - a[0], c[2] - a[2]) / 2, c[1]))
+        mono.add(obj_tris(o))
+        if o.name.startswith(DETAIL): continue   # cracks, ledges, ropes and bolts on the faces: drawn, but not a footprint
+        a, c = bbox(o); feet.append(((a[0] + c[0]) / 2, (a[2] + c[2]) / 2, min(c[0] - a[0], c[2] - a[2]) / 2, c[1]))
     blocks.append(('monolith', 1, mono))
     rock = Block()
     for o in coll('03_Rocks'):
         if o.name.startswith('MossBoulder'): continue   # Kenney boulders: props of the woods
         rock.add(obj_tris(o))
+        if o.name.startswith(DETAIL): continue
         a, c = bbox(o); feet.append(((a[0] + c[0]) / 2, (a[2] + c[2]) / 2, min(c[0] - a[0], c[2] - a[2]) / 2, c[1]))
     blocks.append(('rocks', 3, rock))
     back_tris = cells * 2 + sum(b.tris for _, _, b in blocks)
@@ -250,7 +255,7 @@ def export_island(out_dir):
         if o.name not in SKIP_PROPS: groups.setdefault(o.name, []).append(o)
     for o in coll('03_Rocks'):
         if o.name.startswith('MossBoulder'): groups.setdefault(o.name, []).append(o)
-    pb = b'PIP1' + struct.pack('<I', len(groups)); ptris = 0; prop_rep = {}
+    pb = b'PIP1' + struct.pack('<I', len(groups)); ptris = dtris = 0; prop_rep = {}
     for g in sorted(groups):
         b = Block(); lo, hi = [1e9] * 3, [-1e9] * 3
         for o in groups[g]:
@@ -258,10 +263,13 @@ def export_island(out_dir):
             a, c = bbox(o); lo = [min(lo[i], a[i]) for i in range(3)]; hi = [max(hi[i], c[i]) for i in range(3)]
         cx, cz = (lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2
         pb += sstr(g) + struct.pack('<fffff', cx, cz, max(hi[0] - lo[0], hi[2] - lo[2]) / 2, lo[1], hi[1]) + b.pack()
-        ptris += b.tris; prop_rep[g] = b.tris
+        if g.startswith('Det_'): dtris += b.tris
+        else: ptris += b.tris
+        prop_rep[g] = b.tris
     assert ptris <= PROPS_MAX, 'props %d triangles > %d' % (ptris, PROPS_MAX)
+    assert dtris <= DET_MAX, 'detail props %d triangles > %d' % (dtris, DET_MAX)
     open(os.path.join(out_dir, 'props.bin'), 'wb').write(pb)
-    report['props'] = ptris
+    report['props'] = ptris; report['detail'] = dtris
 
     # ---- markers.json: the M_<id> empties (09_Markers), the coastline (h = 0) and the bounding boxes of the objects the layout is measured from
     mk = {}

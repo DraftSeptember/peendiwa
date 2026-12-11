@@ -8,11 +8,11 @@ import { PART } from './islandBackdrop.js';
 
 export const loadProps = buf => readProps(buf);
 // walk-through or out of reach: no collider (decks and ropes hang over the terraces, the pier and boats stand in the water, the portaledges hang on the Monolith)
-const OPEN = /^(Pier|CragDecks|Rope|Canoe|Portaledge|FishingBoat|Camp_FireLogs)/;
+const OPEN = /^(Pier|CragDecks|Rope|Canoe|Portaledge|FishingBoat|Rowboat|Camp_FireLogs|Det_)/;   // Det_*: small details (pads, lights, chalk, holds): walk through them
 export const PROP_MARGIN = 10;
 
 // small things (logs, fire, canoes, ropes, the moss boulders) are not drawn from afar: the far mesh costs its triangles in every scene
-const FAR_SKIP = /^(MossBoulder|Camp_(LogSeat|Fire|Firewood|NoticeBoard)|Canoe|Rope)/;
+const FAR_SKIP = /^(MossBoulder|Camp_(LogSeat|Fire|Firewood|NoticeBoard)|Canoe|Rope|Det_)/;   // Det_*: detail props, drawn only in their own zone (export_island.py DET_MAX)
 export function farPieces(all) {
   const P = all.filter(p => !FAR_SKIP.test(p.name)), n = P.reduce((a, p) => a + p.block.pos.length, 0), pos = new Float32Array(n), col = new Float32Array(n), cut = new Float32Array(n); let o = 0;
   for (const p of P) {
