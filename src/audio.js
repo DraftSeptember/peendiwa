@@ -8,10 +8,12 @@ function pluck() {
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.06, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0005, t + 2.2);
   o.connect(g).connect(master); o.start(t); o.stop(t + 2.4);
 }
+const wake = () => { Promise.resolve(ctx.resume()).catch(() => {}); };
 export function startAudio() {
-  if (ctx) { ctx.resume(); return; }
+  if (ctx) { wake(); return; }
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-  ctx = new AC(); master = ctx.createGain(); master.gain.value = on ? 0.5 : 0; master.connect(ctx.destination);
+  try { ctx = new AC(); } catch { return; }   // S1: refused: the game plays on without sound, the next tap tries again
+  wake(); master = ctx.createGain(); master.gain.value = on ? 0.5 : 0; master.connect(ctx.destination);
   const buf = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate), d = buf.getChannelData(0); let b = 0;
   for (let i = 0; i < d.length; i++) { b = b * 0.97 + (Math.random() * 2 - 1) * 0.12; d[i] = b; }
   noise = buf; const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;

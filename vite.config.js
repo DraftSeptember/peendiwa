@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs';
 // Dead-code cut (G12 item 0): the game only draws with MeshBasic, MeshToon, custom ShaderMaterial and the shadow depth pass.
 // three keeps every built-in shader and the PBR lookup table in the bundle anyway, so the build empties the unused ones.
 // Adding a Standard / Physical / Phong / Lambert / Matcap / Normal / Points / Sprite / Shadow material, a texture or env-map background, or point-light shadows means removing it here.
@@ -16,5 +17,17 @@ const slimThree = {
     return { code, map: null };
   },
 };
-export default { server: { port: 5188, strictPort: true, watch: { ignored: ['**/.cache/**'] } },   // O1b: the suites' scratch files (.cache) never reload the page mid-run
+// S1 share build (npm run build:share): a static page testers open by link, hosted under a sub-path in a sandboxed iframe, by a host that serves only some file types.
+// base './' keeps every path relative; the output is .cache/share (never dist/). public/ is not copied as it is: the island's .bin files go out as base64 .txt (src/world/islandBin.js reads them back).
+const SERVED = /\.(html|css|js|mjs|wasm|json|txt|csv|png|jpg|webp|svg|gif|mp3|ogg|wav|mp4|webm|woff2|ttf)$/;
+const shareData = {
+  name: 'share-data', apply: 'build', enforce: 'post',
+  generateBundle(_, bundle) {
+    const dir = new URL('./public/island/', import.meta.url);
+    for (const f of readdirSync(dir)) { const bin = f.endsWith('.bin'), data = readFileSync(new URL(f, dir)); this.emitFile({ type: 'asset', fileName: 'island/' + (bin ? f.slice(0, -4) + '.txt' : f), source: bin ? data.toString('base64') : data }); }
+    for (const f of Object.keys(bundle)) if (!SERVED.test(f)) this.error(`share build: ${f} is not a file type the host serves`);
+  },
+};
+const config = { server: { port: 5188, strictPort: true, watch: { ignored: ['**/.cache/**'] } },   // O1b: the suites' scratch files (.cache) never reload the page mid-run
   build: { modulePreload: { polyfill: false }, chunkSizeWarningLimit: 900, rollupOptions: { output: { codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 2 }, { name: 'start', tags: ['$initial'], priority: 1 }] } } } }, plugins: [slimThree] };
+export default ({ mode }) => (mode !== 'share' ? config : { ...config, base: './', publicDir: false, build: { ...config.build, outDir: '.cache/share', emptyOutDir: true }, plugins: [slimThree, shareData] });

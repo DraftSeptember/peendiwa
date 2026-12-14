@@ -34,6 +34,7 @@ import { createInspect } from './climb/inspect.js';
 import { createCliff } from './climb/cliff.js';
 import D from './data/island.json';
 import { islandModel, EDGE, parseUnlock, ISLAND_FILES } from './world/island.js';
+import { islandBin } from './world/islandBin.js';   // S1
 import { makeBackdrop, islandHeight, setIslandData, islandData, backdropHeight } from './world/islandBackdrop.js';
 import { zoneGround } from './world/islandGround.js'; import { cullScatter } from './world/islandScatter.js';   // P3: cullScatter   // A3: the zone ground (heightfield, painted texture, trails) and its scatter
 import { planCliffs, rockSkin } from './world/islandCliffs.js';
@@ -62,7 +63,7 @@ import { createLife } from './world/life.js'; import { FIELD } from './world/isl
 // G-I4: the island's own data (blender/export_island.py -> public/island/): ground height, far mesh, trees, props. Fetched before anything is built.
 // N2: the problems on the Blender rocks (scripts/n2Gen.mjs -> public/island/boulders.json) are data beside the other island files, not JS
 const BOULDERS = await fetch(`${import.meta.env.BASE_URL}island/boulders.json`).then(r => { if (!r.ok) throw new Error('island data boulders: ' + r.status); return r.json(); });
-const BIN = Object.fromEntries(await Promise.all(ISLAND_FILES.map(async f => { const r = await fetch(`${import.meta.env.BASE_URL}island/${f}.bin`); if (!r.ok) throw new Error('island data ' + f + ': ' + r.status); return [f, await r.arrayBuffer()]; })));
+const BIN = Object.fromEntries(await Promise.all(ISLAND_FILES.map(async f => [f, await islandBin(f)])));
 setIslandData({ height: BIN.height, backdrop: BIN.backdrop });
 const TR = loadTrees(BIN.kits, BIN.trees), PR = loadProps(BIN.props), dataMs = Math.round(performance.now());
 setNokHere(false);   // N5: Nok is in the Canopy Crags only (goTo turns it on there): elsewhere the belay line says "On belay", with no name
@@ -390,8 +391,8 @@ const myCamp = createMyCamp({ group: zones.get('home').group, hero, cam, camera,
 if (load().island?.zone === 'home') await myCamp.ready();   // saved at My Camp: its fire and decorations are there before the first frame
 climb.ui.bind(climb.debug, camera);
 initInput(canvas);
-addEventListener('pointerdown', () => { if (C.sound && load().music !== false) startAudio(); }, { once: true });
-addEventListener('keydown', () => { if (C.sound && load().music !== false) startAudio(); }, { once: true });
+// S1: sound starts from a click or a tap only. pointerup: a phone counts the finger lifting as the tap, not the touch. Not once: a refused start is tried again on the next one.
+addEventListener('pointerup', () => { if (C.sound && audioInfo().ctx !== 'running' && load().music !== false) startAudio(); }, { capture: true });
 function size() { const w = innerWidth, h = innerHeight; post.resize(w, h, pixels()); cam.setAspect(w / h); }
 addEventListener('resize', size); size();
 
