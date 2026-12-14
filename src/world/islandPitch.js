@@ -91,8 +91,9 @@ export function createPitch(o) {
   const routes = faces.flatMap(f => f.routes), byId = Object.fromEntries(routes.map(r => [r.id, r]));
   const cliff = createCliff(group, 'rock', true);
   const set = createKarstRoutes({ faces, climb, group, camera, cliff, ringMat, arrowMat, seed: 113, onBuilt: () => {} });
-  // B3: the faces are built one a frame or so (all three in one frame stood the game still for 0.8 s on the way in); ready resolves when they are all up
-  const ready = (async () => { for (const f of faces) { await new Promise(r => setTimeout(r, 30)); set.build(f); } cliff.finish(); })();
+  // B4: what rises here is built a few ms a frame (one face in one frame was about 100 ms of standing still); ready resolves when it is all up.
+  // pause: after the next frame has been drawn (the timeout: a page that draws no frames still finishes)
+  const pause = () => new Promise(r => { let done = false; const go = () => { if (!done) { done = true; setTimeout(r, 0); } }; requestAnimationFrame(go); setTimeout(go, 50); });
   C.karstWalls.push(...routes);   // findProblem: the journal, the climb chip and the Sent card name them
 
   // ---- the warm-up boulders (genProblem as the old sectors), placed by islandMain.js with the zone's own problems
@@ -100,7 +101,11 @@ export function createPitch(o) {
     const sh = genBoulder(stream(D.seed, 'mono-boulder', b.id), b.kind), pr = genProblem(stream(D.seed, 'mono-holds', b.id), b.kind, sh.angle, sh.h, b.grade);
     return { id: b.id, sector: 'wallbase', zone: 'wallbase', kind: b.kind, pos: b.pos, yaw: b.yaw * RAD, foot: true, ...sh, grade: pr.grade, name: b.name[0], nameTh: b.name[1], geoSeed: 41 + i * 7.3, start: pr.start, holds: pr.holds };
   });
-  const boulders = addBoulders(bDefs);
+  const boulders = [];
+  const ready = (async () => {
+    for (const f of faces) { await pause(); await set.buildEased(f, pause); }
+    await pause(); cliff.finish(); await pause(); boulders.push(...await addBoulders(bDefs, pause));
+  })();
 
   // ---- people: Nok, Pim, and you while you belay from the top
   const G = createGroup(), nok = G.nok, pim = G.pim, me = G.me;
@@ -158,7 +163,7 @@ export function createPitch(o) {
     st.joined = true; st.next = 1; say('ready'); G.put(pim, pim.x, pim.y, pim.z, toWall + 0.4, 'stand');
     return lead(1);
   }
-  function unjoin() { st.joined = false; st.k = 0; st.next = 1; say('free'); setNokHere(false); me.mode = 'hidden'; groupBase(); }
+  function unjoin() { st.joined = false; st.k = 0; st.next = 1; st.down = null; say('free'); setNokHere(false); me.mode = 'hidden'; groupBase(); }
   const stance = k => ({ x: X + 1.1, y: P[k - 1].top, z: lipZ(k), yaw: yaw0 });
   function placeHero(x, z, yaw) { hero.teleport(x, z, yaw); hero.s.speed = 0; cam.st.yaw = yaw; cam.st.pitch = 0.25; hero.update(0, { x: 0, y: 0, mag: 0, run: false }, cam.st.yaw); cam.update(1, hero, 0); }
   function bring() {
@@ -222,7 +227,7 @@ export function createPitch(o) {
   function downStep(dt) {
     const L = st.down; if (L.phase === 'go') return;
     L.t += dt; const F = PITCH.fade;
-    if (L.phase === 'out') { veil.style.opacity = Math.min(1, L.t / F); if (L.t < F) return; if (L.leg > 1) { L.leg--; L.phase = 'in'; L.t = 0; modes.uiOpen = false; legStart(); } else { L.phase = 'done'; L.t = 0; modes.uiOpen = false; unjoin(); st.fade = 1; } return; }
+    if (L.phase === 'out') { veil.style.opacity = Math.min(1, L.t / F); if (L.t < F) return; if (L.leg > 1) { L.leg--; L.phase = 'in'; L.t = 0; modes.uiOpen = false; legStart(); } else { st.downLog = { legs: L.legs }; modes.uiOpen = false; unjoin(); st.fade = 1; } return; }   // B4: unjoin empties st.down
     veil.style.opacity = Math.max(0, 1 - L.t / F); if (L.t >= F && L.phase === 'in') L.phase = 'go';
   }
 

@@ -116,7 +116,7 @@ R.photo = { pm, buttons: photoBtns, camMoved: moved, ropeStillM: yStill, saved: 
 key('Escape'); key('Escape', true); step(5); R.photo.back = g.rappel.state?.pm === false;
 for (let i = 0; i < 60 * 240 && d.st.mode === 'down'; i++) { step(1); if (i % 240 === 120 && g.modes.mode === 'rappel') sample('rappel'); }
 step(30);
-R.down = { ...R.down, legs: d.st.down?.legs, end: { st: d.st.mode, joined: d.st.joined, mode: g.modes.mode, at: at(), ground: r2(g.groundHeight(g.state.x, g.state.z)), veil: document.getElementById('gatefade').style.opacity } };
+R.down = { ...R.down, legs: d.st.downLog?.legs, end: { st: d.st.mode, joined: d.st.joined, mode: g.modes.mode, at: at(), ground: r2(g.groundHeight(g.state.x, g.state.z)), veil: document.getElementById('gatefade').style.opacity } };
 R.downOk = R.downPill && R.down.started && R.down.legs?.length === 3 && R.down.legs.map(l => l.leg).join() === '3,2,1' && R.down.end.mode === 'walk' && R.down.end.st === 'free' && R.down.end.at[1] < P[0].base + 6 && Math.abs(R.down.end.at[1] - R.down.end.ground) < 0.6;
 R.photoOk = R.photo.pm && R.photo.buttons.length === 2 && R.photo.camMoved > 0.5 && Math.abs(R.photo.ropeStillM) < 0.01 && R.photo.saved === 1 && R.photo.png === 'data:image/png;base64,' && R.photo.size > 2000 && R.photo.back && R.down.legs?.[0]?.photos === 1;
 

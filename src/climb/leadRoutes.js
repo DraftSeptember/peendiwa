@@ -101,9 +101,12 @@ export function createKarstRoutes({ faces, climb, group, camera, cliff, ringMat,
   const hpLine = r => { const p = isProject(r) && !getTicks()[r.id] && getProj(r.id); return p && p.hp ? `<div class="t2 hp">${t('hpAt', metres(p.hp).toFixed(1), fmtDate(p.date))}</div>` : ''; };
 
   // L1c: a face, once, at load: the climbing walls on the rock cut from the pillar (L1d), then everything fixed handed to the cliff's static meshes (climb/cliff.js)
-  function build(f) {
-    for (const r of f.routes) { const m = r.mesh = new THREE.Mesh(skinGeo(f, r), toon('vc', { pal: 'rock' })); m.position.set(r.pos[0], f.base, r.pos[1]); m.rotation.y = r.yaw; m.updateMatrixWorld(); }
-    group.add(climb.addWalls(f.routes).group);
+  const skin = (f, r) => { const m = r.mesh = new THREE.Mesh(skinGeo(f, r), toon('vc', { pal: 'rock' })); m.position.set(r.pos[0], f.base, r.pos[1]); m.rotation.y = r.yaw; m.updateMatrixWorld(); };
+  function build(f) { for (const r of f.routes) skin(f, r); hang(f, climb.addWalls(f.routes)); }
+  // B4: a face raised while you play (the Monolith): the same, over several frames
+  async function buildEased(f, pause) { for (const r of f.routes) { skin(f, r); await pause(); } hang(f, await climb.addWallsEased(f.routes, pause)); }
+  function hang(f, walls) {
+    group.add(walls.group);
     const chunk = f.tall ? 'back' : 'ring' + Math.min(2, Math.max(0, Math.floor((f.deg + 22) / 75)));
     f.walls = f.routes.map(r => climb.walls[r.id]);
     f.walls.forEach((w, i) => { const h = w.hardware, r = f.routes[i]; h?.removeFromParent(); w.hardware = null; cliff.add(w, r.mesh, chunk, [...(h ? [asHold(h.geometry)] : []), ...(i ? [] : signGeos(f)), ...(r.ledge ? ledgeGeos(f, r) : [])]); });   // (G-I3b2: a deep water route has no bolts, so no hardware)
@@ -129,5 +132,5 @@ export function createKarstRoutes({ faces, climb, group, camera, cliff, ringMat,
   }
   // PERF1: make the signpost label once, behind the loading card
   const warm = () => { sign(faces[0]); sign(null); };
-  return { faces, routes, update, build, warm, hideSign: () => sign(null) };
+  return { faces, routes, update, build, buildEased, warm, hideSign: () => sign(null) };
 }
