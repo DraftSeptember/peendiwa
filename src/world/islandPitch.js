@@ -158,7 +158,7 @@ export function createPitch(o) {
     st.joined = true; st.next = 1; say('ready'); G.put(pim, pim.x, pim.y, pim.z, toWall + 0.4, 'stand');
     return lead(1);
   }
-  function unjoin() { st.joined = false; st.k = 0; st.next = 1; say('free'); setNokHere(false); me.mode = 'hidden'; groupBase(); }
+  function unjoin() { st.joined = false; st.k = 0; st.next = 1; st.down = null; say('free'); setNokHere(false); me.mode = 'hidden'; groupBase(); }
   const stance = k => ({ x: X + 1.1, y: P[k - 1].top, z: lipZ(k), yaw: yaw0 });
   function placeHero(x, z, yaw) { hero.teleport(x, z, yaw); hero.s.speed = 0; cam.st.yaw = yaw; cam.st.pitch = 0.25; hero.update(0, { x: 0, y: 0, mag: 0, run: false }, cam.st.yaw); cam.update(1, hero, 0); }
   function bring() {
@@ -222,7 +222,7 @@ export function createPitch(o) {
   function downStep(dt) {
     const L = st.down; if (L.phase === 'go') return;
     L.t += dt; const F = PITCH.fade;
-    if (L.phase === 'out') { veil.style.opacity = Math.min(1, L.t / F); if (L.t < F) return; if (L.leg > 1) { L.leg--; L.phase = 'in'; L.t = 0; modes.uiOpen = false; legStart(); } else { L.phase = 'done'; L.t = 0; modes.uiOpen = false; unjoin(); st.fade = 1; } return; }
+    if (L.phase === 'out') { veil.style.opacity = Math.min(1, L.t / F); if (L.t < F) return; if (L.leg > 1) { L.leg--; L.phase = 'in'; L.t = 0; modes.uiOpen = false; legStart(); } else { st.downLog = { legs: L.legs }; modes.uiOpen = false; unjoin(); st.fade = 1; } return; }   // B4: unjoin empties st.down
     veil.style.opacity = Math.max(0, 1 - L.t / F); if (L.t >= F && L.phase === 'in') L.phase = 'go';
   }
 

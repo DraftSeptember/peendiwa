@@ -255,6 +255,7 @@ input.on('key', c => { if (c !== 'KeyL') return; if (modes.mode === 'inspect') i
 const NOMOVE = { x: 0, y: 0, mag: 0, run: false };
 let here = null, T0 = 0;
 const live = new Set(), pending = [];   // pending: problems on Blender's rocks waiting to be built (a few a frame)
+cam.setSight(backdrop, () => [...live].map(Z => Z.trees?.group));   // B4: the far trees and rocks and the near crowns have no colliders: the walk camera looks before it steps aside
 // P3: the holds of every wall start hidden unless its zone is shown. setLive acts only on a change, so the woods three and lead1 (their holds, bolts and
 // top marks hang on climb.group, not on the zone) were drawn from every zone until you first went there: 8 calls and ~8k tris at Basecamp.
 for (const Z of zones.values()) for (const b of Z.walls) { const w = climb.walls[b.id]; if (w) w.group.visible = false; }
