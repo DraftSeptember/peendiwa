@@ -201,5 +201,7 @@ css.textContent = `.jc.wide{width:min(1000px,100%);height:min(780px,100%)}.jin.m
 .jin.listv:not(.wide) .jt{width:180px;height:214px}
 .jin.wide.listv .pg{overflow:auto;padding-right:2px}.jin.listv .row{flex:none}.jin.wide.listv .row{min-height:60px;padding:4px 10px}
 .znote{margin:6px 0 10px;font-size:16px;line-height:1.45}.zl{list-style:none;margin:0;padding:0}.zl li{padding:7px 0;border-bottom:2px dashed #26312f55;display:flex;justify-content:space-between;gap:10px;font-size:16px}.zl li small{font-size:14px;opacity:.8}
-.rz{font-size:13px;font-weight:700;color:#5a4538}`;
+.rz{font-size:13px;font-weight:700;color:#5a4538}
+/* B2: a phone on its side: the map sized by the screen's height was 175 px, its names and "Go" tags piled on each other; it keeps a usable size and the page scrolls */
+@media (max-height:520px){.wide .mcol.mapc{width:min(55%,380px)}.wide .mapbox{flex:none}.jin.mapv.wide .mbody{flex:none}}`;
 document.head.append(css);

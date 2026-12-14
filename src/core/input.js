@@ -1,6 +1,7 @@
 // Walk intent + raw pointers. Touch: left half = joystick, right half = orbit. Mouse: drag anywhere orbits.
 // Other modes read `pointers` / `on` hooks (climb uses raw pointers by pointerId).
 import { modes } from './modes.js';
+import { panels } from '../ui/panels.js';
 
 export const input = {
   keys: new Set(), pointers: new Map(), mouse: null /* last mouse position over the canvas, pressed or not */, stick: { active: false, id: -1, ox: 0, oy: 0, x: 0, y: 0, mag: 0 }, orbit: { dx: 0, dy: 0 },
@@ -41,7 +42,9 @@ export function initInput(canvas) {
     input.hooks.up.forEach(f => f(p, e));
   };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-  addEventListener('keydown', e => { input.keys.add(e.code); if (!e.repeat) input.hooks.key.forEach(f => f(e.code, e)); if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); });
+  // B2: while a card is open (journal, gear, shop, board) the game's key hooks stay quiet, or W/E/F... acted on the world behind it; only J and I still switch cards.
+  // Space and the arrows are left to the card then (they press its focused button and scroll it).
+  addEventListener('keydown', e => { input.keys.add(e.code); const card = panels.open; if (!e.repeat && (!card || e.code === 'KeyJ' || e.code === 'KeyI')) input.hooks.key.forEach(f => f(e.code, e)); if (!card && (e.code.startsWith('Arrow') || e.code === 'Space')) e.preventDefault(); });
   addEventListener('keyup', e => input.keys.delete(e.code));
   addEventListener('blur', () => input.keys.clear());
 }
