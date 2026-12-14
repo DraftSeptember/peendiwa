@@ -14,6 +14,7 @@ import { routeLine, lineDist } from './topo.js';
 import { createTry, startSpots } from './project.js';
 import { createLeadMode } from './lead.js';
 import { createShake } from './shake.js';
+import { createTired } from './tired.js';   // F3: the body shakes before a pump fall
 import { wallF, handF, gripK, feelOf } from '../world/conditions.js';
 import { createDyno } from './dyno.js';
 import { createLimbs } from './limbs.js';
@@ -68,6 +69,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
   const pose = hero.pose, prevPose = newPose(), walkSnap = newPose(), scratch = newPose(), info = {};
   const S = { gx: NOFX, phase: 'idle', wall: null, id: null, t: 0, pump: 0, core: CO.max, lowCore: false, peak: 0, coreMin: CO.max, pops: 0, shake: null, clock: 0, vibT: 0, offT: 0, topT: 0, hu: 0, hy: 0, fu: 0, fy: 0, lean: { u: 0, y: 0 }, hands: {}, feet: {}, moves: 0, falls: 0, lastDt: 1 / 60, rd: null, fallT: 0, rest: false, completed: 0, last: {}, tier: [], gripped: new Set(), bonus: new Set(), slides: 0, slideRun: 0, helped: false, line: [], feels: 0, lastGrip: null, marks: [], cut: false, cuts: 0, grounded: false, cog: { hips: false, flag: false, f: { L: 1, R: 1 } }, mod: modifiers(), f: 1, wallT: 0, techT: 0, high: new Set(), nok: null, matched: null, drain: 0, drainKind: null, matchTag: false, shakeAt: V() };   // nok (B1): climb/belay.js's controller while Nok is the climber (no XP, nothing learned or counted by this file)
   const shake = createShake(S);   // G12b: who shakes out, and how fast the pump drops (climb/shake.js)
+  const tired = createTired(S, pose);   // F3
   // G15a: attributes, the day's wear and perks, re-read after every event that can change them (a level-1 profile = the base numbers)
   const refresh = () => { S.mod = S.nok ? nokModifiers() : modifiers(); };
   const report = (fn, ...a) => { if (S.nok) return; fn(...a); refresh(); };
@@ -373,7 +375,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     for (const k of SIDES) {
       const h = S.hands[k], p = drawn[k].copy(h.pos), on = h.state === 'grip' ? 1 : h.state === 'snap' ? Math.min(1, h.snapT / K.snapT) : 0;
       if (on && h.hold) p.addScaledVector(h.hold.n, -(1 - h.hold.rv) * (h.hold.sd[h.slot] ?? 0) * on);
-      if (on && h.hold && taken(h, h.hold, h.slot) && h.hold.slots.length === 1) p.addScaledVector(h.hold.side, SD[k] * MT.gap);   // N3 match on a small hold: side by side, not one inside the other
+      if (on && h.hold && taken(h, h.hold, h.slot) && h.hold.slots.length === 1) p.addScaledVector(h.hold.side, SD[k] * MT.gap * (h.hold.side.dot(S.wall.right) < 0 ? -1 : 1));   // N3 match on a small hold: side by side, not one inside the other (F3: left hand on the left, so never crossed)
       if (S.shake === k) { shake.swing(p, info); S.shakeAt.copy(p); }
       else if (isG(h) && h.crimpT >= tremorAt(h)) p.addScaledVector(S.wall.right, P.jitter * 0.7 * Math.sin(S.clock * 95)).addScaledVector(info.t, P.jitter * 0.7 * Math.cos(S.clock * 73));
     }
@@ -569,7 +571,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
   // ---------- per frame (called only while mode != walk)
   const view = (...a) => { if (!S.nok) ccam.update(...a); };   // B1: while Nok climbs the belay camera looks instead
   function update(dt, t) {
-    dt = Math.min(dt, 0.05); S.lastDt = dt; S.t += dt; const w = S.wall; if (!w) return;
+    dt = Math.min(dt, 0.05); S.lastDt = dt; S.t += dt; tired.undo(); const w = S.wall; if (!w) return;
     if (S.phase !== 'approach' && S.phase !== 'blend') w.morph(dt);   // G13b: learned holds grow their new look once the climb has begun
     // in-reach cue (G11): the chalk of holds a hand could take brightens a little; it fades back when the climb ends
     if (S.phase === 'climb' && !S.nok) { reachSet.clear(); for (const hold of w.holds) { if (!tierOf(hold)) continue; w.gripPos(hold, 0, tmp); for (const k of SIDES) { const hd = S.hands[k]; if (!(isG(hd) && hd.hold === hold) && shoulder(k).distanceTo(tmp) <= reach()) reachSet.add(hold.i); } } w.reach(reachSet, dt); }
@@ -608,6 +610,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
       S.topT = onTop.length ? S.topT + dt : 0; if (onTop.length === 2 || S.topT >= 1) { complete(); return; }
       if (S.offT > K.offT && !S.nok && !(lead.on && (lead.L.hang || lead.stand()))) fall();   // L4: over a rest ledge, letting go is standing on it
       if (!S.nok) ui.set(onGround() ? 'Back' : lead.on && lead.onLedge() ? 'Rest' : 'Drop');
+      if (S.phase === 'climb') tired.apply();   // F3: on the drawn pose only, undone before the next frame
       return;
     }
     if (S.phase === 'dyno') { for (const j of JOINTS) prevPose[j].copy(pose[j]); dyno.flight(dt); buildPose(dt); updateLook(dt); lead.draw(dt); view(dt, pose.hips); dyno.settle(); return; }
@@ -635,7 +638,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
 
   const debug = {
     get lead() { return lead.info; }, leadMode: lead, get dyno() { return dyno.info; },
-    get phase() { return S.phase; }, get section() { return S.from; }, get proj() { return S.proj; }, get id() { return S.id; }, get pump() { return S.pump; }, get core() { return S.core; }, get coreMax() { return S.mod.coreMax; }, get mod() { return S.mod; }, get loose() { return S.loose ?? 1; }, refresh, get peak() { return S.peak; }, get coreMin() { return S.coreMin; }, get friction() { return S.f; }, get pops() { return S.pops; }, get shake() { return S.shake; }, get matched() { return S.matched; }, get drain() { return S.drain; }, get drainKind() { return S.drainKind; }, get shakeAt() { return S.shakeAt; }, get chalkMoves() { return Math.max(S.hands.L.chalkMoves, S.hands.R.chalkMoves); }, get matchTag() { return S.matchTag; }, get shakeInfo() { return shake.info; }, shakePress: shake.press, get lowCore() { return S.lowCore; }, get chalkable() { return chalkable(); }, chalkUp, get moves() { return S.moves; }, get falls() { return S.falls; }, get slides() { return S.slides; }, get slideRun() { return S.slideRun; }, get line() { return S.line; }, ticked, get feels() { return S.feels; }, get tiers() { return S.tier; }, turn,
+    get phase() { return S.phase; }, get section() { return S.from; }, get proj() { return S.proj; }, get id() { return S.id; }, get pump() { return S.pump; }, get core() { return S.core; }, get coreMax() { return S.mod.coreMax; }, get mod() { return S.mod; }, get loose() { return S.loose ?? 1; }, refresh, get peak() { return S.peak; }, get coreMin() { return S.coreMin; }, get friction() { return S.f; }, get pops() { return S.pops; }, get shake() { return S.shake; }, get tired() { return S.tired; }, get handRings() { return ui.handRings; }, get matched() { return S.matched; }, get drain() { return S.drain; }, get drainKind() { return S.drainKind; }, get shakeAt() { return S.shakeAt; }, get chalkMoves() { return Math.max(S.hands.L.chalkMoves, S.hands.R.chalkMoves); }, get matchTag() { return S.matchTag; }, get shakeInfo() { return shake.info; }, shakePress: shake.press, get lowCore() { return S.lowCore; }, get chalkable() { return chalkable(); }, chalkUp, get moves() { return S.moves; }, get falls() { return S.falls; }, get slides() { return S.slides; }, get slideRun() { return S.slideRun; }, get line() { return S.line; }, ticked, get feels() { return S.feels; }, get tiers() { return S.tier; }, turn,
     tierOf: i => S.tier[i] ?? 0, get rest() { return S.rest; }, get last() { return S.last; },
     grab, get cog() { return S.cog; }, get cuts() { return S.cuts; }, get tech() { return techWords(); }, footRadius, footPt, offNormal,
     footScreen: (k, out = new THREE.Vector2()) => worldToScreen(S.feet[k].pos, camera, out),

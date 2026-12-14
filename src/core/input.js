@@ -17,7 +17,7 @@ export const input = {
 export const STICK_R = 55;
 export function initInput(canvas) {
   const P = input.pointers;
-  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  addEventListener('contextmenu', e => e.preventDefault());   // F3: the right button plays (right hand): no browser menu anywhere on the page, buttons and cards included
   canvas.addEventListener('pointerdown', e => {
     const w = canvas.clientWidth; let role = 'raw';
     if (modes.mode === 'walk') role = (e.pointerType !== 'mouse' && e.clientX < w / 2) ? (input.stick.active ? 'none' : 'stick') : 'orbit';
