@@ -26,7 +26,11 @@ const NOK = (() => { const b = C.leadWalls[0], f = [Math.sin(b.yaw), Math.cos(b.
 // N5: where Nok belays on the island. Pure data: the zone's colliders (circles {x, z, r}) only keep her off the rock. wallSpot: a lead wall of C.leadWalls shape ({pos, yaw, d}); routeSpot: a lead route of a face (world/gen/leadFaces.js)
 const clear = (list, x, z, rad) => { for (let it = 0; it < 3; it++) for (const c of list) { const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz), m = c.r + rad; if (d < m) { if (d > 1e-6) { x += dx * (m - d) / d; z += dz * (m - d) / d; } else x += m; } } return [x, z]; };
 export function wallSpot(b, list = []) { const f = [Math.sin(b.yaw), Math.cos(b.yaw)], r = [f[1], -f[0]], out = b.d / 2 + 1.5, side = -2.35, [x, z] = clear(list, b.pos[0] + f[0] * out + r[0] * side, b.pos[1] + f[1] * out + r[1] * side, 0.35); return { wall: b.id, x, z, yaw: Math.atan2(b.pos[0] - x, b.pos[1] - z) }; }
-export function routeSpot(f, r, list = []) { const s = 2.5 * (f.side || Math.sign(r.u0) || 1), [x, z] = clear(list, r.marker.x + f.fz * s - f.fx * 0.3, r.marker.z - f.fx * s - f.fz * 0.3, 0.35); return { wall: r.id, x, z, yaw: Math.atan2(r.marker.x - f.fx * 2 - x, r.marker.z - f.fz * 2 - z) }; }
+export function routeSpot(f, r, list = []) {   // B3: beside the marker on her side; where the ground there drops or rises over 1 m (c5: a 63 deg bank), nearer in or on the other side
+  const side = f.side || Math.sign(r.u0) || 1, at = k => clear(list, r.marker.x + f.fz * k - f.fx * 0.3, r.marker.z - f.fx * k - f.fz * 0.3, 0.35), level = ([x, z]) => Math.abs(groundHeight(x, z) - r.marker.y) < 1;
+  const [x, z] = [2.5, -2.5, 1.7, -1.7].map(k => at(k * side)).find(level) ?? at(2.5 * side);
+  return { wall: r.id, x, z, yaw: Math.atan2(r.marker.x - f.fx * 2 - x, r.marker.z - f.fz * 2 - z) };
+}
 // L1b: she walks to belay at other routes. A way between two spots: out to the open ring of the valley (radius 29), round it, and in again
 function way(from, to) {
   if (Math.hypot(to.x - from.x, to.z - from.z) < 9) return [[to.x, to.z]];

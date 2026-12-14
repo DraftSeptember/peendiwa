@@ -88,7 +88,7 @@ export function ensureGround(D) {
 // when their files are read (islandProps.js, islandTrees.js), before islandMain has made its own. land: the zones that are built (not the summit).
 export function walkGround(D, sea) {
   const model = islandModel(D), land = D.zones.filter(z => z.id !== 'summit').map(z => model.zone(z.id)), ledges = land.filter(z => z.water && z.groundY <= 0);
-  const inR = (z, x, q) => x > z.rect[0] && x < z.rect[2] && q > z.rect[1] && q < z.rect[3];
+  const inR = (z, x, q) => x >= z.rect[0] && x <= z.rect[2] && q >= z.rect[1] && q <= z.rect[3];   // B3: edges included: the zone ground has vertices on them (Azure ledge: the drawn ledge stopped 2 m short of the walk height)
   const gap = (r, x, q) => Math.hypot(Math.max(r[0] - x, 0, x - r[2]), Math.max(r[1] - q, 0, q - r[3]));
   const raw = (x, q) => { let h = islandHeight(D, x, q); for (const z of ledges) if (inR(z, x, q)) h = Math.max(h, z.groundY + 0.4); return h + sea; };
   const near = (x, q) => { let d = 1e9; for (const z of land) d = Math.min(d, gap(z.rect, x, q)); return d; };

@@ -39,8 +39,8 @@ import { zoneGround } from './world/islandGround.js'; import { cullScatter } fro
 import { planCliffs, rockSkin } from './world/islandCliffs.js';
 import { cliffWall } from './world/rappelCliff.js';   // O6: the rappel on the real cliff above the Azure ledge
 import { loadTrees, farPieces as farTrees, farTrunks, nearTrees, trunkOf, TREES, SHADOW_LAYER } from './world/islandTrees.js';   // P2: SHADOW_LAYER
-import { loadProps, farPieces as farProps, zoneProps, propColliders } from './world/islandProps.js';
-import { listRocks, footprint } from './world/boulderRocks.js';   // N2
+import { loadProps, farPieces as farProps, zoneProps, propColliders, deckSlabs } from './world/islandProps.js';
+import { listRocks, footprint, rockLedges } from './world/boulderRocks.js';   // N2
 import { defs as boulderDefs } from './world/islandBoulders.js';
 import { createKarstRoutes } from './climb/leadRoutes.js';
 import { createRappel } from './climb/rappel.js';
@@ -56,7 +56,7 @@ import { createBelay } from './climb/belay.js';   // N5
 import { createDws } from './climb/dws.js';   // G-I3b2
 import { warp, WARP_ZONES } from './ui/warp.js';   // O5: fast travel from the map
 import { createMyCamp } from './world/myCamp.js';   // N6 (its ground style is set when this module loads, before the zones are built)
-import { initWalkways, walkTop, walkRuns, buildWalkways, nearWalkway, bedAt } from './world/walkways.js';   // O4: the boardwalk to the Azure ledge, the ramps up to the Crags and the Monolith foot
+import { initWalkways, walkTop, walkRuns, buildWalkways, nearWalkway, bedAt, setSlabs, walkBlocked } from './world/walkways.js';   // O4: the boardwalk to the Azure ledge, the ramps up to the Crags and the Monolith foot
 import { createLife } from './world/life.js'; import { FIELD } from './world/islandField.js';   // N7
 
 // G-I4: the island's own data (blender/export_island.py -> public/island/): ground height, far mesh, trees, props. Fetched before anything is built.
@@ -79,7 +79,7 @@ scene.onBeforeRender = (r, s, cam) => cullScatter(cam);   // P3: the grass, flow
 scene.fog = new THREE.FogExp2(L.haze, L.hazeDensity);   // A1 air haze: far cliffs and backdrop lighter and bluer, near things keep full colour
 
 // ---- ground: the island's own height (the backdrop is made from it too, so the seams meet); Azure gets a flat ledge above the sea
-const inRect = (z, x, q, m = 0) => x > z.rect[0] - m && x < z.rect[2] + m && q > z.rect[1] - m && q < z.rect[3] + m;
+const inRect = (z, x, q, m = 0) => x >= z.rect[0] - m && x <= z.rect[2] + m && q >= z.rect[1] - m && q <= z.rect[3] + m;   // B3: with its edges (the ground mesh has vertices on them)
 const ledges = LAND.filter(z => z.water && z.groundY <= 0);
 function rawGround(x, q) { let h = islandHeight(D, x, q); for (const z of ledges) if (inRect(z, x, q)) h = Math.max(h, z.groundY + 0.4); return h + SEA; }
 // N1: the open island. The walk height is the island's own height inside the zones and blends to the backdrop's low-poly surface 5..10 m outside them (the same blend the zones'
@@ -88,12 +88,12 @@ function rawGround(x, q) { let h = islandHeight(D, x, q); for (const z of ledges
 const rectGap = (r, x, q) => Math.hypot(Math.max(r[0] - x, 0, x - r[2]), Math.max(r[1] - q, 0, q - r[3]));
 function land(x, q) { const h = rawGround(x, q); let d = 1e9; for (const z of LAND) d = Math.min(d, rectGap(z.rect, x, q)); if (d <= 5) return h; const t = smoothstep(5, 10, d), hb = backdropHeight(D, x, q); return hb === null ? h - 0.3 * t : lerp(h, hb + SEA - 0.05, t); }
 initWalkways(land, D);
+const DECK = deckSlabs(PR); setSlabs(DECK.slabs);   // B3: the cliff camp's decks are floors
 function ground(x, q) { const h = land(x, q), w = walkTop(x, q); return w > h ? w : h; }   // O4: the walkways' decks are ground too (world/walkways.js)
 setGround(ground);
 const OPEN = C.open, TANS = Math.tan(OPEN.slope * Math.PI / 180);
 const slopeAt = (x, q) => { const e = 0.8; return Math.hypot(ground(x + e, q) - ground(x - e, q), ground(x, q + e) - ground(x, q - e)) / (2 * e); };
 setBounds((x, q) => [x, q]);   // no box round a zone any more
-setWalkable((x, q, px, pq) => { if (ground(x, q) < SEA - OPEN.deep && ground(x, q) < ground(px, pq)) return false; const s = slopeAt(x, q); return s <= TANS || s <= slopeAt(px, pq) + 0.01; });
 const zones = new Map();   // id -> { z, ground, group, walls, colliders, gates }
 const world = new THREE.Group(); scene.add(world);
 for (const z of LAND) { const gr = zoneGround(z, rawGround), group = new THREE.Group(); group.visible = false; group.add(gr); world.add(group); zones.set(z.id, { z, ground: gr, group, walls: [], colliders: [], gates: [] }); }
@@ -142,7 +142,8 @@ for (const Z of zones.values()) {
   if (pr.mesh) Z.group.add(pr.mesh);
   Z.props = pr;
 }
-for (const p of PR) { if (/^MossBoulder/.test(p.name)) continue; ALL.push(...propColliders(p)); }
+for (const p of PR) { if (/^MossBoulder/.test(p.name)) continue; ALL.push(...propColliders(p, ground)); }
+ALL.push(...DECK.rails);
 const ownRock = new Set();
 for (const r of ROCKS) {
   if (oldAt.some(([x, z]) => Math.hypot(x - r.cx, z - r.cz) < r.r + 3)) continue;   // the old procedural boulder stands there instead (its own colliders)
@@ -210,7 +211,7 @@ for (const Z of zones.values()) {
   for (const g of Z.gates) segs.push([g.pos, sp]);
   const spots = [...Z.walls.map(b => [b.marker.x, b.marker.z]), ...(Z.extra ?? []).map(b => [b.marker.x, b.marker.z]), ...(id === 'crags' ? routeSet.faces.flatMap(f => f.routes.map(r => [r.marker.x, r.marker.z])) : [])];
   const rr = Z.z.rect, solid = [...Z.colliders, ...ALL.filter(c => c.x > rr[0] - 12 && c.x < rr[2] + 12 && c.z > rr[1] - 12 && c.z < rr[3] + 12)].filter(c => c.r > 0.35);
-  const keep = t => !(segs.some(([a, b]) => segDist(t.x, t.z, a, b) < TREES.trail) || spots.some(([x, z]) => Math.hypot(t.x - x, t.z - z) < TREES.spot + 2) || solid.some(c => Math.hypot(t.x - c.x, t.z - c.z) < c.r + 1.2) || (Z.z.water && Z.z.groundY <= 0 && t.y < 2));
+  const keep = t => !((D.treeClear ?? []).some(([x, z, r]) => Math.hypot(t.x - x, t.z - z) < r) || segs.some(([a, b]) => segDist(t.x, t.z, a, b) < TREES.trail) || spots.some(([x, z]) => Math.hypot(t.x - x, t.z - z) < TREES.spot + 2) || solid.some(c => Math.hypot(t.x - c.x, t.z - c.z) < c.r + 1.2) || (Z.z.water && Z.z.groundY <= 0 && t.y < 2));
   const nt = nearTrees(TR, Z.z.rect, keep, { budget: TREES.zone[id] ?? TREES.budget }); Z.group.add(nt.group); Z.colliders.push(...nt.colliders); Z.trees = nt; Z.treeBox = nt.box;
   nt.list.forEach(t => nearSet.add(t)); nt.dropped.forEach(t => dropSet.add(t));
 }
@@ -224,6 +225,10 @@ const backdrop = makeBackdrop(D, [farTrees(TR, farList), farTrunks(TR, gapTrees)
 { const sb = scene.onBeforeRender; scene.onBeforeRender = (r, s, cam) => { sb(r, s, cam); backdrop.cull(cam); sky.cull(cam); }; }   // P3: only the backdrop tiles in view, without what the zones shown cut out (world/islandBackdrop.js), and only the clouds in view (world/sky.js)
 for (const Z of zones.values()) ALL.push(...Z.colliders);
 setColliders(ALL);
+// B3: where the far rocks stand out of a slope they are solid too (world/boulderRocks.js rockLedges): made once the game has started (0.14 s the first load does not pay)
+(window.requestIdleCallback ? requestIdleCallback : f => setTimeout(f, 300))(() => {
+  const big = colliders.filter(c => c.r > 1); colliders.push(...rockLedges(BKD, SEA, ground, (x, z) => big.some(c => Math.hypot(x - c.x, z - c.z) < c.r)));
+}, { timeout: 2000 });
 // ---- N5: Nok on the island (Canopy Crags): her spot at lead1 and at the foot of each route, the belay (climb/belay.js: pill "Belay Nok" / key B), and her walk from one to the next
 const leadWall = allWalls.find(b => b.lead), nokWalls = [leadWall, ...crags.routes];
 for (const f of crags.faces) for (const r of f.routes) r.belay = routeSpot(f, r, CZ.colliders);
@@ -462,7 +467,8 @@ if (window.__game) Object.defineProperty(window.__game, 'prepped', { get: () => 
 // on the rope (climb/rappel.js), the group at the foot (Nok and Pim: join them, or watch them climb), two warm-up boulders. The rope of a pitch ends in the group's Nok; a pitch's anchor is no Sent card.
 const WB = zones.get('wallbase'); let pitch = null, pitchLoad = null;
 setGround((x, q) => pitch?.terrace(x, q) ?? ground(x, q));
-const walkOk = (x, q, px, pq) => { if (ground(x, q) < SEA - OPEN.deep && ground(x, q) < ground(px, pq)) return false; const s = slopeAt(x, q); return s <= TANS || s <= slopeAt(px, pq) + 0.01; };
+const walkOk = (x, q, px, pq) => { if (ground(x, q) < SEA - OPEN.deep && ground(x, q) < ground(px, pq)) return false; if (walkBlocked(x, q, ground(px, pq))) return false;   // B3: the sides of the plank floors
+  const s = slopeAt(x, q); return s <= TANS || s <= slopeAt(px, pq) + 0.01; };
 setWalkable((x, q, px, pq) => pitch?.walk(x, q, px, pq) ?? walkOk(x, q, px, pq));
 { const ro = npcs.ropeEnd; npcs.ropeEnd = out => pitch?.ropeEnd(out) ?? ro(out); const ss = journal.showSent; journal.showSent = id => (pitch?.isPitch(id) ? undefined : ss(id)); const cu = cliff.cull; cliff.cull = c => { cu(c); pitch?.cull(c); }; }
 function addPitchBoulders(defs) {   // the wall foot's two granite problems, as the zones' own (markers, pills, holds, colliders, the journal's findProblem)
@@ -476,8 +482,9 @@ function snapPhoto() {   // what the camera sees now, 480 px wide (a PNG for the
   draw(0); const w = 480, h = Math.round(w * canvas.height / canvas.width); shot.width = w; shot.height = h; shot.getContext('2d').drawImage(canvas, 0, 0, w, h);
   try { return shot.toDataURL('image/png'); } catch { return null; }
 }
-const loadPitch = () => (pitchLoad ||= import('./world/islandPitch.js').then(m => {
-  pitch = m.createPitch({ D, scene, camera, cam, hero, climb, belay, rappel, modes, input, rig, ringMat, arrowMat, veil, groundHeight, snap: snapPhoto, addBoulders: addPitchBoulders, shoes: shoes.S });
+const loadPitch = () => (pitchLoad ||= import('./world/islandPitch.js').then(async m => {
+  const made = m.createPitch({ D, scene, camera, cam, hero, climb, belay, rappel, modes, input, rig, ringMat, arrowMat, veil, groundHeight, snap: snapPhoto, addBoulders: addPitchBoulders, shoes: shoes.S });
+  await made.ready; pitch = made;   // B3: only a finished wall is in the game
   // the backdrop's Monolith feet (the big circles of N1) stand where the slabs are now: the slabs and their ledges are walked by pitch.walk, so those circles go
   const W = D.pitchWall, z0 = D.pitchRoutes.at(-1).back - 1, z1 = D.pitchRoutes[0].front, gone = colliders.filter(c => c.h >= 99 && c.x > W.x0 - 4 && c.x < W.x1 + 4 && c.z > z0 && c.z < z1);
   for (const c of gone) colliders.splice(colliders.indexOf(c), 1);

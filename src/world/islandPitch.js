@@ -91,14 +91,14 @@ export function createPitch(o) {
   const routes = faces.flatMap(f => f.routes), byId = Object.fromEntries(routes.map(r => [r.id, r]));
   const cliff = createCliff(group, 'rock', true);
   const set = createKarstRoutes({ faces, climb, group, camera, cliff, ringMat, arrowMat, seed: 113, onBuilt: () => {} });
-  for (const f of faces) set.build(f);
-  cliff.finish();
+  // B3: the faces are built one a frame or so (all three in one frame stood the game still for 0.8 s on the way in); ready resolves when they are all up
+  const ready = (async () => { for (const f of faces) { await new Promise(r => setTimeout(r, 30)); set.build(f); } cliff.finish(); })();
   C.karstWalls.push(...routes);   // findProblem: the journal, the climb chip and the Sent card name them
 
   // ---- the warm-up boulders (genProblem as the old sectors), placed by islandMain.js with the zone's own problems
   const bDefs = PW.boulders.map((b, i) => {
     const sh = genBoulder(stream(D.seed, 'mono-boulder', b.id), b.kind), pr = genProblem(stream(D.seed, 'mono-holds', b.id), b.kind, sh.angle, sh.h, b.grade);
-    return { id: b.id, sector: 'wallbase', zone: 'wallbase', kind: b.kind, pos: b.pos, yaw: b.yaw * RAD, ...sh, grade: pr.grade, name: b.name[0], nameTh: b.name[1], geoSeed: 41 + i * 7.3, start: pr.start, holds: pr.holds };
+    return { id: b.id, sector: 'wallbase', zone: 'wallbase', kind: b.kind, pos: b.pos, yaw: b.yaw * RAD, foot: true, ...sh, grade: pr.grade, name: b.name[0], nameTh: b.name[1], geoSeed: 41 + i * 7.3, start: pr.start, holds: pr.holds };
   });
   const boulders = addBoulders(bDefs);
 
@@ -310,7 +310,7 @@ export function createPitch(o) {
     if (e?.parts) for (const q of e.parts) { q.box0 ??= q.box; q.box = q.box0.distanceToPoint(cam.position) > PITCH.holdFar ? EMPTY : q.box0; }
     cliff.cull(cam);
   }
-  return { update, terrace, walk, ropeEnd, cull, isPitch: id => !!byId[id], routes, debug };
+  return { update, terrace, walk, ropeEnd, cull, isPitch: id => !!byId[id], routes, debug, ready };
 }
 
 function mergeAll(geos) {

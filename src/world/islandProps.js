@@ -69,6 +69,42 @@ export function settleProps(P, ground) {
   for (const p of P) { let y0 = 1e9, y1 = -1e9; const a = p.block.pos; for (let i = 1; i < a.length; i += 3) { y0 = Math.min(y0, a[i]); y1 = Math.max(y1, a[i]); } p.y0 = y0; p.y1 = y1; }
   return all;
 }
+// B3: Blender's crag decks (the cliff camp's plank floors and their handrails) read from the settled triangles: every connected piece's top rectangle.
+// -> { slabs: [{ c: [x, z], u: [ux, uz], hu, hv, top }] (both sides over 1.5 m: a floor, walked on: world/walkways.js), rails: [{ x, z, r, h }] (thin ones: a handrail, solid) }
+export function deckSlabs(P) {
+  const slabs = [], rails = [];
+  for (const p of P) {
+    if (p.name !== 'CragDecks') continue;
+    const pos = p.block.pos, off = propOff(p), n = pos.length / 9, par = Int32Array.from({ length: n }, (_, i) => i), f = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }, key = new Map(), comp = new Map();
+    for (let t = 0; t < n; t++) for (let v = 0; v < 9; v += 3) { const o = t * 9 + v, k = Math.round(pos[o] * 200) + ',' + Math.round(pos[o + 1] * 200) + ',' + Math.round(pos[o + 2] * 200); if (key.has(k)) par[f(t)] = f(key.get(k)); else key.set(k, t); }
+    for (let t = 0; t < n; t++) { const r = f(t); if (!comp.has(r)) comp.set(r, []); comp.get(r).push(t); }
+    for (const ts of comp.values()) {
+      let top = -1e9; for (const t of ts) for (let v = 1; v < 9; v += 3) top = Math.max(top, pos[t * 9 + v]);
+      const V = new Map(); for (const t of ts) for (let v = 0; v < 9; v += 3) { const o = t * 9 + v; if (pos[o + 1] > top - 0.05) V.set(Math.round(pos[o] * 100) + ',' + Math.round(pos[o + 2] * 100), [pos[o], pos[o + 2]]); }
+      if (V.size !== 4) continue;
+      const [a, ...rest] = [...V.values()]; rest.sort((q, w) => Math.hypot(q[0] - a[0], q[1] - a[1]) - Math.hypot(w[0] - a[0], w[1] - a[1]));
+      const e1 = [rest[0][0] - a[0], rest[0][1] - a[1]], e2 = [rest[1][0] - a[0], rest[1][1] - a[1]], l1 = Math.hypot(...e1), l2 = Math.hypot(...e2), c = [a[0] + (e1[0] + e2[0]) / 2, a[1] + (e1[1] + e2[1]) / 2];
+      if (Math.min(l1, l2) > 1.5) slabs.push({ c, u: [e1[0] / l1, e1[1] / l1], hu: l1 / 2, hv: l2 / 2, top: top + off });
+      else if (l2 > 1.5) for (let s = -l2 / 2; s <= l2 / 2 + 1e-6; s += l2 / Math.ceil(l2 / 0.3)) rails.push({ x: c[0] + e2[0] / l2 * s, z: c[1] + e2[1] / l2 * s, r: 0.12, h: 2 });
+    }
+  }
+  return { slabs, rails };
+}
+export const onSlab = (s, x, z) => { const dx = x - s.c[0], dz = z - s.c[1]; return Math.abs(dx * s.u[0] + dz * s.u[1]) <= s.hu && Math.abs(dz * s.u[0] - dx * s.u[1]) <= s.hv; };
+// B3: the cliff camp's tents and crates stand on their decks. O1's settling put each on the island's ground under the deck (up to 1.3 m below the planks, or 0.5 m over
+// them): every boxy piece over a deck is set down on its top. (The ropes are two-triangle strips and stay.)
+function seatOnDecks(P, { slabs }) {
+  for (const p of P) {
+    if (p.name !== 'Det_Crags_Camp') continue;
+    const pos = p.block.pos, off = propOff(p);
+    for (const it of splitItems(pos)) {
+      if (it.ts.length < 6) continue;
+      const b = it.b, d = slabs.find(s => onSlab(s, (b[0] + b[3]) / 2, (b[2] + b[5]) / 2)); if (!d) continue;
+      const dy = d.top - 0.01 - (b[1] + off); for (const t of it.ts) for (let v = 1; v < 9; v += 3) pos[t * 9 + v] += dy;
+    }
+    let y0 = 1e9, y1 = -1e9; for (let i = 1; i < pos.length; i += 3) { y0 = Math.min(y0, pos[i]); y1 = Math.max(y1, pos[i]); } p.y0 = y0; p.y1 = y1;
+  }
+}
 export let settled = null;   // the last settle (o1Checks reads it)
 // O1b (O2's report): Blender's chalk squares on the face of coast-b1 (Det_Coast_Chalk, 4 cm off the rock) read as flat white squares over the problem, whose chalk the
 // climbing draws itself (climb/wall.js): the items of that prop within r m of the problem's foot are left out
@@ -86,7 +122,7 @@ export function dropItems(P, list = DROP) {
   }
   return n;
 }
-export const loadProps = buf => { const P = readProps(buf); dropItems(P); settled = settleProps(P, walkGround(D, SEA).ground); return P; };
+export const loadProps = buf => { const P = readProps(buf); dropItems(P); settled = settleProps(P, walkGround(D, SEA).ground); seatOnDecks(P, deckSlabs(P)); return P; };
 // walk-through or out of reach: no collider (decks and ropes hang over the terraces, the pier and boats stand in the water, the portaledges hang on the Monolith)
 const OPEN = /^(Pier|CragDecks|Rope|Canoe|Portaledge|FishingBoat|Rowboat|Camp_FireLogs|Det_)/;   // Det_*: small details (pads, lights, chalk, holds): walk through them
 export const PROP_MARGIN = 10;
@@ -133,4 +169,28 @@ function lowCells(p) {
   }
   return [...cells.values()];
 }
-export const propColliders = p => (SHELTER.test(p.name) ? lowCells(p) : [propCollider(p)].filter(Boolean));
+// B3: the camp clutter that is not one disc (the cliff camp's tents and crates, the ranger cabin's stacks and barrels, the rental hut's board rack and posts): solid where
+// an upright face of a boxy piece stands over a step (0.6 m) and starts under 1.5 m above the floor (floor: the walk height, decks included), in cells of 0.4 m.
+// Flat faces (a porch's planks, a lid), ropes (two-triangle strips) and what hangs higher: not.
+const CLUTTER = /^(Det_(Crags_Camp|Woods_Cabin|Coast_Shack|Camp_Lights)|FishingBoat)/, CC = 0.4;   // the boat: only over the Azure ledge (over water the floor is the sea bed)
+function clutterCells(p, floor) {
+  const a = p.block.pos, off = propOff(p), cells = new Map(), F = new Map();
+  const floorAt = (i, j, k) => { let y = F.get(k); if (y === undefined) F.set(k, y = floor(i * CC, j * CC)); return y; };
+  for (const it of splitItems(a)) {
+    if (it.ts.length < 6) continue;
+    for (const t of it.ts) {
+      const o = t * 9, ux = a[o + 3] - a[o], uy = a[o + 4] - a[o + 1], uz = a[o + 5] - a[o + 2], vx = a[o + 6] - a[o], vy = a[o + 7] - a[o + 1], vz = a[o + 8] - a[o + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; if (Math.abs(ny) > 0.85 * Math.hypot(nx, ny, nz)) continue;   // flat
+      const cx = (a[o] + a[o + 3] + a[o + 6]) / 3, cz = (a[o + 2] + a[o + 5] + a[o + 8]) / 3, g = floor(cx, cz);
+      if (Math.max(a[o + 1], a[o + 4], a[o + 7]) + off < g + 0.55 || Math.min(a[o + 1], a[o + 4], a[o + 7]) + off > g + 1.6) continue;   // under a step, or overhead
+      const n = Math.max(1, Math.ceil(Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz)) / (CC / 2)));
+      for (let u = 0; u <= n; u++) for (let v = 0; u + v <= n; v++) {
+        const w = n - u - v, x = (a[o] * w + a[o + 3] * u + a[o + 6] * v) / n, y = (a[o + 1] * w + a[o + 4] * u + a[o + 7] * v) / n + off, z = (a[o + 2] * w + a[o + 5] * u + a[o + 8] * v) / n;
+        const i = Math.round(x / CC), j = Math.round(z / CC), k = i * 100000 + j; if (cells.has(k)) continue;
+        const h = y - floorAt(i, j, k); if (h > 0.25 && h < 1.5) cells.set(k, { x: i * CC, z: j * CC, r: CC * 0.62, h: 2 });
+      }
+    }
+  }
+  return [...cells.values()];
+}
+export const propColliders = (p, floor) => (SHELTER.test(p.name) ? lowCells(p) : floor && CLUTTER.test(p.name) ? clutterCells(p, floor) : [propCollider(p)].filter(Boolean));

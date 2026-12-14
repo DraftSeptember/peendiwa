@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { rng, smoothstep, vnoise } from './noise.js';
 import { fieldNew, FLOWER } from './islandField.js';
+import { walkTop } from './walkways.js';   // B3
 import { windPatch } from './wind.js';   // N7: the wind (direction, gusts, the hero parting the grass) is world/wind.js now; life.js advances it
 
 // ---- geometry (all coordinates local, base on y = 0, normals up so the blades light like the ground under them)
@@ -83,6 +84,7 @@ export function makeScatter(field, ramp) {
       for (const c of ctx.colliders) { const d = Math.hypot(x - c.x, q - c.z); if (d < c.r + (c.h < 12 ? 2.5 : 0.7)) return false; }
       for (const [mx, mz] of ctx.markers) if (Math.hypot(x - mx, q - mz) < 1.7) return false;
       for (const [px, pz] of field.posts) if (Math.hypot(x - px, q - pz) < 0.9) return false;
+      const deck = walkTop(x, q); if (deck > -Infinity && deck > ctx.height(x, q) - 0.1) return false;   // B3: no grass or pebbles on the planks (pier, ramps, decks)
       return true;
     };
     const nearRock = (x, q) => { let k = 0; for (const c of ctx.colliders) { if (c.h > 12) continue; const d = Math.hypot(x - c.x, q - c.z) - c.r; if (d < 7) k = Math.max(k, 1 - smoothstep(2.5, 7, d)); } return k; };

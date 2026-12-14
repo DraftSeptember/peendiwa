@@ -35,6 +35,21 @@ export const DECKS = [
 let ways = [], bedFn = () => -Infinity;
 const posts = [];   // O6: every post drawn { x, z, r } (the kayak steers between those that stand in the water)   // { w, segs: [{a, dx, dz, L, s0}], L, n, p (deck top every DS m), up (drawn and walked there), land, at(s), box }
 const GX = -340, GC = 2, GN = 340, near = new Uint8Array(GN * GN);   // the island in 2 m cells: 1 where a walkway may be (walkTop's quick no)
+// B3: the cliff camp's plank decks (islandProps deckSlabs, turned rectangles) are floors too: you walk on their tops; from lower than STEP under a top they are solid.
+let slabs = [];
+export const STEP = 0.6;
+const inSlab = (s, x, z) => { const dx = x - s.c[0], dz = z - s.c[1]; return Math.abs(dx * s.u[0] + dz * s.u[1]) <= s.hu && Math.abs(dz * s.u[0] - dx * s.u[1]) <= s.hv; };
+export function setSlabs(list) {   // after initWalkways
+  slabs = list;
+  for (const s of slabs) { const r = Math.hypot(s.hu, s.hv) + GC; for (let x = s.c[0] - r; x <= s.c[0] + r + GC; x += 1) for (let z = s.c[1] - r; z <= s.c[1] + r + GC; z += 1) { const i = Math.floor((x - GX) / GC), j = Math.floor((z - GX) / GC); if (i >= 0 && j >= 0 && i < GN && j < GN) near[j * GN + i] = 1; } }
+}
+export const deckSlabList = () => slabs;
+// B3: does a step to (x, z) from ground at height gy go up the side of a plank floor?
+export function walkBlocked(x, z, gy) {
+  const ci = Math.floor((x - GX) / GC), cj = Math.floor((z - GX) / GC); if (ci < 0 || cj < 0 || ci >= GN || cj >= GN || !near[cj * GN + ci]) return false;
+  for (const s of slabs) if (s.top - gy > STEP && inSlab(s, x, z)) return true;
+  return false;
+}
 // bed(x, z): the island's ground without the walkways; D: island.json
 export function initWalkways(bed, D) {
   bedFn = bed;
@@ -60,6 +75,7 @@ export function walkTop(x, z) {
   const ci = Math.floor((x - GX) / GC), cj = Math.floor((z - GX) / GC); if (ci < 0 || cj < 0 || ci >= GN || cj >= GN || !near[cj * GN + ci]) return -Infinity;
   let y = -Infinity;
   for (const d of DECKS) if (x >= d.box[0] && x <= d.box[2] && z >= d.box[1] && z <= d.box[3]) y = Math.max(y, d.top + SEA);
+  for (const s of slabs) if (s.top > y && inSlab(s, x, z)) y = s.top;
   for (const W of ways) {
     const b = W.box; if (x < b[0] || x > b[2] || z < b[1] || z > b[3]) continue;
     let bd = W.w.hw + EDGE, bs = -1;   // the nearest point of the centre line (a capsule round each segment: no gap on the outer side of a bend, no step at it)

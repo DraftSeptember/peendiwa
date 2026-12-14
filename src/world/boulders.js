@@ -133,7 +133,8 @@ export function makeBoulders(groundHeight, defs = C.boulders, pal = 'rock') {
   const list = [];
   defs.forEach((b, i) => {
     const m = new THREE.Mesh(boulderGeo(b, b.geoSeed ?? i * 13.7), toon('vc', { pal }));
-    const [x, z] = b.pos; m.position.set(x, groundHeight(x, z) - 0.15, z); m.rotation.y = b.yaw;
+    const [x, z] = b.pos, out = b.foot ? b.d / 2 + 0.3 : 0;   // B3 `foot`: on a slope the base is the ground in front of the face (the back sits in the hill), not the ground at the centre
+    m.position.set(x, groundHeight(x + Math.sin(b.yaw) * out, z + Math.cos(b.yaw) * out) - 0.15, z); m.rotation.y = b.yaw;
     m.updateMatrix(); reach(b.geo ?? m.geometry, m.matrix, groundHeight, b.geo ? SINK : 0.1);   // O1b: where it stands (0.15 under the ground at its centre), its foot reaches down where the ground falls away (was up to 0.8 m in the air); a board (b.geo, drawn in its place) too
     m.castShadow = true; m.receiveShadow = false; m.updateMatrixWorld();   // no receive: the shadow map made saw-tooth streaks on the faces
     const f = new THREE.Vector3(Math.sin(b.yaw), 0, Math.cos(b.yaw)); // world front dir

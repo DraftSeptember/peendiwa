@@ -23,10 +23,11 @@ function tentParts() {
   for (const sd of [-1, 1]) P.push(part(new THREE.CylinderGeometry(0.02, 0.02, 0.5, 4), '#8a6f55', sd * (a + 0.35), 0.15, Lz / 2 + 0.3, 0, 0.6 * sd, 0));   // guy-line pegs
   return P;
 }
-function fireParts() {   // the logs in the ring (the ring's stones are in the marks mesh)
+function fireParts(a, b) {   // the logs in the ring (the ring's stones are in the marks mesh); a, b: the ground under the seat log's two ends over the ground at the fire
   const P = [];
   for (let k = 0; k < 4; k++) P.push(part(new THREE.CylinderGeometry(0.08, 0.09, 0.95, 6), k % 2 ? '#6e5035' : '#7a5a3c', 0, 0.16, 0, k * Math.PI / 4 + 0.3, Math.PI / 2 - 0.35, 0));
-  P.push(part(new THREE.CylinderGeometry(0.11, 0.11, 1.5, 6), '#7a5a3c', 0, 0.12, -1.5, Math.PI / 2, Math.PI / 2, 0));   // a log to sit on, across the fire from the tent
+  const seat = part(new THREE.CylinderGeometry(0.11, 0.11, 1.5, 6), '#7a5a3c', 0, 0, 0, Math.PI / 2, Math.PI / 2, 0);   // a log to sit on, across the fire from the tent
+  P.push(seat.rotateZ(Math.atan((b - a) / 1.5)).translate(0, 0.12 + (a + b) / 2, -1.5));   // B3: lying on its own ground
   return P;
 }
 const FLAME = [['#ffb347', 0.32, 0.9], ['#ffe08a', 0.18, 0.55]];
@@ -44,8 +45,12 @@ export function createWildCamps(env) {
   function build(c) {
     const { yaw } = lay(c), g = new THREE.Group(); g.name = 'wildcamp-' + c.id;
     const [tx, tz] = c.tent, [fx, fz] = c.fire;
-    const tent = new THREE.Mesh(mergeGeometries(tentParts()), propMat()); tent.position.set(tx, groundHeight(tx, tz), tz); tent.rotation.y = yaw; tent.castShadow = tent.receiveShadow = true;
-    const fp = fireParts(), logs = new THREE.Mesh(mergeGeometries(fp), propMat()); fp.forEach(q => q.dispose()); logs.position.set(fx, groundHeight(fx, fz), fz); logs.rotation.y = yaw + Math.PI; logs.castShadow = true;
+    // B3: the tent lies on the ground under its four corners (a slope of up to 20 deg: flat, its corners floated or sank 0.4 m), the seat log on the ground under its ends
+    const under = (ox, oz, turn, x, z) => groundHeight(ox + Math.cos(turn) * x + Math.sin(turn) * z, oz - Math.sin(turn) * x + Math.cos(turn) * z);
+    const [mm, pm, mp, pp] = [[-1, -1.05], [1, -1.05], [-1, 1.05], [1, 1.05]].map(([x, z]) => under(tx, tz, yaw, x, z)), up = new THREE.Vector3(-(pm + pp - mm - mp) / 4, 1, -(mp + pp - mm - pm) / 4 / 1.05).normalize();
+    const tent = new THREE.Mesh(mergeGeometries(tentParts()), propMat()); tent.position.set(tx, (mm + pm + mp + pp) / 4, tz); tent.castShadow = tent.receiveShadow = true;
+    tent.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw).multiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up));
+    const fy = groundHeight(fx, fz), end = x => under(fx, fz, yaw + Math.PI, x, -1.5) - fy, fp = fireParts(end(-0.75), end(0.75)), logs = new THREE.Mesh(mergeGeometries(fp), propMat()); fp.forEach(q => q.dispose()); logs.position.set(fx, groundHeight(fx, fz), fz); logs.rotation.y = yaw + Math.PI; logs.castShadow = true;
     const flame = new THREE.Group(); FLAME.forEach(([, r, h], i) => { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6).translate(0, h / 2, 0), flameMat[i]); m.renderOrder = 3; flame.add(m); });
     flame.position.set(fx, groundHeight(fx, fz) + 0.18, fz);
     g.add(tent, logs, flame); scene.add(g); c.group = g; c.flame = flame; c.tentMesh = tent;
