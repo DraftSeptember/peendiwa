@@ -475,8 +475,9 @@ const walkOk = (x, q, px, pq) => { if (ground(x, q) < SEA - OPEN.deep && ground(
   const s = slopeAt(x, q); return s <= TANS || s <= slopeAt(px, pq) + 0.01; };
 setWalkable((x, q, px, pq) => pitch?.walk(x, q, px, pq) ?? walkOk(x, q, px, pq));
 { const ro = npcs.ropeEnd; npcs.ropeEnd = out => pitch?.ropeEnd(out) ?? ro(out); const ss = journal.showSent; journal.showSent = id => (pitch?.isPitch(id) ? undefined : ss(id)); const cu = cliff.cull; cliff.cull = c => { cu(c); pitch?.cull(c); }; }
-function addPitchBoulders(defs) {   // the wall foot's two granite problems, as the zones' own (markers, pills, holds, colliders, the journal's findProblem)
-  const list = makeBoulders(groundHeight, defs); list.forEach(b => WB.group.add(b.mesh)); WB.group.add(climb.addWalls(list).group);
+async function addPitchBoulders(defs, pause) {   // the wall foot's two granite problems, as the zones' own (markers, pills, holds, colliders, the journal's findProblem)
+  const list = makeBoulders(groundHeight, defs); await pause(); const made = await climb.addWallsEased(list, pause);   // B4: over several frames
+  list.forEach(b => WB.group.add(b.mesh)); WB.group.add(made.group);
   for (const b of list) { markUp(b); pillUp(b); WB.walls.push(b); allWalls.push(b); coarseShadow(b.mesh); const w = climb.walls[b.id]; if (w) w.group.visible = live.has(WB); }
   colliders.push(...boulderColliders(list)); C.karstWalls.push(...list); if (live.has(WB)) refresh();
   return list;

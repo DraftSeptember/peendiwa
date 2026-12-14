@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { C } from '../config.js';
-import { makeWall, setGrease } from './wall.js';
+import { makeWall, wallSteps, setGrease } from './wall.js';
 import { bodyJoints, limbs, footTarget, hipRoot, JK, SD, TOE } from './ik.js';
 import { createClimbCam } from './climbCam.js';
 import { createRagdoll } from './ragdoll.js';
@@ -27,6 +27,7 @@ import { gearFx, hook, NOFX, padHook } from './gearHook.js';   // N17 padHook: t
 import { trainHook } from './trainHook.js';   // N16: the massage / stretching buff (S.loose: pump cost of this climb)   // N9: what you wear changes a few of the numbers below (S.gx)
 
 const K = C.climb, P = K.pump, CO = K.core, M = K.mastery, FT = K.feet, TR = K.train, BR = K.bare, MT = K.match, FX = K.fx, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
+const SLICE = 8;   // B4: ms of wall building a frame (addWallsEased)
 const sstep = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 const NOTRY = { attempt() {}, grip() {}, broke() {}, top() {}, end() {} };   // B1: Nok's climb is not your project
 const SIDES = ['L', 'R'], isG = h => h.state === 'grip' || h.state === 'snap';
@@ -35,8 +36,19 @@ const reachSet = new Set(), A = { p: V(), n: V(), t: V() }, tmp = V(), tmp2 = V(
 export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = () => 0, onEnd = null, onTop = null }) {   // G-I3b2: onEnd(info) -> true = the caller places the hero (swim, boat); onTop(wall) = a deep water solo route was topped (the jump waits for you)
   const group = new THREE.Group(), walls = {}, camera = cam.camera, ccam = createClimbCam(camera);
   // walls come and go with the location: addWalls(list) -> {group, dispose()}
-  function addWalls(list) {
-    const g = new THREE.Group(), made = list.map(b => (walls[b.id] = makeWall(b, groundHeight)));
+  function addWalls(list) { return raise(list, list.map(b => makeWall(b, groundHeight))); }
+  // B4: the same walls built a slice a frame (pause() resolves on a later frame), for walls that rise during play: a wall was one frame of about 100 ms
+  async function addWallsEased(list, pause) {
+    const made = []; let t = performance.now();
+    for (const b of list) {
+      const it = wallSteps(b, groundHeight); let q;
+      while (!(q = it.next()).done) if (performance.now() - t > SLICE) { await pause(); t = performance.now(); }
+      made.push(q.value);
+    }
+    return raise(list, made);
+  }
+  function raise(list, made) {
+    const g = new THREE.Group(); for (const w of made) walls[w.id] = w;
     made.forEach(w => g.add(w.group));
     if (list[0]?.sector) { // one mesh for all the pads of a sector
       const geos = made.map(w => { const m = w.pad.mesh; m.updateMatrix(); m.geometry.applyMatrix4(m.matrix); m.removeFromParent(); return m.geometry; });
@@ -635,5 +647,5 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
   };
   modes.handlers.climb = enter;
   const nok = { start: (id, ctl) => !!enter(id, null, ctl), reach: k => begin(S.hands[k], 'ai'), grip: nokGrip, fall, stop: nokStop, S, pose, gear: OUT };
-  return { nok, group, walls, lead, firstWalls: first, addWalls, update, enter, spots: id => startSpots(walls[id], lead.walls.get(id)?.bolts), debug, ui, get outfit() { return S.phase === 'climb' || S.phase === 'dyno' || S.phase === 'top' || S.phase === 'exit' || S.phase === 'catch' || S.phase === 'lower' ? OUT : undefined; } };
+  return { nok, group, walls, lead, firstWalls: first, addWalls, addWallsEased, update, enter, spots: id => startSpots(walls[id], lead.walls.get(id)?.bolts), debug, ui, get outfit() { return S.phase === 'climb' || S.phase === 'dyno' || S.phase === 'top' || S.phase === 'exit' || S.phase === 'catch' || S.phase === 'lower' ? OUT : undefined; } };
 }

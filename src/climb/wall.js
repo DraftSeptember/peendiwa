@@ -236,7 +236,9 @@ export function oldChalk(id, grade, n) {
   return { holds: new Set(order.slice(0, Math.round(share * n))), decoys };
 }
 
-export function makeWall(b, groundHeight) {
+export function makeWall(b, groundHeight) { const it = wallSteps(b, groundHeight); let q; do q = it.next(); while (!q.done); return q.value; }
+// B4: the same build with stopping places (a `yield` between holds), so a wall raised during play can take a few milliseconds a frame (climber.addWallsEased). Nothing shared is left half done at a stop
+export function* wallSteps(b, groundHeight) {
   const mesh = b.mesh, right = new THREE.Vector3(Math.cos(b.yaw), 0, -Math.sin(b.yaw)), front = b.front, base = mesh.position;
   mesh.updateMatrixWorld();
   const dev = b.dev;   // L6: a developed wall (world/gen/roof.js): face y = metres along the line, which bends over into a roof
@@ -256,6 +258,7 @@ export function makeWall(b, groundHeight) {
     if (hit) { P[k] = hit.point.x; P[k + 1] = hit.point.y; P[k + 2] = hit.point.z; }
     else { P[k] = org.x - front.x * 9; P[k + 1] = org.y; P[k + 2] = org.z - front.z * 9; }
   }
+  yield;
   const pt = (i, j, o) => { const k = (Math.min(ny - 1, Math.max(0, j)) * nu + Math.min(nu - 1, Math.max(0, i))) * 3; return o.set(P[k], P[k + 1], P[k + 2]); };
   const a = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3(), e = new THREE.Vector3();
   for (let j = 0; j < ny; j++) for (let i = 0; i < nu; i++) {
@@ -312,6 +315,7 @@ export function makeWall(b, groundHeight) {
     const gs = holdGeos({ ...h, shade: shade || marked }, rockC, surfIn(_m, hold.pos)), v0 = vc; for (const g of gs) { place(g, _m); geos.push(g); vc += g.attributes.position.count; }
     hold.vr = [v0, vc]; hold.cr = [vc - gs.at(-1).attributes.position.count, vc];   // the chalk patch's vertex range (in-reach lift)
     hold.tr = null; if (h.i < 2) { const tk = tick(wall, h.u, h.y - HALF[h.type][1] - 0.12, to, rockC); geos.push(tk); hold.tr = [vc, vc + tk.attributes.position.count]; hold.cr[1] = vc += tk.attributes.position.count; }   // start holds: a short chalk tick under them (own chalk: from stage 1)
+    yield;
   }
   // O2: the start tag: a marigold plate with an ink up-chevron, on the rock under the start holds (merged into the holds' mesh: no draw call; shown always: ca stays 1, bd 0)
   if (marked && !was) {
@@ -387,11 +391,12 @@ export function makeWall(b, groundHeight) {
   };
   const uyT = {};
   // grip point of a hold for a slot: 3 cm above the DRAWN surface under that slot (measured by ray, so the hand never floats or sinks whatever the shape: pocket hole, fin taper, dome edge)
+  yield;
   const castH = was ? null : rayMesh(hm), ro = new THREE.Vector3(), rd = new THREE.Vector3();
-  for (const hold of wall.holds) hold.sd = was ? was.h[hold.i].sd.slice() : hold.slots.map(q => {
+  for (const hold of wall.holds) { hold.sd = was ? was.h[hold.i].sd.slice() : hold.slots.map(q => {
     ro.copy(hold.pos).addScaledVector(hold.side, q[0]).addScaledVector(hold.t, q[1]).addScaledVector(hold.n, 0.5); rd.copy(hold.n).negate();
     const hit = castH(ro, rd); return hit ? (0.5 - hit.distance) : hold.depth;
-  });
+  }); if (!was) yield; }
   wall.gripPos = (hold, slot, out) => { const si = hold.slots[slot] ? slot : 0, q = hold.slots[si]; return out.copy(hold.pos).addScaledVector(hold.side, q[0]).addScaledVector(hold.t, q[1]).addScaledVector(hold.n, hold.sd[si] + 0.03); };
   // ---- crash pad
   // size and place: a body let go falls roughly straight down from where it hangs, so the pad sits under the hang line of the route (hips about 1.1 m under the hand, standing off the rock by padHang),

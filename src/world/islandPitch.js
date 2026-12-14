@@ -91,8 +91,9 @@ export function createPitch(o) {
   const routes = faces.flatMap(f => f.routes), byId = Object.fromEntries(routes.map(r => [r.id, r]));
   const cliff = createCliff(group, 'rock', true);
   const set = createKarstRoutes({ faces, climb, group, camera, cliff, ringMat, arrowMat, seed: 113, onBuilt: () => {} });
-  // B3: the faces are built one a frame or so (all three in one frame stood the game still for 0.8 s on the way in); ready resolves when they are all up
-  const ready = (async () => { for (const f of faces) { await new Promise(r => setTimeout(r, 30)); set.build(f); } cliff.finish(); })();
+  // B4: what rises here is built a few ms a frame (one face in one frame was about 100 ms of standing still); ready resolves when it is all up.
+  // pause: after the next frame has been drawn (the timeout: a page that draws no frames still finishes)
+  const pause = () => new Promise(r => { let done = false; const go = () => { if (!done) { done = true; setTimeout(r, 0); } }; requestAnimationFrame(go); setTimeout(go, 50); });
   C.karstWalls.push(...routes);   // findProblem: the journal, the climb chip and the Sent card name them
 
   // ---- the warm-up boulders (genProblem as the old sectors), placed by islandMain.js with the zone's own problems
@@ -100,7 +101,11 @@ export function createPitch(o) {
     const sh = genBoulder(stream(D.seed, 'mono-boulder', b.id), b.kind), pr = genProblem(stream(D.seed, 'mono-holds', b.id), b.kind, sh.angle, sh.h, b.grade);
     return { id: b.id, sector: 'wallbase', zone: 'wallbase', kind: b.kind, pos: b.pos, yaw: b.yaw * RAD, foot: true, ...sh, grade: pr.grade, name: b.name[0], nameTh: b.name[1], geoSeed: 41 + i * 7.3, start: pr.start, holds: pr.holds };
   });
-  const boulders = addBoulders(bDefs);
+  const boulders = [];
+  const ready = (async () => {
+    for (const f of faces) { await pause(); await set.buildEased(f, pause); }
+    await pause(); cliff.finish(); await pause(); boulders.push(...await addBoulders(bDefs, pause));
+  })();
 
   // ---- people: Nok, Pim, and you while you belay from the top
   const G = createGroup(), nok = G.nok, pim = G.pim, me = G.me;
