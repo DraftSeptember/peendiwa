@@ -41,7 +41,7 @@
     for (let i = 1; i <= 8; i++) { SIDES.forEach((k, n) => send('pointermove', p[n].id, p[n].x + (n ? 5 : -5) * i, p[n].y - 4 * i)); step(1); }
     step(8); r.aimMoved = SIDES.map((k, i) => { const v = g.worldToScreen(c.feet[k].aim, g.camera); return [r3(v.x - aim0[i].x), r3(v.y - aim0[i].y)]; }); r.expect = [[-40, -32], [40, -32]]; r.handsStay = hands() === h0;
     SIDES.forEach((k, n) => send('pointerup', p[n].id, p[n].x + (n ? 40 : -40), p[n].y - 32)); step(90); r.after = SIDES.map(k => [c.feet[k].state, c.feet[k].tech].join()); r.tiltBack = r3(p0 - pitch());
-    await stance('easy', 4); step(60); const m = (type, buttons, q, button) => send(type, 1, q[0], q[1], { pointerType: 'mouse', buttons, button });
+    await stance('easy', 4); step(60); const m = (type, buttons, q, button) => send(type, 1, q[0], q[1], { pointerType: 'mouse', buttons, button, shiftKey: true });   // F3: a mouse takes a foot with Shift held (a plain click is the button's hand)
     const C2 = C(); m('pointerdown', 1, at('L'), 0); step(1); m('pointermove', 1, [at('L')[0], at('L')[1] + 8], -1); step(2); const left = SIDES.map(k => C2.feet[k].state);
     const q = at('R'); m('pointermove', 3, q, 2); step(1); m('pointermove', 3, [q[0], q[1] + 8], -1); step(2); r.mouse = { lmbOnLeftFoot: left, thenRmbOnRightFoot: SIDES.map(k => C2.feet[k].state), hands: SIDES.map(k => C2.hands[k].state) }; m('pointerup', 0, q, 0); step(10);
     return r;

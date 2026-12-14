@@ -91,6 +91,9 @@ export const C = {
     // G12b shake out (climb/shake.js). rate: pump drop /s by the gripping hold's type, 0 = cannot (jug = pump.shake, the base that endurance raises); the free arm swings amp m at hz;
     // delay: s a hand must hang before a jug shakes by itself. hint: pump at which the one-time card shows, for hintSec; whySec: the "cannot here" line.
     shake: { rate: { jug: 14, tufa: 6, pocket: 6, pinch: 3, sloper: 3, crimp: 0 }, amp: 0.06, hz: 3, delay: 0.5, hint: 60, hintSec: 7, whySec: 3 },
+    // F3 (owner 2026-12-14): the body shakes as the forearms near the fall point (climb/tired.js): from pump.drop - span to pump.drop, `body` / `arm` m (start, full) at `hz`;
+    // the arm on the easier hold gets `other` of it. hintSec: how long the one-time match-and-shake card stays.
+    tired: { span: 20, body: [0.006, 0.03], arm: [0.012, 0.06], other: 0.45, hz: 9, hintSec: 8 },
     // N3 (owner 2026-12-09): match = both hands on one hold. rest: pump drop /s while matched on a big hold of that type (jug = a shake-out), none = a hold too small to rest on (crimp, sloper, small hold: pump x smallMul);
     // gap: how far apart the two hands are drawn on one slot (m, side by side). tag: the "Match" tag shows on the first `tagClimbs` climbs, once each, for tagSec s.
     match: { rest: { jug: 8, tufa: 4, pocket: 3, pinch: 1.5 }, smallMul: 1.3, gap: 0.05, tagClimbs: 3, tagSec: 2.4 },

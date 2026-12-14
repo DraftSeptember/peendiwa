@@ -6,7 +6,7 @@
   const LIMBS = [['hand', 'L'], ['hand', 'R'], ['foot', 'L'], ['foot', 'R'], ['hips', 'H']];
   let pid = 9000;
   const send = (type, id, x, y, o = {}) => document.getElementById('c').dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id, pointerType: 'touch', clientX: x, clientY: y, button: 0, buttons: type === 'pointerup' ? 0 : 1, ...o }));
-  const mouse = (type, x, y, buttons, button = -1) => send(type, 1, x, y, { pointerType: 'mouse', buttons, button });
+  const mouse = (type, x, y, buttons, button = -1, shiftKey = false) => send(type, 1, x, y, { pointerType: 'mouse', buttons, button, shiftKey });
   const key = code => { dispatchEvent(new KeyboardEvent('keydown', { code })); dispatchEvent(new KeyboardEvent('keyup', { code })); };
   const pt = (kind, k) => D().grabPt(kind, k);
   const taken = src => { const c = C(); for (const k of SIDES) { if (c.hands[k].src === src) return 'hand ' + k; if (c.feet[k].src === src) return 'foot ' + k; } return c.grab.hipsHeld ? 'hips H' : null; };
@@ -29,7 +29,7 @@
     }
     return out.map(r => { const me = r.limb; return { ...r, ok: r.touch109 === me && r.mouse79 === me && r.touch111 !== me && r.mouse81 !== me }; });
   }
-  // a real touch on / near each limb takes that limb: at its own point and 20 px off it away from the nearest other limb
+  // a real touch on / near each limb takes that limb: at its own point and 20 px off it away from the nearest other limb (the mouse: with Shift held, F3)
   async function touch() {
     const c = await ready(), out = [];
     for (const mode of ['touch', 'mouse']) for (const [kind, k] of LIMBS) {
@@ -37,7 +37,7 @@
       let best = [x0, y0], bc = -1; for (let a = 0; a < 16; a++) { const p = [x0 + 20 * Math.cos(a * Math.PI / 8), y0 + 20 * Math.sin(a * Math.PI / 8)], m = Math.min(...others.map(o => Math.hypot(o[0] - p[0], o[1] - p[1]))); if (m > bc) { bc = m; best = p; } }
       for (const [x, y] of [[x0, y0], best]) {
         const id = mode === 'mouse' ? 'mouseL' : ++pid;
-        if (mode === 'mouse') mouse('pointerdown', x, y, 1, 0); else send('pointerdown', id, x, y);
+        if (mode === 'mouse') mouse('pointerdown', x, y, 1, 0, true); else send('pointerdown', id, x, y);
         const g = C().S.last.grab; step(2);
         if (mode === 'mouse') mouse('pointermove', x + 9, y + 3, 1); else send('pointermove', id, x + 9, y + 3);
         step(2); const got = taken(id);

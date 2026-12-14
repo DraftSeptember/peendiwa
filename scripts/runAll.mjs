@@ -21,7 +21,7 @@ const vite = path.join(path.dirname(req.resolve('vite/package.json')), 'bin', 'v
 const SUITES = [
   ['gi1', 'gi1Check.mjs'], ['gi2', 'gi2Check.mjs'], ['gi3b1', 'gi3b1Checks.mjs'], ['gi3b2', 'gi3b2Checks.mjs'], ['gi3b3', 'gi3b3Checks.mjs'], ['gi4', 'gi4Checks.mjs'], ['d1', 'd1Checks.mjs'], ['b1', 'b1Checks.mjs'], ['b2', 'b2Checks.mjs'],
   ['n1', 'n1Checks.mjs'], ['n3', 'n3Checks.mjs'], ['n4', 'n4Checks.mjs'], ['n6', 'n6Checks.mjs'], ['n7', 'n7Checks.mjs'], ['n8', 'n8Checks.mjs'], ['n9', 'n9Checks.mjs'],
-  ['n10', 'n10Checks.mjs'], ['n12', 'n12Checks.mjs'], ['n14', 'n14Checks.mjs'], ['n15', 'n15Checks.mjs'], ['n16', 'n16Checks.mjs'], ['n17', 'n17Checks.mjs'], ['n18', 'n18Checks.mjs'], ['n19', 'n19Checks.mjs'], ['b3', 'b3Checks.mjs'],
+  ['n10', 'n10Checks.mjs'], ['n12', 'n12Checks.mjs'], ['n14', 'n14Checks.mjs'], ['n15', 'n15Checks.mjs'], ['n16', 'n16Checks.mjs'], ['n17', 'n17Checks.mjs'], ['n18', 'n18Checks.mjs'], ['n19', 'n19Checks.mjs'], ['b3', 'b3Checks.mjs'], ['f3', 'f3Checks.mjs'],
 ];
 const NODE_ONLY = new Set(['gi1', 'gi2']);   // json / data checks: no browser, no server
 const arg = k => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; }, list = k => (arg(k) || '').split(',').map(s => s.trim()).filter(Boolean);

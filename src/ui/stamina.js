@@ -70,6 +70,17 @@ export function createClimbUI({ onBack, onChalk, onShake = () => 0, onClip = () 
     if (tip <= 0) { hint.style.display = 'none'; renderHint(); }
     return tip > 0;
   }
+  // F3: the first time the body shakes (climb/tired.js), one card says how to rest the tired arm: once per save for a hold that can rest you, once for one too small
+  let ft = 0, fk = '';
+  function tiredTip(dt) {
+    const T = d.tired;
+    if (ft <= 0 && d.phase === 'climb' && T?.level > 0) { const k = T.small ? 'small' : 'big', seen = load().tiredHint; if (!seen?.[k]) { fk = k; ft = C.climb.tired.hintSec; tip = 0; tipSeen = true; store({ tiredHint: { ...seen, [k]: true }, shakeHint: true }); renderHint(); } }
+    if (ft <= 0) return false;
+    if (hint.style.display === 'none') renderHint(); else if (hint.style.visibility !== 'hidden') ft -= dt;
+    if (d.shake || (fk === 'small' && T?.k && !T.small)) ft = 0;   // done it
+    if (ft <= 0) { hint.style.display = 'none'; renderHint(); }
+    return ft > 0;
+  }
   // L1: Clip pebble (also K) while a quickdraw is in reach; Take (T) and Lower (X) while hanging on the rope; what Nok says
   const clip = pebble(ui, 'cclip', 53, () => t('clip'), () => onClip()); clip.id = 'climbclip'; clip.style.display = 'none'; clip.insertAdjacentHTML('beforeend', icon(BINER)); inkEl(clip, { r: 28, fill: '#f2b441', seed: 53, w: 56, h: 56 });
   const ropeBtn = (id, seed, fn) => { const b = mk('button', id, 'inked sm'); b.style.cssText += ';position:fixed;z-index:6;min-width:96px;min-height:52px;padding:8px 18px;font-weight:800;font-size:17px'; b.addEventListener('pointerdown', e => e.stopPropagation()); b.addEventListener('click', fn); b.seed = seed; b.txt = ''; return b; };
@@ -118,6 +129,9 @@ export function createClimbUI({ onBack, onChalk, onShake = () => 0, onClip = () 
   const ov = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); ov.id = 'climbov'; ov.setAttribute('class', 'ov'); ov.setAttribute('fill', 'none'); ov.setAttribute('stroke-linecap', 'round'); ov.style.display = 'none';
   ov.innerHTML = SIDES.map(handG).join('') + SIDES.map(k => handG('f' + k)).join(''); ui.appendChild(ov);
   const grip = createGripRing(ui), rings = createGrabRings(ui);
+  // F3: which hand is on which hold, over the body. Loaded at the first climb (not start JS); the slot keeps it above the two rings and under what follows
+  const slot = ui.appendChild(document.createComment('handrings'));
+  let hands = { hide() {}, update: () => [], info: {} }, handsLoad = null;
   const dynoUI = createDynoUI(ov);
   const fade = document.createElement('div'); fade.id = 'climbfade'; document.body.appendChild(fade);
   const G = Object.fromEntries([...SIDES, 'fL', 'fR'].map(k => { const g = ov.querySelector('#oh' + k), s = x => g.querySelector(x); return [k, { g, r1: s('.r1'), r2: s('.r2'), gd: s('.gd'), h1: s('.h1'), h2: s('.h2'), bu: s('.bu') }]; }));
@@ -145,6 +159,7 @@ export function createClimbUI({ onBack, onChalk, onShake = () => 0, onClip = () 
     }
   }
   const renderHint = () => {
+    if (ft > 0) { hint.innerHTML = `<svg class="hp" width="56" viewBox="0 0 24 24" fill="#f8f0da" stroke="${INK}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none">${SHAKE}</svg><span style="flex:1"><b>${t('tiredTip')}</b><small style="display:block;font-size:15px;line-height:1.3">${t(fk === 'small' ? 'tiredSmall' : touch ? 'tiredHowT' : 'tiredHowM')}</small></span>`; hint.style.display = 'flex'; measureHint(); inkEl(hint, { seed: 27 }); return; }
     if (tip > 0) { hint.innerHTML = `<svg class="hp" width="56" viewBox="0 0 24 24" fill="#f8f0da" stroke="${INK}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none">${SHAKE}</svg><span style="flex:1"><b>${t('shakeTip')}</b><small style="display:block;font-size:14px;line-height:1.3">${t(touch ? 'shakeHowT' : 'shakeHowM')}</small></span>`; hint.style.display = 'flex'; measureHint(); inkEl(hint, { seed: 27 }); return; }
     if (!active) { hint.style.display = 'none'; return; }
     hint.innerHTML = `<svg class="hp" width="108" viewBox="0 0 116 64" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none">${pic(step, touch)}</svg><span style="flex:1">${t(touch ? 'hT' : 'hM')[step]}</span><span class="cnt">${step + 1}/3</span>`;
@@ -199,7 +214,7 @@ export function createClimbUI({ onBack, onChalk, onShake = () => 0, onClip = () 
     hint.style.visibility = was; hslot = ''; hint.dataset.v = '';
   }
   function placeHint(ropeR) {
-    if (!(active || tip > 0) || hint.style.display === 'none') return;
+    if (!(active || tip > 0 || ft > 0) || hint.style.display === 'none') return;
     const W = lens.size.w, H = lens.size.h, m = 16, [fw, fh] = hsz.full, [tw, th] = hsz.text, ink = [...[chip, back, shk, clip].filter(e => e.style.display !== 'none').map(e => e.getBoundingClientRect()), ...cornerRects()].map(b => [b.left - 4, b.top - 4, b.right + 4, b.bottom + 4]);   // N8: and the corners (the Monolith's height)
     const S = [['full', 'tc', (W - fw) / 2, TOP0, fw, fh], ['text', 'tc', (W - tw) / 2, TOP0, tw, th], ['text', 'tl', m, TOP0, tw, th], ['text', 'tr', W - m - tw, TOP0, tw, th], ['text', 'ml', m, (H - th) / 2, tw, th], ['text', 'mr', W - m - tw, (H - th) / 2, tw, th],
       ['full', 'bc', (W - fw) / 2, H - m - fh, fw, fh], ['text', 'bc', (W - tw) / 2, H - m - th, tw, th], ['text', 'bl', m, H - m - th, tw, th], ['text', 'br', W - m - tw, H - m - th, tw, th], ['text', 'ql', m, H * 0.62, tw, th], ['text', 'qr', W - m - tw, H * 0.62, tw, th]];
@@ -287,10 +302,11 @@ export function createClimbUI({ onBack, onChalk, onShake = () => 0, onClip = () 
   const doneStep = () => (step === 0 ? SIDES.some(k => d.hands[k].state === 'drag' && d.hands[k].moved > 14) : step === 1 ? d.moves >= 1 : d.rest && d.pump > 1 || !!d.shake);   // rest = both hands on big holds while recovering
   const api = {
     bind(dbg, camera) { d = dbg; cam = camera; },
+    get handRings() { return hands.info; },
     show(v) {
       shown = v; if (v) { tipSeen = !!load().shakeHint; whySeen = d?.shakeInfo.whyN ?? 0; } document.querySelectorAll('.wpeb').forEach(b => { b.style.display = v ? 'none' : ''; });   // walk pebbles would swallow right-thumb drags
       if (v) { entered = true; rings.begin(); const s = load(); step = Math.min(3, s.hints | 0); active = !s.hintsOver && step < 3; onChip(); }
-      else { if (entered) store({ hintsOver: true }); entered = active = false; cdx = 0; chip.style.transform = ''; rings.hide(); for (const e of [back, chalk, shk, why, clip, takeB, lowerB, said, chip, hint, fall, rope, ov, tagEl]) e.style.display = 'none'; tagT = 0; TR.pts.length = 0; sayT = 0; kslot = -1; sslot = -1; tip = whyT = 0; skey = ''; chipKey = ''; setWord(''); grip.hide(); rope.dataset.on = ''; spot = null; side = -1; for (const f of puffs.splice(0)) f.e.remove(); }
+      else { if (entered) store({ hintsOver: true }); entered = active = false; cdx = 0; chip.style.transform = ''; rings.hide(); for (const e of [back, chalk, shk, why, clip, takeB, lowerB, said, chip, hint, fall, rope, ov, tagEl]) e.style.display = 'none'; tagT = 0; TR.pts.length = 0; sayT = 0; kslot = -1; sslot = -1; tip = whyT = 0; skey = ''; chipKey = ''; setWord(''); grip.hide(); hands.hide(); ft = 0; rope.dataset.on = ''; spot = null; side = -1; for (const f of puffs.splice(0)) f.e.remove(); }
     },
     set(label) { setBack(label === 'Back' ? 'back' : label === 'Rest' ? 'ledge' : 'drop'); },   // labels come from data/strings.js; the English words climb.js passes are only keys
     fade(to, ms = 250) { fade.style.transition = `opacity ${ms}ms`; fade.style.opacity = to ? '1' : '0'; },
@@ -317,12 +333,13 @@ export function createClimbUI({ onBack, onChalk, onShake = () => 0, onClip = () 
       if (!cl) { dynoUI.hide(); tagEl.style.display = 'none'; tagT = 0; TR.pts.length = 0; }
       chalk.style.display = cl && d.chalkable ? '' : 'none';
       if (cl) setWord(d.tech.map(k => t('tech')[k]).join(' · ')); else rings.hide();
-      if (!cl) { if (onRope) { cam.updateMatrixWorld(); hr.length = 0; } leadHud(dt); clip.style.display = shk.style.display = why.style.display = 'none'; grip.hide(); if (hint.style.display !== 'none') hint.style.display = 'none'; rope.dataset.on = ''; return; }
-      const tipOn = shakeTip(dt);
+      if (!cl) { if (onRope) { cam.updateMatrixWorld(); hr.length = 0; } leadHud(dt); clip.style.display = shk.style.display = why.style.display = 'none'; grip.hide(); hands.hide(); ft = 0; if (hint.style.display !== 'none') hint.style.display = 'none'; rope.dataset.on = ''; return; }
+      handsLoad ||= import('./handRings.js').then(m => { hands = m.createHandRings(slot); });
+      const tipOn = tiredTip(dt) || shakeTip(dt);
       if (!tipOn && active) { let ch = false; while (step < 3 && doneStep()) { step++; ch = true; } if (ch) { store({ hints: step, hintsOver: step >= 3 }); active = step < 3; renderHint(); } else if (hint.style.display === 'none') renderHint(); }
-      cam.updateMatrixWorld(); if (air) { rings.hide(); for (const e of [back, chalk, clip, takeB, lowerB, said, hint, shk, why]) e.style.display = 'none'; grip.hide(); setRope(d.pump, d.core * 100 / d.coreMax, d.lowCore); holdBoxes(); placeRope(dt); overlay(); dynoUI.update(d, cam); drawPuffs(dt); return; }
-      if (d.lead?.view) { for (const e of [back, chalk, clip, shk, why, hint, rope]) e.style.display = 'none'; grip.hide(); rings.hide(); holdBoxes(); placeChip(); leadHud(dt); spot = null; rope.dataset.on = ''; overlay(); drawPuffs(dt); return; }   // L4 look-out: nothing over the view but the name, Nok and Lower
-      holdBoxes(); hr.push(...grip.update(d, cam)); placeChip(); rings.update(d, cam); placeShake(dt); placeClip(); leadHud(dt); setRope(d.pump, d.core * 100 / d.coreMax, d.lowCore, d.drain > 0 ? d.drainKind : ''); placeRope(dt); placeHint(ropeR); overlay(); dynoUI.update(d, cam); drawPuffs(dt); fx(dt);
+      cam.updateMatrixWorld(); if (air) { rings.hide(); for (const e of [back, chalk, clip, takeB, lowerB, said, hint, shk, why]) e.style.display = 'none'; grip.hide(); hands.hide(); setRope(d.pump, d.core * 100 / d.coreMax, d.lowCore); holdBoxes(); placeRope(dt); overlay(); dynoUI.update(d, cam); drawPuffs(dt); return; }
+      if (d.lead?.view) { for (const e of [back, chalk, clip, shk, why, hint, rope]) e.style.display = 'none'; grip.hide(); hands.hide(); rings.hide(); holdBoxes(); placeChip(); leadHud(dt); spot = null; rope.dataset.on = ''; overlay(); drawPuffs(dt); return; }   // L4 look-out: nothing over the view but the name, Nok and Lower
+      holdBoxes(); hr.push(...grip.update(d, cam), ...hands.update(d, cam)); placeChip(); rings.update(d, cam); placeShake(dt); placeClip(); leadHud(dt); setRope(d.pump, d.core * 100 / d.coreMax, d.lowCore, d.drain > 0 ? d.drainKind : ''); placeRope(dt); placeHint(ropeR); overlay(); dynoUI.update(d, cam); drawPuffs(dt); fx(dt);
     },
   };
   return api;

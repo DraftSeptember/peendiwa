@@ -1,5 +1,6 @@
-// G14c grab the limb you touch (replaces the G14 foot mode). At touch-down (or a mouse button going down) the pointer takes the free limb nearest on screen
-// (2 hands, 2 feet, hips) within K.limbs.touch / mouse px; nothing near = the old rule (left half / LMB = left hand, right = right). The drag is relative, as before.
+// G14c grab the limb you touch (replaces the G14 foot mode). At touch-down the finger takes the free limb nearest on screen (2 hands, 2 feet, hips) within K.limbs.touch px;
+// nothing near = the old rule (left half = left hand, right = right). F3 (owner 2026-12-14): with the mouse the button names the hand, wherever the cursor is (left button =
+// left hand, right = right); Shift+click takes the free limb nearest the cursor within K.limbs.mouse px, as before (feet, hips). The drag is relative, as before.
 // A foot or the hips only start to move once the pointer has travelled `slop` px, so a tap changes nothing. Also here: the hips drag (COG shift) and how long a placed foot is kept.
 import * as THREE from 'three';
 import { C } from '../config.js';
@@ -25,8 +26,8 @@ export function createLimbs(c) {
     for (const [kind, k] of ALL) { if (!free(kind, k)) continue; worldToScreen(point(kind, k), c.camera, sp); const d = Math.hypot(sp.x - x, sp.y - y); if (d <= bd) { bd = d; best = { kind, k, d }; } }
     return best;
   }
-  function pick(x, y, mouse, side, src) {
-    const q = limbAt(x, y, mouse) ?? { kind: 'hand', k: side };
+  function pick(x, y, mouse, side, src, shift) {
+    const q = (mouse && !shift ? null : limbAt(x, y, mouse)) ?? { kind: 'hand', k: side };   // F3: a plain click = the button's hand
     S.last.grab = { kind: q.kind, k: q.k, d: q.d ?? null };
     if (q.kind === 'hand') c.begin(S.hands[q.k], src); else if (q.kind === 'foot') pend.set(src, { F: S.feet[q.k], dx: 0, dy: 0 }); else { hips.src = src; pend.set(src, { F: null, dx: 0, dy: 0 }); }
   }
@@ -55,11 +56,11 @@ export function createLimbs(c) {
     pend.delete(src); if (hips.src === src) hips.src = null;
     for (const k of SIDES) { if (S.hands[k].src === src) c.release(S.hands[k]); if (S.feet[k].src === src) c.releaseFoot(S.feet[k]); }
   }
-  // desktop: each button takes the limb nearest the cursor as it goes down (nothing near: left button = left hand, right = right)
+  // desktop: each button takes its own hand as it goes down (F3); with Shift held, the limb nearest the cursor. Both buttons together = two fingers.
   let bits = 0;
   function mouseSync(e) {
     if (c.eats(e)) { bits = e.buttons; return; }
-    for (const [bit, k] of [[1, 'L'], [2, 'R']]) { const src = 'mouse' + k; if (e.buttons & bit) { if (!(bits & bit) && !held(src)) pick(e.clientX, e.clientY, true, k, src); } else if (held(src)) drop(src); }
+    for (const [bit, k] of [[1, 'L'], [2, 'R']]) { const src = 'mouse' + k; if (e.buttons & bit) { if (!(bits & bit) && !held(src)) pick(e.clientX, e.clientY, true, k, src, e.shiftKey); } else if (held(src)) drop(src); }
     bits = e.buttons;
   }
   const on = () => modes.mode === 'climb' && S.phase === 'climb';

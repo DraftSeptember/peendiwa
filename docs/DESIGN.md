@@ -34,7 +34,7 @@ Heights 3.2 to 4.5 m. Neighbouring holds reachable: next hold <= 0.85 x reach fr
 
 ## Climb rules
 - Reach: shoulder-to-hand max 0.78 m; body leans/shifts up to 0.35 m toward a dragged hand while the other hand is anchored, and rises as feet step up.
-- Drag is **relative**: the pointer delta moves the hand in the wall plane at on-screen 1:1, so the thumb never hides the hand. Left half = left hand, right half = right; simultaneous pointers by pointerId. Desktop: LMB/RMB, contextmenu suppressed.
+- Drag is **relative**: the pointer delta moves the hand in the wall plane at on-screen 1:1, so the thumb never hides the hand. Left half = left hand, right half = right; simultaneous pointers by pointerId. Desktop (F3): LMB is always the left hand and RMB always the right, wherever the cursor is; feet and hips need Shift; no context menu anywhere on the page.
 - On release: nearest hold within 0.28 m of the hand and within reach = grip (snap 0.12 s). Otherwise the hand dangles and can be dragged again. Both hands off > 0.35 s = fall. While dragging, highlight the hold that would grip.
 - Start: two hands on start holds. Finish: either hand grips the top hold, the other hand too or 1 s held = complete, mantle fade, tick.
 - Stamina 100. Drain/s by hold: jug 1, tufa 2, pocket 2.6, pinch 2.9, sloper 3.2, crimp 3.9. Two hands = average; one hand = x1.3. Angle: x0.6 slab, x(1 + overhang/35). Two hands on jugs/rest and no drag = +10/s. (G2b: tuned for human pace; lead start value was overhang/60, tuned to /35 so hard ends at 5-40 at average pace)
@@ -157,7 +157,13 @@ The owner found switching hands/feet with the "Feet" pebble awkward. New rule: n
 - Hips: drag the hips = shift COG directly (hips-in / flag are then easy to aim). Range as the G14 lean.
 - The camera does not tilt any more; while a foot is dragged it eases 8 deg down and back.
 - Show the grab points: small soft rings on both feet and the hips while climbing (fade after 3 climbs, setting to keep them). Feet pebble and F are removed; the G14 checks move to drags on the foot.
-- Dyno (G16a) still uses two still pointers on the two hands; shake (G12b) unchanged. Desktop: LMB/RMB pick the nearest limb to the cursor the same way.
+- Dyno (G16a) still uses two still pointers on the two hands; shake (G12b) unchanged. Desktop (F3): a plain click picks the button's own hand; Shift+click picks the nearest limb to the cursor, 80 px (feet and hips).
+
+### F3 Hands you can steer and see (owner 2026-12-14)
+- **Mouse:** left button = left hand, right button = right hand, at any cursor position; both buttons together work like two fingers (two pointers, the same 0.35 s before a fall when neither hand holds). Shift+click = the nearest limb (feet, hips; hands too). Plain click in mid-dyno is still the catch, the wheel still turns the grip. Touch is unchanged.
+- **Which hand holds what:** every gripping hand has a ring at its hold (left teal, right terracotta) with a small L / R, drawn over the canvas, so the body never covers it; two hands close together stand side by side, L on the left. A dragged hand carries its letter, and the hold it would take gets a dashed ring. Where the body covers a hand, the hand and forearm are outlined through it (SVG, no draw calls).
+- **Shiver before a pump fall:** from `pump.drop` - 20 the body and the gripping arms shake (the tired hand's arm most), stronger up to `pump.drop` and held above it; match, rest and shake out stop it. Drawn only: hands stay on holds, reach and camera read the still pose. No sound.
+- **First time** (once per save): a card says to match the other hand on the same hold, let go of the tired hand and shake it out; if the tired hand is on a crimp or sloper it says to move to a bigger hold (its own once).
 
 ### Tall routes (owner 2026-12-04: "เอาหมดเลย" to all three)
 Order after L1b. All reuse L1 (rope, clip, fall, Take/Lower, onsight/flash/redpoint, French + YDS).
