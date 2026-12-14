@@ -12,6 +12,8 @@ export function setColliders(list) { colliders.length = 0; for (const c of list)
 // A jump of more than TELEPORT metres in one call (a teleport, a rappel landing, a debug goto) is not a step: it is taken as it is.
 let walkable = null, last = null; const TELEPORT = 3;
 export function setWalkable(fn) { walkable = fn; last = null; }
+// F4: a teleport is never a step, however near (a rappel's landing 2.5 m from where you stood on the ledge was read as walking off it, and put you back up there)
+export function forgetStep() { last = null; }
 // push (x,z,radius) out of circles and inside the valley; returns [x,z]
 export function resolve(x, z, rad) {
   // O7: where circles overlap (four in a cluster at -86,-20), being pushed out of one can put you inside the next: go round again until a whole pass moves nothing (at most 12)

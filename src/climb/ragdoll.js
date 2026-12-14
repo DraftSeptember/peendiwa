@@ -52,6 +52,7 @@ export function createRagdoll(pose, prev, dt, ctx) {
   }
   function step() {
     const pin = ctx.pin?.(), hips = pin && by.hips;
+    for (const x of pts) x.o.copy(x.p);
     for (const x of pts) { const vx = (x.p.x - x.q.x) * 0.996, vy = (x.p.y - x.q.y) * 0.996, vz = (x.p.z - x.q.z) * 0.996; x.q.copy(x.p); x.p.x += vx; x.p.y += vy + G * H * H; x.p.z += vz; }
     if (pin) { hips.p.copy(pin); for (const [j, k] of [['chest', 1.5], ['neck', 1.7], ['head', 1.8]]) by[j].p.y -= G * H * H * k; }
     for (let it = 0; it < 4; it++) {
@@ -71,6 +72,8 @@ export function createRagdoll(pose, prev, dt, ctx) {
   }
   // O3: the pose it starts from (the climb's last frame) can have an elbow or a knee in the rock: out with it at once, its speed kept (the caller draws update(0, pose))
   { const pin = ctx.pin?.(); for (const x of pts) { if (pin && x === by.hips) continue; const ox = x.p.x, oy = x.p.y, oz = x.p.z, qx = x.q.x, qy = x.q.y, qz = x.q.z; collide(x); x.q.set(qx + x.p.x - ox, qy + x.p.y - oy, qz + x.p.z - oz); } rd.touched = rd.hit = false; }
-  rd.update = (dt, out) => { rd.acc += Math.min(dt, 0.1); while (rd.acc >= H) { rd.acc -= H; step(); } for (const x of pts) out[x.name].copy(x.p); };
+  for (const x of pts) x.o = x.p.clone();
+  // F4: drawn between the last two steps (a screen at 144 Hz saw a step, then nothing, then a step; a frame a hair short at 60 Hz saw none, then two)
+  rd.update = (dt, out) => { rd.acc += Math.min(dt, 0.1); while (rd.acc >= H) { rd.acc -= H; step(); } for (const x of pts) out[x.name].lerpVectors(x.o, x.p, rd.acc / H); };
   return rd;
 }

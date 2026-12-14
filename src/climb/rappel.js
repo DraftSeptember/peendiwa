@@ -11,6 +11,7 @@ import { input } from '../core/input.js';
 import { t, onLang } from '../data/lang.js';
 import { inkEl } from '../ui/ink.js';
 import { createBelayCam } from './belayCam.js';   // G-I3b3: the photo on the rope looks round with the belay's free orbit camera
+import { damp } from '../core/ease.js';
 
 export const RAPPEL = { slow: 1.5, fast: 3, accel: 5, wait: 1.2, hop: 1.3, standOut: 0.62, hopOut: 0.3, side: 3.6, back: 1.2, up: 0.5, ease: 4, end: 0.5 };
 const UP = new THREE.Vector3(0, 1, 0), sstep = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
@@ -101,7 +102,7 @@ export function createRappel({ scene, hero, cam, modes, ui = () => document.getE
     const w = R.wall, o = R, d = w.depth(o.bottom + 1.2), spot = [w.x + f.x * (d + 1.0), w.z + f.z * (d + 1.0)];
     if (R.pm) view.end(); rope.visible = false; card.style.display = 'none'; pebs.forEach(p => { p.b.style.display = 'none'; held.fast = held.stop = false; }); Object.values(taps).forEach(p => { p.b.style.display = 'none'; });
     const yaw = Math.atan2(-f.x, -f.z);   // facing the wall
-    modes.uiOpen = false; modes.setMode('walk'); hero.teleport(spot[0], spot[1], yaw); hero.s.speed = 0; cam.st.yaw = yaw; cam.st.pitch = 0;
+    modes.uiOpen = false; modes.setMode('walk'); hero.settle(0.4); hero.teleport(spot[0], spot[1], yaw); hero.s.speed = 0; cam.st.yaw = yaw; cam.st.pitch = 0;
     hero.update(0, { x: 0, y: 0, mag: 0, run: false }, cam.st.yaw); cam.update(1, hero, 0);
     const res = { ...R.log, time: R.t, spot }; const cb = R.onEnd; R = null; cb?.(res);
   }
@@ -118,7 +119,7 @@ export function createRappel({ scene, hero, cam, modes, ui = () => document.getE
     if (!R) return;
     if (toastT > 0 && (toastT -= dt) <= 0) label();
     if (R.pm) {   // hanging still on the rope, the camera free (climb/belayCam.js: the centre is you)
-      R.log.photoT += dt; R.v = 0; R.k += (0 - R.k) * Math.min(1, dt * 6); place(dt);
+      R.log.photoT += dt; R.v = 0; R.k += (0 - R.k) * damp(6, dt); place(dt);
       at.set(pose.hips.x, pose.hips.y - 1.2, pose.hips.z);
       view.update(dt, { wall: { front: f, right: r }, belayer: at, hips: pose.hips, head: pose.head, feet: [pose.lFoot, pose.rFoot], clip: pose.hips, fall: false, drag: [...input.pointers.values()].some(p => p.role === 'orbit') });
       return;
@@ -130,7 +131,7 @@ export function createRappel({ scene, hero, cam, modes, ui = () => document.getE
     R.v += Math.sign(to - R.v) * Math.min(Math.abs(to - R.v), K.accel * dt);
     R.y = Math.max(R.bottom, R.y - R.v * dt); R.s = R.top - R.y; R.log.maxV = Math.max(R.log.maxV, R.v);
     // the hop: one each `hop` m of rope; no hop when you stand still
-    R.ph = (R.s / K.hop) % 1; R.k += (Math.min(1, R.v / K.slow) - R.k) * Math.min(1, dt * 6);
+    R.ph = (R.s / K.hop) % 1; R.k += (Math.min(1, R.v / K.slow) - R.k) * damp(6, dt);
     place(dt); camStep(dt);
     if (R.y <= R.bottom + 1e-3 && R.v < 0.5) { R.wait = (R.wait || 0) + dt; if (R.wait > K.end) end(); }
   }

@@ -67,13 +67,14 @@ export function createPhoto(env) {
     return true;
   }
   function setMode(m, first = false) {
+    if (!first && (m === 'pro') === (S.mode === 'pro')) return;   // F4: the one you are in: nothing to set up again (the Pro orbit was rebuilt round the hero, and the picture jumped)
     S.mode = m === 'pro' ? 'pro' : 'auto'; try { localStorage.setItem(MODE_KEY, S.mode); } catch { /* private window */ }
     if (S.mode === 'pro') {
       S.selfie = false; setPoseRaw(0); S.focal = S.focalPro; P.filter = 0;
       // the orbit starts where the camera is: same side, same distance (within the belay camera's limits), no swing
       centre(_w); _v.copy(first ? camera.position : camera.position).sub(_w); const d = Math.max(K.min, Math.min(K.max, _v.length() || K.dist));
       bc.begin(); bc.update(0, orbitInput());
-      const st = bc.st; st.yaw = Math.atan2(_v.x, _v.z); st.pitch = Math.max(K.pitchMin, Math.min(K.pitchMax, Math.asin(Math.max(-1, Math.min(1, _v.y / (_v.length() || 1)))))); st.dist = st.eff = d; st.t = C.climb.camSwing; st.from.p.copy(camera.position); st.from.q.copy(camera.quaternion);
+      const st = bc.st; st.yaw = Math.atan2(_v.x, _v.z); st.pitch = Math.max(K.pitchMin, Math.min(K.pitchMax, Math.asin(Math.max(-1, Math.min(1, _v.y / (_v.length() || 1)))))); st.dist = st.eff = d; st.t = st.dur = C.climb.camSwing; st.from.p.copy(camera.position); st.from.q.copy(camera.quaternion);
       S.focus = Math.max(0.5, Math.min(60, d));
     } else { bc.end(); S.focal = S.zoomAuto; S.ev = 0; S.dof = 0; P.filter = S.filter; if (!first) { camera.getWorldDirection(_v); S.yaw = Math.atan2(_v.x, _v.z); S.pitch = Math.asin(Math.max(-1, Math.min(1, _v.y))); } }
     applyLens(); hud.sync();

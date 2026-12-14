@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { toon } from '../render/toon.js';
 import { C } from '../config.js';
+import { damp } from '../core/ease.js';
 
 const SEA = C.world.seaLevel, B = C.dws.boat, F = new THREE.Vector3(), sstep = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 
@@ -36,11 +37,11 @@ export function createBoat() {
       const target = S.dir > 0 ? total : 0, left = Math.abs(target - S.at), v = B.speed * Math.min(1, 0.25 + Math.min(S.at, total - S.at) / 4, 0.25 + left / 4);   // eases in and out
       S.at += Math.sign(target - S.at) * Math.min(left, v * dt); S.oar += dt * v * 1.6;
       const { p, a } = along(S.at), heading = S.dir > 0 ? a : a + Math.PI;   // rowing out the bow is the way it goes; coming back it rows stern first (the rower faces the stern)
-      S.x = p.x; S.z = p.z; S.yaw = turn(S.yaw, heading, Math.min(1, dt * 3));
+      S.x = p.x; S.z = p.z; S.yaw = turn(S.yaw, heading, damp(3, dt));
       if (left < 1e-3) { if (S.dir > 0) { S.state = 'spot'; S.drift = 0; } else { S.state = 'moored'; S.yaw = turn(S.yaw, Math.atan2(way[1].x - way[0].x, way[1].z - way[0].z) + Math.PI, 1); } }
     } else if (S.state === 'spot') {   // a slow drift: a lazy figure of eight round the spot, the bow kept towards the cliffs
       S.drift += dt; const [A, T] = B.drift, k = S.drift * Math.PI * 2 / T, ramp = sstep(S.drift / 3);
-      S.x = B.spot[0] + Math.sin(k) * A * 0.7 * ramp; S.z = B.spot[1] + Math.sin(k * 2) * A * 0.45 * ramp; S.yaw = turn(S.yaw, B.face + Math.sin(k * 0.8) * 0.08, Math.min(1, dt * 2));
+      S.x = B.spot[0] + Math.sin(k) * A * 0.7 * ramp; S.z = B.spot[1] + Math.sin(k * 2) * A * 0.45 * ramp; S.yaw = turn(S.yaw, B.face + Math.sin(k * 0.8) * 0.08, damp(2, dt));
     }
     const moving = S.state === 'out' || S.state === 'back', bob = Math.sin(t * 1.7) * 0.035, roll = Math.sin(t * 1.3 + 1) * 0.03 + (moving ? Math.sin(S.oar * 2) * 0.012 : 0);
     group.position.set(S.x, SEA + 0.04 + bob, S.z); group.rotation.y = S.yaw; body.rotation.z = roll; body.rotation.x = Math.sin(t * 1.1) * 0.012;

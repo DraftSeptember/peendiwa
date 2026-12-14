@@ -26,34 +26,35 @@ export function hipRoot(p, wall, key, out) { return out.copy(p.hips).addScaledVe
 
 // arms + legs from hand/foot positions (world). frame normal/tangent from info.
 const wf = new THREE.Vector3(), wp = new THREE.Vector3(), pv = new THREE.Vector3();
-// keep the elbow/knee on the side it was on last frame (continuous: no flips when the limb passes the pole direction); the desired pole pulls it 15% per frame
-function sticky(pole, prevJoint, root) {
-  pv.subVectors(prevJoint, root); if (pv.lengthSq() < 1e-6) return; pole.normalize(); pv.normalize(); pole.multiplyScalar(0.15).addScaledVector(pv, 0.85);
+// keep the elbow/knee on the side it was on last frame (continuous: no flips when the limb passes the pole direction); the desired pole pulls it 15% per frame of 1/60 s
+function sticky(pole, prevJoint, root, f) {
+  pv.subVectors(prevJoint, root); if (pv.lengthSq() < 1e-6) return; pole.normalize(); pv.normalize(); const keep = Math.pow(0.85, f); pole.multiplyScalar(1 - keep).addScaledVector(pv, keep);
 }
 // joint step cap: the folded limb (hand close to the shoulder) swings its elbow fast for a small hand move. Limit the per-frame step and
 // slide the joint back onto the circle of valid joints (both bones keep their exact length).
 const cp = new THREE.Vector3(), cc = new THREE.Vector3(), cd = new THREE.Vector3(), cq = new THREE.Vector3(), JSTEP = 0.1;
-function capStep(out, prev, a, t, l) {
-  cq.subVectors(out, prev); const m = cq.length(); if (m <= JSTEP || m > 0.6) return;
+function capStep(out, prev, a, t, l, f) {
+  cq.subVectors(out, prev); const m = cq.length(); if (m <= JSTEP * f || m > 0.6) return;
   cd.subVectors(t, a); let L = cd.length(); const max = 2 * l * 0.999; if (L > max) L = max; if (L < 1e-4) return; cd.normalize();
   const h = Math.sqrt(Math.max(0, l * l - L * L / 4)); cc.copy(a).addScaledVector(cd, L / 2);
-  cp.copy(prev).addScaledVector(cq, JSTEP / m).sub(cc); cp.addScaledVector(cd, -cp.dot(cd)); if (cp.lengthSq() < 1e-8) return;
+  cp.copy(prev).addScaledVector(cq, JSTEP * f / m).sub(cc); cp.addScaledVector(cd, -cp.dot(cd)); if (cp.lengthSq() < 1e-8) return;
   out.copy(cc).addScaledVector(cp.setLength(h), 1);
 }
 const pe = new THREE.Vector3();
 export function limbs(wall, p, hands, feet, info, e = 1) {
+  const f = info.dt ? info.dt * 60 : 1;   // (frames of 1/60 s that this one is)
   wf.copy(wall.front).negate();   // walk-pose forward (towards the wall), for the blend from the walk animation
   for (const k of ['L', 'R']) {
     const j = JK[k], sd = SD[k];
     p[j + 'Hand'].copy(hands[k]); pole.copy(info.t).multiplyScalar(-0.35).addScaledVector(wall.right, sd * 0.9).addScaledVector(info.n, 0.35);
     if (e < 1) { wp.copy(wf).multiplyScalar(-0.5).addScaledVector(wall.right, sd * 0.6); pole.lerpVectors(wp, pole, e); }
-    sticky(pole, p[j + 'El'], p[j + 'Sh']);
-    pe.copy(p[j + 'El']); ik2(p[j + 'Sh'], p[j + 'Hand'], K.arm, K.arm, pole, p[j + 'El']); if (e >= 1) capStep(p[j + 'El'], pe, p[j + 'Sh'], p[j + 'Hand'], K.arm);
+    sticky(pole, p[j + 'El'], p[j + 'Sh'], f);
+    pe.copy(p[j + 'El']); ik2(p[j + 'Sh'], p[j + 'Hand'], K.arm, K.arm, pole, p[j + 'El']); if (e >= 1) capStep(p[j + 'El'], pe, p[j + 'Sh'], p[j + 'Hand'], K.arm, f);
     p[j + 'Foot'].copy(feet[k]); hipRoot(p, wall, k, v);
     pole.copy(wall.right).multiplyScalar(sd * 1.0).addScaledVector(info.n, 0.25).addScaledVector(info.t, 0.1);
     if (e < 1) { wp.copy(wf).addScaledVector(UPV, 0.15); pole.lerpVectors(wp, pole, e); }
-    sticky(pole, p[j + 'Knee'], v);
-    pe.copy(p[j + 'Knee']); ik2(v, p[j + 'Foot'], K.leg, K.leg, pole, p[j + 'Knee']); if (e >= 1) capStep(p[j + 'Knee'], pe, v, p[j + 'Foot'], K.leg);
+    sticky(pole, p[j + 'Knee'], v, f);
+    pe.copy(p[j + 'Knee']); ik2(v, p[j + 'Foot'], K.leg, K.leg, pole, p[j + 'Knee']); if (e >= 1) capStep(p[j + 'Knee'], pe, v, p[j + 'Foot'], K.leg, f);
   }
 }
 

@@ -9,6 +9,7 @@ import { stream } from '../world/gen/rng.js';
 import { frontZ } from '../world/gen/raster.js';
 import { rayMesh } from './rays.js';
 import { cached, keep, pack, unpack } from './faceCache.js';
+import { damp } from '../core/ease.js';
 
 const STEP = 0.14;
 const FACEC = ['#e9e2cf', '#a9aca0', '#8a6f55', '#3f7a45', '#5f9b4c'];   // the boulder's base vertex colours (render/toon.js ROCK): light, shade, stain, foliage
@@ -356,7 +357,7 @@ export function* wallSteps(b, groundHeight) {
   let brA = hm.geometry.attributes.br; const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   wall.reach = (on, dt) => {
     let dirty = false;
-    for (const h of wall.holds) { const tg = on && on.has(h.i) ? 1 : 0; let v = still ? tg : h.br + (tg - h.br) * Math.min(1, dt * 8); if (Math.abs(v - tg) < 0.01) v = tg; if (v !== h.br) { h.br = v; brA.array.fill(v, h.cr[0], h.cr[1]); dirty = true; } }
+    for (const h of wall.holds) { const tg = on && on.has(h.i) ? 1 : 0; let v = still ? tg : h.br + (tg - h.br) * damp(8, dt); if (Math.abs(v - tg) < 0.01) v = tg; if (v !== h.br) { h.br = v; brA.array.fill(v, h.cr[0], h.cr[1]); dirty = true; } }
     if (dirty) brA.needsUpdate = true; return dirty;
   };
   // G13b / G13c: each hold's shape and chalk follow its stage (saved mastery, tick marks): 0 flush, only a stranger's old chalk if it has any; 1 flush with own chalk; 2 half out; 3 full.

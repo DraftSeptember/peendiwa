@@ -8,6 +8,7 @@ import { input } from '../core/input.js';
 import { groundHeight } from '../world/terrain.js';
 import { blockedAt } from '../world/colliders.js';
 import { lens, worldToScreen } from '../render/lens.js';
+import { damp } from '../core/ease.js';
 
 const UP = new THREE.Vector3(0, 1, 0), sstep = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _v = new THREE.Vector2();
@@ -23,10 +24,10 @@ export function createBelayCam(camera) {
     end() { st.on = false; },
     // o = {wall, belayer {x, y, z}, hips, head, feet [2], clip, fall (she is coming off or on the rope), drag}
     update(dt, o) {
-      const w = o.wall, b = o.belayer, first = st.first, k = first ? 1 : Math.min(1, dt * 3);
+      const w = o.wall, b = o.belayer, first = st.first, k = first ? 1 : damp(3, dt);
       // the centre: between your chest and the last clip (her hips before the first one); while she falls, a third of the way to her
       _c.set(b.x, b.y + 1.2, b.z).lerp(o.clip, 0.5); if (o.clip.y < o.hips.y - 6) _c.lerp(o.hips, 0.5);
-      st.frame += ((o.fall && !st.user ? 1 : 0) - st.frame) * Math.min(1, dt * (o.fall ? 2.5 : 0.8));
+      st.frame += ((o.fall && !st.user ? 1 : 0) - st.frame) * damp(o.fall ? 2.5 : 0.8, dt);
       if (st.frame > 0.01) _c.lerp(o.hips, 0.35 * st.frame);
       st.centre.lerp(_c, k);
       // first view: from the side of the line you stand on, a few metres out from the wall, looking a little down on the rope's belly
@@ -44,10 +45,13 @@ export function createBelayCam(camera) {
       // the arm: shorter when the rock or the ground is in the way, back out slowly
       const want = st.dist + st.assist; let eff = want; dir(st.yaw, st.pitch, _d);
       for (let i = 0; i < 14; i++) { _p.copy(st.centre).addScaledVector(_d, eff); _p.y = Math.max(_p.y, groundHeight(_p.x, _p.z) + 0.5); if (!blockedAt(_p.x, _p.y, _p.z, 0.35)) break; eff *= 0.85; }
-      st.eff = eff < st.eff ? eff : st.eff + (eff - st.eff) * Math.min(1, dt * 1.5); if (first) st.eff = eff;
+      st.eff = eff < st.eff ? eff : st.eff + (eff - st.eff) * damp(1.5, dt); if (first) st.eff = eff;
       _p.copy(st.centre).addScaledVector(_d, st.eff); _p.y = Math.max(_p.y, groundHeight(_p.x, _p.z) + 0.5);
-      st.pos.lerp(_p, first ? 1 : Math.min(1, dt * 12)); st.first = false; st.t = Math.min(st.t + dt, C.climb.camSwing);
-      _m.lookAt(st.pos, st.centre, UP); _q.setFromRotationMatrix(_m); const e = sstep(st.t / C.climb.camSwing);
+      st.pos.lerp(_p, first ? 1 : damp(12, dt)); st.first = false;
+      // F4: a swing from far off takes longer (bringing Nok up moved 45 m in 0.9 s: half a metre a frame from the start)
+      if (first) st.dur = Math.max(C.climb.camSwing, Math.min(2.4, Math.sqrt(500 * st.from.p.distanceTo(st.pos)) / 60));
+      st.t = Math.min(st.t + dt, st.dur);
+      _m.lookAt(st.pos, st.centre, UP); _q.setFromRotationMatrix(_m); const e = sstep(st.t / st.dur);
       camera.position.lerpVectors(st.from.p, st.pos, e); camera.quaternion.slerpQuaternions(st.from.q, _q, e); camera.updateMatrixWorld();
     },
   };

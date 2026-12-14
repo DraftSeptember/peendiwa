@@ -4,6 +4,7 @@ import { C } from '../config.js';
 import { groundHeight } from '../world/terrain.js';
 import { lens, worldToScreen } from '../render/lens.js';
 import { input } from '../core/input.js';
+import { damp, spring } from '../core/ease.js';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _p = new THREE.Vector3(), _t = new THREE.Vector3(), _p2 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), RIGHT = new THREE.Vector3(1, 0, 0);
 const sstep = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
@@ -25,7 +26,8 @@ export function createClimbCam(camera) {
   function fit(dt) {
     const [mx, my] = C.climb.lead.cave.cam.margin; let out = false, roomy = true;
     for (const q of st.lead.frame()) { worldToScreen(q, camera, _s); const x = _s.x / lens.size.w, y = _s.y / lens.size.h, d = Math.min(x - mx, 1 - mx - x, y - my, 1 - my - y); if (d < 0) out = true; if (d < 0.07) roomy = false; }
-    st.fit = out ? Math.min(1.8, st.fit + dt * 0.9) : roomy ? Math.max(1, st.fit - dt * 0.2) : st.fit;
+    const rate = out ? 0.9 : roomy ? -0.2 : 0; st.fitV = (st.fitV || 0) + (rate - (st.fitV || 0)) * damp(5, dt);   // F4: it starts and stops pulling back gently (it was 0.12 m from the first frame after a release)
+    st.fit = Math.max(1, Math.min(1.8, st.fit + st.fitV * dt));
   }
   function desired(pos, quat) {
     if (st.wall.dev) return under(pos, quat);
@@ -41,18 +43,21 @@ export function createClimbCam(camera) {
   }
   return {
     st,
-    begin(wall, focus, lead) { st.wall = wall; st.lead = lead; st.fit = 1; st.up = 0; st.focus.copy(focus); st.t = 0; st.tilt = 0; st.look = 0; st.dist = 0; st.aimUp = wall.b.lead ? C.climb.lead.camAim : 0.5; st.from.p.copy(camera.position); st.from.q.copy(camera.quaternion); },
+    begin(wall, focus, lead) { st.wall = wall; st.lead = lead; st.fit = 1; st.fitV = 0; st.up = 0; st.focus.copy(focus); st.t = 0; st.tilt = 0; st.look = 0; st.dist = 0; st.aimUp = wall.b.lead ? C.climb.lead.camAim : 0.5; st.from.p.copy(camera.position); st.from.q.copy(camera.quaternion); },
     // focus: world point to frame (hips on the wall). snap = jump instead of smoothing
     // L1 pull: a tall wall frames the climber lower (more rock above), and pulls back when hanging on the rope
-    update(dt, focus, snap, feet, hang) {
+    // fall: the body can be shoved a metre in one step of the ragdoll (off the rock's footprint): the focus goes after it on a spring, not at full speed from the first frame
+    update(dt, focus, snap, feet, hang, fall) {
       if (st.wall.b.lead) { const L = C.climb.lead, p = camera.aspect < 1, want = hang ? (p ? L.hangDistPortrait : L.hangDist) : (p ? L.camDistPortrait : L.camDist); // L4: on a long line it pulls back with height, further still resting on the rope or a ledge
         const B = L.back, up = st.wall.b.tall ? Math.max(0, st.focus.y - st.wall.base.y) : 0, rest = hang || st.wall.rest, far = want + (rest ? Math.min(B.restMax, up * B.restPull) + (hang ? 0 : L.hangDist - L.camDist) : Math.min(B.pullMax, Math.max(0, up - 5) * B.pull));
-        st.dist = st.dist ? st.dist + (far - st.dist) * Math.min(1, dt * 2.5) : far; }
-      st.look += ((st.wall.look || 0) - st.look) * Math.min(1, dt * 1.6);
-      st.tilt += ((feet ? 1 : 0) - st.tilt) * Math.min(1, dt * 8); if (!feet && st.tilt < 1e-3) st.tilt = 0;
+        if (st.dist) spring(st, 'dist', far, 4, dt); else { st.dist = far; st.distV = 0; } }   // F4: on a spring (both hands off the rock moved `far` by metres, and the first frame was 13 cm)
+      st.look += ((st.wall.look || 0) - st.look) * damp(1.6, dt);
+      st.tilt += ((feet ? 1 : 0) - st.tilt) * damp(8, dt); if (!feet && st.tilt < 1e-3) st.tilt = 0;
       const held = focus === st.focus;   // a limb is dragged: the camera holds still
-      st.focus.lerp(focus, snap ? 1 : Math.min(1, dt * 4)); st.t = Math.min(st.t + dt, C.climb.camSwing);
-      if (st.wall.dev && !held) st.up += (upFor() - st.up) * Math.min(1, dt * 2.5);
+      if (fall) { spring(st.focus, 'x', focus.x, 8, dt); spring(st.focus, 'y', focus.y, 8, dt); spring(st.focus, 'z', focus.z, 8, dt); }
+      else { st.focus.lerp(focus, snap ? 1 : damp(4, dt)); st.focus.xV = st.focus.yV = st.focus.zV = 0; }
+      st.t = Math.min(st.t + dt, C.climb.camSwing);
+      if (st.wall.dev && !held) st.up += (upFor() - st.up) * damp(2.5, dt);
       desired(_p, _q); const e = sstep(st.t / C.climb.camSwing);
       camera.position.lerpVectors(st.from.p, _p, e); camera.quaternion.slerpQuaternions(st.from.q, _q, e); camera.updateMatrixWorld();
       if (st.wall.dev && !held && e >= 1) fit(dt);
@@ -86,10 +91,10 @@ export function createBelayCam(camera) {
       const side = Math.sign(lat(b.x, b.z) - lat(o.hips.x, o.hips.z)) || 1, across = lat(b.x, b.z) + side * K.side;
       p.set(f.x * out + r.x * across, b.y + K.up, f.z * out + r.z * across);
       p.sub(you).applyAxisAngle(UP, st.yaw).add(you); p.y = Math.max(p.y + st.pitch * 2.2, groundHeight(p.x, p.z) + 0.5);
-      st.pos.lerp(p, st.first ? 1 : Math.min(1, dt * 3));
+      st.pos.lerp(p, st.first ? 1 : damp(3, dt));
       const must = [o.head, o.feet[0], o.feet[1], o.clip];
       aim(st.pos, [...must, you, low], at);
-      st.at.lerp(at, st.first ? 1 : Math.min(1, dt * 5)); st.first = false; st.t = Math.min(st.t + dt, C.climb.camSwing);
+      st.at.lerp(at, st.first ? 1 : damp(5, dt)); st.first = false; st.t = Math.min(st.t + dt, C.climb.camSwing);
       _m.lookAt(st.pos, st.at, UP); q.setFromRotationMatrix(_m); const e = sstep(st.t / C.climb.camSwing);
       camera.position.lerpVectors(st.from.p, st.pos, e); camera.quaternion.slerpQuaternions(st.from.q, q, e); camera.updateMatrixWorld();
       // something is outside the margins: step back; plenty of room: come in again
@@ -115,7 +120,7 @@ export function createInspectCam(camera) {
     begin() { st.t = 0; st.first = true; st.from.p.copy(camera.position); st.from.q.copy(camera.quaternion); },
     // v = {yaw, y, dist}
     update(dt, wall, v) {
-      const I = C.climb.inspect, k = st.first ? 1 : Math.min(1, dt * 10);
+      const I = C.climb.inspect, k = st.first ? 1 : damp(10, dt);
       wall.surf(v.yaw / I.yaw * wall.hw * 0.6, v.y, A);
       if (wall.dev) dir.copy(wall.front).multiplyScalar(0.35).addScaledVector(A.n, 0.8).normalize().applyAxisAngle(UP, v.yaw * 0.5);   // L6: from under the roof
       else { dir.copy(wall.front).multiplyScalar(0.6).addScaledVector(A.n, 0.4); dir.y = Math.max(-0.3, Math.min(0.3, A.n.y)); dir.normalize().applyAxisAngle(UP, v.yaw * 0.7); }
