@@ -28,6 +28,14 @@ for (const size of ['390x844', '1180x820']) {
   }
   ok(R.lift.charged === 'charge' && R.lift.phase === 'dyno', `${size} dyno: lifting both thumbs still jumps: ${JSON.stringify(R.lift)}`);
 }
+{   // the walk camera on high ground (scripts/b1Camera.js)
+  const b = spawnSync(process.execPath, ['scripts/g7Shot.mjs', '1180x820', '-', 'scripts/b1Camera.js'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26, env: { ...process.env, G7URL: url, G7TIMEOUT: '500' } });
+  const lines = b.stdout.trim().split('\n'); let R = null; try { R = JSON.parse(lines[0]); } catch { /* reported below */ }
+  ok(!!R, `camera browser run${R ? '' : ': ' + b.stdout.slice(0, 500) + b.stderr.slice(0, 300)}`);
+  ok(lines.some(l => l.trim() === 'errors: none'), 'camera 0 page errors');
+  if (R) ok(R.samples > 1000 && R.inside === 0, `camera inside a solid thing on high ground: ${R.inside} of ${R.samples} spots ${R.ex.length ? JSON.stringify(R.ex) : ''}`);
+  if (R) ok(R.plaza.rocks === 3 && !R.plaza.inRock, `back to the plaza boulder: the camera is not inside it: ${JSON.stringify(R.plaza)}`);
+}
 server?.kill();
 console.log(fail ? `\n${fail} FAILED` : '\nALL OK');
 process.exit(fail ? 1 : 0);
