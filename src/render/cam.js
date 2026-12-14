@@ -38,7 +38,7 @@ function createSight(back, groves) {
 
 export function createCam() {
   const camera = new THREE.PerspectiveCamera(C.cam.fov, 1, C.cam.near, C.cam.far);
-  const st = { yaw: Math.PI, pitch: 0, dist: C.cam.dist, tgt: new THREE.Vector3(), side: 0, lift: 0, sideT: 0 };   // side, lift: B4, how far the camera has stepped off your own yaw and pitch to find room (yaw and pitch stay yours)
+  const st = { yaw: Math.PI, pitch: 0, dist: C.cam.dist, tgt: new THREE.Vector3(), side: 0, lift: 0, len: 1, sideT: 0 };   // side, lift: B4, how far the camera has stepped off your own yaw and pitch to find room (yaw and pitch stay yours); len: the boom it has now
   const tgt = new THREE.Vector3(), p = new THREE.Vector3(), mix = new THREE.Vector3(), dlg = { k: 0, yaw: 0, on: false, head: new THREE.Vector3() };
   const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wrap = d => Math.atan2(Math.sin(d), Math.cos(d));
@@ -73,9 +73,9 @@ export function createCam() {
     const near = nearColliders(tgt.x, tgt.z, D + 1);
     // s: how far round from your yaw, a: pitch, k: share of the full boom
     const boom = (s, a, k) => { const d = D * k, c = Math.cos(a) * d; return p.set(tgt.x - Math.sin(yaw + s) * c, tgt.y + Math.sin(a) * d, tgt.z - Math.cos(yaw + s) * c); };
-    const march = (s, a, from = 0.4) => { // march out from the target until blocked; 0: no room even at the shortest boom
+    const march = (s, a) => { // march out from the target until blocked; 0: no room even at the shortest boom
       let best = 0;
-      for (let k = from; k <= 1.001; k += 0.05) { boom(s, a, k); if (p.y < groundHeight(p.x, p.z) + 0.45 || blockedAt(p.x, p.y, p.z, 0.7, near)) break; best = k; }
+      for (let k = 0.4; k <= 1.001; k += 0.05) { boom(s, a, k); if (p.y < groundHeight(p.x, p.z) + 0.45 || blockedAt(p.x, p.y, p.z, 0.7, near)) break; best = k; }
       return best;
     };
     const clear = (s, a, k) => { for (let d = 0.3; d < D * k; d += 0.25) { boom(s, a, d / D); if (p.y < groundHeight(p.x, p.z) + 0.1 || blockedAt(p.x, p.y, p.z, 0.1, near)) return false; } return true; };   // the whole line to her
@@ -99,11 +99,11 @@ export function createCam() {
       while (a < TOP) { a = Math.min(TOP, a + 0.15); best = sees(a) ? march(0, a) : 0; if (best) break; }
       if (!best) { a = pi; best = 0.4; }
     }
-    // ease the step round and the extra pitch; on the way there the boom is as long as it can be at that angle
+    // ease the step round, the extra pitch and the boom length: in quickly, out slowly, so walking past a trunk does not flick the camera
     st.sideT = s; const lift = a - pi, ease = jump ? 1 : Math.min(1, dt * 5);
     st.side += (s - st.side) * ease; st.lift += (lift - st.lift) * ease;
-    if (Math.abs(st.side - s) < 0.02 && Math.abs(st.lift - lift) < 0.02) { st.side = s; st.lift = lift; boom(s, a, best); }
-    else { const k = march(st.side, pi + st.lift, 0.2) || Math.min(best, 0.4); boom(st.side, pi + st.lift, k); }
+    st.len += (best - st.len) * (jump ? 1 : Math.min(1, dt * (best < st.len ? 8 : 4)));
+    boom(st.side, pi + st.lift, st.len);
     p.y = Math.max(p.y, groundHeight(p.x, p.z) + 0.45);
     camera.position.lerp(p, Math.min(1, dt * 14)); if (dt > 0.2 || camera.position.distanceTo(p) > 8) camera.position.copy(p);
     camera.lookAt(tgt.x, tgt.y + (C.cam.aim ?? 0.15) * (1 - kk) + 0.15 * kk, tgt.z);   // N20: looks a little over the hero (it sits lower, more world above); a talk keeps the old aim camera.updateMatrixWorld();

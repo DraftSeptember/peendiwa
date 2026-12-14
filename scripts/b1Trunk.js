@@ -8,6 +8,9 @@ for (const z of g.zones.keys()) { g.goto(z); g.step(2); g.flushExtras(true); g.s
 await new Promise(r => setTimeout(r, 2500));   // the far rocks' circles are made after the start
 const gh = g.groundHeight, D = Math.hypot(C.cam.dist, C.cam.up - 1.25), PI0 = Math.atan2(C.cam.up - 1.25, C.cam.dist);
 const cols = colliders.filter(c => c.h > 1).map(c => ({ x: c.x, z: c.z, r: c.r, h: c.h })).sort((a, b) => a.x - b.x || a.z - b.z || a.r - b.r);   // a copy in a fixed order: the list moves (people, the camp) while we measure
+// those colliders by 8 m cell (a collider is in every cell it can be met from), so a point asks a handful
+const cells = new Map(), near = (x, z) => cells.get(Math.floor(x / 8) * 4096 + Math.floor(z / 8)) || [];
+for (const c of cols) for (let i = Math.floor((c.x - c.r - 1) / 8); i <= Math.floor((c.x + c.r + 1) / 8); i++) for (let j = Math.floor((c.z - c.r - 1) / 8); j <= Math.floor((c.z + c.r + 1) / 8); j++) { const k = i * 4096 + j; (cells.get(k) || cells.set(k, []).get(k)).push(c); }
 const solidMeshes = []; g.scene.updateMatrixWorld(true);
 g.scene.traverse(o => {
   if (!o.isMesh || o.isSkinnedMesh || o === g.rig.mesh || o === g.backdrop || !o.geometry?.attributes?.position) return;
@@ -27,10 +30,10 @@ const go = (x, z, yaw) => { g.teleport(x, z, yaw); g.step(1); };   // a step: th
 const dist = () => Math.hypot(g.camera.position.x - g.state.x, g.camera.position.y - (g.state.y + 1.25), g.camera.position.z - g.state.z);
 const stand = (x, z, yaw, gy) => { g.teleport(x, z, yaw); return Math.hypot(g.state.x - x, g.state.z - z) < 0.3 && Math.abs(g.state.y - gy) < 3; };
 const snap = yaw => { g.cam.st.yaw = yaw; g.cam.st.pitch = 0; g.cam.update(1, g.hero, 0); };
-const R = {};
+const R = {}, took = {}; let tick = performance.now(); const lap = k => { took[k] = Math.round((performance.now() - tick) / 1000); tick = performance.now(); };
 
 // ---- the straight boom as B1 left it (the "before" of this card): how far back along your own yaw and pitch, nothing else tried
-const blocked = (x, y, z, pad) => cols.some(c => Math.hypot(x - c.x, z - c.z) < c.r + pad && y < gh(c.x, c.z) + (c.h <= 2 ? 1.5 : c.h + 0.2));
+const blocked = (x, y, z, pad) => near(x, z).some(c => Math.hypot(x - c.x, z - c.z) < c.r + pad && y < gh(c.x, c.z) + (c.h <= 2 ? 1.5 : c.h + 0.2));
 const at = (yaw, a, k) => new THREE.Vector3(g.state.x - Math.sin(yaw) * Math.cos(a) * D * k, g.state.y + 1.25 + Math.sin(a) * D * k, g.state.z - Math.cos(yaw) * Math.cos(a) * D * k);
 function straight(yaw) {
   const march = a => { let best = 0; for (let k = 0.4; k <= 1.001; k += 0.05) { const p = at(yaw, a, k); if (p.y < gh(p.x, p.z) + 0.45 || blocked(p.x, p.y, p.z, 0.7)) break; best = k; } return best; };
@@ -41,7 +44,7 @@ function straight(yaw) {
 }
 
 // ---- 1: a trunk or a cliff at your back. Spots found here: a tall thing (a trunk, a cliff, a steep slope) on the line to the full boom, and the straight boom at its shortest
-const tallOnLine = yaw => { for (let k = 0.05; k <= 1.001; k += 0.025) { const p = at(yaw, PI0, k); if (p.y < gh(p.x, p.z) + 0.1) return 'cliff'; for (const c of cols) if (c.h >= 4 && Math.hypot(p.x - c.x, p.z - c.z) < c.r + 0.1 && p.y < gh(c.x, c.z) + c.h) return c.r < 0.8 && c.h >= 50 ? 'trunk' : 'cliff'; } return null; };
+const tallOnLine = yaw => { for (let k = 0.05; k <= 1.001; k += 0.025) { const p = at(yaw, PI0, k); if (p.y < gh(p.x, p.z) + 0.1) return 'cliff'; for (const c of near(p.x, p.z)) if (c.h >= 4 && Math.hypot(p.x - c.x, p.z - c.z) < c.r + 0.1 && p.y < gh(c.x, c.z) + c.h) return c.r < 0.8 && c.h >= 50 ? 'trunk' : 'cliff'; } return null; };
 {
   const found = [], seen = new Set();
   for (const c of cols.filter(c => c.h >= 4)) {
@@ -55,6 +58,7 @@ const tallOnLine = yaw => { for (let k = 0.05; k <= 1.001; k += 0.025) { const p
       found.push({ x, z, yaw, kind });
     }
   }
+  lap('find');
   const take = k => { const l = found.filter(s => s.kind === k), step = Math.max(1, l.length / 80); return Array.from({ length: Math.min(80, l.length) }, (_, i) => l[Math.floor(i * step)]); };
   const S = [...take('trunk'), ...take('cliff')];
   const sum = () => ({ n: 0, clearOld: 0, clear: 0, dOld: 0, d: 0 }), T = { all: sum(), trunk: sum(), cliff: sum() }, bad = [];
@@ -71,6 +75,7 @@ const tallOnLine = yaw => { for (let k = 0.05; k <= 1.001; k += 0.025) { const p
   R.tall = { found: found.length, ...T, bad, ms: +(ms / S.length).toFixed(2), msMax: +msMax.toFixed(1) };
   R.shots = S.filter(s => s.gain).map(s => [+s.x.toFixed(2), +s.z.toFixed(2), +s.yaw.toFixed(3), s.kind, +s.d.toFixed(1)]);
 
+  lap('tall');
   // ---- 4: stand still 3 s where the camera had to look for room: after the first second it holds still; then step out and it is back on your own angle
   const pick = S.filter((s, i) => i % Math.max(1, Math.floor(S.length / 24)) === 0);
   let worst = 0;
@@ -89,15 +94,22 @@ const tallOnLine = yaw => { for (let k = 0.05; k <= 1.001; k += 0.025) { const p
     const o = openFor(s.yaw); if (!o) continue; out++; g.teleport(s.x, s.z, s.yaw); g.step(60); g.teleport(o[0], o[1], s.yaw); g.step(90); const p = g.camera.position, a = Math.atan2(g.state.x - p.x, g.state.z - p.z); back = Math.max(back, Math.abs(Math.atan2(Math.sin(a - g.cam.st.yaw), Math.cos(a - g.cam.st.yaw))));
   }
   // walking past (1.5 m/s sideways, 4 m): the biggest step the camera makes in one frame, to see that stepping round does not flick
-  let jerk = 0;
+  let jerk = 0; const steps = [];
   for (const s of pick) {
     const rx = Math.cos(s.yaw), rz = -Math.sin(s.yaw);
     g.teleport(s.x - rx * 2, s.z - rz * 2, s.yaw); g.cam.st.yaw = s.yaw; g.cam.st.pitch = 0; g.step(60); let prev = g.camera.position.clone();
-    for (let i = 1; i <= 160; i++) { g.teleport(s.x - rx * 2 + rx * i * 0.025, s.z - rz * 2 + rz * i * 0.025, s.yaw); g.step(1); jerk = Math.max(jerk, g.camera.position.distanceTo(prev)); prev.copy(g.camera.position); }
+    let hx = g.state.x, hy = g.state.y, hz = g.state.z;
+    for (let i = 1; i <= 160; i++) {
+      g.teleport(s.x - rx * 2 + rx * i * 0.025, s.z - rz * 2 + rz * i * 0.025, s.yaw); g.step(1);
+      const m = g.camera.position.distanceTo(prev), own = Math.hypot(g.state.x - hx, g.state.y - hy, g.state.z - hz) < 0.06; prev.copy(g.camera.position); hx = g.state.x; hy = g.state.y; hz = g.state.z;
+      if (own) { jerk = Math.max(jerk, m); steps.push(m); }
+    }
   }
-  R.walkPast = +jerk.toFixed(3);
+  steps.sort((a, b) => b - a); R.walkPast = { frames: steps.length, max: +jerk.toFixed(3), over06: steps.filter(v => v > 0.6).length, p99: +steps[Math.floor(steps.length * 0.01)].toFixed(3) };
   R.still = { spots: pick.length, maxMove: +worst.toFixed(4), walkedOut: out, yawTouched: +turned.toFixed(4), backErr: +back.toFixed(3) };
 }
+
+lap('still');
 
 // ---- 2: beside low rocks on flat ground (B1's sampling: round every collider of 3 m or less, 3.2 m out, every fifth direction)
 {
@@ -112,12 +124,13 @@ const tallOnLine = yaw => { for (let k = 0.05; k <= 1.001; k += 0.025) { const p
       g.step(1); const old = straight(yaw), oldShort = old.distanceTo(head.set(g.state.x, g.state.y + 1.25, g.state.z)) < 0.95 * D, oldHid = hidden(old);
       snap(yaw); const p = g.camera.position.clone(), h = hidden(p);
       all++; hid += h; hidOld += oldHid;
-      if (Math.abs(g.state.y - gy) < 0.4 && c.h <= 3) { n++; if (oldShort) shortOld++; if (dist() < 0.95 * D) short++; if (cols.some(o => Math.hypot(p.x - o.x, p.z - o.z) < o.r && p.y < gh(o.x, o.z) + Math.min(o.h, 1.5))) inRock++; }
+      if (Math.abs(g.state.y - gy) < 0.4 && c.h <= 3) { n++; if (oldShort) shortOld++; if (dist() < 0.95 * D) short++; if (near(p.x, p.z).some(o => Math.hypot(p.x - o.x, p.z - o.z) < o.r && p.y < gh(o.x, o.z) + Math.min(o.h, 1.5))) inRock++; }
     }
   }
   R.low = { n, short, shortOld, inRock, all, hidden: hid, hiddenOld: hidOld };
 }
 
+lap('low');
 // ---- st.down is empty once a rappel is over (world/islandPitch.js): one leg, from the first ledge
 {
   g.goto('wallbase'); g.step(5); const d = g.pitch.debug, s = d.stance(1);
@@ -125,4 +138,5 @@ const tallOnLine = yaw => { for (let k = 0.05; k <= 1.001; k += 0.025) { const p
   const started = d.down(); g.input.keys.add('KeyS'); for (let i = 0; i < 60 * 90 && d.st.mode === 'down'; i++) g.step(1); g.input.keys.delete('KeyS'); g.step(60);
   R.rappel = { started, mode: d.st.mode, down: d.st.down, legs: d.st.downLog?.legs.length ?? 0 };
 }
+lap('rappel'); R.took = took;
 return R;
