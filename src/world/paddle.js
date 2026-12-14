@@ -45,7 +45,7 @@ export function createPaddle({ scene, camera, cam, hero, isFree = () => true, ri
   // ---------- the water: deep enough, and nothing standing in it
   let boxes = [];
   let boxLoad = null;   // fetched when the game is idle after its first load (or on the first boarding), never inside the timed first load
-  const loadBoxes = () => (boxLoad ||= fetch('/island/markers.json').then(r => r.json()).then(mk => { boxes = Object.entries(mk.objects || {}).filter(([n]) => SOLID.test(n)).map(([n, b]) => ({ n, a: b.min[0], b: b.min[2], c: b.max[0], d: b.max[2] })); st.boxes = boxes.length; }).catch(() => { boxLoad = null; }));
+  const loadBoxes = () => (boxLoad ||= fetch(`${import.meta.env.BASE_URL}island/markers.json`).then(r => r.json()).then(mk => { boxes = Object.entries(mk.objects || {}).filter(([n]) => SOLID.test(n)).map(([n, b]) => ({ n, a: b.min[0], b: b.min[2], c: b.max[0], d: b.max[2] })); st.boxes = boxes.length; }).catch(() => { boxLoad = null; }));
   (window.requestIdleCallback ? cb => requestIdleCallback(cb, { timeout: 6000 }) : cb => setTimeout(cb, 3000))(loadBoxes);
   const grid = new Map(); let gridOf = null, gridN = -1;   // the live colliders that stand in water, by 8 m cell (rebuilt when the set changes)
   function wetColliders() {
