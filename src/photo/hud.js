@@ -25,7 +25,7 @@ const CSS = `
 .phline{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;max-width:calc(100vw - 24px)}
 .phzoom{font:800 var(--fs-s)/1 var(--f);background:var(--paper);border:2px solid var(--ink);border-radius:999px;padding:6px 10px;min-width:54px;text-align:center}
 .phhint{font:700 var(--fs-s)/1.35 var(--f);background:rgba(248,240,218,.9);border:2px solid var(--ink);border-radius:10px;padding:4px 10px;text-align:center;max-width:min(560px,calc(100vw - 24px))}
-.phpro{position:absolute;right:calc(var(--edge) + env(safe-area-inset-right));top:calc(86px + env(safe-area-inset-top));width:min(290px,calc(100vw - 32px));padding:14px 16px 12px;background:var(--paper);border:2.8px solid var(--ink);border-radius:var(--r);box-shadow:3px 4px 0 var(--sh)}
+.phpro{position:absolute;right:calc(var(--edge) + env(safe-area-inset-right));top:calc(86px + env(safe-area-inset-top));width:min(290px,calc(100vw - 32px));padding:14px 16px 12px;background:var(--paper);border:2.8px solid var(--ink);border-radius:var(--r);box-shadow:3px 4px 0 var(--sh);overflow:auto;touch-action:pan-y}
 .phpro label{display:block;margin:0 0 10px;font:800 var(--fs-s)/1.2 var(--f)}
 .phpro label b{float:right;font-weight:800}
 .phpro input[type=range]{display:block;width:100%;height:30px;margin:2px 0 0;accent-color:#a94722}
@@ -40,7 +40,8 @@ const CSS = `
 #photohud.hid .phshow{display:flex}
 body.photo-on>*:not(canvas):not(#photohud):not(#dbg):not(script):not(style),body.photo-on>*:not(canvas):not(#photohud):not(#dbg) *{visibility:hidden!important}
 :lang(th) #photohud .phb{line-height:1.3}
-@media (max-width:700px){.phpro{top:auto;bottom:calc(112px + env(safe-area-inset-bottom));right:50%;translate:50% 0;max-height:42vh;overflow:auto;padding:10px 12px 8px}.phpro label{margin-bottom:6px}}
+@media (max-width:700px){.phpro{top:auto;bottom:calc(112px + env(safe-area-inset-bottom));right:50%;translate:50% 0;padding:10px 12px 8px}.phpro label{margin-bottom:6px}}
+@media (max-height:520px){.phpro{padding:8px 14px}.phpro label{margin-bottom:2px}.phpro input[type=range]{height:24px}}
 `;
 const CAM = '<path d="M3.5 8.5h4l1.6-2.5h5.8l1.6 2.5h4v10h-17z"/><circle cx="12" cy="13.2" r="3.4"/>';
 const EYE = '<path d="M2.5 12q9.5-10 19 0-9.5 10-19 0z"/><circle cx="12" cy="12" r="2.6"/>';
@@ -98,11 +99,23 @@ export function buildHud(api, env) {
     sFocal.sync(t('phFocal')); sEv.sync(t('phExpo')); sFocus.sync(t('phFocus')); sDof.sync(t('phBlur'));
     requestAnimationFrame(inkAll);
   }
+  // B2: the Pro panel keeps clear of the other controls at any screen size. Narrow (a phone upright): it sits above the shutter and its hint, however tall they are.
+  // Otherwise it hangs under the close button, no taller than the screen, and the bottom bar is centred in the room left of it.
+  function place(pro_) {
+    pro.style.bottom = pro.style.maxHeight = bot.style.left = bot.style.maxWidth = hint.style.maxWidth = '';
+    if (!pro_ || S.hidden) return;
+    const top = pro.offsetParent ? (innerWidth <= 700 ? 86 : pro.getBoundingClientRect().top) : 86;
+    if (innerWidth <= 700) { const b = bot.getBoundingClientRect().top; pro.style.bottom = innerHeight - b + 10 + 'px'; pro.style.maxHeight = Math.max(120, b - 10 - top) + 'px'; return; }
+    pro.style.maxHeight = innerHeight - top - 14 + 'px';
+    const left = pro.getBoundingClientRect().left;
+    if (bot.getBoundingClientRect().right > left - 8) { bot.style.left = left / 2 + 'px'; bot.style.maxWidth = hint.style.maxWidth = left - 16 + 'px'; }
+  }
   function inkAll() {
     if (!S.on) return; const pro_ = S.mode === 'pro', poseOk = api.canPose();
     paint(bAuto, !pro_); paint(bPro, pro_); paint(bClose, false, 28); paint(bShow, false, 24); paint(bSelf, S.selfie); paint(bShoot, false, 39);
     bFil.forEach((b, i) => paint(b, S.filter === i)); bPose.forEach((b, i) => { paint(b, S.pose === i); b.setAttribute('aria-disabled', i > 0 && !poseOk); });
     paint(bGrid, S.grid); paint(bHide, false);
+    place(pro_);
   }
   return {
     el: root, sync,

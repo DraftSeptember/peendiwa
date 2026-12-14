@@ -355,7 +355,10 @@ const loadJournal = () => (jLoad ||= import('./ui/lazy.js').then(m => { n9 = m.i
 const jDo = f => (jReal ? f(jReal) : void loadJournal().then(f));
 const journal = { get open() { return !!jReal?.open; }, get sent() { return !!jReal?.sent; }, get el() { return jReal?.el; }, get sentEl() { return jReal?.sentEl; }, show: p => jDo(j => j.show(p)), hide: () => jReal?.hide(), toggle: p => jDo(j => j.toggle(p)), showSent: id => jDo(j => j.showSent(id)), hideSent: k => jReal?.hideSent(k), render: () => jReal?.render(), load: loadJournal };
 (C.debug ? loadJournal : cb => (window.requestIdleCallback ? requestIdleCallback(cb, { timeout: 4000 }) : setTimeout(cb, 2500)))(() => loadJournal());
-const openBook = (page = 'last') => { if (trip.phase === 'idle') journal.toggle(page); };   // N8: the journal pebble and J open the journal where you left it (the map the first time); the map pebble always opens the map
+// B2: cut() = a short scene that holds you (a rest's fade, a Look, a massage, a rope's next leg): no journal or camera over it, closing one would let you walk off mid-scene.
+// act() = that, or sitting down (fire, bench, hammock) or a fist bump: no warp, or you arrived still sitting and could not move until a reload. Filled in below, once the chunks exist.
+const held = { cut: () => false, act: () => false };
+const openBook = (page = 'last') => { if (trip.phase === 'idle' && !held.cut()) journal.toggle(page); };   // N8: the journal pebble and J open the journal where you left it (the map the first time); the map pebble always opens the map
 applyTheme();
 const buttons = createButtons({ onJournal: () => openBook(), onMap: () => openBook(null), onMusic: C.sound ? () => toggleMusic() : null, music });
 // N8: the place card, top left: where you are and how much of it you have climbed (a trail's progress goes under it: world/trails.js). Walking only; an open card hides it.
@@ -526,12 +529,13 @@ if (window.__game) Object.defineProperties(window.__game, { boards: { get: () =>
 // ---- O5: fast travel from the map (ui/warp.js, ui/map.js). A place counts as reached once you have stood in it (within 8 m of its box; passing by in the kayak
 // does not count). A "Go" on the map fades you to its spawn (the trip of the rappel link: the same veil). The kayak is climb/dws.js -> world/paddle.js.
 {
-  const seen = new Set((load().warp?.seen ?? []).filter(id => WARP_ZONES.includes(id))), log = [];
+  const saved = load().warp?.seen, seen = new Set((Array.isArray(saved) ? saved : []).filter(id => WARP_ZONES.includes(id))), log = [];
   warp.seen = id => seen.has(id); warp.here = () => here?.z.id;
-  warp.can = () => modes.mode === 'walk' && !dws.on && trip.phase === 'idle' && !hero.s.busy;
+  warp.can = () => modes.mode === 'walk' && !dws.on && trip.phase === 'idle' && !hero.s.busy && !held.act();
   warp.go = id => {
     const Z = zones.get(id); if (!Z || !seen.has(id) || !warp.can()) return false;
-    journal.hide(); const [x, z] = Z.z.spawn.pos; Object.assign(trip, { to: { to: id, arrive: [x, z], yaw: faceMonolith(x, z) }, t: 0, phase: 'out', armed: false }); modes.uiOpen = true; log.push(id); return true;
+    journal.hide(); if (pitch?.debug?.st.joined) pitch.debug.unjoin(); const [x, z] = Z.z.spawn.pos;   // B2: a warp off a multi-pitch leaves the group, as walking away does (or it could not be joined again)
+    Object.assign(trip, { to: { to: id, arrive: [x, z], yaw: faceMonolith(x, z) }, t: 0, phase: 'out', armed: false }); modes.uiOpen = true; log.push(id); return true;
   };
   const logicO5 = logic; logic = (dt, t) => {
     logicO5(dt, t); const id = here?.z.id;
@@ -548,6 +552,8 @@ const loadSocial = () => (socialLoad ||= import('./world/social.js').then(m => (
 if (C.debug) loadSocial(); else (window.requestIdleCallback ? cb => requestIdleCallback(cb, { timeout: 5000 }) : cb => setTimeout(cb, 3000))(() => loadSocial());
 { const hu = hero.update; hero.update = (dt, mv, yaw) => { hu(dt, social?.busy ? NOMOVE : mv, yaw); social?.heroPose(dt); }; }   // a bump holds you still; the bump and cheer poses lie over the walk
 { const nu = npcs.update; npcs.update = (dt, t) => { nu(dt, t); social?.afterNpcs(dt, t); }; }   // Nok's half of a bump
+held.cut = () => myCamp.restT >= 0 || !!hike?.camps?.S?.rest || !!hike?.poi?.S?.look || !!train?.rub?.S || /^(out|in)$/.test(pitch?.debug?.st.down?.phase);
+held.act = () => held.cut() || myCamp.own.size > 0 || !!social?.busy;
 const logic3 = logic; logic = (dt, t) => { logic3(dt, t); social?.update(dt, t); };   // the plaza's people are drawn after the rest (rig.end again, as the Monolith group)
 if (window.__game) Object.defineProperties(window.__game, { social: { get: () => social }, loadSocial: { value: loadSocial } });
 // O3: speech bubbles (ui/bubble.js) only for a speaker in your zone (its rect, 3 m of slack for a cliff's foot), on screen, within 25 m; a new zone clears them
@@ -559,7 +565,7 @@ let photo = null, photoLoad = null;
 const photoEnv = { scene, camera, cam, hero, post, canvas, modes, input, life, sea, sky, here: () => here?.z.id ?? '', boat: () => dws.on, mode: () => (dws.on ? 'boat' : belay.on ? 'belay' : modes.mode),
   draw: () => draw(0),
   drawFigures: pose => { rig.begin(); shoes.update(); rig.draw(pose, climb.outfit, 1, shoes.S); if (live.has(CZ)) npcs.draw(rig, shoes.S); dws.draw(rig, shoes.S); rig.end(); },   // a selfie pose (walking only)
-  can: () => !journal.open && !journal.sent && !panels.open && trip.phase === 'idle' && !heroCam && !myCamp.placer?.on && !hike?.poi?.S?.look };
+  can: () => !journal.open && !journal.sent && !panels.open && trip.phase === 'idle' && !heroCam && !myCamp.placer?.on && !held.cut() };
 const loadPhoto = () => (photoLoad ||= import('./photo/index.js').then(m => (photo = m.createPhoto(photoEnv))));
 const openPhoto = mode => (photoEnv.can() ? loadPhoto().then(p => p.open(mode)) : Promise.resolve(false));
 const ropePhoto = () => modes.mode === 'rappel' && [...document.querySelectorAll('.photopeb')].some(b => b.style.display === 'block');

@@ -70,7 +70,8 @@ const HCSS = '.hk{padding:7px 0;border-bottom:2px dashed #26312f55;position:rela
 const CSS = PCSS + HCSS + '.me h3{margin:12px 0 4px;font-size:19px;line-height:1.3}.at{padding:7px 0;border-bottom:2px dashed #26312f55}.at .hd{display:flex;justify-content:space-between;gap:10px;font-weight:800;font-size:16px}.at small,.me li small{display:block;font-size:14px;line-height:1.35}'
   + '.xb{height:12px;margin:5px 0 3px;border:2px solid var(--ink);border-radius:8px;background:#fff8;overflow:hidden}.xb i{display:block;height:100%;background:var(--mari)}.me ul{list-style:none;margin:0;padding:0}.me li{padding:5px 0;font-size:15px}.me li.own b::before{content:"\\2713  ";color:var(--stamp)}.me li.warn{color:var(--stamp);font-weight:700}'
   + '.jin.mev.wide{gap:0}.jin.mev:not(.wide) .pg{flex:none}.me .pg .top{display:flex;align-items:center;gap:10px}.me .top h2{padding-right:0}'
-  + '.zgo{margin-left:auto;flex:none;display:flex;align-items:center;gap:4px;min-height:44px;padding:4px 14px;border:0;background:none;font:inherit;font-size:16px;font-weight:800;color:inherit;cursor:pointer;touch-action:manipulation}.zgo:focus-visible{outline:3px solid #a94722;outline-offset:2px}'
+  + '.zgo{position:relative;margin-left:auto;flex:none;display:flex;align-items:center;gap:4px;min-height:44px;padding:4px 14px;border:0;background:none;font:inherit;font-size:16px;font-weight:800;color:inherit;cursor:pointer;touch-action:manipulation}.zgo:focus-visible{outline:3px solid #a94722;outline-offset:2px}'
+  + '.jc.sentc{display:flex;flex-direction:column}.sentc>.sin{min-height:0;overflow:auto;touch-action:pan-y}@media (max-height:520px){.sin{padding:10px 16px 14px}.sin .big{font-size:24px}.sin .tp.s{width:118px;margin:4px auto}.sin .jt.s{width:118px;height:140px}.sin .stamp.big2{left:20px!important;top:52px!important;font-size:18px}.sin .tr{margin-bottom:8px}}'
   + '.rnote{margin:2px 0 6px;font-size:15px;line-height:1.4;text-align:center}.rnote p{margin:3px 0}'
   + '.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:45;width:max-content;max-width:min(360px,calc(100vw - 32px));padding:9px 16px 11px;pointer-events:none;line-height:1.35}.toast b{display:block;font-size:17px}.toast small{display:block;font-size:14px;font-weight:600}';
 // L1d: what a lead route is like: its line in the notebook, the name of its crux, its feature
@@ -242,6 +243,7 @@ export function createJournal({ onMusic = () => false, isMusic = () => true, onS
     b.addEventListener('keydown', e => { if (e.code !== 'Tab') return; const f = [...b.card.querySelectorAll(FOCUS)], a = document.activeElement; if (!f.length) return; if (e.shiftKey && a === f[0]) { e.preventDefault(); f.at(-1).focus(); } else if (!e.shiftKey && a === f.at(-1)) { e.preventDefault(); f[0].focus(); } });
   }
   panels.add('journal', { get open() { return api.open || api.sent; }, close() { api.hideSent(); api.hide(); } });
-  addEventListener('keydown', e => { if (e.code === 'Escape' && (api.open || api.sent)) { e.preventDefault(); api.sent ? api.hideSent() : api.hide(); } }, true);
+  // (stopPropagation: the Esc that closes the card must not also stand you up from the fire or end the boat's watching)
+  addEventListener('keydown', e => { if (e.code === 'Escape' && (api.open || api.sent)) { e.preventDefault(); e.stopPropagation(); api.sent ? api.hideSent() : api.hide(); } }, true);
   return api;
 }
