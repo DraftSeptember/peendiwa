@@ -58,7 +58,7 @@ export function createCam() {
     // auto-follow (yaw only) when moving and not dragging
     if (hero.s.speed > 0.6 && t - input.lastOrbitT > C.cam.followDelay && ![...input.pointers.values()].some(q => q.role === 'orbit')) {
       // F4: the turn after her builds up and dies down (yawV), so a corner does not start the camera swinging at full speed
-      let d = hero.s.yaw - st.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); st.yawV += (d * 1.6 - st.yawV) * damp(7, dt); st.yaw += st.yawV * dt;
+      let d = hero.s.yaw - st.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); st.yawV += (d * 1.6 - st.yawV) * damp(7, dt); st.yaw += Math.abs(st.yawV * dt) > Math.abs(d) ? d : st.yawV * dt;
       st.pitch += (0 - st.pitch) * damp(0.8, dt);
     } else st.yawV = 0;   // (your finger, or she stands: it stops there, as before)
     if (talk && !dlg.on) { // dialogue opens: pick the side nearest to where the camera already is

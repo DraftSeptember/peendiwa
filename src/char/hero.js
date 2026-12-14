@@ -31,7 +31,7 @@ export function createHero() {
       s.y += (groundHeight(s.x, s.z) - s.y) * damp(18, dt);
       s.t += dt; s.phase += moved / (s.speed > 3.4 ? 2.4 : 1.7) * Math.PI * 2;
       walkPose(s, pose);
-      if (ease && (ease.t += dt) < ease.T) { const x = ease.t / ease.T, e = x * x * x * (x * (x * 6 - 15) + 10); for (const j of JOINTS) pose[j].lerpVectors(ease.from[j], pose[j], e); } else ease = null;
+      if (ease && ease.from.hips.distanceToSquared(pose.hips) < 9 && (ease.t += dt) < ease.T) { const x = ease.t / ease.T, e = x * x * x * (x * (x * 6 - 15) + 10); for (const j of JOINTS) pose[j].lerpVectors(ease.from[j], pose[j], e); } else ease = null;
     },
     // F4: go from the pose shown now into the walking one over T s, not at once (call before the body is put somewhere near)
     settle(T) { ease = { from: Object.fromEntries(JOINTS.map(j => [j, pose[j].clone()])), t: 0, T }; },

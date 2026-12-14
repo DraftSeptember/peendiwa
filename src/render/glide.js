@@ -14,7 +14,8 @@ export function createGlide(camera, who, cuts) {
   const read = o => { o.p.copy(camera.position); o.q.copy(camera.quaternion); o.fov = camera.fov; };
   const write = o => { camera.position.copy(o.p); camera.quaternion.copy(o.q); if (camera.fov !== o.fov) { camera.fov = o.fov; camera.updateProjectionMatrix(); } camera.updateMatrixWorld(); };
   let name = null, on = false, k = 0, laid = false;
-  function before() { if (laid) { write(raw); laid = false; } }
+  // (only if the camera is still where it was laid: a click may have put it somewhere between two frames, a trip from the map)
+  function before() { if (laid && camera.position.equals(shown.p) && camera.quaternion.equals(shown.q)) write(raw); laid = false; }
   function after(dt) {
     const now = who(), changed = name !== null && now !== name; name = now;
     read(raw);

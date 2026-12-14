@@ -44,7 +44,8 @@ async function page(url, size, arg, body, { freeze = false, cpu = 1, timeout = 9
     let n = 0; const pend = new Map(), errs = [];
     ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } else if (m.method === 'Runtime.exceptionThrown') errs.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text); else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errs.push('console.error ' + m.params.args.map(a => a.value ?? a.description).join(' ')); };
     const send = (method, params = {}) => new Promise(r => { const id = ++n; pend.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
-    const ev = async e => { let r; for (let i = 0; i < 40 && !r; i++) { r = (await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result; if (!r) await sleep(300); } if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
+    // (no result: the page was navigating. A wait is asked again; a run is not, or it would start over on the new page half-way)
+    const ev = async (e, tries = 40) => { let r; for (let i = 0; i < tries && !r; i++) { r = (await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result; if (!r) await sleep(300); } if (!r) throw new Error('the page went away (a reload) while this ran'); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
     await send('Page.enable'); await send('Runtime.enable'); await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
     // an empty save and the same "random" numbers each time; freeze: after the load card the game's own loop never runs (g.step moves time)
     await send('Page.addScriptToEvaluateOnNewDocument', { source: `{ try { localStorage.clear(); } catch {} let s = 7; Math.random = () => ((s = s * 16807 % 2147483647) - 1) / 2147483646;${freeze ? " const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = f => document.getElementById('load') ? raf(f) : 0;" : ''} }` });
@@ -53,7 +54,7 @@ async function page(url, size, arg, body, { freeze = false, cpu = 1, timeout = 9
     await ev(`new Promise((r,j)=>{let n=0;const f=()=>window.__game&&!document.getElementById('load')?r(1):++n>600?j(new Error('no game')):setTimeout(f,100);f()})`);
     await sleep(freeze ? 400 : 3000);   // (the lazy chunks of the idle time)
     if (cpu > 1) await send('Emulation.setCPUThrottlingRate', { rate: cpu });
-    const run = ev(`(async()=>{window.__f4=${JSON.stringify(arg)};const g=__game;${body}\n})().then(v=>JSON.stringify(v))`);
+    const run = ev(`(async()=>{window.__f4=${JSON.stringify(arg)};const g=__game;${body}\n})().then(v=>JSON.stringify(v))`, 1);
     const res = await Promise.race([run, new Promise((_, j) => { timer = setTimeout(() => j(new Error('timeout ' + timeout + ' s')), timeout * 1000); })]);
     return { res: JSON.parse(res), errs };
   } catch (e) { return { res: null, errs: [String(e?.message || e)] }; } finally { clearTimeout(timer); try { ws?.close(); } catch { /* gone */ } edge.close(); }
