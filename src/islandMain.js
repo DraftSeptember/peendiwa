@@ -35,7 +35,7 @@ import { createCliff } from './climb/cliff.js';
 import D from './data/island.json';
 import { islandModel, EDGE, parseUnlock, ISLAND_FILES } from './world/island.js';
 import { islandBin } from './world/islandBin.js';   // S1
-import { makeBackdrop, islandHeight, setIslandData, islandData, backdropHeight } from './world/islandBackdrop.js';
+import { makeBackdrop, islandHeight, setIslandData, islandData, backdropHeight, onLedge } from './world/islandBackdrop.js';
 import { zoneGround } from './world/islandGround.js'; import { cullScatter } from './world/islandScatter.js';   // P3: cullScatter   // A3: the zone ground (heightfield, painted texture, trails) and its scatter
 import { planCliffs, rockSkin } from './world/islandCliffs.js';
 import { cliffWall } from './world/rappelCliff.js';   // O6: the rappel on the real cliff above the Azure ledge
@@ -54,7 +54,6 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { setNokHere } from './data/dialogue.js';
 import { createNpcs, wallSpot, routeSpot, createFriend } from './world/npcs.js';   // N5 (createFriend: N15)
 import { createBelay } from './climb/belay.js';   // N5
-import { createDws } from './climb/dws.js';   // G-I3b2
 import { warp, WARP_ZONES } from './ui/warp.js';   // O5: fast travel from the map
 import { createMyCamp } from './world/myCamp.js';   // N6 (its ground style is set when this module loads, before the zones are built)
 import { initWalkways, walkTop, walkRuns, buildWalkways, nearWalkway, bedAt, setSlabs, walkBlocked } from './world/walkways.js';   // O4: the boardwalk to the Azure ledge, the ramps up to the Crags and the Monolith foot
@@ -67,7 +66,7 @@ const BIN = Object.fromEntries(await Promise.all(ISLAND_FILES.map(async f => [f,
 setIslandData({ height: BIN.height, backdrop: BIN.backdrop });
 const TR = loadTrees(BIN.kits, BIN.trees), PR = loadProps(BIN.props), dataMs = Math.round(performance.now());
 setNokHere(false);   // N5: Nok is in the Canopy Crags only (goTo turns it on there): elsewhere the belay line says "On belay", with no name
-let npcs = null, belay = null, dws = null, n9 = null;   // N5; G-I3b2 (deep water solo, the boat: made below, after the Azure cliffs) (made after the cliffs and the routes)
+let npcs = null, belay = null, n9 = null;   // N5; G-I3b2 (deep water solo, the boat: made below, after the Azure cliffs) (made after the cliffs and the routes)
 const M = islandModel(D), SEA = C.world.seaLevel, mono = M.monolith;
 const LAND = D.zones.filter(z => z.id !== 'summit').map(z => M.zone(z.id)),   // the summit comes with the pitches (G-I3b)
       GATE_R = 3, CELL = 2, MARGIN = 12;   // MARGIN: the backdrop's cut (10 m) + 2 m of skirt under it
@@ -82,7 +81,7 @@ scene.fog = new THREE.FogExp2(L.haze, L.hazeDensity);   // A1 air haze: far clif
 // ---- ground: the island's own height (the backdrop is made from it too, so the seams meet); Azure gets a flat ledge above the sea
 const inRect = (z, x, q, m = 0) => x >= z.rect[0] - m && x <= z.rect[2] + m && q >= z.rect[1] - m && q <= z.rect[3] + m;   // B3: with its edges (the ground mesh has vertices on them)
 const ledges = LAND.filter(z => z.water && z.groundY <= 0);
-function rawGround(x, q) { let h = islandHeight(D, x, q); for (const z of ledges) if (inRect(z, x, q)) h = Math.max(h, z.groundY + 0.4); return h + SEA; }
+function rawGround(x, q) { let h = islandHeight(D, x, q); for (const z of ledges) if (inRect(z, x, q) && onLedge(D, z.id, x, q)) h = Math.max(h, z.groundY + 0.4); return h + SEA; }
 // N1: the open island. The walk height is the island's own height inside the zones and blends to the backdrop's low-poly surface 5..10 m outside them (the same blend the zones'
 // ground meshes use at their seam), so the player never floats over or sinks into what is drawn. Anywhere on the landmass can be walked: the sea (deeper than C.open.deep) and
 // ground steeper than C.open.slope are what stop you, not boxes.
@@ -125,7 +124,7 @@ for (const [id, defs] of Object.entries(PLACE)) {
 const crags = planCliffs(D, 'crags', ground), CZ = zones.get('crags');
 CZ.group.add(crags.mesh); CZ.colliders.push(...crags.colliders); CZ.walls.push(...crags.routes);
 // the rappel (O6): from the rim of the cliff above the Azure ledge (link end a) down the island's own face to the ledge (end b): no pillar, no warp
-const ropeLink = D.links.find(l => l.id === 'crags-azure'), AZ = zones.get('azure'), azLedge = D.zones.find(z => z.id === 'azure').groundY + 0.4 + SEA;   // (the Azure climbs' ledge height, below)
+const ropeLink = D.links.find(l => l.id === 'crags-azure'), AZ = zones.get('azure');
 const azWall = cliffWall(ropeLink, ground), ropeY = ground(...ropeLink.a.pos);
 { const [px, pz] = ropeLink.a.pos; for (const s of [-1.4, 1.4]) addPost(AZ, px, pz + s); }
 // P3: a zone's posts are one mesh (was one mesh per post: Basecamp's six were 12 draw calls with their shadows)
@@ -194,15 +193,10 @@ const routeSet = createKarstRoutes({ faces: crags.faces, climb, group: CZ.group,
   onBuilt: f => f.routes.forEach(r => { r.pill = makeLabel(r, () => modes.enterClimb(r.id), 31 + labelN++, () => { if (inspect.enter(r.id)) recordLook(r.id); }, () => belay.start(r.id)); }) });
 for (const f of routeSet.faces) routeSet.build(f);   // every face once, now (L1c): nothing is shown or hidden by distance
 cliff.finish(); allWalls.forEach(b => coarseShadow(b.mesh));
-// ---- G-I3b2: the Azure Cliffs: four limestone pillars along the ledge's east edge, seven deep water solo routes d1..d7 (island.json kind 'dws': no bolts, no rope), the rope ladders, the rowboat,
-// Nok's laps and the cheer (climb/dws.js, world/islandBoat.js). The ledge is flat at azLedge; the sea in front of it is the floor of every fall.
-const azGround = (x, q) => Math.max(ground(x, q), azLedge), az = planCliffs(D, 'azure', azGround);
-AZ.group.add(az.mesh); AZ.colliders.push(...az.colliders); AZ.walls.push(...az.routes);
-const azCliff = createCliff(AZ.group, 'rock', true); let azLabelN = 0;
-const azSet = createKarstRoutes({ faces: az.faces, climb, group: AZ.group, camera, cliff: azCliff, ringMat, arrowMat, seed: 101,
-  onBuilt: f => f.routes.forEach(r => { r.pill = makeLabel(r, () => modes.enterClimb(r.id), 61 + azLabelN++, () => { if (inspect.enter(r.id)) recordLook(r.id); }, null); }) });
-for (const f of azSet.faces) azSet.build(f);
-azCliff.finish();
+// ---- G-I3b2 / D1: the Azure Cliffs, deep water solo: sea cliffs out of deep water, the routes d1..d7, the rope ladders, the rowboat, Nok's laps and the cheer. A lazy chunk
+// (world/azure.js, with climb/dws.js): fetched when the game is idle, before the first frame if you wake there (and with ?debug). Until it is in, this stands in for it.
+let azure = null, azLoad = null;
+const dws = { on: false, npcOn: false, mode: 'none', st: { mode: 'none', splashes: 0, cheer: 0 }, paddle: null, falling: false, update() {}, onEnd: () => false, onTop() {}, cheer() {}, draw(r) { boards?.draw(r); } };
 // ---- G-I4: the near trees of each zone (islandTrees.js): clear of the trails, the gates and spawn, the climbing spots, the rock and the buildings
 const segDist = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0; return Math.hypot(x - ax - dx * t, z - az - dz * t); };
 const nearSet = new Set(), dropSet = new Set();
@@ -235,7 +229,6 @@ const leadWall = allWalls.find(b => b.lead), nokWalls = [leadWall, ...crags.rout
 for (const f of crags.faces) for (const r of f.routes) r.belay = routeSpot(f, r, CZ.colliders);
 npcs = createNpcs(camera, hero, { home: wallSpot(leadWall, CZ.colliders), colliders: CZ.colliders }); CZ.group.add(npcs.group);
 belay = createBelay({ climb, npcs, hero, camera });
-dws = createDws({ scene, group: AZ.group, camera, cam, hero, climb, routes: azSet.routes, isLive: () => live.has(AZ) });   // G-I3b2 (the rowboat and the rope ladders hang on the Azure zone group)
 let nokAt = null, nokWas = null;
 function callNok(onWall) {   // she walks to the route you stand at (or are on); a climb starting while she is far brings her close
   const N = C.climb.lead.near; let to = nokWalls.find(b => b.id === onWall);
@@ -293,7 +286,7 @@ function nearRocks(x, q) {   // N2: the holds of a boulder show within C.open.wa
 function refresh() {   // what is shown changed: the backdrop's cut-outs, the climbing spots in reach
   backdrop.cutMany([...live].map(Z => ({ id: Z.z.id, trees: Z.treeBox })), SEA);
   for (const b of spots) b.pill?.show(false);
-  spots.splice(0, spots.length, ...[...live].flatMap(Z => Z.walls)); shoes.reset(); near = null; routeSet.hideSign(); azSet.hideSign(); ropeLb.show(false);
+  spots.splice(0, spots.length, ...[...live].flatMap(Z => Z.walls)); shoes.reset(); near = null; routeSet.hideSign(); ropeLb.show(false);
 }
 function stream() {
   const x = hero.s.x, q = hero.s.z; let best = null, bd = 1e9, changed = false;
@@ -381,7 +374,14 @@ function updatePlaceCard() {
   placeCard.querySelector('b').textContent = name; placeCard.querySelector('small').textContent = line; inkEl(placeCard, { r: 12, seed: 133 });   // (the outline is the card's first child)
 }
 onLang(() => { pcKey = ''; });
-C.karstWalls.splice(0, C.karstWalls.length, ...routeSet.faces.flatMap(f => f.routes), ...azSet.routes, ...XDEF);   // (N2: and the problems on the Blender rocks, so findProblem finds woods-b3 for the journal, the Sent card and the chip)   // the Crags' routes (name, grade, holds) are found by findProblem: the journal, the Sent card and the climb chip read them there
+C.karstWalls.splice(0, C.karstWalls.length, ...routeSet.faces.flatMap(f => f.routes), ...XDEF);   // (N2: and the problems on the Blender rocks, so findProblem finds woods-b3 for the journal, the Sent card and the chip)   // the Crags' routes (name, grade, holds) are found by findProblem: the journal, the Sent card and the climb chip read them there
+const loadAzure = () => (azLoad ||= import('./world/azure.js').then(m => {
+  azure = m.createAzure({ D, scene, group: AZ.group, camera, cam, hero, climb, isLive: () => live.has(AZ) });
+  AZ.colliders.push(...azure.colliders); colliders.push(...azure.colliders); C.karstWalls.push(...azure.routes);
+  const real = azure.dws, draw = real.draw; Object.defineProperties(dws, Object.getOwnPropertyDescriptors(real)); dws.draw = (r, shoe) => { draw(r, shoe); boards?.draw(r); };
+  return azure;
+}));
+if (C.debug || load().island?.zone === 'azure') await loadAzure(); else (window.requestIdleCallback ? cb => requestIdleCallback(cb, { timeout: 3000 }) : cb => setTimeout(cb, 1500))(() => loadAzure());
 input.on('key', c => { if (c === 'KeyJ') openBook(); });
 let sentId = null; addEventListener('climb:complete', e => { sentId = e.detail.id; }); modes.listeners.push(m => { if (m === 'walk' && sentId) { journal.showSent(sentId); sentId = null; } });
 // ---- N9 gear, the inventory and the camp shop: ui/n9.js, in the same lazy chunk as the journal (see ui/lazy.js, loadJournal above): the Gear pebble and I, the shop at the camp, the numbers behind climb/gearHook.js.
@@ -404,13 +404,13 @@ function logic(dt, t) {
   dws.update(dt, t);   // G-I3b2: the boat, the swim, Nok's laps; while it holds the hero (boat, sea) the walk update below does not run
   if (dws.on) { if (modes.mode !== 'walk') climb.update(dt, t); } else if (modes.mode === 'walk') { hero.update(dt, modes.uiOpen ? NOMOVE : input.move(), cam.st.yaw); cam.update(dt, hero, t); } else if (modes.mode === 'inspect') inspect.update(dt); else if (modes.mode === 'rappel') rappel.update(dt); else if (belay.on) belay.update(dt, t); else climb.update(dt, t);   // N5: belay.update runs the climb itself
   myCamp.update(dt, t);   // N6
-  stream(); if (modes.mode === 'walk') flushExtras(); gates(dt); ropeSign(); updatePlaceCard(); if (live.has(CZ)) routeSet.update(hero.s, modes.mode === 'walk' && !modes.uiOpen, t); if (live.has(AZ)) azSet.update(hero.s, modes.mode === 'walk' && !modes.uiOpen && !dws.on, t);   // G-I3b2
+  stream(); if (modes.mode === 'walk') flushExtras(); gates(dt); ropeSign(); updatePlaceCard(); if (live.has(CZ)) routeSet.update(hero.s, modes.mode === 'walk' && !modes.uiOpen, t); if (live.has(AZ)) azure?.update(t);   // G-I3b2
   const nokHere = live.has(CZ); if (nokHere) { npcs.update(dt, t); if (!belay.on) callNok(modes.mode !== 'walk' ? modes.lastProblem : null); }   // N5
   rig.begin(); shoes.update(); if (belay.on || dws.npcOn) rig.draw(hero.pose, belay.outfit, belay.scale, belay.shoes); else if (modes.mode !== 'inspect') rig.draw(hero.pose, climb.outfit, 1, shoes.S); if (nokHere) npcs.draw(rig, shoes.S); dws.draw(rig, shoes.S); rig.end();
   sky.position.set(camera.position.x, 0, camera.position.z); sea.update(camera.position, t);
   const c = new THREE.Vector3(Math.round(hero.s.x), hero.s.y, Math.round(hero.s.z)); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 55); sun.target.updateMatrixWorld();
   const lookAt = modes.mode === 'walk' ? null : modes.mode === 'inspect' ? inspect.S.id : modes.lastProblem;
-  cliff.update(lookAt); azCliff.update(lookAt);
+  cliff.update(lookAt); azure?.cliff.update(lookAt);
   near = modes.mode === 'walk' && !modes.uiOpen ? nearestMarker() : null;
   for (const b of spots) {
     const isN = b === near;
@@ -434,7 +434,7 @@ function draw(dt) {
     camera.position.set(-30, 150 + SEA, 610); camera.fov = 2 * Math.atan(Math.tan(Math.atan(18 / 30)) / camera.aspect) * 180 / Math.PI; camera.updateProjectionMatrix();
     camera.lookAt(-30 + 0.0815, 150 + SEA - 0.0815, 610 - 0.9933); sky.position.set(camera.position.x, 0, camera.position.z); sea.update(camera.position, T0);
   }
-  cliff.cull(camera); azCliff.cull(camera); renderer.info.reset(); post.render(scene, camera);
+  cliff.cull(camera); azure?.cliff.cull(camera); renderer.info.reset(); post.render(scene, camera);
   stats.calls = renderer.info.render.calls; stats.tris = renderer.info.render.triangles;
   fa += dt; fn++; if (fa > 0.5) { stats.fps = Math.round(fn / fa); fa = fn = 0; if (C.debug) dbg.textContent = `${stats.fps}fps ${stats.calls} calls ${(stats.tris / 1000).toFixed(1)}k tris · ${here.z.id}`; }
 }
@@ -442,7 +442,7 @@ if (C.debug) {
   dbg.style.display = 'block';
   // P2: only the three.js classes the check scripts use. Handing out the whole `THREE` namespace kept all of three.js in the start bundle (+41 KB gzip). Add a class here if a check needs it.
   const DBG_THREE = { Vector2: THREE.Vector2, Vector3: THREE.Vector3, Raycaster: THREE.Raycaster, Box3: THREE.Box3, Matrix4: THREE.Matrix4, Quaternion: THREE.Quaternion, Color: THREE.Color };
-  window.__game = { walkways: { runs: walkRuns, top: walkTop, bed: bedAt, mesh: walkways.mesh }, camp: myCamp, active: spots, crag: routeSet, leads: allWalls.filter(b => b.lead), journal, post, spots, crags, routeSet, rappel, azWall, unlocked, get rappelLog() { return rappelLog; }, shoes: shoes.S, climb: climb.debug, npcs, belay: belay.debug, dws, az, azSet, inspect, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, colliders, lens, THREE: DBG_THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
+  window.__game = { walkways: { runs: walkRuns, top: walkTop, bed: bedAt, mesh: walkways.mesh }, camp: myCamp, active: spots, crag: routeSet, leads: allWalls.filter(b => b.lead), journal, post, spots, crags, routeSet, rappel, azWall, unlocked, get rappelLog() { return rappelLog; }, shoes: shoes.S, climb: climb.debug, npcs, belay: belay.debug, dws, get az() { return azure?.az; }, get azSet() { return azure?.set; }, loadAzure, inspect, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, colliders, lens, THREE: DBG_THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
     audioInfo, sun, amb, sunDir, trip, island: null, zones, backdrop, loadMs, heroView, islandFiles: BIN, dataMs, get firstLoadMs() { return firstLoadMs; }, goto: id => goTo(id), get here() { return here.z.id; }, live, flushExtras, pending, XDEF, ROCKS, ground, rawGround, slopeAt, stream, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null, draw: () => draw(0),
     get gear() { return n9?.gear; }, get n9() { return n9; }, step: (k = 1, dt = 1 / 60) => { for (let i = 0; i < k; i++) { T0 += dt; logic(dt, T0); } } };
 }
@@ -525,7 +525,7 @@ if (window.__game) Object.defineProperties(window.__game, { train: { get: () => 
 // each wild camp: pill "Read board" (E) opens today's plans (Join the Monolith group from there), the open groups, the event's progress and reward, your pinned plan (Fah comes along) and tips.
 let boards = null, boardLoad = null;
 const boardKind = id => { if (pitch?.isPitch(id)) return 'pitch'; const r = D.routes.find(q => q.id === id); if (r) return r.kind === 'dws' ? 'dws' : 'lead'; const b = allWalls.find(q => q.id === id); return b ? (b.lead ? 'lead' : 'boulder') : null; };
-const boardWalls = () => [...new Set([...allWalls, ...[...zones.values()].flatMap(Z => Z.walls)])];
+const boardWalls = () => [...new Set([...allWalls, ...(azure?.routes ?? []), ...[...zones.values()].flatMap(Z => Z.walls)])];
 async function boardJoin() {   // Join from a board: you walk over with the group (a fade), then the multi-pitch starts at the wall foot as the pill there would start it
   const p = await loadPitch(); veil.style.transition = 'opacity .25s'; veil.style.opacity = '1'; await new Promise(r => setTimeout(r, 280));
   goTo('wallbase'); if (p.debug.gs.step !== 'base') p.debug.groupBase(); const ok = p.debug.join(); veil.style.opacity = '0'; return ok;
@@ -534,7 +534,7 @@ const loadBoards = () => (boardLoad ||= import('./world/board.js').then(m => (bo
   can: () => !dws.on && trip.phase === 'idle' }))));
 (C.debug ? f => f() : cb => (window.requestIdleCallback ? requestIdleCallback(cb, { timeout: 5000 }) : setTimeout(cb, 3000)))(() => loadBoards());
 const logic15 = logic; logic = (dt, t) => { logic15(dt, t); boards?.update(dt, t); };
-{ const dd = dws.draw; dws.draw = (r, s) => { dd(r, s); boards?.draw(r); }; }   // Fah is drawn with the others, between the rig's begin and end
+// (Fah is drawn with the others, between the rig's begin and end: dws.draw, see loadAzure)
 if (window.__game) Object.defineProperties(window.__game, { boards: { get: () => boards }, loadBoards: { value: loadBoards }, boardKind: { value: boardKind } });
 // ---- O5: fast travel from the map (ui/warp.js, ui/map.js). A place counts as reached once you have stood in it (within 8 m of its box; passing by in the kayak
 // does not count). A "Go" on the map fades you to its spawn (the trip of the rappel link: the same veil). The kayak is climb/dws.js -> world/paddle.js.

@@ -6,7 +6,7 @@ const modUrl = name => performance.getEntriesByType('resource').map(e => e.name)
 const D = g.dws, C = g.climb, R = {}, lang = await import(modUrl('data/lang.js')), { S: STR } = await import(modUrl('data/strings.js')), { C: CFG } = await import(modUrl('config.js'));
 localStorage.setItem(KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(KEY) || '{}'), ticks: {}, attempts: {}, cheers: 0 }));
 g.goto('azure'); step(30); g.flushExtras(true); step(10);
-const ledgeY = g.ground(250, 100), hero = () => g.hero.s, key = (code, up = false) => dispatchEvent(new KeyboardEvent(up ? 'keyup' : 'keydown', { code, bubbles: true }));
+const ledgeY = g.ground(236, 100), hero = () => g.hero.s, key = (code, up = false) => dispatchEvent(new KeyboardEvent(up ? 'keyup' : 'keydown', { code, bubbles: true }));
 const hide = () => { g.input.keys.delete('KeyW'); };
 
 // swim to the nearest rope ladder like a player: face it, hold W (the game climbs you out by itself); returns the seconds
@@ -24,7 +24,7 @@ const routes = g.azSet.routes; R.ids = routes.map(r => r.id);
 R.routes = routes.map(r => ({ id: r.id, grade: r.grade.split(' ')[0], name: r.name, nameTh: r.nameTh, height: r.height, holds: C.walls[r.id]?.holds.length, dws: !!C.walls[r.id]?.b.dws, bolts: r.bolts?.length ?? 0, markerX: r2(r.marker.x), markerY: r2(r.marker.y) }));
 R.cliffs = g.az.faces.length;
 R.noRope = routes.every(r => !C.leadMode.walls.has(r.id));
-R.markersOnLedge = routes.every(r => r.marker.x < CFG.dws.edgeX - 0.8 && Math.abs(r.marker.y - ledgeY) < 0.5);
+R.markersInWater = routes.every(r => g.ground(r.marker.x, r.marker.z) <= CFG.world.seaLevel - 3 && Math.abs(r.marker.y - CFG.world.seaLevel) < 0.1);   // D1: you start from the water, at a buoy
 R.ladders = D.ladders.length;
 
 // ---- 2 every route topped by climbDriver; the top waits for the jump; the jump ends in the sea, a swim to a ladder, out on the ledge
@@ -66,7 +66,7 @@ step(180); // let her settle, then a second lap is under way
 B.cheer = (() => { const before = JSON.parse(localStorage.getItem(KEY)).cheers | 0; key('KeyH'); step(5); const o = { emote: D.emote.visible, text: D.emote.el.textContent, st: D.st.cheer > 0, raised: g.rig ? true : true }; step(60 * 1.4); o.thanks = D.thanks.visible; o.thanksText = D.thanks.el.textContent; step(60 * 2.5); o.gone = !D.emote.visible && !D.thanks.visible; o.saved = (JSON.parse(localStorage.getItem(KEY)).cheers | 0) - before; return o; })();
 // a lap that does not come off: she tops out, takes a moment, and dives (a splash); then the next one starts by itself
 { const rnd = Math.random; Math.random = () => 0.9; const tops0 = D.npc.tops; let n = 0; for (; n < 60 * 300 && D.npc.tops <= tops0; n++) step(1); const sp0 = D.st.splashes; const topSec = r2(n / 60); for (let i = 0; i < 60 * 8 && !(D.st.splashes > sp0); i++) step(1); Math.random = rnd; B.npcTop = { tops: D.npc.tops - tops0, sec: topSec, splash: D.st.splashes - sp0, route: D.npc.route, laps: D.npc.laps }; step(60 * 8); B.npcTop.next = D.npc.state; }
-D.rowBack(); { let n = 0; for (; n < 60 * 60 && D.mode !== 'none'; n++) step(1); B.back = { mode: D.mode, sec: r2(n / 60), at: heroAt(), onLedge: hero().x < CFG.dws.edgeX && Math.abs(hero().y - ledgeY) < 0.6 }; }
+D.rowBack(); { let n = 0; for (; n < 60 * 60 && D.mode !== 'none'; n++) step(1); B.back = { mode: D.mode, sec: r2(n / 60), at: heroAt(), onLedge: g.ground(hero().x, hero().z) > CFG.world.seaLevel && Math.abs(hero().y - ledgeY) < 0.6 }; }
 // swim to the wall from the boat
 B.boarded2 = D.board(); for (t = 0; t < 60 * 60 && D.mode !== 'out'; t++) step(1);
 D.swimToWall(); step(20); B.swim = { mode: D.mode, boat: D.boat.state, at: heroAt() }; B.swim.sec = swimBack(40); B.swim.out = D.mode === 'none'; B.swim.onLedge = hero().x < CFG.dws.edgeX && Math.abs(hero().y - ledgeY) < 0.6;
@@ -86,9 +86,9 @@ R.langOk = R.lang.en.boat === STR.en.dwsBoat && R.lang.th.boat === STR.th.dwsBoa
 R.budget = [];
 const spot = (name, f) => { f(); step(20); g.draw(); R.budget.push({ name, calls: g.stats.calls, tris: g.stats.tris }); };
 g.goto('azure'); step(30);
-spot('ledge-n', () => { g.teleport(250, 52, Math.PI / 2); g.cam.st.yaw = Math.PI / 2; });
-spot('ledge-mid', () => { g.teleport(250, 98, Math.PI / 2); g.cam.st.yaw = Math.PI / 2; });
-spot('ledge-s', () => { g.teleport(250, 128, Math.PI / 2); g.cam.st.yaw = Math.PI / 2; });
+spot('ledge-n', () => { g.teleport(238, 52, Math.PI / 2); g.cam.st.yaw = Math.PI / 2; });
+spot('ledge-mid', () => { g.teleport(238, 98, Math.PI / 2); g.cam.st.yaw = Math.PI / 2; });
+spot('ledge-s', () => { g.teleport(238, 128, Math.PI / 2); g.cam.st.yaw = Math.PI / 2; });
 spot('mooring', () => { g.teleport(250, 142, 0); g.cam.st.yaw = 0.35; });
 D.board(); for (let i = 0; i < 60 * 40 && D.mode !== 'out'; i++) step(1);
 spot('boat-out', () => { g.cam.st.yaw = -Math.PI / 2; });

@@ -447,3 +447,14 @@ Owner asked for QTE at belay moments (brake, catch). Keep the eyes on Nok: promp
 - **Setting:** the journal settings get "Belay prompts: on / off" (default on). Off = B1c exactly. A Great rating with prompts off adds a small star to the journal note.
 - **Tired Nok (B1c follow-up):** after a Scary belay the pill says "Nok is resting" (TH: นกขอพัก) and is greyed until the next slot.
 - **Pass (`scripts/b1Checks.js`, 1180x820 and 1920x1080):** prompts appear only at the three moments and always within 120 px of Nok's screen box, never over her; scripted taps on the ring meeting give Perfect and soft catches; off = no prompt and B1c results unchanged; the tired pill; the prompt-off star; existing suites unchanged; 0 errors; JS <= 320 KB.
+
+## Deep water solo at Azure (G-I3b2; reworked by D1, owner 2026-12-14: "it looks like plain climbing")
+The test for any change here: does it look and play like deep water solo? Water below, rock over you, no rope, and the fall is part of the fun. Mood references only: sea-cliff solo events and sea arches. Never their names, logos or a copy of a real wall.
+- **Rock:** four limestone buttresses out of deep water (`world/dwsCliffs.js`, island.json cliffs `shape: "sea"`), no sand under any line. Six of the seven lines average 15° or more past vertical (d6 stays a slab); d5 "Lantern Arch" and d7 "Big Blue" have a roof (45° or more for 2 m or more); a rock arch of our own shape joins the two south buttresses. A dark wet band at the waterline, a white foam ring, two rings lapping out, and darker water under the rock.
+- **The ledge** behind the cliffs is cut back (island.json `zones[].ledge`): a rope ladder spur in each bay, nothing under a line.
+- **Start:** from the water only. A buoy marks the foot of each line; swim to it (2.4 m/s) and press the pill (or E). From the boat: "Swim to the wall". No walk prompt, no pad, no shoes left behind.
+- **Climbing camera:** stands about 5 m back and 2.8 m up, looks just under you, so the sea is always in frame (20% of the screen or more). It picks, per line, a side clear of the sea stacks.
+- **The fall:** arms and legs windmill, then feet first with the arms up just before the water (a jump from the top is a star first, and splashes bigger); the camera goes down with you; splash by height, a label "Splash! 14 m" / "ตูม! 14 ม.", bubbles, up with a shake of the head; the highest fall is kept in the journal.
+- **Code:** all of it is one lazy chunk (`world/azure.js` → `dwsCliffs.js`, `climb/dws.js`), outside the start JS. A DWS wall carries its own camera (`r.eye`), fall pose (`r.show`) and sea level (`r.sea`).
+- **Not built:** side-by-side duel lines against Nok (ask the owner first). No sound.
+- **Pass:** `node scripts/d1Checks.mjs`.

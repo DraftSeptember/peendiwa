@@ -193,10 +193,10 @@ export const C = {
   // slope = steepest ground walked on (deg); boulderCam = the boulder climb camera's distance as a multiple of climb.camDist (the whole problem and its pad in the picture)
   open: { show: 26, hide: 27.9, deep: 1.0, slope: 65, boulderCam: 1.8, wallShow: 18, wallHide: 21, markShow: 28, markHide: 32 },   // P2: holds 22/26 -> 18/21 m (the woods' busiest spots were over 120k tris); B3: hide 29 -> 27.9 (Basecamp and the Woods are 54 m apart: at 29 both were drawn for a metre of the trail, 125k tris)
   // G-I3b2 (deep water solo at Azure; owner 2026-12-09 "DWS, where you can ride a boat out to watch, or climb yourself"). Nobody gets hurt: a fall is a splash, a swim to a rope ladder and a climb out.
-  // swim = m/s on the surface (the body is chest-deep), sink = s under water after the splash, sinkDepth = m, ladders: where the rope ladders hang off the ledge's seaward lip (x, z), outRange = how near
+  // swim = m/s on the surface (the body is chest-deep; 1.2 until 2026-12-14, owner: too slow), swimAcc = m/s^2 to get there, sink = s under water after the splash, sinkDepth = m, ladders: where the rope ladders hang off the ledge's seaward lip (x, z), outRange = how near
   // the ladder climbs you out. boat: the rowboat's mooring (the water off the ledge's south tip), the spectator spot it rows out to, rowing speed (m/s), the slow drift (amplitude m, period s) there.
   // cheer: s of the raised arm and emote; npc: s she waits between laps, her chance to come off mid-route, hold at the top before the dive.
-  dws: { watchDist: 9, edgeX: 258.4, launchMin: 1.6, launchMax: 6.5, swim: 1.2, sink: 0.8, sinkDepth: 1.1, outRange: 2.0, swimBox: [214, -34, 330, 196], ladderX: 258.5, ladders: [38, 62, 86, 110, 134], boatRange: 7,
+  dws: { watchDist: 9, edgeX: 246.5, push: 0.7, grab: 2.8, cam: { dist: 5.2, distPortrait: 4.5, up: 2.8, side: 1.7, aim: -0.95, low: 1.3, fall: 8, fallPortrait: 7.4, fallSide: 3.2, fallUp: 2.2 }, swim: 2.4, swimAcc: 6, sink: 0.8, sinkDepth: 1.1, outRange: 2.0, swimBox: [214, -34, 330, 196], ladderX: 246.4, ladders: [38, 62, 86, 110, 134], boatRange: 7,
     boat: { moor: [254.5, 154], spot: [281, 88], face: Math.PI * 1.5, speed: 4, drift: [1.6, 17], deck: 0.38, len: 4.2, wid: 1.5, via: [[268, 156], [276, 128]] },
     cheer: { sec: 1.4, reply: 0.9 }, npc: { wait: 4, fall: 0.25, top: 1.2, start: 2 } },
 };

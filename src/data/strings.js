@@ -23,8 +23,8 @@ export const S = {
     routesT: 'All routes', mono: 'The Monolith',
     zoneHas: 'Here', youHere: 'You are here',
     // G-I3b2: deep water solo at Azure, the rowboat, the cheer
-    oofSea: 'Splash!', dwsBoat: 'Take the boat', dwsWatch: 'Watch', dwsSwim: 'Swim to the wall', dwsBack: 'Row back', dwsCheer: 'Cheer', dwsStop: 'Done watching', dwsGo: 'Go, go!', dwsThanks: 'Thanks!', dwsJumpBtn: 'Let go',
-    dwsSwimHint: 'Swim to a rope ladder and climb out', dwsOut: 'Up the ladder, dripping', dwsOutHint: 'Watch Nok climb from here, or swim to the wall yourself', dwsJump: 'You topped out. Space (or Let go) to jump into the sea', dwsWatching: 'Nok is climbing. Drag to orbit',
+    oofSea: 'Whoa!', dwsBoat: 'Take the boat', dwsWatch: 'Watch', dwsSwim: 'Swim to the wall', dwsBack: 'Row back', dwsCheer: 'Cheer', dwsStop: 'Done watching', dwsGo: 'Go, go!', dwsThanks: 'Thanks!', dwsJumpBtn: 'Let go',
+    dwsSwimHint: 'Swim to a buoy to climb, or to a rope ladder to get out', dwsSplash: n => `Splash! ${n} m`, highSplash: n => `Highest splash: ${n} m`, dwsOut: 'Up the ladder, dripping', dwsOutHint: 'Watch Nok climb from here, or swim to the wall yourself', dwsJump: 'You topped out. Space (or Let go) to jump into the sea', dwsWatching: 'Nok is climbing. Drag to orbit',
     // G-I3b3: the Monolith (pitches, belay ledges, bringing Nok up, the summit, the rappel down and its photo, the group)
     bringHint: 'You belay from the top: hold W (or Take in) as Nok climbs. Drag to orbit',
     needNok: 'Bring Nok up first',
@@ -62,8 +62,8 @@ export const S = {
     routesT: 'เส้นทางทั้งหมด', mono: 'ผายักษ์',
     zoneHas: 'ที่นี่', youHere: 'คุณอยู่ที่นี่',
     // G-I3b2: deep water solo at Azure, the rowboat, the cheer
-    oofSea: 'ตูม!', dwsBoat: 'ลงเรือ', dwsWatch: 'ดู', dwsSwim: 'ว่ายไปที่ผา', dwsBack: 'พายกลับ', dwsCheer: 'เชียร์', dwsStop: 'พอแล้ว', dwsGo: 'สู้ ๆ!', dwsThanks: 'ขอบใจ!', dwsJumpBtn: 'ปล่อยตัว',
-    dwsSwimHint: 'ว่ายไปที่บันไดเชือก แล้วปีนขึ้นฝั่ง', dwsOut: 'ขึ้นมาแล้ว เปียกหมดเลย', dwsOutHint: 'ดูนกปีนก็ได้ หรือว่ายไปปีนเอง', dwsJump: 'ถึงยอดแล้ว กด Space หรือปุ่ม ปล่อยตัว เพื่อโดดลงน้ำ', dwsWatching: 'นกกำลังปีน ลากเพื่อหมุนดู',
+    oofSea: 'หวา!', dwsBoat: 'ลงเรือ', dwsWatch: 'ดู', dwsSwim: 'ว่ายไปที่ผา', dwsBack: 'พายกลับ', dwsCheer: 'เชียร์', dwsStop: 'พอแล้ว', dwsGo: 'สู้ ๆ!', dwsThanks: 'ขอบใจ!', dwsJumpBtn: 'ปล่อยตัว',
+    dwsSwimHint: 'ว่ายไปที่ทุ่นเพื่อปีน หรือไปที่บันไดเชือกเพื่อขึ้นฝั่ง', dwsSplash: n => `ตูม! ${n} ม.`, highSplash: n => `ตกน้ำจากที่สูงสุด: ${n} ม.`, dwsOut: 'ขึ้นมาแล้ว เปียกหมดเลย', dwsOutHint: 'ดูนกปีนก็ได้ หรือว่ายไปปีนเอง', dwsJump: 'ถึงยอดแล้ว กด Space หรือปุ่ม ปล่อยตัว เพื่อโดดลงน้ำ', dwsWatching: 'นกกำลังปีน ลากเพื่อหมุนดู',
     // G-I3b3: ผายักษ์ Monolith
     bringHint: 'บีเลย์จากข้างบน: กด W ค้าง (หรือปุ่มเก็บเชือก) ขณะนกปีนขึ้นมา · ลากเพื่อหมุนกล้อง',
     needNok: 'ดึงนกขึ้นมาก่อน',

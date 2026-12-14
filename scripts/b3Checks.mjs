@@ -96,7 +96,7 @@ const solid = (x, z, m = HR) => near(x, z).some(c => Math.hypot(x - c.x, z - c.z
 {
   const Z = g.zones.get('azure'), z = D.zones.find(q => q.id === 'azure'), x1 = z.center[0] + z.size[0] / 2, ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0), off = []; let n = 0;
   Z.group.visible = Z.ground.visible = true; Z.ground.updateMatrixWorld(true);
-  for (let q = z.center[1] - z.size[1] / 2 + 1; q < z.center[1] + z.size[1] / 2; q += 4) for (const x of [x1 - 0.2, x1 - 1, x1 - 1.8]) {
+  for (let q = z.center[1] - z.size[1] / 2 + 1; q < z.center[1] + z.size[1] / 2; q += 4) for (const x of [0.2, 1, 1.8].map(k => (z.ledge && q > z.ledge.from && q < z.ledge.to ? z.ledge.x : x1) - k)) {   // D1: behind the sea cliffs the edge is the cut one (island.json zones[].ledge)
     const y = gh(x, q); if (Math.abs(y - (SEA + 0.4)) > 0.01 || walkTop(x, q) > -Infinity) continue;
     ray.set(new THREE.Vector3(x, y + 20, q), DOWN); const hit = ray.intersectObject(Z.ground, true).find(h => !h.object.isInstancedMesh); n++;
     if (!hit || Math.abs(hit.point.y - y) > 0.15) off.push([+x.toFixed(1), +q.toFixed(1), hit ? +(hit.point.y - y).toFixed(2) : null]);

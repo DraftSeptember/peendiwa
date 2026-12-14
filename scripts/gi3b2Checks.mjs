@@ -43,7 +43,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gi3b2-shots-'));
 const PRE = `const step = n => g.step(n, 1 / 60), D = g.dws; const key = c => dispatchEvent(new KeyboardEvent('keydown', { code: c, bubbles: true })); g.goto('azure'); step(30); g.flushExtras(true); step(10);\n`;
 const SHOTS = {
   ledge: PRE + `g.teleport(251, 140, Math.PI); g.cam.st.yaw = Math.PI * 0.93; g.cam.st.pitch = 0.07; step(80); return { near: g.nearMarker() };`,
-  routeMarker: PRE + `const m = g.azSet.routes.find(r => r.id === 'd3').marker; g.teleport(m.x - 1.3, m.z, Math.PI / 2 + 0.2); g.cam.st.yaw = Math.PI / 2 + 0.2; g.cam.st.pitch = 0.1; step(80); return { near: g.nearMarker() };`,
+  routeMarker: PRE + `const m = g.azSet.routes.find(r => r.id === 'd3').marker; D.startSwim(m.x + 1.6, m.z, -Math.PI / 2, 'exit'); g.cam.st.yaw = -Math.PI / 2; g.cam.st.pitch = 0.1; step(80); return { near: g.nearMarker() };`,
   boat: PRE + `g.cam.st.yaw = 0.35; g.cam.st.pitch = 0.1; step(60); return { pill: D.boatPill.visible, can: D.canBoard() };`,
   out: PRE + `D.board(); step(60 * 26); return { mode: D.mode, bar: D.st.bar };`,
   watch: PRE + `D.board(); step(60 * 26); D.watchStart(); let n = 0; for (; n < 60 * 60 && !(D.npcOn && (g.climb.S.hands.L.hold?.i ?? 0) >= 12); n++) step(1); key('KeyH'); step(30); return { mode: D.mode, route: D.npc.route, hold: g.climb.S.hands.L.hold?.i, emote: D.emote.visible, sec: n / 60 };`,
@@ -59,7 +59,7 @@ for (const size of SIZES) {
   ok(lines.some(l => l.trim() === 'errors: none'), `${size} page errors: ` + (lines.find(l => l.startsWith('errors:')) || 'no report').slice(0, 300));
   if (R) {
     ok(R.ids.join() === 'd1,d2,d3,d4,d5,d6,d7' && R.cliffs >= 4, `${size} routes ${R.routes.map(r => `${r.id} ${r.grade} ${r.holds} holds`).join(' · ')}; ${R.cliffs} faces; ${R.ladders} rope ladders`);
-    ok(R.routes.every(r => r.dws && r.bolts === 0) && R.noRope && R.markersOnLedge, `${size} deep water routes: no bolts, no rope, every marker on the ledge (x ${R.routes.map(r => r.markerX).join(', ')})`);
+    ok(R.routes.every(r => r.dws && r.bolts === 0) && R.noRope && R.markersInWater, `${size} deep water routes: no bolts, no rope, every start buoy in deep water (D1; x ${R.routes.map(r => r.markerX).join(', ')})`);
     for (const t of R.tops) ok(t.done && t.ticked && t.phase === 'top' && t.stillTop && t.pill.join() === 'jump' && t.inWater && t.fromTop === 'jump' && t.splashes >= 1 && t.out && t.outSec <= 20 && t.ledgeErr < 0.5 && t.onLedge && t.walk, `${size} ${t.id} ${t.grade}: topped (${t.tries} ${t.tries > 1 ? 'tries' : 'try'}) and ticked, waits on the top holds, "Let go" jump from ${t.fellFrom} m: splash after ${t.toSwimSec} s, swim to a ladder and out in ${t.outSec} s, on the ledge`);
     for (const f of R.falls) ok(f.splashes >= 1 && f.toSwimSec <= 6 && f.out && f.outSec <= 20 && f.ledgeErr < 0.5 && f.again, `${size} ${f.id}: a fall from ${f.fromY} m (Esc at hold ${f.stopped}): splash, swim ${f.outSec} s (limit 20), out on the ledge, the route climbed again`);
     const B = R.boat;

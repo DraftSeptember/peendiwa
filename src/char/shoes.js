@@ -14,7 +14,9 @@ export function createShoes(hero, boulders) {
       const m = modes.mode === 'inspect' || modes.mode === 'belay' ? 'walk' : modes.mode;   // looking at a face (G13) or belaying (B1) changes nothing about your shoes
       if (m !== 'walk') S.mode = 'feet';
       else if (prev !== 'walk') { // climb over: leave the pair beside the pad of this boulder
-        const b = boulders.find(q => q.id === modes.lastProblem) ?? boulders[0], sx = -b.front.z, sz = b.front.x;
+        const b = boulders.find(q => q.id === modes.lastProblem) ?? boulders[0];
+        if (!b || C.karstWalls?.some(q => q.dws && q.id === modes.lastProblem)) { S.mode = 'belt'; prev = m; return; }   // D1: a line out of the sea has no pad: the pair stays on your belt
+        const sx = -b.front.z, sz = b.front.x;
         S.x = b.marker.x + sx * C.shoes.sideOff + b.front.x * 0.3; S.z = b.marker.z + sz * C.shoes.sideOff + b.front.z * 0.3;
         S.y = groundHeight(S.x, S.z); S.yaw = Math.atan2(b.front.x, b.front.z) + 0.5; S.mode = 'ground';
       } else if (S.mode === 'ground' && Math.hypot(hero.s.x - S.x, hero.s.z - S.z) > C.shoes.pickupDist) S.mode = 'belt';
