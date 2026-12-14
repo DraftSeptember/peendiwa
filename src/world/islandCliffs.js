@@ -21,11 +21,29 @@ export function cliffRock(D, zoneId, ground) {
   });
 }
 
+// B3: a pillar is knobbly: where its rock stands 0.5 .. 1.6 m over the ground outside its one circle you walked into it. Those 0.6 m cells get small circles.
+function bulges(p, core, ground) {
+  const a = p.g.attributes.position, ix = p.g.index, n = ix ? ix.count : a.count, S = 0.6, cells = new Map(), V = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], q = new THREE.Vector3();
+  for (let t = 0; t + 2 < n; t += 3) {
+    V.forEach((v, k) => v.fromBufferAttribute(a, ix ? ix.getX(t + k) : t + k));
+    const gs = V.map(v => ground(v.x, v.z));
+    if (Math.min(V[0].y, V[1].y, V[2].y) > Math.max(...gs) + 2.6 || Math.max(V[0].y, V[1].y, V[2].y) < Math.min(...gs) - 0.5) continue;   // nowhere near the band: not sampled
+    const m = Math.max(1, Math.ceil(Math.max(V[0].distanceTo(V[1]), V[0].distanceTo(V[2])) / (S / 2)));
+    for (let u = 0; u <= m; u++) for (let v = 0; u + v <= m; v++) {
+      q.set(0, 0, 0).addScaledVector(V[0], (m - u - v) / m).addScaledVector(V[1], u / m).addScaledVector(V[2], v / m);
+      const i = Math.round(q.x / S), j = Math.round(q.z / S), k = i + ',' + j; if (cells.has(k) || Math.hypot(q.x - core.x, q.z - core.z) < core.r) continue;
+      const h = q.y - ground(q.x, q.z); if (h > 0.5 && h < 1.6) cells.set(k, { x: i * S, z: j * S, r: 0.3, h: 99 });
+    }
+  }
+  return [...cells.values()];
+}
+
 // the routes of a zone: faces laid on the pillars. -> { rock, mesh (all the pillars, one mesh), faces, routes, colliders: [{x, z, r, h}] }
 export function planCliffs(D, zoneId, ground) {
   const rock = cliffRock(D, zoneId, ground), mesh = new THREE.Mesh(mergeGeometries(rock.map(p => p.g.clone())), toon('vc', { pal: 'rock' }));
   mesh.name = 'cliffs-' + zoneId; mesh.receiveShadow = true;
   const faces = [], routes = [], colliders = rock.map(p => ({ x: p.x, z: p.z, r: p.rad * 0.75, h: 99 }));
+  rock.forEach((p, i) => colliders.push(...bulges(p, colliders[i], ground)));   // B3
   for (const r of (D.routes || [])) {
     const cl = D.cliffs.find(c => c.id === r.cliff); if (!cl || cl.zone !== zoneId) continue;
     const p = rock.find(q => q.deg === cl.id), tall = true;

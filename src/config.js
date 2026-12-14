@@ -191,7 +191,7 @@ export const C = {
   },
   // N1 / N2: the open island. show / hide = metres from a zone's rectangle at which it is built / let go (hide > show: no flicker at the edge); deep = deepest water the player walks into (m);
   // slope = steepest ground walked on (deg); boulderCam = the boulder climb camera's distance as a multiple of climb.camDist (the whole problem and its pad in the picture)
-  open: { show: 26, hide: 29, deep: 1.0, slope: 65, boulderCam: 1.8, wallShow: 18, wallHide: 21, markShow: 28, markHide: 32 },   // P2: holds 22/26 -> 18/21 m (the woods' busiest spots were over 120k tris)
+  open: { show: 26, hide: 27.9, deep: 1.0, slope: 65, boulderCam: 1.8, wallShow: 18, wallHide: 21, markShow: 28, markHide: 32 },   // P2: holds 22/26 -> 18/21 m (the woods' busiest spots were over 120k tris); B3: hide 29 -> 27.9 (Basecamp and the Woods are 54 m apart: at 29 both were drawn for a metre of the trail, 125k tris)
   // G-I3b2 (deep water solo at Azure; owner 2026-12-09 "DWS, where you can ride a boat out to watch, or climb yourself"). Nobody gets hurt: a fall is a splash, a swim to a rope ladder and a climb out.
   // swim = m/s on the surface (the body is chest-deep), sink = s under water after the splash, sinkDepth = m, ladders: where the rope ladders hang off the ledge's seaward lip (x, z), outRange = how near
   // the ladder climbs you out. boat: the rowboat's mooring (the water off the ledge's south tip), the spectator spot it rows out to, rowing speed (m/s), the slow drift (amplitude m, period s) there.

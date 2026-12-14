@@ -51,6 +51,24 @@ export function footprint(rock, gh) {
   return [...cells.values()];
 }
 
+// B3: the backdrop's big rocks have one circle at their foot (islandMain: r * 0.8): where their rock stands out of a slope beyond it you walked through. Every 1.6 m cell
+// with rock surface 0.45 .. 1.7 m over the ground and no collider there yet (covered) gets a circle. -> [{ x, z, r, h }]
+export function rockLedges(BK, sea, gh, covered) {
+  const blk = BK.blocks.find(b => b.name === 'rocks')?.block, out = [], done = new Set(); if (!blk) return out;
+  const a = blk.pos, S = 0.8;
+  for (let t = 0; t < a.length; t += 9) {
+    const n = Math.min(60, Math.max(1, Math.ceil(Math.max(Math.hypot(a[t + 3] - a[t], a[t + 4] - a[t + 1], a[t + 5] - a[t + 2]), Math.hypot(a[t + 6] - a[t], a[t + 7] - a[t + 1], a[t + 8] - a[t + 2])) / S)));
+    for (let u = 0; u <= n; u++) for (let v = 0; u + v <= n; v++) {
+      const w = n - u - v, x = (a[t] * w + a[t + 3] * u + a[t + 6] * v) / n, z = (a[t + 2] * w + a[t + 5] * u + a[t + 8] * v) / n, i = Math.floor(x / GRID), j = Math.floor(z / GRID), k = i * 100000 + j;
+      if (done.has(k)) continue;
+      const h = (a[t + 1] * w + a[t + 4] * u + a[t + 7] * v) / n + sea - gh(x, z); if (h < 0.45 || h > 1.7) continue;
+      if (covered(x, z)) continue;   // only this point: the rest of its cell may stick out past the big circle
+      done.add(k); out.push({ x: (i + 0.5) * GRID, z: (j + 0.5) * GRID, r: GRID_R * 0.85, h: 3 });
+    }
+  }
+  return out;
+}
+
 // one candidate face. yaw = the heading the face looks along (world: front = (sin yaw, cos yaw)), su = sideways shift of the face's middle (m).
 // -> { ok, why, base: [x, y, z], yaw, h, angle, rough, marker: [x, z] } ; gh(x, z) = ground height, hard(x, z, r) = true where something solid or deep water is in the way
 export function planFace(rock, gh, yaw, su, hard, F = FACE) {
