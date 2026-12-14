@@ -144,7 +144,8 @@ export function createDyno(c) {
   const track = (p, up) => { if (D?.p) for (const k of SIDES) { const q = D.p[k]; if (q.id === p.id && !q.up) { q.x = p.x; q.y = p.y; q.up = up; } } };
   input.on('down', p => { if (modes.mode !== 'climb') return; if (D?.state === 'flight') { tap(); if (p.type === 'mouse') swallow = true; } else if (!D) swallow = false; });
   input.on('move', p => track(p, false));
-  input.on('up', p => track(p, true));
+  // B1: a touch the system took away (edge swipe, call, notification) is not a thumb let go: it must not launch her
+  input.on('up', (p, e) => { if (e?.type === 'pointercancel' && D?.state === 'charge' && D.p && SIDES.some(k => D.p[k].id === p.id)) return cancel(); track(p, true); });
   input.on('key', code => {
     if (code !== 'Space' || modes.mode !== 'climb') return;
     if (D?.state === 'flight') tap(); else if (!D && ready() && grips() && SIDES.every(k => S.hands[k].src === null)) start(null, 0);
