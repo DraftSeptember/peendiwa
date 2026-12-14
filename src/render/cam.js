@@ -37,12 +37,20 @@ export function createCam() {
     tgt.set(hero.s.x, hero.s.y + 1.25, hero.s.z);
     if (dlg.k > 0) { mix.set(hero.s.x * 0.5 + dlg.head.x * 0.5, (hero.s.y + 1.25) * 0.5 + dlg.head.y * 0.5, hero.s.z * 0.5 + dlg.head.z * 0.5); tgt.lerp(mix, kk); }
     const pi = clamp(pitch0 + st.pitch, -0.2, 1.2), D = Math.hypot(st.dist, C.cam.up - 1.25) * (1 + (camera.aspect < 1 ? 0.18 : 0.05) * kk), fx = Math.sin(yaw), fz = Math.cos(yaw);
-    let best = 0.4; // march out from the target until blocked
-    for (let k = 0.4; k <= 1.001; k += 0.05) {
-      const d = D * k; p.set(tgt.x - fx * Math.cos(pi) * d, tgt.y + Math.sin(pi) * d, tgt.z - fz * Math.cos(pi) * d);
-      if (p.y < groundHeight(p.x, p.z) + 0.45 || blockedAt(p.x, p.y, p.z, 0.7)) break; best = k;
+    const boom = (a, d) => p.set(tgt.x - fx * Math.cos(a) * d, tgt.y + Math.sin(a) * d, tgt.z - fz * Math.cos(a) * d);
+    const march = a => { // march out from the target until blocked; 0: no room even at the shortest boom
+      let best = 0;
+      for (let k = 0.4; k <= 1.001; k += 0.05) { boom(a, D * k); if (p.y < groundHeight(p.x, p.z) + 0.45 || blockedAt(p.x, p.y, p.z, 0.7)) break; best = k; }
+      return best;
+    };
+    // B1: no room (your back to a boulder): tilt up and look over it, not sit inside it. Nothing to look over (a trunk, a cliff): the short boom as before
+    const sees = a => { for (let k = 0.1; k < 0.39; k += 0.05) { boom(a, D * k); if (blockedAt(p.x, p.y, p.z, 0)) return false; } return true; };   // the near end of the line, to her
+    let a = pi, best = march(a);
+    if (!best) {
+      while (a < 1.35) { a = Math.min(1.35, a + 0.15); best = sees(a) ? march(a) : 0; if (best) break; }
+      if (!best) { a = pi; best = 0.4; }
     }
-    const d = D * best; p.set(tgt.x - fx * Math.cos(pi) * d, tgt.y + Math.sin(pi) * d, tgt.z - fz * Math.cos(pi) * d);
+    boom(a, D * best);
     p.y = Math.max(p.y, groundHeight(p.x, p.z) + 0.45);
     camera.position.lerp(p, Math.min(1, dt * 14)); if (dt > 0.2 || camera.position.distanceTo(p) > 8) camera.position.copy(p);
     camera.lookAt(tgt.x, tgt.y + (C.cam.aim ?? 0.15) * (1 - kk) + 0.15 * kk, tgt.z);   // N20: looks a little over the hero (it sits lower, more world above); a talk keeps the old aim camera.updateMatrixWorld();

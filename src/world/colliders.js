@@ -1,4 +1,5 @@
 import { C } from '../config.js';
+import { groundHeight } from './terrain.js';
 export const colliders = []; // {x,z,r,h}
 export function addCollider(x, z, r, h = 99) { colliders.push({ x, z, r, h }); }
 const [CX, CZ] = C.world.center;
@@ -35,8 +36,10 @@ export function resolve(x, z, rad) {
   if (z > C.world.maxZ) z = C.world.maxZ;
   return [x, z];
 }
-// is camera-ish point inside a collider (3D)?
+// is camera-ish point inside a collider (3D)? A collider's h is its height over the ground under it (B1: it was read as a world height, so on high ground the camera
+// went into rocks, props and tree trunks). An h of 2 or less is a low thing given headroom (low rock cells, camp clutter, rails: nothing drawn over 1.5 m): stop at 1.5,
+// or the walk camera, which looks in from about 2 m up, pulls in behind knee-high rocks on flat ground.
 export function blockedAt(x, y, z, pad = 0.2) {
-  for (const c of colliders) if (c.h > 1 && y < c.h + (c.h > 50 ? 1 : 1.5) && Math.hypot(x - c.x, z - c.z) < c.r + pad) return true;
+  for (const c of colliders) if (c.h > 1 && Math.hypot(x - c.x, z - c.z) < c.r + pad && y < groundHeight(c.x, c.z) + (c.h <= 2 ? 1.5 : c.h + 0.2)) return true;
   return false;
 }
