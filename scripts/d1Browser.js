@@ -93,7 +93,7 @@ if (PART === 'wall') {
     for (let f = 0; f < 60 * 8 && (D.st.splashes | 0) === sp; f++) {
       const t0 = performance.now(); step(1); if (f < 8) ms = Math.max(ms, performance.now() - t0);
       if (C.phase !== 'fall' || f % 3) continue;
-      frames++; g.camera.updateMatrixWorld();
+      frames++; g.draw(); g.camera.updateMatrixWorld();   // (draw: step alone leaves the cliffs' near or far meshes as the last frame had them)
       const list = everything(), far = g.camera.position.distanceTo(g.hero.pose.hips) - 1.5, seen = {}; let hit = 0;
       for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
         const ray = g.screenToRay((i + 0.5) / NX * innerWidth, (j + 0.5) / NY * innerHeight, g.camera); rc.set(ray.origin, ray.direction); rc.near = 0.1; rc.far = far;

@@ -99,7 +99,7 @@ if (PARTS.includes('release')) {
     ok(rows.length === 7 && rows.every(q => q.per >= 1.3), `the jump from the top splashes bigger than a fall from the same height (x${rows.map(q => q.per.toFixed(2)).join(', x')}), arms out to ${Math.max(...rows.map(q => q.spread))} m`); }
 }
 
-if (PARTS.includes('wall')) for (const size of ['1180x820', '1920x1080']) {
+if (PARTS.includes('wall')) for (const size of (process.env.SIZES || '1180x820,1920x1080').split(',')) {
   const R = browse('wall ' + size, size, 'wall', null); if (!R) continue;
   const good = R.falls.filter(f => !f.fail), over = good.filter(f => f.max > 0.1);
   ok(good.length === 21 && good.every(f => f.frames > 0) && !over.length, `${size} no wall across the picture in a fall: ${good.length} of 21 falls (low, half way, high on 7 lines), the most a steep thing between the camera and you takes is ${(100 * Math.max(0, ...good.map(f => f.max))).toFixed(0)}% of the frame (at most 10)${over.slice(0, 5).map(f => ` · ${f.id} from ${f.from} m: ${(100 * f.max).toFixed(0)}% at ${f.at} m ${JSON.stringify(f.who)}`).join('')}`);

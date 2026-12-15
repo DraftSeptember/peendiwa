@@ -40,7 +40,7 @@ ws.onmessage = e => {
   if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); }
   else if (m.method === 'Runtime.exceptionThrown') errs.push(p.exceptionDetails.exception?.description || p.exceptionDetails.text);
   else if (m.method === 'Runtime.consoleAPICalled' && p.type === 'error') errs.push('console.error ' + p.args.map(a => a.value ?? a.description).join(' '));
-  else if (m.method === 'Log.entryAdded' && p.entry.level === 'error') errs.push(`${p.entry.source}: ${p.entry.text} ${p.entry.url || ''}`);
+  else if (m.method === 'Log.entryAdded' && p.entry.level === 'error' && !/\/favicon\.ico$/.test(p.entry.url || '')) errs.push(`${p.entry.source}: ${p.entry.text} ${p.entry.url || ''}`);   // (not the favicon: the browser asks for one by itself, the game names none)
 };
 const send = (method, params = {}) => new Promise(r => { const id = ++n; pend.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
 const ev = async expression => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result?.result?.value;
