@@ -35,8 +35,14 @@
     const o = { mouse: false, pxPerFrame: 14, settle: 8, restPump: 15, wait: 0, log: false, ...PRESETS[opts.preset], ...opts }, g = G(), C = g.climb;
     if (C.phase !== 'idle' && C.phase !== 'climb') throw new Error('climb phase ' + C.phase);
     if (C.phase === 'idle') {
-      const b = (g.active ?? g.boulders).find(q => q.id === id) /* the location you stand in */; g.teleport(b.marker.x, b.marker.z, Math.atan2(-b.front.x, -b.front.z)); g.step(30, 1 / 60);
-      g.modes.enterClimb(id); for (let i = 0; i < 240 && C.phase !== 'climb'; i++) step(1);
+      const w = g.climb.walls[id];
+      if (w?.b.dws) {   // D1: a deep water solo line is started from the water, at its buoy (climb/dws.js climbFrom)
+        const b = w.b, yaw = Math.atan2(-b.front.x, -b.front.z); g.dws.startSwim(b.marker.x, b.marker.z, yaw, 'exit'); g.step(30, 1 / 60); g.dws.climbFrom(id);
+      } else {
+        const b = (g.active ?? g.boulders).find(q => q.id === id) /* the location you stand in */; g.teleport(b.marker.x, b.marker.z, Math.atan2(-b.front.x, -b.front.z)); g.step(30, 1 / 60);
+        g.modes.enterClimb(id);
+      }
+      for (let i = 0; i < 240 && C.phase !== 'climb'; i++) step(1);
     }
     const t0 = performance.now(), holds = C.holds, N = holds.length, res = { id, N, moves: 0, retries: 0, log: [] }; let frames = 0;
     const hy = k => C.hands[k].hold ? C.hands[k].hold.y : -1, slotOf = (i, k) => { const sl = holds[i].slots; if (sl.length < 2) return 0; if (sl[0][0] !== sl[1][0]) return k === 'L' ? 0 : 1; const o = C.hands[k === 'L' ? 'R' : 'L']; return o.hold && o.hold.i === i && o.slot === 0 ? 1 : 0; };

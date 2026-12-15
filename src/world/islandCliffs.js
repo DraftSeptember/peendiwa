@@ -15,7 +15,7 @@ const RAD = Math.PI / 180, CAP = 3, BURY = 4;   // a pillar stands CAP m over th
 
 // the limestone pillars of a zone's cliffs: [{ deg: id, x, z, rad, top, g, cliff }] (deg: the id leadFaces.js finds the pillar by)
 export function cliffRock(D, zoneId, ground) {
-  return (D.cliffs || []).filter(c => c.zone === zoneId).map(c => {
+  return (D.cliffs || []).filter(c => c.zone === zoneId && c.shape !== 'sea').map(c => {   // (D1: the sea cliffs are built by world/dwsCliffs.js)
     const [x, z] = c.pos, R = c.w / 2, y0 = ground(x, z) - BURY, seed = (hashStr(c.seed || c.id) % 1000) / 37;
     return { deg: c.id, x, z, rad: R, top: y0 + c.h + BURY + CAP, g: pillar(x, z, y0, R, c.h + BURY + CAP, seed, true, 20, 16, 1), cliff: c };
   });

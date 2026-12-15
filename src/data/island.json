@@ -21,7 +21,7 @@
     { "id": "home", "own": true, "area": 1.5, "name": {"en": "My Camp", "th": "แคมป์ของฉัน"}, "center": [-6, 206], "size": [28, 20], "groundY": 2.6, "edge": "blob", "rock": null, "climb": null, "rest": {"kind": "tent", "pos": [-12, 205]}, "npc": null, "spawn": {"pos": [-4, 199]}, "water": null },
     { "id": "woods", "area": 2, "name": {"en": "Mossy Woods", "th": "ป่าหินซ่อนเร้น"}, "center": [45, 55], "size": [90, 90], "groundY": 3.9, "edge": "blob", "rock": "granite", "climb": {"kind": "boulder", "count": [6, 8], "height": [3, 6]}, "rest": {"kind": "cabin", "pos": [72, 69]}, "npc": "ranger", "spawn": {"pos": [35, 90]}, "water": null },
     { "id": "crags", "area": 3, "name": {"en": "Canopy Crags", "th": "หุบผาในป่า"}, "center": [-150, 22], "size": [80, 68], "groundY": 47.6, "edge": "blob", "rock": "limestone", "climb": {"kind": "lead", "count": [4, 6], "height": [15, 25]}, "rest": {"kind": "cliff-camp", "pos": [-165, -1]}, "npc": "bolter", "spawn": {"pos": [-120, 25]}, "water": null },
-    { "id": "azure", "area": 4, "name": {"en": "Azure Cliffs", "th": "หน้าผาหลังเกาะ"}, "center": [246, 65], "size": [24, 170], "groundY": 0, "edge": "coast", "rock": "limestone", "climb": {"kind": "dws", "count": [6, 8], "height": [12, 20]}, "rest": {"kind": "boat", "pos": [254, 146]}, "npc": "captain", "spawn": {"pos": [250, 142]}, "water": {"tide": [-0.6, 0.6]} },
+    { "id": "azure", "area": 4, "name": {"en": "Azure Cliffs", "th": "หน้าผาหลังเกาะ"}, "center": [246, 65], "size": [24, 170], "groundY": 0, "edge": "coast", "rock": "limestone", "climb": {"kind": "dws", "count": [6, 8], "height": [12, 20]}, "rest": {"kind": "boat", "pos": [254, 146]}, "npc": "captain", "spawn": {"pos": [250, 142]}, "water": {"tide": [-0.6, 0.6]}, "ledge": {"x": 240, "from": 34, "to": 138, "spurX": 246, "spurs": [[34, 40], [60, 64], [84, 88], [108, 112], [132, 138]]} },
     { "id": "wallbase", "area": 5, "name": {"en": "Monolith Foot", "th": "ตีนผายักษ์"}, "center": [40, -64], "size": [56, 20], "groundY": 69, "edge": "blob", "rock": "granite", "climb": {"kind": "boulder", "count": [2, 2], "height": [3, 5]}, "rest": null, "npc": null, "spawn": {"pos": [64, -71]}, "water": null },
     { "id": "summit", "area": 5, "name": {"en": "The Top", "th": "ยอด"}, "center": [45, -128], "size": [20, 20], "groundY": 183.7, "edge": "blob", "rock": "granite", "climb": null, "rest": {"kind": "viewpoint", "pos": [45, -128]}, "npc": null, "spawn": {"pos": [45, -124]}, "water": null }
   ],
@@ -43,10 +43,10 @@
     { "id": "crags-sw", "zone": "crags", "rock": "limestone", "pos": [-161, 37.5], "yaw": 0, "w": 14, "h": 16, "seed": "crags-sw" },
     { "id": "crags-nw", "zone": "crags", "rock": "limestone", "pos": [-148, 54], "yaw": -90, "w": 16, "h": 22, "seed": "crags-nw" },
     { "id": "crags-n", "zone": "crags", "rock": "limestone", "pos": [-169, 11.5], "yaw": -90, "w": 16, "h": 18, "seed": "crags-n" },
-    { "id": "azure-a", "zone": "azure", "rock": "limestone", "pos": [247, 50], "yaw": 90, "w": 14, "h": 15, "seed": "azure-a" },
-    { "id": "azure-b", "zone": "azure", "rock": "limestone", "pos": [247, 74], "yaw": 90, "w": 14, "h": 17, "seed": "azure-b2" },
-    { "id": "azure-c", "zone": "azure", "rock": "limestone", "pos": [247, 98], "yaw": 90, "w": 14, "h": 19, "seed": "azure-c" },
-    { "id": "azure-d", "zone": "azure", "rock": "limestone", "pos": [247, 122], "yaw": 90, "w": 14, "h": 22, "seed": "azure-d" }
+    { "id": "azure-a", "zone": "azure", "rock": "limestone", "shape": "sea", "pos": [240, 50], "yaw": 90, "w": 11.4, "h": 15, "reach": 9.4, "seed": "azure-a" },
+    { "id": "azure-b", "zone": "azure", "rock": "limestone", "shape": "sea", "pos": [240, 74], "yaw": 90, "w": 11.4, "h": 17, "reach": 9.4, "seed": "azure-b2" },
+    { "id": "azure-c", "zone": "azure", "rock": "limestone", "shape": "sea", "pos": [240, 98], "yaw": 90, "w": 11.4, "h": 19, "reach": 9.2, "seed": "azure-c" },
+    { "id": "azure-d", "zone": "azure", "rock": "limestone", "shape": "sea", "pos": [240, 122], "yaw": 90, "w": 11.4, "h": 22, "reach": 8.6, "seed": "azure-d" }
   ],
   "routes": [
     { "id": "c1", "cliff": "crags-sw", "kind": "lead", "u": 0, "gi": 0, "bolts": 7, "crux": 11, "height": 15 },
@@ -54,13 +54,13 @@
     { "id": "c3", "cliff": "crags-nw", "kind": "lead", "u": 0, "gi": 3, "bolts": 10, "ledge": 5, "crux": 15, "height": 20 },
     { "id": "c4", "cliff": "crags-w", "kind": "lead", "u": 4.5, "gi": 5, "bolts": 12, "crux": 17, "height": 23 },
     { "id": "c5", "cliff": "crags-w", "kind": "lead", "u": -4.5, "gi": 7, "bolts": 13, "crux": 20, "height": 25 },
-    { "id": "d1", "cliff": "azure-a", "kind": "dws", "u": -3.4, "gi": 0, "bolts": 5, "crux": 8, "height": 12 },
-    { "id": "d2", "cliff": "azure-a", "kind": "dws", "u": 3.4, "gi": 1, "bolts": 6, "crux": 9, "height": 14 },
-    { "id": "d3", "cliff": "azure-b", "kind": "dws", "u": -3.4, "gi": 2, "bolts": 6, "crux": 9, "height": 14 },
-    { "id": "d4", "cliff": "azure-b", "kind": "dws", "u": 3.4, "gi": 3, "bolts": 7, "crux": 10, "height": 16 },
-    { "id": "d5", "cliff": "azure-c", "kind": "dws", "u": -3.4, "gi": 4, "bolts": 8, "crux": 12, "height": 17 },
-    { "id": "d6", "cliff": "azure-c", "kind": "dws", "u": 3.4, "gi": 5, "bolts": 7, "crux": 10, "height": 16 },
-    { "id": "d7", "cliff": "azure-d", "kind": "dws", "u": 0, "gi": 7, "bolts": 10, "crux": 16, "height": 21 }
+    { "id": "d1", "cliff": "azure-a", "kind": "dws", "u": -3.4, "gi": 0, "bolts": 5, "crux": 8, "height": 12, "lean": [[0, 0], [2.2, 4], [3.5, 19], [8, 25], [11, 16], [13, 10]] },
+    { "id": "d2", "cliff": "azure-a", "kind": "dws", "u": 3.4, "gi": 1, "bolts": 6, "crux": 9, "height": 14, "lean": [[0, 0], [2.2, 6], [4, 19], [10, 23], [12, 30], [14, 12]] },
+    { "id": "d3", "cliff": "azure-b", "kind": "dws", "u": -3.4, "gi": 2, "bolts": 6, "crux": 9, "height": 14, "lean": [[0, 2], [3, 17], [8, 26], [12, 20], [15, 12]] },
+    { "id": "d4", "cliff": "azure-b", "kind": "dws", "u": 3.4, "gi": 3, "bolts": 7, "crux": 10, "height": 16, "lean": [[0, 0], [3, 15], [7, 21], [13, 22], [17, 12]] },
+    { "id": "d5", "cliff": "azure-c", "kind": "dws", "u": -3.4, "gi": 4, "bolts": 8, "crux": 12, "height": 17, "lean": [[0, 2], [3, 14], [7.6, 17], [8.6, 52], [11.2, 52], [12.2, 20], [18, 10]] },
+    { "id": "d6", "cliff": "azure-c", "kind": "dws", "u": 3.4, "gi": 5, "bolts": 7, "crux": 10, "height": 16, "lean": [[0, 0], [3, 8], [10, 12], [17, 8]] },
+    { "id": "d7", "cliff": "azure-d", "kind": "dws", "u": 0, "gi": 7, "bolts": 10, "crux": 16, "height": 21, "lean": [[0, 2], [3, 16], [9, 22], [12.4, 24], [13.4, 50], [15.9, 50], [16.9, 18], [22, 10]] }
   ],
   "links": [
     { "id": "coast-camp", "kind": "trail", "a": {"zone": "coast", "pos": [-72, 172]}, "b": {"zone": "camp", "pos": [-12, 178]}, "look": "dune-gap", "oneWay": false, "unlock": "always" },
