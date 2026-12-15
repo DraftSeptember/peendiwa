@@ -9,6 +9,7 @@ import { part, solid, propMat } from './campProps.js';
 import { groundHeight } from './terrain.js';
 import { getCamp, setCamp } from '../core/save.js';
 import { t } from '../data/lang.js';
+import { damp } from '../core/ease.js';
 
 export const K = { fuel0: 70, fuelMax: 170, wood: 45, boostT: 45, flick: 1.3, seat: 0.7, roast: { secs: 7, gold: [0.55, 0.82], burnt: 0.93, min: 0.12 }, buffMs: 5 * 60 * 1000 };
 const UP = new THREE.Vector3(0, 1, 0), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), sm = x => x * x * (3 - 2 * x), wrap = d => Math.atan2(Math.sin(d), Math.cos(d));
@@ -150,7 +151,7 @@ export function createCampfire({ group, hero, cam, camera, modes, input: inp = i
       const seat = L.seats[S.i], sy = groundHeight(seat.x, seat.z);
       if (S.want) { hero.s.x = S.from[0] + (seat.x - S.from[0]) * e; hero.s.z = S.from[1] + (seat.z - S.from[1]) * e; hero.s.yaw = S.yaw0 + wrap(seat.face - S.yaw0) * e; }
       hero.s.speed = 0; hero.s.vx = hero.s.vz = 0;
-      R.reach += ((R.on ? 1 : 0) - R.reach) * Math.min(1, dt * 5);
+      R.reach += ((R.on ? 1 : 0) - R.reach) * damp(5, dt);
       sitPose(seat, sy, R.reach); for (const j of JOINTS) hero.pose[j].lerp(sp[j], e);
       // the cosy camera: low, a little to the side and behind the hero, looking over the fire
       const dx = Math.sin(seat.face + Math.PI), dz = Math.cos(seat.face + Math.PI);

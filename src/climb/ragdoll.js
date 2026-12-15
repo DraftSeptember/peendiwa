@@ -34,11 +34,15 @@ export function createRagdoll(pose, prev, dt, ctx) {
   const by = Object.fromEntries(pts.map(x => [x.name, x])), cons = PAIRS.map(([a, b]) => ({ a: by[a], b: by[b], d: by[a].p.distanceTo(by[b].p) }));
   const mins = MINS.map(([a, b, d]) => ({ a: by[a], b: by[b], d }));
   const rd = { age: 0, acc: 0, settled: false, quiet: 0, pts, touched: false, hit: false, maxStep: 0 };   // touched: the floor (N17 lands on it); hit: the floor or the face (O3)
+  // F4: a step asks some 75 times where a point may be, and each ask went over every circle on the island (150-800 ms frames on a slow machine). Now over those round
+  // the body: all that can touch a point within REACH of the middle, with REACH more to be pushed about in, and made again when a point leaves that square
+  const REACH = 6; let near = [], nx = 1e9, nz = 1e9;
+  const nearby = p => { if (Math.abs(p.x - nx) > REACH || Math.abs(p.z - nz) > REACH) { nx = p.x; nz = p.z; near = colliders.filter(c => Math.abs(c.x - nx) < c.r + 2 * REACH && Math.abs(c.z - nz) < c.r + 2 * REACH); } return near; };
   function collide(x) {
-    const p = x.p; let q = wall.uy(p);
+    const p = x.p, list = nearby(p); let q = wall.uy(p);   // (the list first: below, some circles are switched off for a moment)
     const faceSide = Math.abs(q.u) <= wall.b.w / 2 + 0.3 && (p.x - wall.base.x) * wall.front.x + (p.z - wall.base.z) * wall.front.z > 0;
     if (faceSide) for (const c of own) { c.keep = c.r; c.r = -9; }
-    const [rx, rz] = (ctx.air !== undefined && p.y > wall.floor(p.x, p.z) + 1.6) || wall.b.dws ? [p.x, p.z] : resolve(p.x, p.z, x.r * 0.6);   // (G-I3b2: over the sea only the rock face stops the body: the pillar's footprint circles would throw it out)
+    const [rx, rz] = (ctx.air !== undefined && p.y > wall.floor(p.x, p.z) + 1.6) || wall.b.dws ? [p.x, p.z] : resolve(p.x, p.z, x.r * 0.6, list);   // (G-I3b2: over the sea only the rock face stops the body: the pillar's footprint circles would throw it out)
       // L6: high in the air under a roof, the walk circles mean nothing
     if (faceSide) for (const c of own) c.r = c.keep; if (rx !== p.x || rz !== p.z) { p.x = rx; p.z = rz; x.q.lerp(p, 0.3); q = wall.uy(p); }
     if (Math.abs(q.u) <= wall.b.w / 2 && q.y > -0.3 && q.y < wall.h + 0.3) {
@@ -52,6 +56,7 @@ export function createRagdoll(pose, prev, dt, ctx) {
   }
   function step() {
     const pin = ctx.pin?.(), hips = pin && by.hips;
+    for (const x of pts) x.o.copy(x.p);
     for (const x of pts) { const vx = (x.p.x - x.q.x) * 0.996, vy = (x.p.y - x.q.y) * 0.996, vz = (x.p.z - x.q.z) * 0.996; x.q.copy(x.p); x.p.x += vx; x.p.y += vy + G * H * H; x.p.z += vz; }
     if (pin) { hips.p.copy(pin); for (const [j, k] of [['chest', 1.5], ['neck', 1.7], ['head', 1.8]]) by[j].p.y -= G * H * H * k; }
     for (let it = 0; it < 4; it++) {
@@ -71,6 +76,8 @@ export function createRagdoll(pose, prev, dt, ctx) {
   }
   // O3: the pose it starts from (the climb's last frame) can have an elbow or a knee in the rock: out with it at once, its speed kept (the caller draws update(0, pose))
   { const pin = ctx.pin?.(); for (const x of pts) { if (pin && x === by.hips) continue; const ox = x.p.x, oy = x.p.y, oz = x.p.z, qx = x.q.x, qy = x.q.y, qz = x.q.z; collide(x); x.q.set(qx + x.p.x - ox, qy + x.p.y - oy, qz + x.p.z - oz); } rd.touched = rd.hit = false; }
-  rd.update = (dt, out) => { rd.acc += Math.min(dt, 0.1); while (rd.acc >= H) { rd.acc -= H; step(); } for (const x of pts) out[x.name].copy(x.p); };
+  for (const x of pts) x.o = x.p.clone();
+  // F4: drawn between the last two steps (a screen at 144 Hz saw a step, then nothing, then a step; a frame a hair short at 60 Hz saw none, then two)
+  rd.update = (dt, out) => { rd.acc += Math.min(dt, 0.1); while (rd.acc >= H) { rd.acc -= H; step(); } for (const x of pts) out[x.name].lerpVectors(x.o, x.p, rd.acc / H); };
   return rd;
 }

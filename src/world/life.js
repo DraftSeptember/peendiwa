@@ -12,6 +12,7 @@ import { groundHeight } from './terrain.js';
 import { colliders } from './colliders.js';
 import { WIND, updateWind, windPatch } from './wind.js';
 import { rng, smoothstep } from './noise.js';
+import { damp } from '../core/ease.js';
 
 const L7 = C.n7.life, TAU = Math.PI * 2, dummy = new THREE.Object3D(), col = new THREE.Color();
 // local vertices [x, y, z, tint r, g, b]; the glow texture's centre texel is exactly 1 (33 texels), where every solid thing's uv points: rgb 1, alpha 1; a glow's vertex alpha is 0, so (ONE, ONE_MINUS_SRC_ALPHA) adds its rgb
@@ -80,9 +81,9 @@ export function createLife(ctx) {
       l.age += dt;
       {
         const sp = (0.9 + G * 1.5) * (0.7 + 0.5 * l.sz), cur = Math.sin(t * 0.7 + l.ph) * 0.5;
-        l.vx += (wd.x * sp - wd.y * cur - l.vx) * Math.min(1, dt * 1.5); l.vz += (wd.y * sp + wd.x * cur - l.vz) * Math.min(1, dt * 1.5);
+        l.vx += (wd.x * sp - wd.y * cur - l.vx) * damp(1.5, dt); l.vz += (wd.y * sp + wd.x * cur - l.vz) * damp(1.5, dt);
         l.x += l.vx * dt; l.z += l.vz * dt;
-        const gl = groundHeight(l.x, l.z), lift = LEAF_UP + 0.45 * (0.5 + 0.5 * Math.sin(t * 1.7 + l.ph)) * (0.4 + G * 0.5); l.y += (gl + lift - l.y) * Math.min(1, dt * 3); l.y = Math.max(l.y, gMax(l.x, l.z, 0.3) + LEAF_UP);
+        const gl = groundHeight(l.x, l.z), lift = LEAF_UP + 0.45 * (0.5 + 0.5 * Math.sin(t * 1.7 + l.ph)) * (0.4 + G * 0.5); l.y += (gl + lift - l.y) * damp(3, dt); l.y = Math.max(l.y, gMax(l.x, l.z, 0.3) + LEAF_UP);
         if (l.age > l.life || Math.hypot(l.x - S.x, l.z - S.z) > R * 1.1 || !land(l.x, l.z)) l.on = false;
       }
       const d = Math.hypot(l.x - S.x, l.z - S.z), s = l.sz * 1.4 * smoothstep(0, 0.6, l.age) * (1 - smoothstep(R * 0.7, R, d));
@@ -117,7 +118,7 @@ export function createLife(ctx) {
       const tx = b.st === 'fly' ? flock.x : b.px, tz = b.st === 'fly' ? flock.z : b.pz, dx = tx - b.x, dz = tz - b.z, far = Math.hypot(dx, dz), diff = Math.atan2(Math.sin(Math.atan2(dx, dz) - b.yaw), Math.cos(Math.atan2(dx, dz) - b.yaw));
       if (b.st === 'fly') { b.yaw += far > 40 ? Math.sign(diff) * Math.min(Math.abs(diff), 0.9 * dt) : b.turn * dt; b.sp += (6 - b.sp) * dt; b.y += (gy + b.alt + Math.sin(t * 0.6 + b.ph) * 1.5 - b.y) * Math.min(1, dt); }
       else {   // home: turn to its own spot, slow down, drop
-        b.yaw += Math.sign(diff) * Math.min(Math.abs(diff), 1.6 * dt); b.sp += ((far > 12 ? 6 : 1.4 + far * 0.35) - b.sp) * dt * 1.5; b.y += (groundHeight(b.px, b.pz) + PERCH + Math.min(b.alt, far * 0.45) - b.y) * Math.min(1, dt * 1.2);
+        b.yaw += Math.sign(diff) * Math.min(Math.abs(diff), 1.6 * dt); b.sp += ((far > 12 ? 6 : 1.4 + far * 0.35) - b.sp) * dt * 1.5; b.y += (groundHeight(b.px, b.pz) + PERCH + Math.min(b.alt, far * 0.45) - b.y) * damp(1.2, dt);
         if (far < 0.6 && b.y - groundHeight(b.px, b.pz) < 1.0) { b.st = 'perch'; b.x = b.px; b.z = b.pz; b.y = groundHeight(b.x, b.z) + PERCH; b.sp = 0; setBird(b, true, 0); continue; }
       }
       b.x += Math.sin(b.yaw) * b.sp * dt; b.z += Math.cos(b.yaw) * b.sp * dt;
@@ -156,7 +157,7 @@ export function createLife(ctx) {
   // ---- fireflies: soft additive glows round the evening zone's rest place and spawn; they drift, rise and flicker
   const fa = Array.from({ length: nL }, () => ({ ax: 0, az: 0, ph: r() * TAU, sz: 0.34 + r() * 0.22 })); let ffZone = null; const night = { v: 0 };
   function updateFireflies(dt, t, id) {
-    const goal = L7.night[id] ?? 0; night.v += (goal - night.v) * Math.min(1, dt * 2); const on = night.v > 0.01;
+    const goal = L7.night[id] ?? 0; night.v += (goal - night.v) * damp(2, dt); const on = night.v > 0.01;
     if (id !== ffZone) { ffZone = id; const Z = zones.get(id), rest = Z.z.rest?.pos || Z.z.spawn.pos; fa.forEach((f, i) => { const c = i % 2 ? rest : Z.z.spawn.pos, a = r() * TAU, d = Math.sqrt(r()) * (i % 2 ? 11 : 15); f.ax = c[0] + Math.cos(a) * d; f.az = c[1] + Math.sin(a) * d; }); }
     if (!on) { seg.g = nv; return; }
     for (let i = 0; i < nL; i++) {

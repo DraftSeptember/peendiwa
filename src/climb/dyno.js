@@ -9,6 +9,7 @@ import { modes } from '../core/modes.js';
 import { screenToRay, worldToScreen } from '../render/lens.js';
 import { JK, bodyJoints } from './ik.js';
 import { newPose } from '../char/rig.js';
+import { damp } from '../core/ease.js';
 
 const K = C.climb.dyno, M = C.climb.mastery, FT = C.climb.feet, SIDES = ['L', 'R'], V = () => new THREE.Vector3(), FAR = 4, A = { p: V(), n: V(), t: V() };
 const isG = h => h.state === 'grip' || h.state === 'snap', other = k => (k === 'L' ? 'R' : 'L');
@@ -83,7 +84,7 @@ export function createDyno(c) {
     } else if (!input.keys.has('Space')) done = true;
     if (D.blocked) { if (done) cancel(); return; }
     if (!done && D.liftT === null) D.charge = Math.min(1, (S.clock - D.t0) / K.chargeT);   // the charge stops when the first thumb leaves
-    sinkNow += (K.sink * D.charge - sinkNow) * Math.min(1, dt * 12);
+    sinkNow += (K.sink * D.charge - sinkNow) * damp(12, dt);
     if (D.liftT === null || done) aim();
     if (done) { if (D.ok) launch(); else cancel(); }
   }
@@ -160,7 +161,7 @@ export function createDyno(c) {
       notice = Math.max(0, notice - dt);
       if (!D) { if (ready()) arm(); }
       if (D?.state === 'charge') charging(dt);
-      if (!D) sinkNow += -sinkNow * Math.min(1, dt * 12);
+      if (!D) sinkNow += -sinkNow * damp(12, dt);
     },
     flight, settle,
     sink: () => sinkNow,

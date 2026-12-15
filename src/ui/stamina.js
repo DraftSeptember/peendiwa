@@ -18,6 +18,7 @@ import { createDynoUI } from './dynoUI.js';
 import { feelOf } from '../world/conditions.js';
 import { leaf } from './leaf.js';
 import { dock, cornerRects } from './theme.js';   // N8: the UI kit's corners
+import { damp } from '../core/ease.js';
 
 const V = () => new THREE.Vector3(), P = new THREE.Vector2(), A = { p: V(), n: V(), t: V() }, q = V(), SIDES = ['L', 'R'], W2 = '#fffdf2';
 const RAYS = Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4 + 0.2, x = Math.cos(a), y = Math.sin(a); return `M${(x * 31).toFixed(1)} ${(y * 31).toFixed(1)}L${(x * 39).toFixed(1)} ${(y * 39).toFixed(1)}`; }).join('');
@@ -269,7 +270,7 @@ export function createClimbUI({ onBack, onChalk, onShake = () => 0, onClip = () 
       spot = best; if (spot) { spot[4] = Math.hypot(spot[0] - (box[0] + box[2]) / 2, spot[1] - hy); side = spot[0] < (box[0] + box[2]) / 2 ? -1 : 1; }
     }
     if (!spot) { rope.style.visibility = 'hidden'; rope.dataset.on = ''; ropeR = null; return; }   // no room anywhere: better none than over the climber
-    const [x, y, sc, pd] = spot, kk2 = Math.min(1, dt * 12), same = rope.dataset.on && sc === rsc; let nx = same ? rx + (x - rx) * kk2 : x, ny = same ? ry + (y - ry) * kk2 : y;
+    const [x, y, sc, pd] = spot, kk2 = damp(12, dt), same = rope.dataset.on && sc === rsc; let nx = same ? rx + (x - rx) * kk2 : x, ny = same ? ry + (y - ry) * kk2 : y;
     if (!clear(nx, ny, sc, pd)) { nx = x; ny = y; }   // the eased step must not sweep over a hold or the climber either
     rx = nx; ry = ny; rope.dataset.on = 1; rope.style.visibility = '';
     if (sc !== rsc) { rsc = sc; sizeRope(sc); }

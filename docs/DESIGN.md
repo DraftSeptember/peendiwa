@@ -165,6 +165,13 @@ The owner found switching hands/feet with the "Feet" pebble awkward. New rule: n
 - **Shiver before a pump fall:** from `pump.drop` - 20 the body and the gripping arms shake (the tired hand's arm most), stronger up to `pump.drop` and held above it; match, rest and shake out stop it. Drawn only: hands stay on holds, reach and camera read the still pose. No sound.
 - **First time** (once per save): a card says to match the other hand on the same hold, let go of the tired hand and shake it out; if the tired hand is on a crimp or sloper it says to move to a bigger hold (its own once).
 
+### F4 Smoothness (owner 2026-12-14: "ปรับเรื่องความสมูท")
+- **Any frame rate:** smoothing is `damp(k, dt)` (`core/ease.js`: what `min(1, dt*k)` did at 60 Hz); `spring()` where the target itself can step. Nothing eases by a fixed share per frame.
+- **Camera changing hands** (`render/glide.js`, wired at the end of `islandMain.js`): walk, Look, summit view, rappel, kayak, rowboat, inspect and photo ease from the picture last shown (0.5 to 2.4 s by distance, a slight rise on long ones). A climb, its fall and a belay swing from where the camera is by themselves (the belay swing is longer from far, up to 2.4 s). Under a full fade, or further than 60 m (a warp), it cuts. A new camera needs its name in `camWho`.
+- **Walk camera:** stepping round or over an obstacle and pulling in are on springs; the turn after the hero builds up and dies down.
+- **Climb camera:** pulling back (both hands off, a lead face) and the fall's focus are on springs.
+- **Body and hands:** the arms' pull on the hips is eased (at most 3.5 m/s); a hand goes onto a hold on a curve, at most 6 cm off the rock; a free arm picks up speed and brakes; the ragdoll is drawn between its 60 Hz steps; rappelling into walking settles over 0.4 s.
+
 ### Tall routes (owner 2026-12-04: "เอาหมดเลย" to all three)
 Order after L1b. All reuse L1 (rope, clip, fall, Take/Lower, onsight/flash/redpoint, French + YDS).
 - **L4 Back mountain, long single pitch:** 2-4 routes 25-30 m on the big karst behind camp (60 m rope, lower off). Near the route, only a strip of the face around the line is built at climbing detail (about 6 m wide, built when the player walks up, the rest stays the low backdrop). A mid-route no-hands rest ledge on most lines. Camera pulls further back the higher you go; the sea view opens up at the top.

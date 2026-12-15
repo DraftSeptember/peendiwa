@@ -5,6 +5,7 @@ import { groundHeight } from '../world/terrain.js';
 import { blockedAt, nearColliders } from '../world/colliders.js';
 import { input } from '../core/input.js';
 import { clamp } from '../world/noise.js';
+import { damp, spring } from '../core/ease.js';
 
 // B4: much of what is drawn between her and a camera has no collider (the backdrop's far trees and rocks, the crowns of the near trees), so before the camera steps aside it looks:
 // the triangles round her, gathered only when it is looking for room and kept until she has moved a metre. back: the backdrop mesh (its part 0 is the terrain: groundHeight asks that);
@@ -38,7 +39,7 @@ function createSight(back, groves) {
 
 export function createCam() {
   const camera = new THREE.PerspectiveCamera(C.cam.fov, 1, C.cam.near, C.cam.far);
-  const st = { yaw: Math.PI, pitch: 0, dist: C.cam.dist, tgt: new THREE.Vector3(), side: 0, lift: 0, len: 1, sideT: 0 };   // side, lift: B4, how far the camera has stepped off your own yaw and pitch to find room (yaw and pitch stay yours); len: the boom it has now
+  const st = { yaw: Math.PI, pitch: 0, dist: C.cam.dist, tgt: new THREE.Vector3(), side: 0, lift: 0, len: 1, sideT: 0, yawV: 0 };   // side, lift: B4, how far the camera has stepped off your own yaw and pitch to find room (yaw and pitch stay yours); len: the boom it has now
   const tgt = new THREE.Vector3(), p = new THREE.Vector3(), mix = new THREE.Vector3(), dlg = { k: 0, yaw: 0, on: false, head: new THREE.Vector3() };
   const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wrap = d => Math.atan2(Math.sin(d), Math.cos(d));
@@ -56,15 +57,16 @@ export function createCam() {
     input.orbit.dx = input.orbit.dy = 0;
     // auto-follow (yaw only) when moving and not dragging
     if (hero.s.speed > 0.6 && t - input.lastOrbitT > C.cam.followDelay && ![...input.pointers.values()].some(q => q.role === 'orbit')) {
-      let d = hero.s.yaw - st.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); st.yaw += d * Math.min(1, dt * 1.6);
-      st.pitch += (0 - st.pitch) * Math.min(1, dt * 0.8);
-    }
+      // F4: the turn after her builds up and dies down (yawV), so a corner does not start the camera swinging at full speed
+      let d = hero.s.yaw - st.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); st.yawV += (d * 1.6 - st.yawV) * damp(7, dt); st.yaw += Math.abs(st.yawV * dt) > Math.abs(d) ? d : st.yawV * dt;
+      st.pitch += (0 - st.pitch) * damp(0.8, dt);
+    } else st.yawV = 0;   // (your finger, or she stands: it stops there, as before)
     if (talk && !dlg.on) { // dialogue opens: pick the side nearest to where the camera already is
       const a = Math.atan2(talk.x - hero.s.x, talk.z - hero.s.z), c1 = a + C.cam.talkAngle, c2 = a - C.cam.talkAngle;
       dlg.yaw = Math.abs(wrap(c1 - st.yaw)) <= Math.abs(wrap(c2 - st.yaw)) ? c1 : c2;
     }
     dlg.on = !!talk; if (talk) dlg.head.copy(talk.head);
-    dlg.k = calm ? (talk ? 1 : 0) : dlg.k + ((talk ? 1 : 0) - dlg.k) * Math.min(1, dt * C.cam.talkEase); if (dlg.k < 0.001) dlg.k = 0;
+    dlg.k = calm ? (talk ? 1 : 0) : dlg.k + ((talk ? 1 : 0) - dlg.k) * damp(C.cam.talkEase, dt); if (dlg.k < 0.001) dlg.k = 0;
     const yaw = st.yaw + dlg.k * wrap(dlg.yaw - st.yaw), kk = dlg.k * dlg.k * (3 - 2 * dlg.k);
     tgt.set(hero.s.x, hero.s.y + 1.25, hero.s.z);
     if (dlg.k > 0) { mix.set(hero.s.x * 0.5 + dlg.head.x * 0.5, (hero.s.y + 1.25) * 0.5 + dlg.head.y * 0.5, hero.s.z * 0.5 + dlg.head.z * 0.5); tgt.lerp(mix, kk); }
@@ -100,12 +102,13 @@ export function createCam() {
       if (!best) { a = pi; best = 0.4; }
     }
     // ease the step round, the extra pitch and the boom length: in quickly, out slowly, so walking past a trunk does not flick the camera
-    st.sideT = s; const lift = a - pi, ease = jump ? 1 : Math.min(1, dt * 5);
-    st.side += (s - st.side) * ease; st.lift += (lift - st.lift) * ease;
-    st.len += (best - st.len) * (jump ? 1 : Math.min(1, dt * (best < st.len ? 8 : 4)));
+    // F4: on springs, so a new way round starts gently (an exponential's first frame was its fastest: a 0.2 m step beside a trunk)
+    st.sideT = s; const lift = a - pi;
+    if (jump) { st.side = s; st.lift = lift; st.len = best; st.sideV = st.liftV = st.lenV = 0; }
+    else { spring(st, 'side', s, 8, dt, 0.9); spring(st, 'lift', lift, 8, dt, 0.9); spring(st, 'len', best, best < st.len ? 11 : 7, dt, 6 / D); }
     boom(st.side, pi + st.lift, st.len);
     p.y = Math.max(p.y, groundHeight(p.x, p.z) + 0.45);
-    camera.position.lerp(p, Math.min(1, dt * 14)); if (dt > 0.2 || camera.position.distanceTo(p) > 8) camera.position.copy(p);
+    camera.position.lerp(p, damp(14, dt)); if (dt > 0.2 || camera.position.distanceTo(p) > 8) camera.position.copy(p);
     camera.lookAt(tgt.x, tgt.y + (C.cam.aim ?? 0.15) * (1 - kk) + 0.15 * kk, tgt.z);   // N20: looks a little over the hero (it sits lower, more world above); a talk keeps the old aim camera.updateMatrixWorld();
   }
   return { camera, st, setAspect, update, setSight: (back, groves) => { sight = createSight(back, groves); } };

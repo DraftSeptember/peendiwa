@@ -18,6 +18,7 @@ import { dock } from '../ui/theme.js';
 import { t, onLang } from '../data/lang.js';
 import { load, save } from '../core/save.js';
 import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
+import { damp } from '../core/ease.js';
 
 export const SOC = { bumpR: 2.4, gap: 0.8, walkV: 1.3, walkMax: 2.5, bumpSec: 1.25, meet: 0.36, busy: 1.0, cheerR: 25, cheerSec: 1.5, thanksAt: 0.9, thanksSec: 1.9, cool: 1.6, pump: 30, groupPace: 1.6, groupSec: 6, noteSec: 3.2 };
 const UP = new THREE.Vector3(0, 1, 0), today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -116,8 +117,8 @@ export function createSocial(env) {
   }
   function bumpStep(dt) {
     const b = S.bump; if (!b) return; if (b.near) b.t += dt;
-    hero.s.yaw += Math.atan2(Math.sin(b.yaw - hero.s.yaw), Math.cos(b.yaw - hero.s.yaw)) * Math.min(1, dt * 12);
-    const w = b.who; if (w.kind === 'plaza') { const want = Math.atan2(hero.s.x - w.n.x, hero.s.z - w.n.z); if (w.n.act !== 'sit') w.n.yaw += Math.atan2(Math.sin(want - w.n.yaw), Math.cos(want - w.n.yaw)) * Math.min(1, dt * 12); }
+    hero.s.yaw += Math.atan2(Math.sin(b.yaw - hero.s.yaw), Math.cos(b.yaw - hero.s.yaw)) * damp(12, dt);
+    const w = b.who; if (w.kind === 'plaza') { const want = Math.atan2(hero.s.x - w.n.x, hero.s.z - w.n.z); if (w.n.act !== 'sit') w.n.yaw += Math.atan2(Math.sin(want - w.n.yaw), Math.cos(want - w.n.yaw)) * damp(12, dt); }
     if (!b.met && b.t >= SOC.meet) { b.met = true; burst(bumpAt(b), 12, ['#fff6c8', '#f2b441', '#ffffff'], 1.4, 0.55, 0.8); }
     if (!b.said && b.t >= SOC.meet + 0.05) {
       b.said = true; const L = t('bumpLine')[w.id] ?? t('bumpLine').mali, line = L[(S.bumps - 1) % L.length];

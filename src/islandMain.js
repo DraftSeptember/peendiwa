@@ -19,6 +19,7 @@ import { createRig, OUTFITS } from './char/rig.js';
 import { createShoes } from './char/shoes.js';
 import { createHero } from './char/hero.js';
 import { startLoop } from './core/loop.js';
+import { createGlide } from './render/glide.js';
 import { input, initInput } from './core/input.js';
 import { modes } from './core/modes.js';
 import { load, save, recordLook } from './core/save.js';
@@ -613,6 +614,10 @@ const loadScan = () => (scanLoad ||= import('./world/scanLazy.js').then(m => (sc
   can: () => modes.mode === 'walk' && !modes.uiOpen && !dws.on && trip.phase === 'idle' && !hero.s.busy && !journal.open && !journal.sent && !panels.open && !photo?.on && !hike?.poi?.S?.look && !social?.busy && !heroCam }))));
 if (!C.debug) (window.requestIdleCallback ? cb => requestIdleCallback(cb, { timeout: 5000 }) : cb => setTimeout(cb, 3000))(() => loadScan());
 const logicN17 = logic; logic = (dt, t) => { logicN17(dt, t); if (!photo?.on) scanRun?.frame(dt); };
+// ---- F4: a change of camera eases instead of cutting (render/glide.js). Outermost: it lays the picture over whichever camera the game has just run.
+const camWho = () => (photo?.on ? 'photo ' + photo.S.mode : hike?.poi?.S?.look ? 'look' : pitch?.debug?.st.view ? 'view' : rappel.active ? 'rappel' : dws.paddle?.on ? 'kayak' : dws.on ? 'rowboat' : belay.on ? 'belay' : modes.mode);
+const glide = createGlide(camera, camWho, new Set(['walk', 'look', 'view', 'rappel', 'kayak', 'rowboat', 'inspect', 'photo auto', 'photo pro']));   // (a climb, its fall and a belay swing from where the camera is by themselves)
+const logicF4 = logic; logic = (dt, t) => { glide.before(); logicF4(dt, t); glide.after(dt); };
 if (window.__game) Object.defineProperties(window.__game, { scan: { get: () => scanRun?.scan }, scanHud: { get: () => scanRun?.hud }, loadScan: { value: loadScan } });
 let firstLoadMs = 0;
 const game = window.__game;   // the checks' hook shows only when the game is ready, Azure's lines included

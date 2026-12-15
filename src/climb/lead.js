@@ -12,6 +12,7 @@ import { input } from '../core/input.js';
 import { worldToScreen, screenToRay } from '../render/lens.js';
 import { getAttempts, getTickMarks, getLead, recordLead, recordTick, recordTop, getClipMode, getProj } from '../core/save.js';
 import { JOINTS } from '../char/rig.js';
+import { damp } from '../core/ease.js';
 
 const K = C.climb.lead, B = K.back, CV = K.cave, AIR = CV.air, BY = C.belay, P = C.climb.pump, SIDES = ['L', 'R'], V = () => new THREE.Vector3(), UP = V().set(0, 1, 0);
 const sstep = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
@@ -310,7 +311,7 @@ export function createLeadMode(c) {
     const w = L.wall; if (w.dev) return airLowerStep(dt);
     S.pump = Math.max(0, S.pump - K.take * dt);
     const R = held(), v = R ? R.speed : K.lowerSpeed * (w.b.tall ? 1 + Math.min(1, Math.max(0, (L.lowerY - w.base.y - 4) / 8)) : 1) * sstep(S.t / 0.5);   // L4: quicker high up
-    L.lowerY -= v * dt; S.fu += (L.lowerU - S.fu) * Math.min(1, dt * 2);
+    L.lowerY -= v * dt; S.fu += (L.lowerU - S.fu) * damp(2, dt);
     if (R && L.lowerY - w.floor(pose.hips.x, pose.hips.z) < 3) L.lowerU = R.footU;   // B1: back to where she started
     w.surf(S.fu, L.lowerY - w.base.y, A); const fl = w.floor(A.p.x + A.n.x * 0.5, A.p.z + A.n.z * 0.5), y = Math.max(fl + 0.78, L.lowerY);
     S.fy = stanceFy(S.fu, y); S.hu = S.fu; S.hy = S.fy; S.lean.u = S.lean.y = 0;
@@ -341,7 +342,7 @@ export function createLeadMode(c) {
     if (L.hang && g.length) { L.hang = L.taking = false; L.lean = 0; L.air = L.pull = null; }
     if (L.air) { if (L.pull) pullStep(dt); else airStep(dt, 0.25); }
     if (L.stand && g.length) unstand();
-    if (L.stand) { S.pump = Math.max(0, S.pump - B.standPump * dt); S.core = Math.min(S.mod.coreMax, S.core + B.standCore * dt); const e = Math.min(1, dt * 7); S.fu += (L.wall.b.ledge.u - S.fu) * e; S.fy += (L.stand.fy - S.fy) * e; S.lean.u *= 1 - e; S.lean.y *= 1 - e; if (Math.abs(S.fy - L.stand.fy) < 0.06) for (const k of SIDES) if (S.feet[k].state !== 'set' && S.feet[k].state !== 'drag') onShelf(k); }   // stepping up from high on the holds the legs can't reach the shelf yet
+    if (L.stand) { S.pump = Math.max(0, S.pump - B.standPump * dt); S.core = Math.min(S.mod.coreMax, S.core + B.standCore * dt); const e = damp(7, dt); S.fu += (L.wall.b.ledge.u - S.fu) * e; S.fy += (L.stand.fy - S.fy) * e; S.lean.u *= 1 - e; S.lean.y *= 1 - e; if (Math.abs(S.fy - L.stand.fy) < 0.06) for (const k of SIDES) if (S.feet[k].state !== 'set' && S.feet[k].state !== 'drag') onShelf(k); }   // stepping up from high on the holds the legs can't reach the shelf yet
     if (L.hang && L.taking) { S.pump = Math.max(0, S.pump - K.take * dt); S.core = Math.min(S.mod.coreMax, S.core + K.takeCore * dt); }
     if (L.clip) {
       if (!g.length && !L.stand) endClip(false);

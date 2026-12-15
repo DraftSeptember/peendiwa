@@ -18,6 +18,7 @@ import { t as tr, onLang } from '../data/lang.js';
 import { C } from '../config.js';
 import { kayakGeo, paddleGeo, KAYAK } from './islandBoat.js';
 import { bedAt, walkPosts } from './walkways.js';   // O6: the sea bed under the boardwalk (it passes under the deck) and the deck's posts
+import { damp } from '../core/ease.js';
 
 Object.assign(STR.en, { kayak: 'Paddle', kayakOut: 'Get out', kayakHint: 'Steer with the stick or WASD', kayakEdge: 'Open sea: turning back' });
 Object.assign(STR.th, { kayak: 'พายเรือ', kayakOut: 'ขึ้นฝั่ง', kayakHint: 'บังคับด้วยจอยหรือ WASD', kayakEdge: 'ทะเลเปิด เรือหันกลับเอง' });
@@ -131,7 +132,7 @@ export function createPaddle({ scene, camera, cam, hero, isFree = () => true, ri
   function move(dt) {
     const b = boats[st.k]; wetColliders();
     if (blocked(b.x, b.z, b.yaw)) {   // never stuck: out to the nearest open water
-      const e = escape(b); st.inLand++; if (e) { b.x += (e[0] - b.x) * Math.min(1, dt * 4); b.z += (e[1] - b.z) * Math.min(1, dt * 4); if (Math.hypot(e[0] - b.x, e[1] - b.z) < 0.05) { b.x = e[0]; b.z = e[1]; } st.unstuck++; } st.v *= 0.5; return;
+      const e = escape(b); st.inLand++; if (e) { b.x += (e[0] - b.x) * damp(4, dt); b.z += (e[1] - b.z) * damp(4, dt); if (Math.hypot(e[0] - b.x, e[1] - b.z) < 0.05) { b.x = e[0]; b.z = e[1]; } st.unstuck++; } st.v *= 0.5; return;
     }
     const step = st.v * dt; if (Math.abs(step) < 1e-5) return;
     // straight on; else glance off what it meets: slide along it (the hull kept, or eased round towards the slide), else a sideways nudge off it
@@ -185,7 +186,7 @@ export function createPaddle({ scene, camera, cam, hero, isFree = () => true, ri
     }
     if (st.on) {
       const b = boats[st.k], driving = steer(dt); move(dt);
-      st.stroke += ((driving || Math.abs(st.v) > 0.4 ? 1 : 0) - st.stroke) * Math.min(1, dt * 4);
+      st.stroke += ((driving || Math.abs(st.v) > 0.4 ? 1 : 0) - st.stroke) * damp(4, dt);
       st.ph += dt * (2.4 + Math.abs(st.v) * 0.35) * (driving ? 1 : 0.25) * Math.sign(st.v || 1);
       st.bob = Math.sin(t * 1.7) * 0.03; place(dt); cam.update(dt, hero, t);
       st.dock = nearDock(b.x, b.z);
