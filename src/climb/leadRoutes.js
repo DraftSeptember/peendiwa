@@ -8,9 +8,9 @@ import { layoutFaces, layoutBack, skinGeo } from '../world/gen/leadFaces.js';
 import { addCollider, resolve, setApron } from '../world/colliders.js';
 import { setPads } from '../world/terrain.js';
 import { hubGates } from '../world/gen/hub.js';   // P3
-import { makeBubble } from '../ui/bubble.js';
+import { makeBubble, peerBelay } from '../ui/bubble.js';
 import { pname, t, fmtDate, lang } from '../data/lang.js';
-import { getProj, getTicks } from '../core/save.js';
+import { getProj, getTicks, isBelayTired } from '../core/save.js';
 import { isProject, metres } from './project.js';
 
 const N = C.climb.lead.near, [CX, CZ] = C.world.center;
@@ -83,7 +83,7 @@ export function signGeos(f) {
   return [[0.08, 1.15, 0.08, 0, 0.5, '#6b4f3a'], [0.62, 0.34, 0.05, 0, 1.12, '#c9a56e'], [0.62, 0.07, 0.07, 0, 1.31, '#d9683c']].map(([w, h, d, , yy, col]) => painted(new THREE.BoxGeometry(w, h, d).translate(0, yy, 0).applyMatrix4(m), col));
 }
 
-export function createKarstRoutes({ faces, climb, group, camera, cliff, ringMat, arrowMat, onBuilt, seed = 97 }) {
+export function createKarstRoutes({ faces, climb, group, camera, cliff, ringMat, arrowMat, onBuilt, onBelay = null, seed = 97 }) {
   const routes = faces.flatMap(f => f.routes);
   const rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.55, 0.78, 20).rotateX(-Math.PI / 2), ringMat, routes.length), arrows = new THREE.InstancedMesh(new THREE.ConeGeometry(0.22, 0.5, 4).rotateX(Math.PI), arrowMat, routes.length);
   for (const m of [rings, arrows]) { m.frustumCulled = false; m.count = 0; group.add(m); } rings.renderOrder = 2;
@@ -91,12 +91,20 @@ export function createKarstRoutes({ faces, climb, group, camera, cliff, ringMat,
   // the paper label over a face's signpost: each route and its grade
   let label = null, html = '', read = '';
   function sign(f) {
-    if (!label) { if (!f) return; label = makeBubble('', { seed }); label.el.classList.add('gatelb', 'routesign'); }
+    if (!label) {
+      if (!f) return; label = makeBubble('', { seed }); label.el.classList.add('gatelb', 'routesign');
+      if (onBelay) {   // M1: pick the line Nok climbs from the sign (the face is taken from the click, so a redraw cannot change what you tapped)
+        label.el.addEventListener('pointerdown', e => { if (e.target.closest('.brow')) e.stopPropagation(); });
+        label.el.addEventListener('click', e => { const b = e.target.closest('.brow'); if (b) { e.stopPropagation(); onBelay(b.dataset.r); } });
+      }
+    }
     label.show(!!f); if (!f) { read = ''; return; }
-    if (read !== f.id + lang) { read = f.id + lang; const now = f.routes.map(r => `<div class="t1">${pname(r)} · ${r.grade}</div>` + hpLine(r)).join(''); if (now !== html) label.set(html = now); }   // the save is read when the label comes up, not every frame
+    const friend = !!peerBelay.name, rest = !friend && onBelay && isBelayTired(), key = f.id + lang + rest + friend;
+    if (read !== key) { read = key; const now = f.routes.map(r => `<div class="t1">${pname(r)} · ${r.grade}</div>` + hpLine(r) + belayRow(r, rest, friend ? 'belayFriend' : rest ? 'nokRest' : 'belayNok')).join(''); if (now !== html) label.set(html = now); }   // the save is read when the label comes up, not every frame
     label.place(P.set(f.sign.x, f.sign.y + 1.42, f.sign.z), camera);
   }
 
+  const belayRow = (r, rest, k) => (onBelay ? `<button class="brow" data-r="${r.id}"${rest ? ' disabled' : ''} aria-label="${t(k)}: ${pname(r)}">${t(k)}</button>` : '');
   // P1: a project not yet sent shows its high point under its name
   const hpLine = r => { const p = isProject(r) && !getTicks()[r.id] && getProj(r.id); return p && p.hp ? `<div class="t2 hp">${t('hpAt', metres(p.hp).toFixed(1), fmtDate(p.date))}</div>` : ''; };
 

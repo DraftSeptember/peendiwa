@@ -45,6 +45,7 @@ import { loadProps, farPieces as farProps, zoneProps, propColliders, deckSlabs }
 import { listRocks, footprint, rockLedges } from './world/boulderRocks.js';   // N2
 import { defs as boulderDefs } from './world/islandBoulders.js';
 import { createKarstRoutes } from './climb/leadRoutes.js';
+import { netAvailable } from './net/available.js';
 import { createRappel } from './climb/rappel.js';
 import { makeBubble, setSpeechGate } from './ui/bubble.js';
 import { getTicks } from './core/save.js';
@@ -169,7 +170,7 @@ Object.assign(sc, { left: -H, right: H, top: H, bottom: -H, near: 1, far: 110 })
 scene.add(sun, sun.target);
 sc.layers.enable(SHADOW_LAYER);   // P2: the trees' shadow proxy is drawn by the sun's shadow camera only (islandTrees.js)
 
-const rig = createRig(8); scene.add(rig.mesh);
+const rig = createRig(9); scene.add(rig.mesh);   // (M1: one more figure, your friend)
 const hero = createHero();
 const cam = createCam(), camera = cam.camera;
 
@@ -186,12 +187,16 @@ const spots = [];   // what you can climb in the zone you stand in (shared with 
 const shoes = createShoes(hero, spots);
 const climb = createClimb({ boulders: allWalls, groundHeight, hero, cam, belayer: out => npcs.ropeEnd(out), onEnd: i => dws?.onEnd(i) ?? false, onTop: () => dws?.onTop() }); scene.add(climb.group);   // N5: the rope of a lead climb ends in Nok's hands
 const inspect = createInspect({ climb, cam });
-let n = 0; const pillUp = b => { b.pill = makeLabel(b, () => modes.enterClimb(b.id), 11 + n++, () => { if (inspect.enter(b.id) && b.lead) recordLook(b.id); }, b.lead ? () => belay.start(b.id) : null); }; allWalls.forEach(pillUp);   // N5: the second pill "Belay Nok" on lead walls
+// M1: two players (net/friend.js, a lazy chunk, loaded from the journal's "Play with a friend"). With a friend in the room the belay pills and the signs belay them
+let net = null, netLoad = null;
+const loadFriend = () => (netLoad ||= import('./net/friend.js').then(m => (net = m.createFriend({ climb, npcs, hero, camera, belay, modes }))));
+const belayLine = id => (net?.paired ? net.ask(id) : belay.start(id));
+let n = 0; const pillUp = b => { b.pill = makeLabel(b, () => modes.enterClimb(b.id), 11 + n++, () => { if (inspect.enter(b.id) && b.lead) recordLook(b.id); }, b.lead ? () => belayLine(b.id) : null); }; allWalls.forEach(pillUp);   // N5: the second pill "Belay Nok" on lead walls
 const cliff = createCliff(CZ.group, 'rock', true);
 for (const b of allWalls) if (b.lead) cliff.add(climb.walls[b.id], null, 'ring0');   // the lead wall's holds and ticks (L1c)
 let labelN = 0;
-const routeSet = createKarstRoutes({ faces: crags.faces, climb, group: CZ.group, camera, cliff, ringMat, arrowMat, seed: 97,
-  onBuilt: f => f.routes.forEach(r => { r.pill = makeLabel(r, () => modes.enterClimb(r.id), 31 + labelN++, () => { if (inspect.enter(r.id)) recordLook(r.id); }, () => belay.start(r.id)); }) });
+const routeSet = createKarstRoutes({ faces: crags.faces, climb, group: CZ.group, camera, cliff, ringMat, arrowMat, seed: 97, onBelay: id => belayLine(id),
+  onBuilt: f => f.routes.forEach(r => { r.pill = makeLabel(r, () => modes.enterClimb(r.id), 31 + labelN++, () => { if (inspect.enter(r.id)) recordLook(r.id); }, () => belayLine(r.id)); }) });
 for (const f of routeSet.faces) routeSet.build(f);   // every face once, now (L1c): nothing is shown or hidden by distance
 cliff.finish(); allWalls.forEach(b => coarseShadow(b.mesh));
 // ---- G-I3b2 / D1: the Azure Cliffs, deep water solo: sea cliffs out of deep water, the routes d1..d7, the rope ladders, the rowboat, Nok's laps and the cheer. A lazy chunk
@@ -239,7 +244,7 @@ function callNok(onWall) {   // she walks to the route you stand at (or are on);
   nokWas = onWall;
 }
 let near = null;
-input.on('key', c => { if (c === 'KeyB' && near?.lead && modes.mode === 'walk' && !modes.uiOpen && live.has(CZ)) belay.start(near.id); });   // N5
+input.on('key', c => { if (c === 'KeyB' && near?.lead && modes.mode === 'walk' && !modes.uiOpen && live.has(CZ)) belayLine(near.id); });   // N5
 input.on('key', c => { if (c === 'KeyE' && live.has(CZ) && !near && modes.mode === 'walk') npcs.key(c); });   // N5: talk to Nok
 function nearestMarker() { let best = null, bd = C.world.markerRange; for (const b of spots) { const d = Math.hypot(hero.s.x - b.marker.x, hero.s.z - b.marker.z); if (d < bd) { bd = d; best = b; } } return best; }
 input.on('key', c => { if (c === 'KeyE' && near && modes.mode === 'walk') modes.enterClimb(near.id); });
@@ -352,7 +357,7 @@ const touch = matchMedia('(pointer: coarse)').matches, pixels = () => Math.min(d
 // ---- N4: the journal on the island (Map, Routes, Climber): the pebble and J open and close it; the "Sent" card comes after a top-out. The map page draws from island.json; the hat is where the hero stands.
 // The journal and the map are their own chunk (ui/journal.js, ui/map.js: JS at start <= 320 KB gzip): loaded on the first open (or a top-out), and fetched when the game is idle (at once with ?debug). This stands in for the journal until then.
 let jReal = null, jLoad = null;
-const loadJournal = () => (jLoad ||= import('./ui/lazy.js').then(m => { n9 = m.initN9(N9); return (jReal = m.createJournal({ onMusic: C.sound ? () => toggleMusic() : null, isMusic: () => audioInfo().on, here: () => ({ id: here.z.id, pos: [hero.s.x, hero.s.z] }) })); }));
+const loadJournal = () => (jLoad ||= import('./ui/lazy.js').then(m => { n9 = m.initN9(N9); return (jReal = m.createJournal({ onMusic: C.sound ? () => toggleMusic() : null, isMusic: () => audioInfo().on, here: () => ({ id: here.z.id, pos: [hero.s.x, hero.s.z] }), onFriend: netAvailable() ? () => void loadFriend().then(f => f.openPanel()) : null })); }));
 const jDo = f => (jReal ? f(jReal) : void loadJournal().then(f));
 const journal = { get open() { return !!jReal?.open; }, get sent() { return !!jReal?.sent; }, get el() { return jReal?.el; }, get sentEl() { return jReal?.sentEl; }, show: p => jDo(j => j.show(p)), hide: () => jReal?.hide(), toggle: p => jDo(j => j.toggle(p)), showSent: id => jDo(j => j.showSent(id)), hideSent: k => jReal?.hideSent(k), render: () => jReal?.render(), load: loadJournal };
 (C.debug ? loadJournal : cb => (window.requestIdleCallback ? requestIdleCallback(cb, { timeout: 4000 }) : setTimeout(cb, 2500)))(() => loadJournal());
@@ -408,12 +413,14 @@ const stats = { calls: 0, tris: 0, fps: 0 }; const dbg = document.getElementById
 let fa = 0, fn = 0;
 function logic(dt, t) {
   n9?.tick();   // N9
+  net?.update(dt);   // M1: the other player: their messages, their body, both sides of the rope (before the belay and the climb)
   dws.update(dt, t);   // G-I3b2: the boat, the swim, Nok's laps; while it holds the hero (boat, sea) the walk update below does not run
   if (dws.on) { if (modes.mode !== 'walk') climb.update(dt, t); } else if (modes.mode === 'walk') { hero.update(dt, modes.uiOpen ? NOMOVE : input.move(), cam.st.yaw); cam.update(dt, hero, t); } else if (modes.mode === 'inspect') inspect.update(dt); else if (modes.mode === 'rappel') rappel.update(dt); else if (belay.on) belay.update(dt, t); else climb.update(dt, t);   // N5: belay.update runs the climb itself
   myCamp.update(dt, t);   // N6
   stream(); if (modes.mode === 'walk') flushExtras(); gates(dt); ropeSign(); updatePlaceCard(); if (live.has(CZ)) routeSet.update(hero.s, modes.mode === 'walk' && !modes.uiOpen, t); if (live.has(AZ)) azure?.update(t);   // G-I3b2
-  const nokHere = live.has(CZ); if (nokHere) { npcs.update(dt, t); if (!belay.on) callNok(modes.mode !== 'walk' ? modes.lastProblem : null); }   // N5
-  rig.begin(); shoes.update(); if (belay.on || dws.npcOn) rig.draw(hero.pose, belay.outfit, belay.scale, belay.shoes); else if (modes.mode !== 'inspect') rig.draw(hero.pose, climb.outfit, 1, shoes.S); if (nokHere) npcs.draw(rig, shoes.S); dws.draw(rig, shoes.S); rig.end();
+  const nokHere = live.has(CZ); if (nokHere) { npcs.update(dt, t); if (!belay.on && !net?.mate) callNok(modes.mode !== 'walk' ? modes.lastProblem : null); }   // N5
+  net?.post();   // M1: your body as it is after this frame, to the other player
+  rig.begin(); shoes.update(); if (belay.on || dws.npcOn) rig.draw(hero.pose, belay.outfit, belay.scale, belay.shoes); else if (modes.mode !== 'inspect') rig.draw(hero.pose, climb.outfit, 1, shoes.S); if (nokHere) npcs.draw(rig, shoes.S); dws.draw(rig, shoes.S); net?.draw(rig); rig.end();
   sky.position.set(camera.position.x, 0, camera.position.z); sea.update(camera.position, t);
   const c = new THREE.Vector3(Math.round(hero.s.x), hero.s.y, Math.round(hero.s.z)); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 55); sun.target.updateMatrixWorld();
   const lookAt = modes.mode === 'walk' ? null : modes.mode === 'inspect' ? inspect.S.id : modes.lastProblem;
@@ -449,7 +456,7 @@ if (C.debug) {
   dbg.style.display = 'block';
   // P2: only the three.js classes the check scripts use. Handing out the whole `THREE` namespace kept all of three.js in the start bundle (+41 KB gzip). Add a class here if a check needs it.
   const DBG_THREE = { Vector2: THREE.Vector2, Vector3: THREE.Vector3, Raycaster: THREE.Raycaster, Box3: THREE.Box3, Matrix4: THREE.Matrix4, Quaternion: THREE.Quaternion, Color: THREE.Color };
-  window.__game = { walkways: { runs: walkRuns, top: walkTop, bed: bedAt, mesh: walkways.mesh }, camp: myCamp, active: spots, crag: routeSet, leads: allWalls.filter(b => b.lead), journal, post, spots, crags, routeSet, rappel, azWall, unlocked, get rappelLog() { return rappelLog; }, shoes: shoes.S, climb: climb.debug, npcs, belay: belay.debug, dws, get az() { return azure?.az; }, get azSet() { return azure?.set; }, loadAzure, inspect, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, colliders, lens, THREE: DBG_THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
+  window.__game = { walkways: { runs: walkRuns, top: walkTop, bed: bedAt, mesh: walkways.mesh }, camp: myCamp, active: spots, crag: routeSet, leads: allWalls.filter(b => b.lead), journal, post, spots, crags, routeSet, rappel, azWall, unlocked, get rappelLog() { return rappelLog; }, shoes: shoes.S, climb: climb.debug, npcs, belay: belay.debug, get net() { return net?.debug; }, get netApi() { return net; }, loadFriend, dws, get az() { return azure?.az; }, get azSet() { return azure?.set; }, loadAzure, inspect, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, colliders, lens, THREE: DBG_THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
     audioInfo, sun, amb, sunDir, trip, island: null, zones, backdrop, loadMs, heroView, islandFiles: BIN, dataMs, get firstLoadMs() { return firstLoadMs; }, goto: id => goTo(id), get here() { return here.z.id; }, live, flushExtras, pending, XDEF, ROCKS, ground, rawGround, slopeAt, stream, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null, draw: () => draw(0),
     get gear() { return n9?.gear; }, get n9() { return n9; }, step: (k = 1, dt = 1 / 60) => { for (let i = 0; i < k; i++) { T0 += dt; logic(dt, T0); } } };
 }

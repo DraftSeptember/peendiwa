@@ -9,6 +9,7 @@ import { t, onLang, pname, fmtDate } from '../data/lang.js';
 import { getAttempts, getTicks, getProj, isBelayTired } from '../core/save.js';
 import { isProject, metres } from '../climb/project.js';
 
+export const peerBelay = { name: '' };   // M1: with a friend in the room (net/friend.js) the belay pill is theirs
 const ui = () => document.getElementById('ui'), v2 = new THREE.Vector2(), MARGIN = 16;
 export const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('th', { granularity: 'grapheme' }) : null;
@@ -121,8 +122,10 @@ function addSide(bub, p, onBelay, seed) {
   // B1d: after a Scary belay Nok rests until the next slot: the pill says so and is greyed (read again when it shows and every half second)
   let resting = null, tick = 0;
   const sync = () => {
-    const r = isBelayTired(); if (r === resting) return; resting = r; b.classList.toggle('rest', r); b.setAttribute('aria-disabled', String(r));
-    const k = r ? 'nokRest' : 'belayNok'; txt.innerHTML = `${t(k)}${kb.on && !r ? '<span class="key">B</span>' : ''}`; b.setAttribute('aria-label', `${t(k)}: ${pname(p)}`); draw();
+    const name = peerBelay.name, r = !name && isBelayTired(), key = `${r}|${name}`; if (key === resting) return; resting = key; b.classList.toggle('rest', r); b.setAttribute('aria-disabled', String(r));
+    const text = name ? t('belayWith', name) : t(r ? 'nokRest' : 'belayNok'); txt.textContent = text;   // (a friend's name is text, never markup)
+    if (kb.on && !r) { const cap = document.createElement('span'); cap.className = 'key'; cap.textContent = 'B'; txt.appendChild(cap); }
+    b.setAttribute('aria-label', `${text}: ${pname(p)}`); draw();
   };
   bub.relook = () => { relook?.(); resting = null; sync(); };
   bub.show = function (v) { if (v !== this.visible) b.style.display = v ? 'block' : 'none'; show.call(this, v); if (v) { sync(); draw(); } };
