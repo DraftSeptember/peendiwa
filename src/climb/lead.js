@@ -151,7 +151,8 @@ export function createLeadMode(c) {
   // B1: out from the rock. A soft catch drifts back in; a hard one swings her into it (wallV = the speed she meets it with)
   function nokSwing(F, dt) {
     const q = F.nok, A0 = 0.35, tc = F.caughtAt === undefined ? -1 : F.t - F.caughtAt;
-    const out = tc < 0 ? A0 * sstep(F.t / 0.3) : q.soft ? Math.min(q.out, A0 * (1 + 2 * tc) * Math.exp(-2 * tc)) : Math.max(-0.15, A0 * Math.cos(7 * tc) * Math.exp(-1.6 * tc));
+    let out = tc < 0 ? A0 * sstep(F.t / 0.3) : q.soft ? Math.min(q.out, A0 * (1 + 2 * tc) * Math.exp(-2 * tc)) : Math.max(-0.15, A0 * Math.cos(7 * tc) * Math.exp(-1.6 * tc));
+    if (L.mate) { if (q.shown !== undefined) out = q.shown + Math.max(-4 * dt, Math.min(4 * dt, out - q.shown)); q.shown = out; }   // M1: a friend's soft catch comes late and flips the swing: the body goes over (4 m/s at most) instead of jumping 0.4 m in a frame
     if (tc < 0) q.out = out; else { if (out < 0.02 && q.last !== undefined) q.wallV = Math.max(q.wallV, (q.last - out) / Math.max(dt, 1e-3)); }
     q.last = out; q.minOut = Math.min(q.minOut, out); if (!q.soft && !q.bumped && out < -0.1) { q.bumped = true; c.puff(pose.hips); held()?.bump(); }
     return out;
