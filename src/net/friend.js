@@ -35,6 +35,7 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
   const tracker = createTracker(), sender = createSender(NET.hz), friendPose = newPose(), screen = new THREE.Vector2(), view = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const sim = { delay: 0, loss: 0 };   // (checks only, with ?debug: a bad line)
   let link = null, code = '', there = false, peerName = '', peer = null, peerAt = 0, peerN = -1, heard = 0, offset = 0, bestRtt = Infinity, sample = null;
+  let late = { soft: null, run: null };   // (checks) when their catch reached your rope: ms after it came tight (negative: before), and the clock
   let n = 0, line = 0.05, lag = 0, shownAt = 0, wanted = '', mateRoute = '', ta = 0, la = 0, fallN = -1, fallT0 = 0, softDone = -1, runDone = -1, lowered = false, pinger = 0, status = 'off', toastT = 0;
   const name = () => cleanName(localStorage.getItem(NAME_KEY) || '') || tr('friend');
   const local = t => t - offset;
@@ -158,8 +159,9 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
       if (ph === 'climb' && L.hang && b.tk !== L.taking) lead.take();
       if (ph === 'climb' && b.lw && !lowered && (L.sent || L.hang)) lowered = lead.lower();
       if (ph === 'catch' && L.fall) {
-        if (b.rn === L.falls && runDone !== L.falls) { runDone = L.falls; lead.runOut(K.run); }
-        if (b.sf === L.falls && softDone !== L.falls) { softDone = L.falls; lead.softCatch(); }
+        const F = L.fall, ms = () => (F ? Math.round((F.t - (F.caughtAt ?? F.t + 0.001)) * 1000) : null);
+        if (b.rn === L.falls && runDone !== L.falls) { runDone = L.falls; late.run = { ms: ms(), at: wall() }; lead.runOut(K.run); }
+        if (b.sf === L.falls && softDone !== L.falls) { softDone = L.falls; late.soft = { ms: ms(), at: wall() }; lead.softCatch(); }
       }
     } else if (L?.mate === mate) {
       const done = fresh() && peer.b && (peer.b.st === 'untie' || peer.b.st === 'done');
@@ -224,7 +226,7 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
       tag.style.display = 'none';
     },
     debug: {
-      sim, send, get code() { return code; }, get there() { return there; }, get name() { return peerName; }, get peer() { return peer; }, get pose() { return sample; }, get offset() { return offset; }, get rtt() { return bestRtt; }, get status() { return status; }, get wanted() { return wanted; }, get lag() { return lag; }, get line() { return line; }, get shown() { return shownAt; }, now: wall,
+      sim, send, get code() { return code; }, get there() { return there; }, get name() { return peerName; }, get peer() { return peer; }, get pose() { return sample; }, get offset() { return offset; }, get rtt() { return bestRtt; }, get status() { return status; }, get wanted() { return wanted; }, get late() { return late; }, get lag() { return lag; }, get line() { return line; }, get shown() { return shownAt; }, now: wall,
     },
   };
 }

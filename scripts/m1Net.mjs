@@ -73,6 +73,7 @@ const kit = () => {
     key('KeyS', cap === 'S' || b.step === 'lower' || b.step === 'top' || (b.step === 'climb' && b.slack < 0.3));
     key('KeyW', b.step === 'hang' && b.slack > 0.02);
     key('Space', cap === 'Space' || (b.step === 'hang' && b.slack <= 0.02) || b.step === 'top' || b.step === 'lower');
+    if (b.step === 'catch') m.catchInfo = { meet: b.meet, tapAt: b.tapAt, hopEarly: b.hopEarly, braked: b.braked, tightAt: b.tightAt, time: +b.time.toFixed(2), cap: cap ?? null };
     if (b.meet === null) tapped = false; else if (!tapped && b.time >= b.meet - 0.01) { tap('ShiftLeft'); tapped = true; }
   }; };
   return true;
@@ -100,6 +101,11 @@ const hipsSeen = 'window.__m1.log = []; window.__m1.rec = () => { const p = wind
 
 export async function runNet({ url, size, ok, shotDir }) {
   const dim = size.split('x').map(Number), br = await browser(dim), shots = {};
+  const strip = async (name, pngs, scale) => {   // pictures of one page in a row, each scaled
+    const page = await br.tab(null, [Math.round((dim[0] * scale + 8) * pngs.length), Math.round(dim[1] * scale)]);
+    await page.ev(`document.documentElement.innerHTML = '<body style="margin:0;background:#26312f;display:flex;gap:8px"></body>'; const ims = ${JSON.stringify(pngs)}.map(x => { const i = document.createElement('img'); i.width = ${Math.round(dim[0] * scale)}; i.src = 'data:image/png;base64,' + x; document.body.appendChild(i); return i; }); Promise.all(ims.map(i => i.decode())).then(() => 1)`);
+    fs.writeFileSync(path.join(shotDir, `${name}-${size}.png`), Buffer.from(await page.shot(), 'base64')); shots[name] = true; await page.close();
+  };
   const sideBySide = async (name, a, b) => {
     const [x, y] = [await a.shot(), await b.shot()], page = await br.tab(null, [dim[0] * 2 + 8, dim[1]]);
     await page.ev(`document.documentElement.innerHTML = '<body style="margin:0;background:#26312f;display:flex;gap:8px"><img><img></body>'; const im = document.querySelectorAll('img'); im[0].src = 'data:image/png;base64,${x}'; im[1].src = 'data:image/png;base64,${y}'; Promise.all([...im].map(i => i.decode())).then(() => 1)`);
@@ -148,12 +154,20 @@ export async function runNet({ url, size, ok, shotDir }) {
     const four = await until(A, `window.__game.climb.leadMode.L?.clipped.length >= 4`, 90000);
     await sideBySide('two-belay', A, B);
     await until(A, `!window.__game.climb.leadMode.L.clip`, 8000, 30);
-    const fellAt = await A.ev(`window.__game.climb.leadMode.catchFall() ? window.__m1.wall() : 0`);
+    const fellAt = await A.ev(`window.__game.climb.leadMode.catchFall() ? window.__m1.wall() : 0`), frames = [];
+    for (let i = 0; i < 5; i++) { await sleep(250); frames.push(await A.shot()); }   // A's screen through the catch
+    await strip('two-catch-A', frames, 0.5);
     const hung = await until(A, `window.__game.climb.phase === 'climb' && window.__game.climb.leadMode.L.hang`, 8000);
     await sleep(1500);
     const c1 = await B.ev(`({ ...window.__game.belay.B.count, step: window.__game.belay.B.step, run: window.__game.belay.B.run })`), h1 = await A.ev(`const h = window.__game.climb.S.last.hang; ({ ground: h.ground, soft: h.soft, drop: +h.drop.toFixed(2), minHips: +h.minHips.toFixed(2) })`);
     ok(four !== null && fellAt > 0 && hung !== null && c1.soft + c1.hard === 1 && h1.ground === false && h1.minHips > 0.3, `${size} a fall after 4 clips: B catches it (${c1.soft ? 'soft' : 'hard'} on B's side, ${h1.soft ? 'soft' : 'hard'} for A), ${h1.drop} m, lowest ${h1.minHips} m over the ground`);
-    ok(!c1.soft || h1.soft === true, `${size} B's soft catch reaches A's rope`);
+    const info = await B.ev('window.__m1.catchInfo'), late = await A.ev('window.__game.net.late');
+    ok(c1.soft + c1.hard === 1 && c1.soft === 1 && h1.soft === true, `${size} the soft catch B gives reaches A's rope (B: ${JSON.stringify(info)})`);
+    {   const laNow = await A.ev('window.__m1.log');   // how much later than the rope coming tight A gets B's catch, and whether A's body steps at that moment (A's hips, frame to frame)
+      const steps = laNow.filter(s => s[0] >= fellAt && s[0] < fellAt + 3000).map((s, i, l) => (i ? Math.hypot(s[1] - l[i - 1][1], s[2] - l[i - 1][2], s[3] - l[i - 1][3]) : 0)), at = late.soft?.at ?? late.run?.at ?? 0;
+      const near = laNow.filter(s => Math.abs(s[0] - at) < 150).map(s => laNow.indexOf(s)).map(i => (i ? Math.hypot(laNow[i][1] - laNow[i - 1][1], laNow[i][2] - laNow[i - 1][2], laNow[i][3] - laNow[i - 1][3]) : 0));
+      ok(!!late.soft && late.soft.ms !== null, `${size} on A's screen B's soft catch comes ${late.soft?.ms} ms after the rope came tight (hard-catch run-out: ${late.run?.ms ?? '-'} ms); A's hips move at most ${f3(Math.max(...near, 0))} m in one frame within 150 ms of it (at most ${f3(Math.max(...steps))} m in any frame of the catch, median ${f3(pct(steps, 0.5))}); pictures: two-catch-A-${size}.png`);
+    }
     const top = await until(A, `window.__game.climb.leadMode.L?.sent`, 120000, 250);
     const bolts = await A.ev(`({ n: window.__game.climb.leadMode.L?.bolts.length, c: window.__game.climb.leadMode.L?.clipped.length })`);
     ok(top !== null && bolts.c === bolts.n, `${size} A climbs on to the anchor with B on the rope: ${bolts.c} of ${bolts.n} clipped, A waits there to be lowered`);
