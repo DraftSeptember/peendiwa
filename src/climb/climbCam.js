@@ -30,6 +30,7 @@ export function createClimbCam(camera) {
     st.fit = Math.max(1, Math.min(1.8, st.fit + st.fitV * dt));
   }
   function desired(pos, quat) {
+    if (st.wall.b.eye) return st.wall.b.eye(st, pos, quat);   // D1: a deep water solo wall has its own (climb/dws.js)
     if (st.wall.dev) return under(pos, quat);
     const w = st.wall, D = st.dist || (camera.aspect < 1 ? C.climb.camDistPortrait : C.climb.camDist) * (w.b.lead ? 1 : C.open.boulderCam);   // N2: a boulder is framed from further off, so the whole problem and its pad are in the picture
     pos.copy(st.focus).addScaledVector(w.front, D); pos.y = st.focus.y + 0.15; pos.y = Math.max(pos.y, groundHeight(pos.x, pos.z) + 0.5);
@@ -60,7 +61,7 @@ export function createClimbCam(camera) {
       if (st.wall.dev && !held) st.up += (upFor() - st.up) * damp(2.5, dt);
       desired(_p, _q); const e = sstep(st.t / C.climb.camSwing);
       camera.position.lerpVectors(st.from.p, _p, e); camera.quaternion.slerpQuaternions(st.from.q, _q, e); camera.updateMatrixWorld();
-      if (st.wall.dev && !held && e >= 1) fit(dt);
+      if (st.wall.dev && !st.wall.b.eye && !held && e >= 1) fit(dt);
     },
     get swung() { return st.t >= C.climb.camSwing; },
   };

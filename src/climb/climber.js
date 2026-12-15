@@ -131,11 +131,12 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     lead.begin(w, id);
     if (nok) {   // she is already at the foot: from standing there straight onto the start holds
       if (lead.L) lead.L.nok = nok; w.surf((st[0].u + st[1].u) / 2, 0.3, A); const x = A.p.x + w.front.x * 0.62, z = A.p.z + w.front.z * 0.62;
-      walkPose({ x, y: w.floor(x, z), z, yaw: Math.atan2(-w.front.x, -w.front.z), phase: 0, speed: 0, t: 0 }, walkSnap); for (const j of JOINTS) { pose[j].copy(walkSnap[j]); prevPose[j].copy(walkSnap[j]); }
+      walkPose({ x, y: w.b.sea ?? w.floor(x, z), z, yaw: Math.atan2(-w.front.x, -w.front.z), phase: 0, speed: 0, t: 0 }, walkSnap); for (const j of JOINTS) { pose[j].copy(walkSnap[j]); prevPose[j].copy(walkSnap[j]); }
       S.phase = 'blend'; S.t = 0; S.clock = 0; ui.fade(false); return true;
     }
     if (spot && spot.bolt !== null) hangStart(spot);
     else if (spot) { S.phase = 'blend'; S.t = 1; for (const j of JOINTS) walkSnap[j].copy(scratch[j]); }   // already on the holds: no walking up to them
+    else if (w.b.dws) { S.phase = 'blend'; S.t = 0; for (const j of JOINTS) { walkSnap[j].copy(pose[j]); prevPose[j].copy(pose[j]); } }   // D1: from the water: no walking up
     ccam.begin(w, spot && spot.bolt !== null ? pose.hips : scratch.hips, lead); ui.show(true); ui.hint('Left / right half of the screen = left / right hand. Drag a hand onto a hold and let go.', 6); ui.fade(false); return true;
   }
   // P1 lead section try: on the rope under the bolt, hands free (climb/lead.js places the hips and feet)
@@ -628,7 +629,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     if (S.phase === 'lower') { const more = lead.lowerStep(dt); buildPose(dt); updateLook(dt); lead.draw(dt); view(dt, lead.focus() ?? stanceHipsPos().hips, false, false, true); if (!more) { if (S.nok) S.phase = 'landed'; else { S.phase = 'exit'; S.t = 0; ui.fade(true, 200); } } return; }
     if (S.phase === 'landed') { lead.draw(dt); return; }   // B1: Nok on the ground, untying (climb/belay.js moves the pose, then nokStop)
     if (S.phase === 'fall') {
-      S.fallT += dt; S.rd.update(dt, pose);
+      S.fallT += dt; S.rd.update(dt, pose); S.wall.b.show?.(pose, dt, S.jumped);
       tmp.set(0, 0, 0); for (const j of ['hips', 'chest', 'head']) tmp.add(pose[j]); tmp.multiplyScalar(1 / 3); if (!S.nok) ccam.update(dt, tmp, false, false, false, true);   // (Nok's fall is not framed by the climb camera: it was never begun on a fresh page)
       if (S.land && S.rd.touched && !S.nok) { const L = S.land; if (L.t === undefined) { L.t = 0; padHook.landed(L, pose.hips); } L.t += dt; camera.position.y -= L.bump * Math.exp(-L.t * 6) * Math.sin(Math.min(L.t * 24, Math.PI * 3)); camera.updateMatrixWorld(); }   // N17: the camera bumps as the body lands (hard on the ground, soft on pads)
       if (S.wall.b.dws) seaCam();
@@ -637,7 +638,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
       if (S.fallT >= (S.wall.b.dws ? 3.4 : 2.5) && S.phase === 'fall') { S.phase = 'fallend'; S.t = 0; if (!S.nok?.quiet) ui.fade(true, 220); S.last.fallDuration = S.rd.age; }
       return;
     }
-    if (S.phase === 'fallend') { S.rd.update(dt, pose); if (S.wall.b.dws) seaCam(); if (S.t >= 0.25) { endClimb(); S.last.fallBack = S.fallT + S.t; } return; }
+    if (S.phase === 'fallend') { S.rd.update(dt, pose); S.wall.b.show?.(pose, dt, S.jumped); if (S.wall.b.dws) seaCam(); if (S.t >= 0.25) { endClimb(); S.last.fallBack = S.fallT + S.t; } return; }
     if (S.phase === 'top') {
       buildPose(dt); updateLook(dt); ccam.update(dt, stanceHipsPos().hips);
       if (w.b.dws && !S.nok) { if (S.t >= 0.9 && !S.topHint) { S.topHint = true; onTop?.(w); } return; }   // G-I3b2: wait on the top holds for the jump

@@ -1,19 +1,23 @@
 // G-I3b2: deep water solo at the Azure Cliffs (owner 2026-12-09 "DWS, where you can ride a boat out to watch, or climb yourself"). Nobody gets hurt.
 //  - the sea is the floor: a fall (or the jump from the top) ends in a splash, a short sink, and a swim to the nearest rope ladder, where you climb out (swim mode);
+//  - D1 (owner 2026-12-14): the walls rise from deep water (world/dwsCliffs.js): you swim to a buoy and climb on from the water; the climbing camera stands back and looks down
+//    past you to the sea; a fall is the show (arms and legs going, then feet first; a splash by the height, the height on a label, the highest kept in the save);
 //  - the boat (world/islandBoat.js): pill "Take the boat" at the mooring rows you out to a spot off the cliffs; there: Watch (the free orbit camera of the belay, climb/belayCam.js),
 //    Swim to the wall (climb it yourself), Row back. One NPC climber (Nok) does laps on the routes while you watch, and a Cheer (pill or H) calls to her;
 //  - always open: there is no captain until G-I3c.
-// The climbing itself is the existing boulder mode on the cliff's holds (world/islandCliffs.js routes of kind 'dws'); this file only owns what happens around it.
+// The climbing itself is the existing boulder mode on the cliff's holds (world/dwsCliffs.js, island.json routes of kind 'dws'); this file owns what happens around it.
+// Loaded with the cliffs as the lazy Azure chunk (world/azure.js).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { C } from '../config.js';
+import { lens, screenToRay } from '../render/lens.js';
 import { input } from '../core/input.js';
 import { modes } from '../core/modes.js';
 import { ik2, newPose, JOINTS } from '../char/rig.js';
 import { walkPose } from '../char/walk.js';
 import { groundHeight } from '../world/terrain.js';
 import { toon } from '../render/toon.js';
-import { makeBubble } from '../ui/bubble.js';
+import { makeBubble, makeLabel } from '../ui/bubble.js';
 import { inkEl } from '../ui/ink.js';
 import { t as tr, onLang } from '../data/lang.js';
 import { load, save } from '../core/save.js';
@@ -37,11 +41,11 @@ function ladderGeo(x, z) {
   return mergeGeometries(parts);
 }
 
-export function createDws({ scene, group, camera, cam, hero, climb, routes, gear, isLive, ladders = D.ladders.map(z => [D.ladderX, z]), onSwim = null }) {
+export function createDws({ scene, group, camera, cam, hero, climb, routes, gear, isLive, ladders = D.ladders.map(z => [D.ladderX, z]), onSwim = null, blocked = () => false }) {
   const nok = climb.nok, S = nok.S, ps = nok.pose, dbg = climb.debug;
   const boat = createBoat(); group.add(boat.group);
   const lad = new THREE.Mesh(mergeGeometries(ladders.map(([x, z]) => ladderGeo(x, z))), toon('vc')); lad.castShadow = true; group.add(lad);
-  const st = { mode: 'none', splashed: false, sinkT: -1, depth: 0, out: 0, cheer: 0, reply: 0, fade: 0, lap: 0, hint: '', hintT: 0, near: false, swims: 0, outs: 0, lastLadder: -1, rows: 0, watched: 0 };
+  const st = { mode: 'none', splashed: false, sinkT: -1, depth: 0, out: 0, cheer: 0, reply: 0, fade: 0, lap: 0, hint: '', hintT: 0, near: false, swims: 0, outs: 0, lastLadder: -1, rows: 0, watched: 0, climbs: 0, route: null };
   const boatPose = newPose(), seat = new THREE.Vector3(), V = new THREE.Vector3(), V2 = new THREE.Vector3(), sim = { x: 0, y: 0, z: 0, yaw: 0, phase: 0, speed: 0, t: 0 };
   const view = createBelayCam(camera);
   // O5: the kayaks (pier, Azure dock). Its pill and the rowboat's share E: the nearer one takes it. The rowboat is a rock to the kayak.
@@ -51,17 +55,17 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
   // ---------- the splash: two rings and a spray of droplets (one instanced mesh), pooled
   const ringMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8, depthWrite: false }), ringGeo = new THREE.RingGeometry(0.4, 0.55, 28).rotateX(-Math.PI / 2);
   const rings = [0, 1].map(() => { const m = new THREE.Mesh(ringGeo, ringMat.clone()); m.visible = false; m.renderOrder = 3; scene.add(m); return m; });
-  const NDROP = 18, drops = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.1, 0), new THREE.MeshBasicMaterial({ color: '#ffffff' }), NDROP); drops.frustumCulled = false; drops.visible = false; scene.add(drops);
+  const NDROP = 40, drops = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.1, 0), new THREE.MeshBasicMaterial({ color: '#ffffff' }), NDROP); drops.frustumCulled = false; drops.visible = false; scene.add(drops);
   const fx = { t: 99, x: 0, z: 0, big: 1, v: Array.from({ length: NDROP }, () => ({ vx: 0, vy: 0, vz: 0 })) }, M4 = new THREE.Matrix4();
   function splash(x, z, big = 1) {
-    Object.assign(fx, { t: 0, x, z, big }); for (const d of fx.v) { const a = Math.random() * 6.283, r = 0.6 + Math.random() * 1.6 * big; d.vx = Math.cos(a) * r; d.vz = Math.sin(a) * r; d.vy = 3 + Math.random() * 3.2 * big; }
+    Object.assign(fx, { t: 0, x, z, big, n: Math.min(NDROP, Math.round(8 + 14 * big)) }); for (const d of fx.v) { const a = Math.random() * 6.283, r = 0.6 + Math.random() * 1.6 * big; d.vx = Math.cos(a) * r; d.vz = Math.sin(a) * r; d.vy = 3 + Math.random() * 3.2 * big; }
     st.splashes = (st.splashes | 0) + 1; st.lastSplash = { x, z };
   }
   function fxUpdate(dt) {
     if (fx.t > 1.6) { if (drops.visible) { drops.visible = false; rings.forEach(r => { r.visible = false; }); } return; }
     fx.t += dt; drops.visible = true;
     rings.forEach((r, i) => { const k = (fx.t - i * 0.18) / 1.1; r.visible = k > 0 && k < 1; if (!r.visible) return; r.position.set(fx.x, SEA + 0.03, fx.z); r.scale.setScalar((0.5 + 5.5 * Math.sqrt(k)) * fx.big); r.material.opacity = 0.8 * (1 - k); });
-    fx.v.forEach((d, i) => { const y = d.vy * fx.t - 4.9 * fx.t * fx.t, on = y > -0.05; M4.makeScale(on ? 1 : 0, on ? 1 : 0, on ? 1 : 0).setPosition(fx.x + d.vx * fx.t, SEA + Math.max(0, y), fx.z + d.vz * fx.t); drops.setMatrixAt(i, M4); });
+    fx.v.forEach((d, i) => { const y = d.vy * fx.t - 4.9 * fx.t * fx.t, on = y > -0.05 && i < fx.n, k = on ? 0.65 + 0.5 * fx.big : 0; M4.makeScale(k, k * 1.3, k).setPosition(fx.x + d.vx * fx.t, SEA + Math.max(0, y), fx.z + d.vz * fx.t); drops.setMatrixAt(i, M4); });
     drops.instanceMatrix.needsUpdate = true;
   }
 
@@ -71,6 +75,123 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
   const dwsWalls = routes.map(r => climb.walls[r.id]).filter(Boolean);
   for (const w of dwsWalls) w.floor = (x, z) => (falling() ? SEA - sink() : groundHeight(x, z));
   const mine = () => !!S.wall?.b.dws;
+
+  // ---------- D1: bubbles over a splash, and the drops a wet head flings off (one instanced mesh: each at p + v t - g t^2, growing and popping in its own window)
+  const NB = 26, bubs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 6, 4), new THREE.MeshBasicMaterial({ color: '#dffaf6', transparent: true, opacity: 0.85, depthWrite: false }), NB); bubs.frustumCulled = false; bubs.visible = false; bubs.renderOrder = 4; scene.add(bubs);
+  const bfx = { t: 99, v: Array.from({ length: NB }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, at: 0, life: 0, r: 0 })) };
+  function bubbles(x, z, big) { bfx.t = 0; for (const b of bfx.v) { const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * 0.8 * big; Object.assign(b, { x: x + Math.cos(a) * d, y: SEA + 0.05, z: z + Math.sin(a) * d, vx: 0, vy: 0, vz: 0, g: 0, at: 0.2 + Math.random() * 1.6, life: 0.45, r: 0.5 + Math.random() * big }); } }
+  function fling(p) { bfx.t = 0; bfx.v.forEach((b, i) => { const a = i / NB * 6.283 + Math.random(), sp = 0.7 + Math.random() * 1.1; Object.assign(b, { x: p.x, y: p.y + 0.08, z: p.z, vx: Math.cos(a) * sp, vy: 0.6 + Math.random(), vz: Math.sin(a) * sp, g: 4.9, at: Math.random() * 0.7, life: 0.45, r: 0.35 }); }); }
+  function bubUpdate(dt) {
+    if (bfx.t > 2.4) { bubs.visible = false; return; }
+    bfx.t += dt; bubs.visible = true;
+    bfx.v.forEach((b, i) => { const t = bfx.t - b.at, on = t > 0 && t < b.life, k = on ? b.r * Math.sin(t / b.life * Math.PI) : 0; M4.makeScale(k, k, k).setPosition(b.x + b.vx * t, b.y + b.vy * t - b.g * t * t, b.z + b.vz * t); bubs.setMatrixAt(i, M4); });
+    bubs.instanceMatrix.needsUpdate = true;
+  }
+
+  // ---------- D1: the climbing camera (climb/climbCam.js asks the wall for it: r.eye) stands back over the water and looks down past you; in a fall it goes down with the body
+  const Kc = D.cam, aimAt = new THREE.Vector3(), mtx = new THREE.Matrix4(), fall = { on: false, t: 0, y: 0, from: new THREE.Vector3(), fromAt: new THREE.Vector3(), at: new THREE.Vector3(), anchor: new THREE.Vector3() };
+  function eye(c, pos, quat) {
+    const w = c.wall, tall = camera.aspect < 1;
+    if (fall.on) {
+      const h = hero.pose.hips, k = sstep(fall.t / 0.45);
+      V.copy(fall.anchor).addScaledVector(w.front, fall.dist).addScaledVector(w.right, fall.side); V.y = Math.max(SEA + Kc.low, h.y + fall.up);
+      pos.copy(fall.from).lerp(V, k); aimAt.copy(fall.fromAt).lerp(h, k); aimAt.y = Math.max(SEA + 0.1, aimAt.y);
+    } else {
+      const p = climbSpot(w, tall); pos.copy(c.focus).addScaledVector(w.front, p.dist).addScaledVector(w.right, p.side); pos.y = Math.max(SEA + Kc.low, c.focus.y + p.up);
+      aimAt.copy(c.focus); aimAt.y += Kc.aim; fall.at.copy(aimAt);
+    }
+    mtx.lookAt(pos, aimAt, UP); quat.setFromRotationMatrix(mtx);
+  }
+  // where a camera stands off a wall: the sea stacks rise a few metres out from some lines, so try the usual place first and then nearer and to the other side, and keep the
+  // one with a clear line to you (and to the water below) and no stack filling a side of the picture. Picked once: per wall for climbing, per fall for falling.
+  // The rays go through our own list of the triangles round the lines (the stacks in the island's far mesh, the cliffs), made once with the chunk: against the whole
+  // island mesh the first press of a climb took an 85 ms frame.
+  const ray = new THREE.Ray(), eyeAt = new THREE.Vector3(), seeAt = new THREE.Vector3(), look = new THREE.Vector3(), hitAt = new THREE.Vector3(), AREA = new THREE.Box3(new THREE.Vector3(222, SEA - 0.5, 15), new THREE.Vector3(295, 60, 160));
+  let soup = null;
+  function triangles() {
+    if (soup) return soup;
+    soup = []; const meshes = new Set(), add = o => { if (o.isMesh && /^(islandBackdrop|cliffs-azure|rock-dws)$/.test(o.name)) meshes.add(o); }; scene.traverse(add); group.traverse(add);
+    for (const o of meshes) {
+      o.updateWorldMatrix(true, false);
+      const pos = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : pos.count, T = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], box = new THREE.Box3();
+      for (let i = 0; i + 2 < n; i += 3) {
+        for (let k = 0; k < 3; k++) T[k].fromBufferAttribute(pos, ix ? ix.getX(i + k) : i + k).applyMatrix4(o.matrixWorld);
+        box.setFromPoints(T); if (box.intersectsBox(AREA)) soup.push({ a: T[0].clone(), b: T[1].clone(), c: T[2].clone(), box: box.clone(), steep: Math.abs(look.subVectors(T[1], T[0]).cross(hitAt.subVectors(T[2], T[0])).normalize().y) < 0.7 });
+      }
+    }
+    return soup;
+  }
+  // the nearest triangle of the list a ray meets before far (null: none). Only those whose box meets the ray's own box are tried.
+  const seg = new THREE.Box3(), endAt = new THREE.Vector3(), probe = new THREE.PerspectiveCamera(), aimP = new THREE.Vector3();
+  let local = [];   // what any ray of this pick could reach (set by place)
+  const hit = (from, dir, near, far) => {
+    ray.set(from, dir); seg.makeEmpty().expandByPoint(from).expandByPoint(endAt.copy(from).addScaledVector(dir, far));
+    let best = null, at = far;
+    for (const q of local) if (seg.intersectsBox(q.box) && ray.intersectTriangle(q.a, q.b, q.c, true, hitAt)) { const d = hitAt.distanceTo(from); if (d >= near && d < at) { at = d; best = q; } }
+    return best;
+  };
+  // the share of the picture that steep rock in front of you takes, from eyeAt: a grid of rays through the lens (8 x 5)
+  function cover() {
+    probe.copy(camera, false); probe.position.copy(eyeAt); probe.lookAt(aimP); probe.updateMatrixWorld();
+    const far = eyeAt.distanceTo(seeAt) - 1.5; let n = 0;
+    for (let j = 0; j < 5; j++) for (let i = 0; i < 8; i++) { const r = screenToRay((i + 0.5) / 8 * lens.size.w, (j + 0.5) / 5 * lens.size.h, probe); if (hit(r.origin, r.direction, 0.1, far)?.steep) n++; }
+    return n / 40;
+  }
+  // pts: the heights to judge; aimUp: what the camera looks at, over each of them
+  function place(w, pts, d0, sideAmt, up, aimUp) {
+    // an eye stands within R of its point and a ray ends within R of the eye: nothing outside 2R of the points can be met
+    const R = Math.hypot(d0, sideAmt * 1.6, up + 1.3) + 1, reach = new THREE.Box3().setFromPoints(pts).expandByScalar(2 * R); local = triangles().filter(q => q.box.intersectsBox(reach));
+    let best = null;
+    // the usual place first, then nearer, to the other side, further round, higher or lower: the first with a clean picture at every height wins, else the least bad
+    for (const h of [up, up + 1.3, 0.6]) for (const k of [1, 0.8, 0.62]) for (const q of [1, -1, 0, 1.6, -1.6]) {
+      const dist = d0 * k, side = -(w.b.side || 1) * sideAmt * q; let n = 0, clean = true;
+      for (const a of pts) {
+        eyeAt.copy(a).addScaledVector(w.front, dist).addScaledVector(w.right, side); eyeAt.y = Math.max(SEA + Kc.low, a.y + h); seeAt.copy(a); seeAt.y += 0.4; aimP.copy(a); aimP.y = Math.max(SEA + 0.1, a.y + aimUp);
+        look.subVectors(eyeAt, seeAt); const L = look.length(), blocked = !!hit(seeAt, look.normalize(), 0.9, L), c = cover();
+        if (blocked || c > 0.06) clean = false;
+        n += (blocked ? 3 : 0) + Math.max(0, c - 0.06) * 20 + c;
+        if (best && n >= best.n) break;
+      }
+      if (!best || n < best.n - 1e-6) best = { dist, side, up: h, n };
+      if (clean) return best;
+    }
+    return best;
+  }
+  const spots = new Map();   // climbing: by wall and screen shape
+  function climbSpot(w, tall) {
+    const key = w.b.id + (tall ? 'p' : ''); let p = spots.get(key);
+    if (!p) {   // tried low, half way and high on the line (the face comes a long way out on the steep ones)
+      const b = w.b; b.mesh.updateWorldMatrix(true, false); const pts = [2.5, b.h * 0.5, b.h - 2].map(h => b.mesh.localToWorld(b.dev.point(0, h, new THREE.Vector3())).addScaledVector(w.front, 0.7));
+      spots.set(key, p = place(w, pts, tall ? Kc.distPortrait : Kc.dist, Kc.side, Kc.up, Kc.aim));
+    }
+    return p;
+  }
+  {
+    const todo = [() => triangles(), ...dwsWalls.flatMap(w => [false, true].map(tall => () => climbSpot(w, tall)))], next = () => { todo.shift()?.(); if (todo.length) setTimeout(next, 30); };
+    setTimeout(next, 30);
+  }
+  // the body in the air (climb/climber.js, after the ragdoll has placed it: r.show): arms and legs going, then, near the water, feet first with the arms up; a jump from the top is a star first
+  const want = newPose(), rt = new THREE.Vector3(), PARTS = ['chest', 'neck', 'head', 'tail', 'lSh', 'rSh', 'lHand', 'rHand', 'lFoot', 'rFoot'];
+  function fallShow(pose, dt, jumped) {
+    if (!fall.on || !(dt > 0)) return;
+    st.jumped = jumped; const h = pose.hips, above = h.y - SEA, vy = (fall.y - h.y) / dt; fall.y = h.y; fall.t += dt;
+    if (above < 0.15) return;   // in the water: the ragdoll's own
+    const tw = (-vy + Math.sqrt(vy * vy + 19.6 * above)) / 9.8, tuck = sstep((0.55 - tw) / 0.25), star = jumped ? (1 - tuck) * sstep((fall.t - 0.1) / 0.2) : 0, a = sstep(fall.t / 0.18), ph = fall.t * 11, f = S.wall.front; rt.set(-f.z, 0, f.x);
+    const set = (v, o, side, up, fwd) => v.copy(o).addScaledVector(rt, side).addScaledVector(UP, up).addScaledVector(f, fwd);
+    set(want.chest, h, 0, 0.36, 0.02); set(want.neck, h, 0, 0.56, 0.03); set(want.head, h, 0, 0.73, 0.05); set(want.tail, h, 0, -0.1, -0.04);
+    for (const [k, sd, off] of [['l', -1, 0], ['r', 1, Math.PI]]) {
+      const sh = set(want[k + 'Sh'], h, sd * 0.2, 0.5, 0), hd = want[k + 'Hand'], ft = want[k + 'Foot'], c = Math.cos(ph + off), s = Math.sin(ph + off);
+      const mix = (flail, open, feetFirst) => (flail * (1 - star) + open * star) * (1 - tuck) + feetFirst * tuck;
+      set(hd, sh, sd * mix(0.34 + 0.18 * c, 0.5, -0.08), mix(0.48 * s, 0.5, 0.74), mix(0.42 * c, 0.02, 0.04));
+      set(ft, h, sd * mix(0.17, 0.48, 0.07), mix(-0.74 + 0.2 * s, -0.74, -0.9), mix(0.34 * c, 0, 0.02));
+    }
+    for (const j of PARTS) pose[j].lerp(want[j], a);
+    for (const [k, sd] of [['l', -1], ['r', 1]]) {
+      ik2(pose[k + 'Sh'], pose[k + 'Hand'], 0.39, 0.39, V.copy(rt).multiplyScalar(sd).addScaledVector(UP, -0.3), pose[k + 'El']);
+      ik2(pose.hips, pose[k + 'Foot'], 0.46, 0.46, V.copy(f).addScaledVector(rt, sd * 0.3), pose[k + 'Knee']);
+    }
+  }
+  for (const r of routes) { r.eye = eye; r.show = fallShow; }
 
   // ---------- Nok's laps (the climber body is hers: climb.nok, drawn with the hero's pose, the figure in the boat is the player)
   const npc = { state: 'off', t: 0, B: null, route: null, laps: 0, falls: 0, tops: 0, ctl: { quiet: true, shape() {} }, log: [] };
@@ -133,17 +254,17 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
   function copyPose(from, to) { for (const j of JOINTS) to[j].copy(from[j]); }
 
   function ladderAt(x, z) { let best = -1, bd = 1e9; ladders.forEach(([lx, lz], i) => { const d = Math.hypot(x - lx, z - lz); if (d < bd) { bd = d; best = i; } }); return { i: best, d: bd }; }
-  const swimBlocked = (x, z) => groundHeight(x, z) > SEA - 0.9 || x < D.swimBox[0] || x > D.swimBox[2] || z < D.swimBox[1] || z > D.swimBox[3];
+  const swimBlocked = (x, z) => groundHeight(x, z) > SEA - 0.9 || x < D.swimBox[0] || x > D.swimBox[2] || z < D.swimBox[1] || z > D.swimBox[3] || blocked(x, z);
   function startSwim(x, z, yaw, from = 'fall') {
-    x = Math.max(x, D.ladderX + 0.3);   // (never start inside the land)
-    st.mode = 'swim'; st.depth = D.sinkDepth; st.out = 0; st.fromSwim = from; st.swims++; st.swimT = 0;
+    for (let k = 0; k < 60 && swimBlocked(x, z); k++) x += 0.4;   // (never start inside the rock or the land: out to sea)
+    st.mode = 'swim'; st.depth = from === 'exit' ? 0 : D.sinkDepth; st.out = 0; st.fromSwim = from; st.swims++; st.swimT = 0; st.shake = from === 'fall' || from === 'jump' ? 1.2 : 0; st.flung = false;
     hero.s.x = x; hero.s.z = z; hero.s.yaw = yaw; hero.s.vx = hero.s.vz = 0; hero.s.speed = 0; hero.s.y = SEA - 1.1 - st.depth; hero.s.phase = 0;
     cam.st.yaw = yaw; cam.st.pitch = 0; setBar(); say(tr('dwsSwimHint'), 6); onSwim?.(from);
   }
   function swimUpdate(dt, t) {
     const s = hero.s, mv = modes.uiOpen ? NOMOVE : input.move(), fx = Math.sin(cam.st.yaw), fz = Math.cos(cam.st.yaw), rx = -fz, rz = fx;
     const sp = mv.mag > 0 ? D.swim * Math.min(1, mv.mag > 0.85 ? 1 : mv.mag / 0.85) : 0, tx = (fx * mv.y + rx * mv.x) * sp, tz = (fz * mv.y + rz * mv.x) * sp;
-    let ddx = tx - s.vx, ddz = tz - s.vz; const dl = Math.hypot(ddx, ddz), mx = 2.2 * dt; if (dl > mx) { ddx *= mx / dl; ddz *= mx / dl; } s.vx += ddx; s.vz += ddz;
+    let ddx = tx - s.vx, ddz = tz - s.vz; const dl = Math.hypot(ddx, ddz), mx = D.swimAcc * dt; if (dl > mx) { ddx *= mx / dl; ddz *= mx / dl; } s.vx += ddx; s.vz += ddz;
     let nx = s.x + s.vx * dt, nz = s.z + s.vz * dt;
     if (swimBlocked(nx, nz)) { if (!swimBlocked(nx, s.z)) nz = s.z; else if (!swimBlocked(s.x, nz)) nx = s.x; else { nx = s.x; nz = s.z; } }
     const moved = Math.hypot(nx - s.x, nz - s.z); s.x = nx; s.z = nz;   // (no collider push-out in the water: the land is swimBlocked, and the footprint circles of the pillars would throw the swimmer about)
@@ -153,6 +274,10 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
     s.y = SEA - 1.1 - st.depth + Math.sin(t * 2.1) * 0.03; s.t += dt; s.phase += moved / 1.1 * Math.PI * 2;
     sim.x = s.x; sim.y = s.y; sim.z = s.z; sim.yaw = s.yaw; sim.phase = s.phase * 0.5; sim.speed = Math.min(s.speed * 1.6, 2.2); sim.t = s.t; walkPose(sim, hero.pose);
     { const p = hero.pose, f = Math.sin(s.yaw), g = Math.cos(s.yaw); for (const k of ['l', 'r']) { const sd = k === 'l' ? 1 : -1, kick = Math.max(0, Math.sin(s.t * 6 + (sd > 0 ? 0 : Math.PI))) * 0.18; const ft = p[k + 'Foot'].set(s.x - g * sd * 0.11 - f * 0.1, s.y + 0.07 + kick, s.z + f * sd * 0.11 - g * 0.1); V.copy(p.hips).addScaledVector(V2.set(-g, 0, f), sd * 0.1); ik2(V, ft, 0.46, 0.46, V2.set(f, 0.15, g), p[k + 'Knee']); } }
+    if (st.shake > 0 && st.depth < 0.02) {   // D1: up, and a shake of the head
+      if (!st.flung) { st.flung = true; fling(hero.pose.head); }
+      st.shake -= dt; const k = Math.sin(st.shake * 27) * 0.075 * Math.min(1, st.shake * 2); hero.pose.head.x -= Math.cos(s.yaw) * k; hero.pose.head.z += Math.sin(s.yaw) * k;
+    }
     cam.update(dt, hero, t);
     // the nearest ladder: climbing out is automatic once you are at it for a moment
     const L = ladderAt(s.x, s.z); st.ladder = L; if (L.d < D.outRange) { st.out += dt; if (st.out > 0.55) climbOut(L.i); } else st.out = Math.max(0, st.out - dt);
@@ -166,8 +291,36 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
   function onEnd(i) {
     if (!i.wall.b.dws) return false;
     if (i.nok) { restoreHero(); npc.state = npc.state === 'off' ? 'off' : 'wait'; npc.t = D.npc.wait; npc.B = null; return true; }
-    if (i.fell) { const h = hero.pose.hips; startSwim(h.x, h.z, Math.atan2(-i.wall.front.x * 0 + (h.x - i.wall.b.marker.x), h.z - i.wall.b.marker.z) || Math.PI / 2, i.jumped ? 'jump' : 'fall'); return true; }
-    return false;
+    const b = i.wall.b, yaw = Math.atan2(-b.front.x, -b.front.z), h = hero.pose.hips;   // (you face the cliff you came off)
+    if (i.fell) startSwim(h.x, h.z, yaw, i.jumped ? 'jump' : 'fall'); else startSwim(b.marker.x, b.marker.z, yaw, 'exit');
+    return true;
+  }
+  // D1: onto the holds from the water (the pill by a buoy, or E)
+  function climbFrom(id) {
+    if (st.mode !== 'swim' || modes.uiOpen) return false;
+    st.mode = 'none'; setBar(); modes.enterClimb(id);
+    if (dbg.phase === 'idle') { st.mode = 'swim'; return false; }
+    st.climbs++; st.shake = 0; return true;
+  }
+  const tags = new Map(routes.map((r, i) => { const b = makeLabel(r, () => climbFrom(r.id), 61 + i, null, null); b.el.classList.add('dwstag'); return [r.id, b]; }));
+  function routeTags() {
+    let best = null, bd = D.grab;
+    if (st.mode === 'swim' && !modes.uiOpen) for (const r of routes) { const d = Math.hypot(hero.s.x - r.marker.x, hero.s.z - r.marker.z); if (d < bd) { bd = d; best = r; } }
+    st.route = best?.id ?? null;
+    for (const [id, b] of tags) { const on = id === st.route; if (on && !b.visible) b.refresh(); b.show(on); if (on) b.place(V.set(best.marker.x, SEA + 1.6, best.marker.z), camera); }
+  }
+  // a buoy at the foot of every line: where to swim to
+  const buoyGeo = mergeGeometries([paint(new THREE.SphereGeometry(0.26, 8, 6).scale(1, 0.8, 1), '#f2b441'), paint(new THREE.CylinderGeometry(0.27, 0.27, 0.09, 8).translate(0, 0.02, 0), '#e9e2cf'), paint(new THREE.CylinderGeometry(0.025, 0.025, 0.55, 5).translate(0, 0.4, 0), '#6b4f3a'), paint(new THREE.BoxGeometry(0.02, 0.2, 0.3).translate(0, 0.62, 0.15), '#d9683c')]);
+  const buoys = new THREE.InstancedMesh(buoyGeo, toon('vc'), routes.length); buoys.name = 'dws-buoys'; buoys.frustumCulled = false; group.add(buoys);
+  function buoyUpdate(t) { routes.forEach((r, i) => buoys.setMatrixAt(i, M4.makeRotationY(i * 1.7 + Math.sin(t * 0.7 + i) * 0.3).setPosition(r.marker.x, SEA + 0.06 + Math.sin(t * 1.9 + i * 2.1) * 0.05, r.marker.z))); buoys.instanceMatrix.needsUpdate = true; }
+  // the splash: its size by the height (a jump from the top: bigger), the height on a label, the highest kept
+  const high = makeBubble('', { fill: '#f2b441', seed: 97 }), highAt = new THREE.Vector3(); high.el.classList.add('splashlb');
+  function impact(x, z) {
+    const h = st.h0 || 0, big = Math.min(2.3, Math.max(0.7, 0.55 + h / 11)) * (st.jumped ? 1.35 : 1);
+    splash(x, z, big); bubbles(x, z, big); st.big = big; st.splashHeights = [...(st.splashHeights || []), h].slice(-8);
+    if (npcOn()) return;   // hers: no label
+    const m = Math.round(h); st.label = m; st.labelT = 2.8; highAt.set(x, SEA + 1.4, z); high.set(`<div class="t1">${tr('dwsSplash', m)}</div>`);
+    const s = load(); if (!(s.highSplash >= m)) { s.highSplash = m; save(s); }
   }
   function restoreHero() { if (st.mode === 'none') return; boat.seat(seat); placeHero(seat, boat.yaw); }
 
@@ -209,7 +362,8 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
     emote.set(`<div class="t1">${tr('dwsGo')}</div>`); st.replyAt = D.cheer.reply;
   }
   input.on('key', c => {
-    if (c === 'KeyE' && st.mode === 'none' && canBoard() && !hero.s.busy && boatPill.visible && !(paddle.pill.visible && paddle.nearBoat() && paddle.nearBoat().d <= Math.hypot(hero.s.x - D.boat.moor[0], hero.s.z - D.boat.moor[1]))) board();
+    if (c === 'KeyE' && st.mode === 'swim' && st.route) climbFrom(st.route);
+    else if (c === 'KeyE' && st.mode === 'none' && canBoard() && !hero.s.busy && boatPill.visible && !(paddle.pill.visible && paddle.nearBoat() && paddle.nearBoat().d <= Math.hypot(hero.s.x - D.boat.moor[0], hero.s.z - D.boat.moor[1]))) board();
     else if (st.mode === 'out') { if (c === 'KeyW') watchStart(); else if (c === 'KeyS') swimToWall(); else if (c === 'KeyB') rowBack(); }
     else if (st.mode === 'watch') { if (c === 'KeyH') cheer(); else if (c === 'Escape') watchStop(); else if (c === 'KeyS') swimToWall(); }
   });
@@ -218,15 +372,18 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
   const orbitO = { wall: null, belayer: new THREE.Vector3(), hips: new THREE.Vector3(), head: new THREE.Vector3(), feet: [new THREE.Vector3(), new THREE.Vector3()], clip: new THREE.Vector3(), fall: false, drag: false };
   function update(dt, t) {
     paddle.update(dt, t);   // O5: the kayaks, wherever they are
-    if (!isLive() && st.mode === 'none') { boatPill.show(false); return; }
-    boat.update(dt, t); fxUpdate(dt);
-    // a body that comes off a route is thrown clear of the ledge (the lip is 0.4 m above the sea: it must be over the water by the time it is down there): an outward speed from the hips' height
-    if (falling() && mine()) { if (!st.launched && dbg.restPoseRd) { st.launched = true; const h = hero.pose.hips, wf = S.wall.front, rd = dbg.restPoseRd, t = Math.sqrt(2 * Math.max(0.35, h.y - SEA - 0.55) / 9.8) + 0.12, dx = D.edgeX + 0.5 - h.x, v = Math.min(D.launchMax, Math.max(D.launchMin, dx / t)); for (const x of rd.pts) x.q.addScaledVector(wf, -(v * wf.x > 0 ? v : 0) / 60); st.launchV = v; } } else st.launched = false;
+    if (st.labelT > 0) { st.labelT -= dt; high.show(st.labelT > 0); if (high.visible) high.place(highAt, camera); }
+    if (!isLive() && st.mode === 'none') { boatPill.show(false); routeTags(); return; }
+    boat.update(dt, t); fxUpdate(dt); bubUpdate(dt); buoyUpdate(t);
+    // a body that comes off a route: a little push out from the rock (it leans out over the water), and the show begins
+    if (falling() && mine()) { if (!st.launched && dbg.restPoseRd) { st.launched = true; const h = hero.pose.hips, wf = S.wall.front; for (const x of dbg.restPoseRd.pts) x.q.addScaledVector(wf, -D.push / 60);
+      Object.assign(fall, { on: true, t: 0, y: h.y }); fall.from.copy(camera.position); fall.fromAt.copy(fall.at); fall.anchor.copy(h); Object.assign(fall, place(S.wall, [1, 0.75, 0.5, 0.25, 0].map(k => SEA + 0.3 + (h.y - SEA - 0.3) * k).map(y => new THREE.Vector3(h.x, y, h.z).addScaledVector(wf, 0.6)), camera.aspect < 1 ? Kc.fallPortrait : Kc.fall, Kc.fallSide, Kc.fallUp, 0)); st.h0 = Math.max(0, h.y - SEA); st.jumped = false; } } else st.launched = fall.on = false;
     // the sea is the floor of a fall: the splash, the sink
-    if (falling() && mine()) { const h = hero.pose.hips; if (!st.splashed && h.y < SEA + 0.6) { st.splashed = true; st.sinkT = 0; splash(h.x, h.z, npcOn() ? 1 : 1.15); } if (st.splashed) st.sinkT += dt; } else { st.splashed = false; st.sinkT = -1; }
+    if (falling() && mine()) { const h = hero.pose.hips; if (!st.splashed && h.y < SEA + 0.6) { st.splashed = true; st.sinkT = 0; impact(h.x, h.z); } if (st.splashed) st.sinkT += dt; } else { st.splashed = false; st.sinkT = -1; }
     if (st.after && !npcOn() && dbg.phase === 'idle') { const f = st.after; st.after = null; f(); }
     if (st.mode === 'swim') swimUpdate(dt, t);
-    else if (st.mode === 'row' || st.mode === 'back' || st.mode === 'out' || st.mode === 'watch') {
+    routeTags();
+    if (st.mode === 'row' || st.mode === 'back' || st.mode === 'out' || st.mode === 'watch') {
       boatFigure(dt, t); if (!npcOn()) copyPose(boatPose, hero.pose);
       if (st.mode === 'row' && boat.out) { st.mode = 'out'; cam.st.yaw = -Math.PI / 2; cam.st.pitch = 0.12; setBar(); say(tr('dwsOutHint'), 5); }   // (the camera looks at the cliffs)
       if (st.mode === 'back' && boat.moored) { st.mode = 'none'; const x = D.boat.moor[0] - 0.4, z = D.boat.moor[1] - 7.4; hero.teleport(x, z, Math.PI); hero.s.y = groundHeight(hero.s.x, hero.s.z); cam.st.yaw = Math.PI; cam.st.pitch = 0; setBar(); }
@@ -258,7 +415,7 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
 
   const api = {
     get on() { return st.mode !== 'none' || paddle.on; }, paddle, get mode() { return st.mode; }, get npcOn() { return npcOn(); }, st, npc, boat, view, ladders, update, onEnd, board, canBoard, watchStart, watchStop, swimToWall, rowBack, cheer, splash, startSwim, climbOut, bar, P, boatPill, emote, thanks, tip,
-    npcStart, npcStop, boatPose, ladderAt, sink, get falling() { return falling(); }, swimBlocked,
+    npcStart, npcStop, boatPose, ladderAt, sink, climbFrom, tags, buoys, fallCam: fall, label: high, get falling() { return falling(); }, swimBlocked,
     draw(rig, shoes) { if (heroOn() && st.mode !== 'swim' && npcOn()) rig.draw(boatPose, undefined, 1, shoes); },   // the player's figure in the boat while the body in `hero.pose` is Nok's
     onTop() { st.topped = true; setBar(); say(tr('dwsJump'), 12, 'top'); }, get hero() { return hero.s; },
   };

@@ -13,9 +13,14 @@
     if (c.phase !== 'idle') { c.S.phase = 'exit'; c.S.t = 0; step(40); }
     if (G().dws.on) G().dws.st.mode = 'none';   // an earlier case fell into the sea: the swim would keep posing the body while the next climb runs (no player can start a climb from the water)
     G().goto(zone); step(2);
-    const b = G().active.find(q => q.id === id); if (!b) return false;
-    G().teleport(b.marker.x, b.marker.z, Math.atan2(-b.front.x, -b.front.z)); step(30);
-    G().modes.enterClimb(id); for (let i = 0; i < 300 && C().phase !== 'climb'; i++) step(1);
+    const w = c.walls[id];
+    if (w?.b.dws) {   // D1: a deep water solo line is started from the water, at its buoy (climb/dws.js climbFrom), as scripts/climbDriver.js does
+      const d = w.b; G().dws.startSwim(d.marker.x, d.marker.z, Math.atan2(-d.front.x, -d.front.z), 'exit'); step(30); G().dws.climbFrom(id);
+    } else {
+      const d = G().active.find(q => q.id === id); if (!d) return false;
+      G().teleport(d.marker.x, d.marker.z, Math.atan2(-d.front.x, -d.front.z)); step(30); G().modes.enterClimb(id);
+    }
+    for (let i = 0; i < 300 && C().phase !== 'climb'; i++) step(1);
     step(60); return C().phase === 'climb';
   }
   function grip(k, i, slot = 0) {

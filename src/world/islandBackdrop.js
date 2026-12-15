@@ -83,6 +83,12 @@ export function ensureGround(D) {
   const model = islandModel(D), zones = D.zones.filter(z => z.id !== 'summit').map(z => model.zone(z.id)).filter(z => z?.rect);
   return setGroundMaps(bakeGround(D, zones, (x, z, out) => backdropColor(x, z, out), (x, z) => islandHeight(D, x, z)));
 }
+// D1: where a water zone's flat ledge is (island.json zones[].ledge): its whole rectangle, but between from..to only the strip west of x (and the spurs out to spurX,
+// where the rope ladders hang): the sea cliffs of the deep water solo rise straight from deep water in front of it
+export function onLedge(D, id, x, q) {
+  const L = D.zones.find(z => z.id === id)?.ledge; if (!L || q <= L.from || q >= L.to || x <= L.x) return true;
+  return x <= L.spurX && L.spurs.some(([a, b]) => q >= a && q <= b);
+}
 // O1: the walk height of the open island, the same function as islandMain.js ground() (which the game sets with setGround, after the island files are read): the island's
 // own height inside the zones (Azure's ledge raised over the sea), blending to the backdrop's low-poly surface 5..10 m outside them. The props and trees are settled on it
 // when their files are read (islandProps.js, islandTrees.js), before islandMain has made its own. land: the zones that are built (not the summit).
@@ -90,7 +96,7 @@ export function walkGround(D, sea) {
   const model = islandModel(D), land = D.zones.filter(z => z.id !== 'summit').map(z => model.zone(z.id)), ledges = land.filter(z => z.water && z.groundY <= 0);
   const inR = (z, x, q) => x >= z.rect[0] && x <= z.rect[2] && q >= z.rect[1] && q <= z.rect[3];   // B3: edges included: the zone ground has vertices on them (Azure ledge: the drawn ledge stopped 2 m short of the walk height)
   const gap = (r, x, q) => Math.hypot(Math.max(r[0] - x, 0, x - r[2]), Math.max(r[1] - q, 0, q - r[3]));
-  const raw = (x, q) => { let h = islandHeight(D, x, q); for (const z of ledges) if (inR(z, x, q)) h = Math.max(h, z.groundY + 0.4); return h + sea; };
+  const raw = (x, q) => { let h = islandHeight(D, x, q); for (const z of ledges) if (inR(z, x, q) && onLedge(D, z.id, x, q)) h = Math.max(h, z.groundY + 0.4); return h + sea; };
   const near = (x, q) => { let d = 1e9; for (const z of land) d = Math.min(d, gap(z.rect, x, q)); return d; };
   const ground = (x, q) => { const h = raw(x, q), d = near(x, q); if (d <= 5) return h; const t = smoothstep(5, 10, d), hb = backdropHeight(D, x, q); return hb === null ? h - 0.3 * t : lerp(h, hb + sea - 0.05, t); };
   return { raw, ground, near, land };
