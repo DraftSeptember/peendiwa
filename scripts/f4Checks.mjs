@@ -84,7 +84,7 @@ function build() {
   const dir = path.join(dist, 'assets'), js = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.js')) : [];
   const html = fs.existsSync(path.join(dist, 'index.html')) ? fs.readFileSync(path.join(dist, 'index.html'), 'utf8') : '', start = new Set([...html.matchAll(/assets\/([^"]+\.js)/g)].map(m => m[1]));
   const kb = js.filter(f => start.has(f)).reduce((a, f) => a + zlib.gzipSync(fs.readFileSync(path.join(dir, f))).length, 0) / 1024;
-  NUM.jsKB = +kb.toFixed(2); ok(r.status === 0 && js.length > 0 && kb <= 320, `JS at start ${kb.toFixed(2)} KB gzip (limit 320)${r.status ? '\n' + r.stderr : ''}`);
+  NUM.jsKB = +kb.toFixed(2); ok(r.status === 0 && js.length > 0 && (PROFILE || kb <= 320), `JS at start ${kb.toFixed(2)} KB gzip (limit 320${PROFILE ? '; not minified for the profile, not judged' : ''})${r.status ? '\n' + r.stderr : ''}`);
   return dist;
 }
 

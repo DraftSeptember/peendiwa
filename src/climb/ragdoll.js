@@ -34,11 +34,15 @@ export function createRagdoll(pose, prev, dt, ctx) {
   const by = Object.fromEntries(pts.map(x => [x.name, x])), cons = PAIRS.map(([a, b]) => ({ a: by[a], b: by[b], d: by[a].p.distanceTo(by[b].p) }));
   const mins = MINS.map(([a, b, d]) => ({ a: by[a], b: by[b], d }));
   const rd = { age: 0, acc: 0, settled: false, quiet: 0, pts, touched: false, hit: false, maxStep: 0 };   // touched: the floor (N17 lands on it); hit: the floor or the face (O3)
+  // F4: a step asks some 75 times where a point may be, and each ask went over every circle on the island (150-800 ms frames on a slow machine). Now over those round
+  // the body: all that can touch a point within REACH of the middle, with REACH more to be pushed about in, and made again when a point leaves that square
+  const REACH = 6; let near = [], nx = 1e9, nz = 1e9;
+  const nearby = p => { if (Math.abs(p.x - nx) > REACH || Math.abs(p.z - nz) > REACH) { nx = p.x; nz = p.z; near = colliders.filter(c => Math.abs(c.x - nx) < c.r + 2 * REACH && Math.abs(c.z - nz) < c.r + 2 * REACH); } return near; };
   function collide(x) {
-    const p = x.p; let q = wall.uy(p);
+    const p = x.p, list = nearby(p); let q = wall.uy(p);   // (the list first: below, some circles are switched off for a moment)
     const faceSide = Math.abs(q.u) <= wall.b.w / 2 + 0.3 && (p.x - wall.base.x) * wall.front.x + (p.z - wall.base.z) * wall.front.z > 0;
     if (faceSide) for (const c of own) { c.keep = c.r; c.r = -9; }
-    const [rx, rz] = (ctx.air !== undefined && p.y > wall.floor(p.x, p.z) + 1.6) || wall.b.dws ? [p.x, p.z] : resolve(p.x, p.z, x.r * 0.6);   // (G-I3b2: over the sea only the rock face stops the body: the pillar's footprint circles would throw it out)
+    const [rx, rz] = (ctx.air !== undefined && p.y > wall.floor(p.x, p.z) + 1.6) || wall.b.dws ? [p.x, p.z] : resolve(p.x, p.z, x.r * 0.6, list);   // (G-I3b2: over the sea only the rock face stops the body: the pillar's footprint circles would throw it out)
       // L6: high in the air under a roof, the walk circles mean nothing
     if (faceSide) for (const c of own) c.r = c.keep; if (rx !== p.x || rz !== p.z) { p.x = rx; p.z = rz; x.q.lerp(p, 0.3); q = wall.uy(p); }
     if (Math.abs(q.u) <= wall.b.w / 2 && q.y > -0.3 && q.y < wall.h + 0.3) {
