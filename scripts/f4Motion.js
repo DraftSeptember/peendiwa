@@ -80,13 +80,15 @@ function down() {
 
 if (part === 'climb') {
   const list = [];
-  for (const zone of ['woods', 'crags', 'azure']) { g.goto(zone); g.flushExtras(true); step(30); for (const b of g.zones.get(zone).walls) list.push([zone, b]); }
+  for (const zone of ['woods', 'crags', 'azure']) { g.goto(zone); g.flushExtras(true); step(30); for (const b of zone === 'azure' ? g.azSet.routes : g.zones.get(zone).walls) list.push([zone, b]); }   // (D1: the sea lines are not zone walls)
   const pick = z => list.filter(q => q[0] === z);
   const walls = [...pick('woods').slice(0, 8), ...pick('crags').slice(0, 8), ...pick('azure').slice(0, 6)];
   let n = 0;
   for (const [zone, b] of walls) {
-    await toWall(zone, b); rec = true; label = zone + '/' + b.id; sec(0.3);
-    g.modes.enterClimb(b.id); if (!untilPhase('climb')) { T.notes.push(label + ' did not start: ' + C.phase); rec = false; continue; }
+    // D1: a sea line is started from the water, at its buoy; the rest from the ground below
+    if (b.dws) { await clear(); g.goto(zone); g.flushExtras(true); step(2); g.dws.startSwim(b.marker.x, b.marker.z, Math.atan2(-b.front.x, -b.front.z), 'exit'); sec(1.5); warp(); } else await toWall(zone, b);
+    rec = true; label = zone + '/' + b.id; sec(0.3);
+    if (b.dws) g.dws.climbFrom(b.id); else g.modes.enterClimb(b.id); if (!untilPhase('climb')) { T.notes.push(label + ' did not start: ' + C.phase); rec = false; continue; }
     sec(0.8);
     const kind = n++ % 3, N = C.holds.length;
     const res = await D.run(b.id, { stop: kind === 0 ? undefined : Math.min(N - 1, kind === 1 ? 6 : 4) });
