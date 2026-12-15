@@ -189,7 +189,7 @@ let n = 0; const pillUp = b => { b.pill = makeLabel(b, () => modes.enterClimb(b.
 const cliff = createCliff(CZ.group, 'rock', true);
 for (const b of allWalls) if (b.lead) cliff.add(climb.walls[b.id], null, 'ring0');   // the lead wall's holds and ticks (L1c)
 let labelN = 0;
-const routeSet = createKarstRoutes({ faces: crags.faces, climb, group: CZ.group, camera, cliff, ringMat, arrowMat, seed: 97,
+const routeSet = createKarstRoutes({ faces: crags.faces, climb, group: CZ.group, camera, cliff, ringMat, arrowMat, seed: 97, onBelay: id => belay.start(id),
   onBuilt: f => f.routes.forEach(r => { r.pill = makeLabel(r, () => modes.enterClimb(r.id), 31 + labelN++, () => { if (inspect.enter(r.id)) recordLook(r.id); }, () => belay.start(r.id)); }) });
 for (const f of routeSet.faces) routeSet.build(f);   // every face once, now (L1c): nothing is shown or hidden by distance
 cliff.finish(); allWalls.forEach(b => coarseShadow(b.mesh));

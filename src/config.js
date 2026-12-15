@@ -76,6 +76,9 @@ export const C = {
     // the rope from the belayer to the first draw hangs k x the true sag of its slack, plus `over` per metre past the good band (a loop on the ground); it eases at `ease` /s and gets `weight` x the points
     sag: { k: 1.25, over: 0.6, ease: 7, weight: 4 },
     pace: { wait: 0.6, speed: 1.2, feel: 0.35 }, rest: { pump: 15, max: 6 }, takeT: 4, lower: { slow: 0.8, fast: 2.4, easy: 2 }, untieT: 2.6,
+    // M1: signal: before a clip she sinks `sink` m and looks down to you (`look` m at the head) and her hand goes `dip` m under the knot first; step: how far you step in to the wall on a soft catch (m);
+    // yank: a fall of more than `from` m lifts you off your feet by `k` m for each metre past it, at most `max` m
+    signal: { sink: 0.06, look: 0.11, dip: 0.12 }, step: 0.3, yank: { from: 1.5, k: 0.2, max: 0.6 },
     scale: 0.92,
     // N5 camera (climb/belayCam.js): a free orbit round the point between you and her last clip. dist: first distance (it grows to fit a long line), min / max: the wheel's limits (m); pitch: first height angle and its limits (rad);
     // yaw0: first angle off the wall's normal to your side; assist: the most it backs off by itself while she falls. rope: the rope's colour by its slack (tight, good, loose).
