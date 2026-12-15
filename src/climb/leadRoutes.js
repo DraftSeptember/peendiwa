@@ -8,7 +8,7 @@ import { layoutFaces, layoutBack, skinGeo } from '../world/gen/leadFaces.js';
 import { addCollider, resolve, setApron } from '../world/colliders.js';
 import { setPads } from '../world/terrain.js';
 import { hubGates } from '../world/gen/hub.js';   // P3
-import { makeBubble } from '../ui/bubble.js';
+import { makeBubble, peerBelay } from '../ui/bubble.js';
 import { pname, t, fmtDate, lang } from '../data/lang.js';
 import { getProj, getTicks, isBelayTired } from '../core/save.js';
 import { isProject, metres } from './project.js';
@@ -99,12 +99,12 @@ export function createKarstRoutes({ faces, climb, group, camera, cliff, ringMat,
       }
     }
     label.show(!!f); if (!f) { read = ''; return; }
-    const rest = onBelay && isBelayTired(), key = f.id + lang + rest;
-    if (read !== key) { read = key; const now = f.routes.map(r => `<div class="t1">${pname(r)} · ${r.grade}</div>` + hpLine(r) + belayRow(r, rest)).join(''); if (now !== html) label.set(html = now); }   // the save is read when the label comes up, not every frame
+    const friend = !!peerBelay.name, rest = !friend && onBelay && isBelayTired(), key = f.id + lang + rest + friend;
+    if (read !== key) { read = key; const now = f.routes.map(r => `<div class="t1">${pname(r)} · ${r.grade}</div>` + hpLine(r) + belayRow(r, rest, friend ? 'belayFriend' : rest ? 'nokRest' : 'belayNok')).join(''); if (now !== html) label.set(html = now); }   // the save is read when the label comes up, not every frame
     label.place(P.set(f.sign.x, f.sign.y + 1.42, f.sign.z), camera);
   }
 
-  const belayRow = (r, rest) => (onBelay ? `<button class="brow" data-r="${r.id}"${rest ? ' disabled' : ''} aria-label="${t(rest ? 'nokRest' : 'belayNok')}: ${pname(r)}">${t(rest ? 'nokRest' : 'belayNok')}</button>` : '');
+  const belayRow = (r, rest, k) => (onBelay ? `<button class="brow" data-r="${r.id}"${rest ? ' disabled' : ''} aria-label="${t(k)}: ${pname(r)}">${t(k)}</button>` : '');
   // P1: a project not yet sent shows its high point under its name
   const hpLine = r => { const p = isProject(r) && !getTicks()[r.id] && getProj(r.id); return p && p.hp ? `<div class="t2 hp">${t('hpAt', metres(p.hp).toFixed(1), fmtDate(p.date))}</div>` : ''; };
 

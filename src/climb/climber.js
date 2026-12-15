@@ -64,7 +64,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
   }
   let lead = null;
   const first = addWalls(boulders);
-  const ui = createClimbUI({ onBack: () => back(), onChalk: () => chalkUp(), onShake: () => shake.press(), onClip: () => lead.startClip(), onTake: () => lead.take(), onLower: () => lead.lower() });
+  const ui = createClimbUI({ onBack: () => back(), onChalk: () => chalkUp(), onShake: () => shake.press(), onClip: () => lead.startClip(), onTake: () => lead.askTake(), onLower: () => lead.askLower() });
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.13, 0.18, 24), new THREE.MeshBasicMaterial({ color: C.pal.marigold, depthTest: false, transparent: true })); ring.renderOrder = 9; ring.visible = false; group.add(ring);
   const pose = hero.pose, prevPose = newPose(), walkSnap = newPose(), scratch = newPose(), info = {};
   const S = { gx: NOFX, phase: 'idle', wall: null, id: null, t: 0, pump: 0, core: CO.max, lowCore: false, peak: 0, coreMin: CO.max, pops: 0, shake: null, clock: 0, vibT: 0, offT: 0, topT: 0, hu: 0, hy: 0, fu: 0, fy: 0, lean: { u: 0, y: 0 }, hands: {}, feet: {}, moves: 0, falls: 0, lastDt: 1 / 60, rd: null, fallT: 0, rest: false, completed: 0, last: {}, tier: [], gripped: new Set(), bonus: new Set(), slides: 0, slideRun: 0, helped: false, line: [], feels: 0, lastGrip: null, marks: [], cut: false, cuts: 0, grounded: false, cog: { hips: false, flag: false, f: { L: 1, R: 1 } }, mod: modifiers(), f: 1, wallT: 0, techT: 0, high: new Set(), nok: null, matched: null, drain: 0, drainKind: null, matchTag: false, shakeAt: V() };   // nok (B1): climb/belay.js's controller while Nok is the climber (no XP, nothing learned or counted by this file)
@@ -168,7 +168,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     if (S.phase === 'top') { jump(); return; }
     if (S.phase !== 'climb' || S.nok) return;
     dyno.cancel();
-    if (lead.on && (lead.L.hang || lead.L.stand) && !SIDES.some(k => isG(S.hands[k]))) { lead.lower(); return; }
+    if (lead.on && (lead.L.hang || lead.L.stand) && !SIDES.some(k => isG(S.hands[k]))) { lead.askLower(); return; }
     if (onGround()) { S.phase = 'exit'; S.t = 0; ui.fade(true, 200); } else for (const k of SIDES) { const h = S.hands[k]; if (isG(h)) slipped(h.hold.i); release(h, true); }
   }
   input.on('key', c => { if (c === 'Escape' || (c === 'Space' && S.phase === 'top')) back(); });   // L1: K clip, T take, X lower are read in climb/lead.js

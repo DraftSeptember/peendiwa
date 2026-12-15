@@ -1,0 +1,195 @@
+// M1 part 2 checks: two players in two pages of one headless Edge (each its own browser context: its own save), through the dev server's relay, with the game's own loop running
+// (no stepping: the line is real time). A climbs, B belays. Used by scripts/m1Checks.mjs: runNet({url, size, ok, shotDir}).
+import fs from 'node:fs';
+import path from 'node:path';
+import { launchEdge } from './edgeProfile.mjs';
+
+const EXE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', sleep = ms => new Promise(r => setTimeout(r, ms));
+const BAD_LINE = { delay: 150, loss: 0.05 };
+
+// ---- a little CDP client
+async function socket(address) {
+  const ws = new WebSocket(address); await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error('no websocket ' + address)); });
+  let n = 0; const pend = new Map(), listeners = [];
+  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } else for (const f of listeners) f(m); };
+  return { listeners, send: (method, params = {}) => new Promise(r => { const id = ++n; pend.set(id, r); ws.send(JSON.stringify({ id, method, params })); }), close: () => ws.close() };
+}
+async function browser([W, H]) {
+  const port = 9900 + Math.floor(Math.random() * 90);
+  const edge = launchEdge(EXE, ['--headless=new', `--remote-debugging-port=${port}`, '--use-angle=d3d11', '--ignore-gpu-blocklist', '--hide-scrollbars', '--mute-audio', '--lang=en-US', '--accept-lang=en-US', `--window-size=${W},${H}`,
+    '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows']);
+  let v; for (let i = 0; i < 60 && !v; i++) { try { v = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch { await sleep(200); } }
+  if (!v) { edge.close(); throw new Error('Edge did not start'); }
+  const root = await socket(v.webSocketDebuggerUrl);
+  async function tab(url, size = [W, H]) {
+    const ctx = (await root.send('Target.createBrowserContext')).result.browserContextId;
+    const target = (await root.send('Target.createTarget', { url: 'about:blank', browserContextId: ctx, newWindow: true })).result.targetId;
+    const s = await socket(`ws://127.0.0.1:${port}/devtools/page/${target}`), errors = [];
+    s.listeners.push(m => { if (m.method === 'Runtime.exceptionThrown') errors.push(String(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text).slice(0, 300)); else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push('console.error ' + m.params.args.map(a => a.value ?? a.description).join(' ').slice(0, 300)); });
+    await s.send('Page.enable'); await s.send('Runtime.enable');
+    await s.send('Emulation.setDeviceMetricsOverride', { width: size[0], height: size[1], deviceScaleFactor: 1, mobile: false });
+    const ev = async e => { const r = (await s.send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result; if (r?.exceptionDetails) throw new Error(String(r.exceptionDetails.exception?.description || r.exceptionDetails.text).slice(0, 400)); return r?.result?.value; };
+    if (url) { await s.send('Page.navigate', { url }); await sleep(500); await ev(`new Promise((r, x) => { let n = 0; const f = () => window.__game ? r(1) : ++n > 600 ? x(new Error('no game')) : setTimeout(f, 100); f(); })`); await ev(`(${kit})()`); }
+    return { ev, errors, send: s.send, shot: async () => (await s.send('Page.captureScreenshot', { format: 'png' })).result.data, close: async () => { s.close(); await root.send('Target.closeTarget', { targetId: target }); } };
+  }
+  return { tab, close: () => { try { root.close(); } catch { /* gone */ } edge.close(); } };
+}
+
+// ---- what runs in each page: keys, the two players' hands, the recorder. (Real keys; the climber's hands are placed hold by hold, as Nok's are, and everything else is the game's)
+const kit = () => {
+  const g = window.__game, C = g.climb, held = new Set();
+  const wall = () => performance.timeOrigin + performance.now();
+  const key = (c, d) => { if (d === held.has(c)) return; d ? held.add(c) : held.delete(c); dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c, bubbles: true })); };
+  const tap = c => { dispatchEvent(new KeyboardEvent('keydown', { code: c, bubbles: true })); dispatchEvent(new KeyboardEvent('keyup', { code: c, bubbles: true })); };
+  const release = () => { for (const k of [...held]) key(k, false); };
+  const m = window.__m1 = { key, tap, release, wall, bot: null, rec: null, log: [], frames: 0, calls: 0, tris: 0, said: [] };
+  const loop = () => { m.frames++; try { m.rec?.(); m.bot?.(); } catch (e) { console.error('kit ' + e.stack); m.bot = null; } m.calls = Math.max(m.calls, g.stats.calls); m.tris = Math.max(m.tris, g.stats.tris); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+  // the climber: the lower hand to the next hold every 0.7 s, clip what is in reach, sit still when told
+  const grip = (k, hold, slot) => { const S = C.S, h = S.hands[k]; h.src = null; h.cand = null; h.rope = false; h.state = 'snap'; h.hold = hold; h.slot = slot; h.from.copy(h.pos); h.snapT = 0; h.slideT = 0; S.wall.gripPos(hold, slot, h.grip); h.lastHold = hold.i; };
+  const isOn = h => h.state === 'grip' || h.state === 'snap';
+  let moved = 0, sat = 0;
+  m.climber = () => () => {
+    const S = C.S, lead = C.leadMode, L = lead.L; if (!L || S.phase !== 'climb' || L.sent) return;
+    S.pump = Math.min(S.pump, 8); const holds = S.wall.holds, now = wall();
+    if (L.hang) {   // sitting on the rope: a few seconds, then back on the highest pair in reach
+      if (!sat) sat = now; if (now - sat < 5000 || L.taking === undefined) return;
+      const top = Math.max(0, ...holds.filter(h => h.y - S.wall.base.y < g.hero.pose.hips.y - S.wall.base.y + 1.1).map(h => h.i));
+      grip('L', holds[Math.max(0, top - 1)], 0); grip('R', holds[top], 0); moved = now; sat = 0; return;
+    }
+    sat = 0; if (L.clip) return;
+    const q = lead.clippable(); if (q) { lead.startClip(q); return; }
+    if (now - moved < 700) return;
+    const top = Math.max(...['L', 'R'].map(k => (isOn(S.hands[k]) ? S.hands[k].hold.i : -1))), next = holds[top + 1];
+    if (!next) { if (now - moved > 2000) { lead.forceClip(L.bolts.length - 1); moved = now; } return; }
+    const y = k => (isOn(S.hands[k]) ? S.hands[k].hold.y : -1);
+    grip(y('L') <= y('R') ? 'L' : 'R', next, 0); moved = now;
+  };
+  // the belayer: what the screen asks (S at a clip, Space as they come off, Shift at the ring), W and the brake for a Take, brake + S to lower
+  m.belayer = () => { let tapped = false; return () => {
+    const b = g.belay.on && g.belay.B; if (!b) { release(); return; }
+    const c = g.belay.cue, cap = c && c.cap && c.cap.key;
+    if (b.said.length > m.said.length) m.said = b.said.map(s => s[1]);
+    key('KeyS', cap === 'S' || b.step === 'lower' || b.step === 'top' || (b.step === 'climb' && b.slack < 0.3));
+    key('KeyW', b.step === 'hang' && b.slack > 0.02);
+    key('Space', cap === 'Space' || (b.step === 'hang' && b.slack <= 0.02) || b.step === 'top' || b.step === 'lower');
+    if (b.meet === null) tapped = false; else if (!tapped && b.time >= b.meet - 0.01) { tap('ShiftLeft'); tapped = true; }
+  }; };
+  return true;
+};
+
+const until = async (tab, expr, ms, every = 100) => { const t0 = Date.now(); for (;;) { if (await tab.ev(expr)) return (Date.now() - t0) / 1000; if (Date.now() - t0 > ms) return null; await sleep(every); } };
+const pct = (list, p) => { const s = [...list].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * p))] : NaN; };
+const f3 = x => (Number.isFinite(x) ? +x.toFixed(3) : x);
+// distance of each of B's samples from where A really was at that moment (A's log interpolated in time)
+function errors(a, b, skip = () => false) {
+  const out = []; let i = 0;
+  for (const [t, x, y, z] of b) {
+    while (i < a.length - 2 && a[i + 1][0] < t) i++; const p = a[i], q = a[i + 1]; if (!q || t < p[0] || t > q[0] || skip(t)) continue;
+    const k = (t - p[0]) / Math.max(1e-6, q[0] - p[0]); out.push(Math.hypot(x - (p[1] + (q[1] - p[1]) * k), y - (p[2] + (q[2] - p[2]) * k), z - (p[3] + (q[3] - p[3]) * k)));
+  }
+  return out;
+}
+const hipsOf = 'window.__m1.log = []; window.__m1.rec = () => { const h = window.__game.hero.pose.hips; window.__m1.log.push([window.__m1.wall(), h.x, h.y, h.z]); };';
+const hipsSeen = 'window.__m1.log = []; window.__m1.rec = () => { const p = window.__game.net?.pose; if (p) window.__m1.log.push([window.__m1.wall(), p[9], p[10], p[11]]); };';
+
+export async function runNet({ url, size, ok, shotDir }) {
+  const dim = size.split('x').map(Number), br = await browser(dim), shots = {};
+  const sideBySide = async (name, a, b) => {
+    const [x, y] = [await a.shot(), await b.shot()], page = await br.tab(null, [dim[0] * 2 + 8, dim[1]]);
+    await page.ev(`document.documentElement.innerHTML = '<body style="margin:0;background:#26312f;display:flex;gap:8px"><img><img></body>'; const im = document.querySelectorAll('img'); im[0].src = 'data:image/png;base64,${x}'; im[1].src = 'data:image/png;base64,${y}'; Promise.all([...im].map(i => i.decode())).then(() => 1)`);
+    fs.writeFileSync(path.join(shotDir, `${name}-${size}.png`), Buffer.from(await page.shot(), 'base64')); shots[name] = true; await page.close();
+  };
+  try {
+    const A = await br.tab(url), B = await br.tab(url);
+    await A.ev(`localStorage.setItem('peendiwa.friendName', 'Ann'); window.__game.loadFriend().then(f => { f.open('create'); return 1; })`);
+    await B.ev(`localStorage.setItem('peendiwa.friendName', 'Bo'); window.__game.loadFriend().then(() => 1)`);
+    const gotCode = await until(A, `!!window.__game.net.code`, 5000), code = await A.ev(`window.__game.net.code`);
+    await B.ev(`window.__game.netApi.open('join', ${JSON.stringify(code)})`);
+    const seenA = await until(A, `!!window.__game.net.pose && window.__game.net.name === 'Bo'`, 5000, 50), seenB = await until(B, `!!window.__game.net.pose && window.__game.net.name === 'Ann'`, 5000, 50);
+    ok(gotCode !== null && /^[A-Z2-9]{5}$/.test(code) && seenA !== null && seenB !== null && Math.max(seenA, seenB) <= 2, `${size} join by code ${code}: both see each other in ${f3(Math.max(seenA ?? 99, seenB ?? 99))} s (limit 2)`);
+
+    // ---- walking
+    for (const t of [A, B]) await t.ev(`window.__game.goto('crags'); 1`);
+    await sleep(600);
+    await A.ev(`const g = window.__game, r = g.crags.routes.find(q => q.id === 'c4'); g.hero.teleport(r.marker.x + 4, r.marker.z + 4, 0); 1`);
+    await B.ev(`const g = window.__game, r = g.crags.routes.find(q => q.id === 'c4'); g.hero.teleport(r.marker.x + 6, r.marker.z + 6, 0); 1`);
+    await sleep(1500);
+    await A.ev(hipsOf + ' 1'); await B.ev(hipsSeen + ' 1');
+    for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD']) { await A.ev(`window.__m1.key('${k}', true); 1`); await sleep(1200); await A.ev(`window.__m1.key('${k}', false); 1`); }
+    await sleep(500);
+    const wa = await A.ev('window.__m1.log'), wb = await B.ev('window.__m1.log'), we = errors(wa, wb), moved = wa.reduce((s, p, i) => s + (i ? Math.hypot(p[1] - wa[i - 1][1], p[3] - wa[i - 1][3]) : 0), 0);
+    ok(moved > 6 && we.length > 100 && Math.max(...we) <= 0.3, `${size} walking ${f3(moved)} m: the friend is seen within ${f3(Math.max(...we))} m of where they are (p95 ${f3(pct(we, 0.95))}, limit 0.3, ${we.length} frames)`);
+    await A.ev(`const g = window.__game, h = g.state; g.netApi.debug.now(); 1`);
+    await sideBySide('two-walk', A, B);
+
+    // ---- A climbs c4, B belays: one bad line for both (150 ms, 5 % lost)
+    const onRoute = async (id, climber, belayer) => {
+      await climber.ev(`const g = window.__game, r = g.crags.routes.find(q => q.id === '${id}'); g.hero.teleport(r.marker.x, r.marker.z, Math.atan2(-r.front.x, -r.front.z)); 1`);
+      await belayer.ev(`localStorage.setItem('peendiwa.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('peendiwa.v1') || '{}'), belayPrompts: true })); const g = window.__game, r = g.crags.routes.find(q => q.id === '${id}'); g.hero.teleport(r.marker.x + 0.5, r.marker.z + 0.5, 0); 1`);
+      await sleep(700);
+      await climber.ev(`window.__game.modes.enterClimb('${id}'); 1`);
+      const climbing = await until(climber, `window.__game.climb.phase === 'climb'`, 15000);
+      await sleep(600);
+      const pill = await belayer.ev(`const e = [...document.querySelectorAll('.belaypill')].find(x => x.style.display !== 'none' && x.textContent.includes('Ann')); if (e) { e.click(); 1 } else { window.__game.netApi.ask('${id}'); 0 }`);
+      const on = await until(belayer, `window.__game.belay.on`, 5000), mate = await until(climber, `window.__game.netApi.mate`, 5000);
+      return { climbing: climbing !== null, pill: pill === 1, on: on !== null, mate: mate !== null };
+    };
+    const s = await onRoute('c4', A, B);
+    ok(s.climbing && s.pill && s.on && s.mate, `${size} at the foot of c4: A presses Climb, B presses "Belay Ann" (${s.pill ? 'the pill' : 'no pill shown'}), A has B on the rope, Nok steps back`);
+    for (const t of [A, B]) await t.ev(`Object.assign(window.__game.net.sim, ${JSON.stringify(BAD_LINE)}); 1`);
+    await A.ev(hipsOf + ' window.__m1.bot = window.__m1.climber(); 1');
+    await B.ev(`window.__m1.log = []; window.__m1.rec = () => { const g = window.__game; if (g.belay.on) { const h = g.hero.pose.hips; window.__m1.log.push([window.__m1.wall(), h.x, h.y, h.z]); } }; window.__m1.bot = window.__m1.belayer(); 1`);
+    const four = await until(A, `window.__game.climb.leadMode.L?.clipped.length >= 4`, 90000);
+    await sideBySide('two-belay', A, B);
+    await until(A, `!window.__game.climb.leadMode.L.clip`, 8000, 30);
+    const fellAt = await A.ev(`window.__game.climb.leadMode.catchFall() ? window.__m1.wall() : 0`);
+    const hung = await until(A, `window.__game.climb.phase === 'climb' && window.__game.climb.leadMode.L.hang`, 8000);
+    await sleep(1500);
+    const c1 = await B.ev(`({ ...window.__game.belay.B.count, step: window.__game.belay.B.step, run: window.__game.belay.B.run })`), h1 = await A.ev(`const h = window.__game.climb.S.last.hang; ({ ground: h.ground, soft: h.soft, drop: +h.drop.toFixed(2), minHips: +h.minHips.toFixed(2) })`);
+    ok(four !== null && fellAt > 0 && hung !== null && c1.soft + c1.hard === 1 && h1.ground === false && h1.minHips > 0.3, `${size} a fall after 4 clips: B catches it (${c1.soft ? 'soft' : 'hard'} on B's side, ${h1.soft ? 'soft' : 'hard'} for A), ${h1.drop} m, lowest ${h1.minHips} m over the ground`);
+    ok(!c1.soft || h1.soft === true, `${size} B's soft catch reaches A's rope`);
+    const top = await until(A, `window.__game.climb.leadMode.L?.sent`, 120000, 250);
+    const bolts = await A.ev(`({ n: window.__game.climb.leadMode.L?.bolts.length, c: window.__game.climb.leadMode.L?.clipped.length })`);
+    ok(top !== null && bolts.c === bolts.n, `${size} A climbs on to the anchor with B on the rope: ${bolts.c} of ${bolts.n} clipped, A waits there to be lowered`);
+    const lowering = await until(B, `window.__game.belay.B?.step === 'lower'`, 30000);
+    await sleep(1500);
+    await sideBySide('two-lower', A, B);
+    const down = await until(A, `window.__game.modes.mode === 'walk'`, 90000, 250), done = await until(B, `!window.__game.belay.on`, 20000, 250);
+    const la = await A.ev('window.__m1.log'), lb = await B.ev('window.__m1.log'), end = await B.ev(`({ rate: window.__game.belay.debug?.last?.rate ?? window.__game.belay.last?.rate, count: window.__game.belay.last.count })`);
+    ok(lowering !== null && down !== null && done !== null && !!end.rate, `${size} B lowers A to the ground and the belay ends on both sides (rating "${end.rate}", ${JSON.stringify(end.count)})`);
+    // the body B sees, against A's own: everything, and with the first 0.35 s of the fall apart (nobody can know of a fall before the line has carried it)
+    const all = errors(la, lb), calm = errors(la, lb, t => t > fellAt - 50 && t < fellAt + 350);
+    ok(calm.length > 300 && Math.max(...calm) <= 0.15, `${size} at 150 ms and 5 % loss the hips B sees are within ${f3(Math.max(...calm))} m of A's (p95 ${f3(pct(calm, 0.95))}, limit 0.15; ${calm.length} frames; with the fall's first 0.35 s too: max ${f3(Math.max(...all))} m)`);
+    const stats = await A.ev('({ calls: window.__m1.calls, tris: window.__m1.tris })'), stats2 = await B.ev('({ calls: window.__m1.calls, tris: window.__m1.tris })');
+    ok(Math.max(stats.calls, stats2.calls) <= 100 && Math.max(stats.tris, stats2.tris) <= 120000, `${size} with the friend drawn: at most ${Math.max(stats.calls, stats2.calls)} draw calls and ${(Math.max(stats.tris, stats2.tris) / 1000).toFixed(1)}k triangles (limits 100 and 120k)`);
+
+    // ---- B's page closes mid-route
+    for (const t of [A, B]) await t.ev(`Object.assign(window.__game.net.sim, { delay: 0, loss: 0 }); window.__m1.bot = null; window.__m1.rec = null; window.__m1.release(); 1`);
+    await sleep(800);
+    const d = await onRoute('c1', A, B);
+    await A.ev('window.__m1.bot = window.__m1.climber(); 1'); await B.ev('window.__m1.bot = window.__m1.belayer(); 1');
+    await until(A, `window.__game.climb.leadMode.L?.clipped.length >= 1`, 40000);
+    const before = await A.ev('window.__m1.frames'), t0 = Date.now(); await B.close();
+    const took = await until(A, `!window.__game.netApi.mate && window.__game.npcs.nokSpot.wall === 'c1' && window.__game.npcs.nokSpot.left < 2.5`, 10000);
+    await sleep(2000); const after = await A.ev('window.__m1.frames'), more = await A.ev('window.__game.climb.leadMode.L?.clipped.length ?? 0');
+    ok(d.on && d.mate && took !== null && (Date.now() - t0) / 1000 <= 14 && after - before > 30, `${size} B's page closed mid-route: A does not freeze (${after - before} frames since), Nok has the rope after ${f3(took)} s (limit 10; ${more} clipped now)`);
+
+    // ---- rubbish from the other side
+    await A.ev('window.__m1.bot = null; 1');
+    const C2 = await br.tab(url);
+    await C2.ev(`localStorage.setItem('peendiwa.friendName', 'Cee'); window.__game.loadFriend().then(f => { f.open('join', ${JSON.stringify(code)}); return 1; })`);
+    await until(C2, `window.__game.net.there`, 5000);
+    const sent = await C2.ev(`(async () => {
+      const api = window.__game.netApi.debug, big = 'x'.repeat(5000), html = '<img src=x onerror="window.__pwned=1">', good = { k: 's', t: api.now(), n: 1e6, m: 'belay', r: 'c1', p: Array(45).fill(0), c: null, b: null };
+      const junk = [null, 5, 'str', [], {}, { k: 's' }, { ...good, t: NaN }, { ...good, n: -1 }, { ...good, m: html }, { ...good, r: html }, { ...good, p: Array(45).fill(1e12) }, { ...good, p: Array(45).fill(NaN) }, { ...good, p: big }, { ...good, c: { cl: html } }, { ...good, b: { st: 'climb', sl: 1e9 } }, { k: 'hi', name: big }, { k: 'hi', name: html }, { k: 'ping', t0: html }, { k: 'pong', t0: Infinity, t1: 0 }, { k: html }];
+      let n = 0; for (let i = 0; i < 200; i++) { api.send(junk[i % junk.length]); n++; if (i % 25 === 24) await new Promise(r => setTimeout(r, 400)); } return n;
+    })()`);
+    await sleep(1500);
+    const hurt = await A.ev(`({ imgs: document.querySelectorAll('img[src="x"]').length, pwned: !!window.__pwned, name: window.__game.net.name, frames: window.__m1.frames })`);
+    await sleep(500); const still = await A.ev('window.__m1.frames');
+    ok(sent === 200 && hurt.imgs === 0 && !hurt.pwned && hurt.name.length <= 16 && still > hurt.frames && A.errors.length === 0, `${size} ${sent} bad messages: nothing shown as HTML, the name is at most 16 characters ("${hurt.name}"), the game runs on, ${A.errors.length} errors`);
+    ok(A.errors.length === 0 && B.errors.length === 0 && C2.errors.length === 0, `${size} no console errors on any page${[...A.errors, ...B.errors, ...C2.errors].slice(0, 3).map(e => ' | ' + e).join('')}`);
+    ok(['two-walk', 'two-belay', 'two-lower'].every(k => shots[k]), `${size} shots: two pages side by side (walking, belaying, lowering)`);
+  } catch (e) { ok(false, `${size} two players: ${String(e.message || e).slice(0, 400)}`); } finally { br.close(); }
+}

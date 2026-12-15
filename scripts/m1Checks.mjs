@@ -13,6 +13,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { runNet } from './m1Net.mjs';
+import { createRooms } from './netRelay.mjs';
+import { clean, cleanName, cleanCode } from '../src/net/protocol.js';
+import { createTracker } from '../src/net/snapshots.js';
+import { openTransport } from '../src/net/transport.js';
 
 const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), req = createRequire(import.meta.url), sleep = ms => new Promise(r => setTimeout(r, ms));
 const vite = path.join(path.dirname(req.resolve('vite/package.json')), 'bin', 'vite.js');
@@ -20,6 +25,23 @@ let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); i
 const run = (args, opt = {}) => spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26, ...opt });
 const sizes = (process.env.M1_SIZES || '1180x820,1920x1080').split(','), only = (process.env.M1_ONLY || '').split(',').filter(Boolean), shotDir = path.join(root, 'docs', 'cards', 'shots-m1');
 fs.mkdirSync(shotDir, { recursive: true });
+
+// ---- part 2 without a browser: the door for what comes from the other machine, the relay's rooms, the predictor
+if (!only.length || only.includes('unit')) {
+  const good = { k: 's', t: 1000, n: 1, m: 'climb', r: 'c4', p: Array(45).fill(100), c: { ph: 'climb', cl: [0], wc: -1, ck: '', hg: false, sn: false, fn: 0, ta: 0, la: 0, f: null }, b: null };
+  const bad = [null, 1, 'x', [], {}, { ...good, t: NaN }, { ...good, m: 'fly' }, { ...good, r: '<b>' }, { ...good, p: Array(44).fill(0) }, { ...good, p: [...good.p.slice(1), 1e9] }, { ...good, c: { ...good.c, cl: Array(99).fill(0) } }, { ...good, b: { st: 'x' } }, { k: 'hi', name: '' }, { k: 'pong', t0: 1 }];
+  const extra = clean({ ...good, evil: '<img>' });
+  ok(!!clean(good) && !!extra && !('evil' in extra) && bad.every(x => clean(x) === null), `messages: a good one passes (unknown fields dropped), ${bad.length} bad ones do not`);
+  ok(cleanName('  a\u2028b\u0000c' + 'd'.repeat(30)) === 'abc' + 'd'.repeat(13) && cleanCode(' abcde ') === 'ABCDE' && cleanCode('ABC0O') === '' && cleanCode('<b>ab') === '', 'names are cut to 16 characters without control characters; codes are 5 of the clear letters');
+  const out = [], r = createRooms((c, m) => out.push([c, m.ev, m.why ?? m.there ?? m.code ?? m.d]));
+  r.handle('a', { op: 'create' }); const code = out[0][2]; r.handle('b', { op: 'join', code }); r.handle('c', { op: 'join', code }); r.handle('c', { op: 'join', code: 'ZZZZZ' }); r.handle('a', { op: 'data', d: 7 }); r.handle('a', { op: 'data', d: 'y'.repeat(9000) }); r.handle('c', { op: 'data', d: 8 }); r.drop('b'); r.drop('a');
+  const log = out.map(x => x.join(':')).join(' ');
+  ok(cleanCode(code) === code && log === `a:room:${code} b:room:${code} a:peer:true b:peer:true c:error:full c:error:nocode b:data:7 a:peer:false` && r.size === 0, `relay: rooms of two by code, a third and a wrong code refused, an oversize message and an outsider's dropped, an empty room closed`);
+  const tr = createTracker(), at = t => Array.from({ length: 45 }, (_, i) => (i % 3 === 0 ? 3 * t / 1000 : 1)); let worst = 0;
+  for (let now = 0, sent = 0; now < 4000; now += 16) { while (sent <= now - 150) { if (Math.sin(sent * 7.7) > -0.9) tr.push(sent, at(sent)); sent += 66; } const q = tr.sample(now, 0.016); if (q && now > 1000) worst = Math.max(worst, Math.abs(q[9] - 3 * now / 1000)); }
+  ok(worst <= 0.15, `prediction: at 3 m/s, 150 ms late and some lost, at most ${worst.toFixed(3)} m out`);
+  ok(openTransport() === null, 'with no way to a friend the transport says null (the button is then not shown)');
+}
 
 // ---- the bundle: JS loaded at start (index.html's script and its static imports)
 if (!process.env.M1_NOBUILD && !only.length) {
@@ -30,8 +52,9 @@ if (!process.env.M1_NOBUILD && !only.length) {
   ok(r.status === 0 && js.length > 0 && kb <= 320, `JS at start ${kb.toFixed(2)} KB gzip, lazy ${gz(lazy).toFixed(2)} KB in ${lazy.length} file(s) (limit 320)${r.status ? '\n' + r.stderr : ''}`);
 }
 
+const browserWanted = !(only.length && only.every(x => x === 'unit'));
 let server = null, url = process.env.G7URL;
-if (!url) {
+if (!url && browserWanted) {
   const port = 5211; await guardPort(port); server = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
   for (let i = 0; i < 100; i++) { try { if ((await fetch(`http://localhost:${port}/`)).ok) break; } catch { /* wait */ } await sleep(200); }
   guardAlive(server, port);
@@ -46,7 +69,7 @@ function runCase(c, size, shot) {
 }
 const want = name => !only.length || only.includes(name);
 
-for (const size of sizes) {
+for (const size of browserWanted ? sizes : []) {
   console.log(`\n== ${size}`);
   const T = (name, c) => { const r = runCase(c, size); ok(!!r.R, `${size} ${name}: browser run${r.R ? '' : ': ' + r.out}`); ok(r.clean, `${size} ${name}: 0 page errors`); return r.R; };
 
@@ -83,6 +106,7 @@ for (const size of sizes) {
     const Q = T('route signs, Nok resting', 'sign:tired');
     if (Q) ok(Q.lines.length === 5 && Q.lines.every(l => l.button && l.disabled && !l.on), `after a Scary belay the sign says she rests and nothing starts ("${Q.lines[0]?.text}")`);
   }
+  if (want('net')) await runNet({ url, size, ok, shotDir });
   if (!only.length || only.includes('shot')) {
     const got = []; for (const [n, c] of [['after-clip', 'shot:clip'], ['after-catch', 'shot:catch'], ['after-hang', 'shot:hang'], ['sign', 'signShot']]) { const r = runCase(c, size, n); got.push(r.shot && r.clean && r.R ? n : `${n}(!)`); }
     ok(got.every(n => !n.endsWith('(!)')), `shots in docs/cards/shots-m1/ at ${size}: ${got.join(' ')}`);

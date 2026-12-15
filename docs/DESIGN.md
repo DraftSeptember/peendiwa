@@ -172,130 +172,20 @@ Order after L1b. All reuse L1 (rope, clip, fall, Take/Lower, onsight/flash/redpo
 - **L6 Overhang and roof lead:** routes of 30-90 deg and a horizontal roof (Drip Cave mouth and an overhung face). New: clipping while under the roof (free hand reach 0.6 m), the rope hangs out from the wall, a fall swings out into air (no wall hit), lowering off a roof leaves you hanging in space: Nok "steers" you back with the rope (short animation). Heel/toe hooks and the G14 cut loose rule matter most here; pump angle factor as now.
 - Budget: L3 per scene stands (hub 100 calls / 120k tris, lead zone 70 / 110k); JS 300 KB gzip (owner raised from 280 on 2026-12-04; main 279.31 after L1b). L4 reuses the L1b route builder (`world/gen/leadRoute.js`).
 
-### Multiplayer with friends (owner 2026-12-04: design talk only, not to build yet)
-The SPEC is a single-player game; this is a note for a later decision.
-- **The idea:** two players in one camp. One climbs, the friend belays: pays out slack as the climber moves up (too tight = the climber cannot clip or is pulled off balance; too loose = a longer fall), and catches a fall (soft catch on time = short stop; late = longer drop, never a hurt). Bouldering: the friend can spot (moves the pad, a hand on the back on a fall). Both can chat with emote bubbles.
-- **What it needs:** a small online server to join a room by a 4-letter code. Option A: our own Node server with a hand-written WebSocket (no new npm packages), hosted somewhere (small monthly cost). Option B: browser-to-browser (WebRTC), still needs a tiny server to meet. Either way: a host, an address, and the owner's OK to put the game online.
-- **Sync:** the climber's game is the boss of the climb (sends pose 15 times a second); the belayer's game is the boss of the rope slack; the world (holds, routes) is the same seed on both, so only moves are sent.
-- **Cheap first step without a server:** share a route's "ghost" (your best send as a replay code) so a friend can climb next to it. Async, no hosting.
-- **Open:** where to host and who pays; accounts or just room codes; iPad + phone + desktop mixed; how many players (2 first).
-
-## Project life (owner 2026-12-05: "เอาหมดเลย" to all 9 ideas from a sport-climbing documentary; mechanics only)
-Source: a public documentary of a pro working one very hard sport route over three trips. We take only the shape of that experience (conditions, working sections, high points, finding beta, the send). Never use the climber's, route's or crag's names, words, places or footage. Cards W1, P1-P3, N1, E1. All numbers go in `src/config.js` (`K.cond`, `K.proj`). No new packages, no audio files (synth in `audio.js`), no new textures.
-
-| card | level | scope | depends |
-|---|---|---|---|
-| W1 | 1 (SPEC: "friction by time of day and humidity", "day/night and weather") | conditions + friction + slots of the day + Nok forecast | L4 merged |
-| P1 | 1 | high point, work a section, linked sections on the topo | L4 merged |
-| P2 | 2 | hidden second grip on some holds (thumb catch, better slot) | G13c |
-| P3 | 2 | send day mood + send moment page | W1, P1 |
-| N1 | 2 | Nok coach lines for project moments | P1 |
-| E1 | 2 | small harmless wall events | - |
-| G15b+ | 2 | rest-day cue for skin (added to G15b) | G15b |
-
-### W1 Conditions and friction
-- **Time of day, 3 slots:** morning, afternoon, evening. The game starts in the slot after the saved one. Resting at camp (a "Rest" pill at Daeng's hammock or the tent, 1.5 s fade) moves to the next slot; after evening comes the next in-game day. No clock ticks while you play, so nothing is lost by playing slowly. G15 daily limits stay on real calendar days (unchanged).
-- **Conditions per in-game day** from a seeded RNG `hash(world seed, 'cond', dayIndex)`: temperature 18-34 C, humidity 50-95 %, wind none / onshore (sea, humid) / offshore (land, dry). Slot shifts: morning -5 C and -10 % humidity, afternoon +4 C, evening -2 C. Shade faces (Drip Cave, north faces) -4 C all day.
-- **Friction** `f` = 1.0 at 21 C, 60 %, offshore; each C over 21: -0.012; each % over 60: -0.006; onshore -0.05; offshore +0.04; clamp 0.70-1.10. Chalk up (G12) gives +0.05 for 8 s. Effects: sloper slip angle (G12 70 deg) x f, crimp pop time (G12 6.0 s) x f, grip radius x (0.85 + 0.15 f), smear limit (G14 10 deg) x f. Jugs, tufas and pockets do not care. Good days must exist: at least 1 in-game day in 4 has a morning or evening with f >= 1.0 (the generator re-rolls if not).
-- **Look:** only grade uniforms and light colours change (0 draw calls): morning cooler sky and longer shadows, afternoon the current warm grade, evening marigold rim. A humid day adds a light haze on the horizon (fog on the far karst only). Wind = palm sway speed x1.6 and a soft wind loop.
-- **Feel on the wall:** a small "rock feel" leaf on the HUD with 3 states, sticky / ok / greasy (icon + Thai/English word, no number). Greasy holds give a faint shine on found holds, and the hand vibrates 2 ms on a sloper.
-- **Nok forecast:** Nok's bubble at camp says today's slot and the next good one ("Afternoon is greasy. Tomorrow morning wind from the land, that's the one."), from the next 3 slots. The journal map page shows the 3-slot forecast as small hand-drawn icons (sun, cloud, wind lines).
-- **Pass:** at 21 C / 60 % / offshore f = 1.04; at 34 C / 95 % / onshore f = 0.70; a scripted sloper hang lasts at least 1.4x longer at f 1.0 than at 0.7; draw calls unchanged per scene; seed day 0-9 gives the same conditions on two reloads.
-
-### P1 Projects: high point, sections, linking
-- **Project:** any route V5+ / 6c+ or any route after 3 tries without a send is a project. The journal row gets a small pencil star.
-- **High point:** the highest hand-grip height on each try is saved (`save.proj[id] = {hp, tries, days, secs}`). The topo shows the best high point as a short pencil tick across the line with its date; a new best gives a small "High point!" stamp and the tick redraws. Lead: also shows on the route sign at the foot.
-- **Work a section:** on a project, Inspect ("Look") gets a "Start here" option on any found hold (stage >= 1). Boulder: the climber starts on that hold pair as if it were the start (no tick from it). Lead: the climber is lowered/hung on the rope at the nearest clipped bolt below and grabs from there (rope already clipped below). A section try never counts as a send and never gives onsight/flash.
-- **Sections:** the route line is cut at its rests and at its crux into 2-5 sections (from the force sim: cut after each hold where pump can drop, crux = its own section). Climbing a section from its first hold to the next section's first hold without falling = that section "dialed": the topo draws it in darker pencil. Two neighbouring dialed sections done in one go = "linked" (a joined bracket on the topo). The line shows clearly how close the whole route is.
-- **Pass:** a scripted try on drip-3 saves hp; a section start on a lead route lowers to the right bolt; sections never break onsight rules for other routes; topo shows hp tick, dialed and linked brackets in TH and EN at 1180x820 and 390x844.
-
-### P2 Hidden second grip
-- 1 in 5 holds of type crimp, pinch or sloper on V4+ / 6c+ get a hidden extra: a thumb catch or a better slot a few cm off the main grip. It shows only at stage 3 (Dialed-in) and only after the hand feels that exact spot (within 0.05 m of it for 0.3 s): a double vibrate, a small chalk spark and a pencil "+" on the topo.
-- Once found (saved per hold): that hold's pump x0.8 and crimp pop time +1.5 s. Gripping it the old way still works.
-- **Pass:** found only at stage 3; saved; pump drop measured x0.8 on that hold.
-
-### P3 Send day and the send moment
-- **Send day:** when every section of a project is linked at least once and the current slot has f >= 1.0, Nok says it once ("Feels like the day. Just climb."). On that project's next try the HUD hides everything but the pump bar, the camera eases 5 % wider and steadier, and a soft synth pad plays (one slow chord, `audio.js`, < 2 KB code). No timer and no penalty for a fall.
-- **The send:** topping a project: 2 s slow camera orbit, NPCs nearby clap (existing pose), and a journal page "Sent" opens next time: date, in-game days and tries it took, the list of high points as small ticks along the line, and one line to finish, "On to the next one", that points at a suggested next project (the closest grade up, not sent yet).
-- **Pass:** send-day mood only when both rules hold; the page shows the right counts.
-
-### N1 Nok as coach
-- 12-16 new lines (our own words, EN + TH) for: first project try, new high point, a fall right after the crux, a section dialed, two linked, a fall at the last moves ("You were up there. Rock climbing is hard."), a greasy day, send day, the send. Nok reacts at camp, or in a short belay line on lead. At most one line per try. Light teasing allowed, never mean.
-
-### E1 Small events on the wall
-- On any try, 3 % chance of one harmless event: a bee hums past the head (one tiny instanced mesh, 1 draw call only while visible), a bird lands on a bolt or the top, a gust shakes the climber's shirt. No effect on pump, grip or falls. Nok has a line if you send with it happening.
-
-### G15b addition: rest day
-- The journal climber page shows skin as a small hand icon (fine / thin / callus). After a thin-skin day, Nok suggests a rest day; resting at camp through a full in-game day clears thin skin at once (real-day rule still applies otherwise).
-
-### L1c Routes fixed on the cliff (owner 2026-12-05)
-The owner played L1b / L4 and found the lead walls lagging, "loading back and forth" and flickering. Causes in `climb/leadRoutes.js`: buttress strips and pads shown / hidden by distance, the face mesh re-merged (`mergeGeometries`) when holds change, the shared learned-hold triangle pool that swaps holds by camera height, and far boulder shadows switched off near a route.
-- Build every lead face (L1b ring + L4 back mountain) once at world load, into the karst meshes it sits on; no distance show / hide afterwards (rock, holds, bolts, pads, signs).
-- Holds: one static mesh per face set, never re-merged; reveal / learning changes only vertex attributes (`rv`, chalk) in place.
-- No triangle pool swapping. If the budget needs it, use a fixed lower detail for far holds that never changes at runtime.
-- Shadows: fixed per object, never toggled by distance.
-- Load: the build may take time; do it behind the existing start / loading screen (or chunked before the player can reach a wall). Report the load time.
-- Budget: hub <= 100 draw calls, <= 120k tris anywhere on the ring and the back mountain with everything shown; JS <= 300 KB (main 292.47). Prefer deleting the streaming code to adding new.
-
-### L1d Routes on the natural cliff (owner 2026-12-06)
-The owner finds the lead walls unnatural: L1b / L4 lay a generated buttress strip on the front of each pillar / the back massif, so the climbing face sticks out of the rock. Change: put holds, bolts and anchors straight on the natural karst surface (pillar / massif mesh as it is), no buttress strip; where the natural rock is too smooth or too steep for a line, pick another spot on that face or drop the route rather than add rock. Keep routes fixed on the cliff (L1c rules), budgets (hub 100 calls / 120k tris, JS 320 KB), L6 cave lines as they are unless they also stick out. Route hashes will change (new lines): saves keep learning per route id where the id still exists.
-
-## Consolidation (owner 2026-12-09: lead's list items 1-6; sound out for now)
-The climbing systems are all in; this round makes them one simple game. No new climbing systems until C1-C3 are merged (L5, P2, N1, E1, G15b training wait). Suggested order: C6 with L1d, then C3, C1, C4, C5. C2 runs whenever the owner opens iPad access, and its findings can reorder C1 and C3.
-
-**Sound off (owner 2026-12-09):** `C.sound = false` in `src/config.js`. No AudioContext is made; the music pebble and the journal music row are gone. `audio.js` stays (breath, rub and wind counters still count for the checks); `C.sound = true` brings it all back. Until then no card adds sound: P3's synth pad is dropped and the W1 wind loop is silent.
-
-| card | level | scope | depends |
-|---|---|---|---|
-| C1 | 1 | unlock the systems over the first days | C2 if it has run |
-| C2 | 1 | one real touch session (iPad + phone) | owner: iPad access |
-| C3 | 1 | calmer HUD: the body shows pump, bars only when critical | - |
-| C4 | 2 | one day loop: morning plan, evening page | W1, P1 |
-| C5 | 2 | send moment (P3, moved ahead of L5) | W1, P1 |
-| C6 | 1 | fewer routes, each with a name and character | goes with L1d |
-
-### C1 Unlock over the first days
-- A new save starts with walking, bouldering, hold reading / learning and the pump bar only. Locked systems are off, not just hidden: friction f = 1.0, feet placed automatically, no dyno, no lead walls (signs say "Ask Nok").
-- Unlocks, each with one Nok line at camp and a "new page" tick in the journal:
-  - after 3 boulder sends: drag a foot (G14c), with COG hints;
-  - the first time pump passes 60 on the wall: shake out and chalk up (G12b);
-  - the morning of in-game day 2: conditions, the rock-feel leaf and the forecast (W1);
-  - after 3 tries on one problem without a send: projects (P1), using P1's existing rule;
-  - after 5 boulder sends or a V2 send: Nok invites you to the big wall (lead, L1);
-  - after the first lead send: dyno (G16a).
-- An old save that already used a system has it unlocked. The journal settings get "Unlock everything" for players who know climbing.
-- **Pass:** a fresh save at 1180x820 has none of the locked HUD / buttons; scripted steps unlock each one in order with its Nok line; the old test saves load with all systems on; TH and EN.
-
-### C2 Real touch session
-- Before C1 and C3 are built, the owner (or the lead, watching) plays 20 minutes on a real iPad and a phone through the LAN preview (`peendiwa-lan`, port 5189). This needs a firewall rule for that port, which is the owner's to add.
-- Checklist: limb grab and drag, dyno, shake, clip, Look, journal, the Rest pill, portrait and landscape, frame rate (PERF1 readout), text size.
-- Output: a short list of what was hard or wrong, written into C1 / C3 before they are dispatched. No code in this card.
-
-### C3 Calmer HUD
-- On the wall in a normal moment at most 2 HUD items show (the hold the hand would grip counts as part of the world, not HUD).
-- The body shows the state: forearms shake from pump 60 (stronger by 80), chest breathing from 60 (pose only, no sound), chalk-white hands after chalk up, red fingertips on thin skin.
-- The pump bar shows only from 80 and fades out below 70. The rock-feel leaf shows only when the rock is not "ok". The P1 section line shows only during Look and in the journal. The tendon / skin state lives in the journal climber page.
-- Nothing may cover the climber's hands or feet: at 390x844 and 1180x820 no HUD rect overlaps a limb's screen position in a scripted climb (fixes the G14c gauge-over-foot issue).
-- **Pass:** HUD item count and overlap check scripted on drip-3 and one lead route; screenshots at both sizes, TH and EN.
-
-### C4 One day loop
-- **Morning:** wake at the tent; Nok's bubble gives the forecast and one suggestion: a project if today has a good slot for it, otherwise an easy day ("Sticky this evening. Save the arms for that.").
-- **Through the day:** unchanged (W1 slots, G15 fatigue and skin limit the tries); no timer, no penalty.
-- **Evening:** resting into the next day opens a small journal page "Today": routes tried, sends, new high points, skin and tendon state, tomorrow's first slot. One tap to close.
-- **Pass:** a scripted day shows both bubbles and the page with the right counts; nothing appears twice in a day.
-
-### C5 Send moment
-- P3 as written, moved ahead of L5, without the synth pad (sound off). The send gets the 2 s camera orbit, the claps and the "Sent" journal page; add the view: on a lead top-out the camera holds 1.5 s looking out from the anchor before lowering.
-
-### C6 Fewer routes with character (built together with L1d)
-- While moving lead lines onto the natural rock (L1d), keep only the best fits: about 12 lead routes on the ring and back mountain (today 23 + 2), plus the 2 L6 cave lines. Each kept route gets a hand-written name, one line of description in the journal (EN + TH), a named crux and one feature (tufa ladder, slab, roof, crack, ledge rest).
-- Each generated boulder sector gets 1-2 hand-picked "classics" with names and a line from Nok; the rest stay generated as now.
-- Saves keep learning for route ids that remain; dropped routes leave the journal quietly (no error).
-- Fewer routes should also lower draw calls and load time: report both.
+### Two players: play with a friend (owner 2026-12-15, card M1; replaces the 2026-12-04 design talk)
+- **What:** two on the island. One climbs a lead line, the friend belays it with the same controls as belaying Nok (B1c). No account, no personal data: a room of two by a 5-letter code (no I, L, O, 0, 1), a name of at most 16 characters chosen there.
+- **Where:** journal (map page) > "Play with a friend" / "เล่นกับเพื่อน". Shown only where there is a way to connect. The two-player code loads on that press.
+- **At the line:** one presses Climb; the other presses the second pill, which now reads "Belay <name>" (also on the face's sign). Pressed early, it waits until the climber starts that line (walk off and it stops waiting).
+- **Who owns what:** the climber's machine owns their body and asks (the pull for a clip, T "Take!", X "Lower me!"); the belayer's machine owns the rope (slack, lowering speed, brake) and judges the catch. Same world seed on both, so only actions cross.
+- **Sync:** one snapshot each way 15 times a second (body as 15 joints in cm, plus the climb or the rope). The other body is shown where it is now: carried on by the hips' speed (a free fall by its own law), corrections eased. State, not events, so a lost packet costs nothing.
+- **Differences from Nok:** a friend's climb is not written in Nok's journal notes and tires nobody; a tight rope does not stop a friend's hands (the rope shows red, and a clip waits for the pull; left 6 s they drag it through).
+- **Silence or leaving:** nothing waits. The climber keeps climbing and Nok takes the rope (she comes to the line; anyone waiting at the anchor is lowered); the belayer's belay just ends. One line says which.
+- **Safety:** everything from the other machine is rebuilt field by field with type and range checks (`src/net/protocol.js`); names are written with textContent only.
+- **Transport:** swappable (`src/net/transport.js`). Now: the dev server's own WebSocket (`scripts/netRelay.mjs`), so both must reach the same dev server. The testers' link (claude.ai artifact room) is a stub that returns null: the button is hidden there until its card.
 
 ### Owner 2026-12-09: focus and what is off
 - **PC only for now:** design, checks and screenshots target desktop (mouse + keyboard) at 1180x820 and 1920x1080. Touch and phone sizes are no longer pass criteria; don't break them on purpose, but don't spend on them. C2 (real touch session) is parked.
-- **Not now:** N1 (Nok as coach), E1 (small wall events), roguelike (daily crag, random trips), multiplayer (friend belays). Sound stays off.
+- **Not now:** N1 (Nok as coach), E1 (small wall events), roguelike (daily crag, random trips). Sound stays off.
 
 ### B1 Play as the belayer (owner 2026-12-09)
 You belay Nok on a lead route. A quiet, skill-based way to spend a slot, and the way to learn a route before you try it. Desktop controls.
@@ -453,6 +343,13 @@ Owner asked for QTE at belay moments (brake, catch). Keep the eyes on Nok: promp
 - **Setting:** the journal settings get "Belay prompts: on / off" (default on). Off = B1c exactly. A Great rating with prompts off adds a small star to the journal note.
 - **Tired Nok (B1c follow-up):** after a Scary belay the pill says "Nok is resting" (TH: นกขอพัก) and is greyed until the next slot.
 - **Pass (`scripts/b1Checks.js`, 1180x820 and 1920x1080):** prompts appear only at the three moments and always within 120 px of Nok's screen box, never over her; scripted taps on the ring meeting give Perfect and soft catches; off = no prompt and B1c results unchanged; the tired pill; the prompt-off star; existing suites unchanged; 0 errors; JS <= 320 KB.
+
+### M1 Belaying Nok, reworked (owner 2026-12-15, card M1)
+- **One climber source:** `climb/belay.js` is the belayer's side only (rope, catch, take, lower, rating, camera, HUD). Who climbs is a "source": Nok (`climb/nokSource.js`) or a friend online (`net/friendSource.js`).
+- **Before a clip** she shows it: she sinks a little, looks down to you, and her hand goes under the knot before the rope comes up.
+- **Catch, on your body:** a soft catch is a little hop and a step in to the wall; a fall of more than 1.5 m lifts you off your feet (0.2 m per metre past it, at most 0.6 m). Never an injury, never the ground.
+- **Choosing the line:** each crag face's sign has a "Belay Nok" button per line (greyed while she rests). The Camp Pillar keeps its pill / key B.
+- No new HUD (B1b); sound stays off.
 
 ## Deep water solo at Azure (G-I3b2; reworked by D1, owner 2026-12-14: "it looks like plain climbing")
 The test for any change here: does it look and play like deep water solo? Water below, rock over you, no rope, and the fall is part of the fun. Mood references only: sea-cliff solo events and sea arches. Never their names, logos or a copy of a real wall.

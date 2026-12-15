@@ -45,7 +45,7 @@ export function createBelay({ climb, npcs, hero, camera }) {
   // the holds she used are noted; what you learn of them is decided by the rating at the end
   function learn(hold) { B.seen.add(hold.i); }
   // what a source may ask of the belay
-  const rig = { get B() { return B; }, say, quiet, learn, startSlip: k => startSlip(k), fall: () => fall(), pullsItself: () => pullsItself(), gearTol: () => gearFx().tol, belayer: () => (B.up ? B.at : npcs.byId.nok) };
+  const rig = { get B() { return B; }, say, quiet, learn, stop: () => stop(), startSlip: k => startSlip(k), fall: () => fall(), pullsItself: () => pullsItself(), gearTol: () => gearFx().tol, belayer: () => (B.up ? B.at : npcs.byId.nok) };
   const nokSource = createNokSource({ climb, rig, gear: outfit, shortPump });
 
   // the state a belay starts from, whoever climbs
@@ -244,5 +244,6 @@ export function createBelay({ climb, npcs, hero, camera }) {
     get on() { return !!B; }, get B() { return B; }, get last() { return last; }, get source() { return src; }, start, stop, forceFall: () => (B ? fall() : false), view: view.st, hud,
     get cue() { return lastCue; }, band, shortPump, get zone() { return B ? (B.slack < band()[0] ? 'tight' : B.slack > band()[1] ? 'much' : 'good') : null; }, fallChance, yankLift,
   };
-  return { start, stop, update, debug, outfit, shoes: SHOES, scale: K.scale, get on() { return !!B; }, bringUp, takeIn: on => { upHeld = !!on; }, get up() { return !!B?.up; } };
+  // (outfit and scale of the body on the rope: Nok's, or a friend's own)
+  return { start, stop, update, debug, get outfit() { return src?.outfit ?? outfit; }, shoes: SHOES, get scale() { return src?.scale ?? K.scale; }, get friend() { return B && src?.kind === 'friend' ? src : null; }, get on() { return !!B; }, bringUp, takeIn: on => { upHeld = !!on; }, get up() { return !!B?.up; } };
 }
