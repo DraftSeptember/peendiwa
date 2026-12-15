@@ -461,6 +461,7 @@ The test for any change here: does it look and play like deep water solo? Water 
 - **Start:** from the water only. A buoy marks the foot of each line; swim to it (2.4 m/s) and press the pill (or E). From the boat: "Swim to the wall". No walk prompt, no pad, no shoes left behind.
 - **Climbing camera:** stands about 5 m back and 2.8 m up, looks just under you, so the sea is always in frame (20% of the screen or more). It picks, per line, a side clear of the sea stacks.
 - **The fall:** arms and legs windmill, then feet first with the arms up just before the water (a jump from the top is a star first, and splashes bigger); the camera goes down with you; splash by height, a label "Splash! 14 m" / "ตูม! 14 ม.", bubbles, up with a shake of the head; the highest fall is kept in the journal.
+- **Cost:** built in slices while you play (straight through behind the loading card); over `C.dws.lodFar` (90 m) away only a coarse loft of the cliffs is drawn. The chunk is never awaited at the top level of the entry (a built page would hang).
 - **Code:** all of it is one lazy chunk (`world/azure.js` → `dwsCliffs.js`, `climb/dws.js`), outside the start JS. A DWS wall carries its own camera (`r.eye`), fall pose (`r.show`) and sea level (`r.sea`).
 - **Not built:** side-by-side duel lines against Nok (ask the owner first). No sound.
 - **Pass:** `node scripts/d1Checks.mjs`.
