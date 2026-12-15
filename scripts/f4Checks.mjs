@@ -34,7 +34,7 @@ async function serve(args) {
 }
 
 // one page in headless Edge: load the game, run `body` (the text of an async function body with `g` = __game) with window.__f4 = arg
-async function page(url, size, arg, body, { freeze = false, cpu = 1, timeout = 900 } = {}) {
+async function page(url, size, arg, body, { freeze = false, cpu = 1, timeout = 900, profile = false } = {}) {
   const [W, H] = size.split('x').map(Number), dbg = 9500 + Math.floor(Math.random() * 400);
   const edge = launchEdge(EXE, ['--headless=new', `--remote-debugging-port=${dbg}`, '--use-angle=d3d11', '--ignore-gpu-blocklist', '--hide-scrollbars', '--mute-audio', '--lang=en-US', '--accept-lang=en-US', `--window-size=${W},${H}`]);
   let ws, timer;
@@ -54,19 +54,33 @@ async function page(url, size, arg, body, { freeze = false, cpu = 1, timeout = 9
     await ev(`new Promise((r,j)=>{let n=0;const f=()=>window.__game&&!document.getElementById('load')?r(1):++n>600?j(new Error('no game')):setTimeout(f,100);f()})`);
     await sleep(freeze ? 400 : 3000);   // (the lazy chunks of the idle time)
     if (cpu > 1) await send('Emulation.setCPUThrottlingRate', { rate: cpu });
+    let t0 = 0; if (profile) { await send('Profiler.enable'); await send('Profiler.setSamplingInterval', { interval: 500 }); await send('Profiler.start'); t0 = await ev('performance.now()'); }
     const run = ev(`(async()=>{window.__f4=${JSON.stringify(arg)};const g=__game;${body}\n})().then(v=>JSON.stringify(v))`, 1);
     const res = await Promise.race([run, new Promise((_, j) => { timer = setTimeout(() => j(new Error('timeout ' + timeout + ' s')), timeout * 1000); })]);
-    return { res: JSON.parse(res), errs };
+    const prof = profile ? (await send('Profiler.stop')).result.profile : null;
+    return { res: JSON.parse(res), errs, prof, t0 };
   } catch (e) { return { res: null, errs: [String(e?.message || e)] }; } finally { clearTimeout(timer); try { ws?.close(); } catch { /* gone */ } edge.close(); }
+}
+// self time per function inside the long frames (spikes: { t, ms } in the page's clock; t0: that clock when the profile began)
+function hot(prof, t0, spikes) {
+  const by = new Map(prof.nodes.map(n => [n.id, n])), sum = new Map(); let t = 0, all = 0;
+  const win = spikes.map(s => [s.t - s.ms - t0, s.t - t0]);
+  for (let i = 0; i < prof.samples.length; i++) {
+    t += prof.timeDeltas[i] / 1000; if (!win.some(([a, b]) => t > a && t <= b)) continue;
+    const f = by.get(prof.samples[i]).callFrame, key = `${f.functionName || '(anonymous)'} ${f.url.split('/').pop()}:${f.lineNumber + 1}`, ms = prof.timeDeltas[i + 1] / 1000 || 0.5;
+    if (f.functionName === '(idle)') continue; sum.set(key, (sum.get(key) || 0) + ms); all += ms;
+  }
+  return { busyMs: +all.toFixed(0), top: [...sum].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => `${v.toFixed(0)} ms  ${k}`) };
 }
 const script = f => fs.readFileSync(path.join(here, 'scripts', f), 'utf8');
 
 // ---- the build (also the JS at start)
+const PROFILE = process.env.F4_PROFILE === '1';   // F4_PROFILE=1: a CPU profile of each scene, and where the time of its long frames went
 let dist = null;
 function build() {
   if (dist) return dist;
   dist = fs.mkdtempSync(path.join(os.tmpdir(), 'f4-build-'));
-  const r = spawnSync(process.execPath, [vite, 'build', '--outDir', dist, '--emptyOutDir', '--logLevel', 'warn'], { cwd: root, encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [vite, 'build', '--outDir', dist, '--emptyOutDir', '--logLevel', 'warn', ...(PROFILE ? ['--minify', 'false'] : [])], { cwd: root, encoding: 'utf8' });
   const dir = path.join(dist, 'assets'), js = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.js')) : [];
   const html = fs.existsSync(path.join(dist, 'index.html')) ? fs.readFileSync(path.join(dist, 'index.html'), 'utf8') : '', start = new Set([...html.matchAll(/assets\/([^"]+\.js)/g)].map(m => m[1]));
   const kb = js.filter(f => start.has(f)).reduce((a, f) => a + zlib.gzipSync(fs.readFileSync(path.join(dir, f))).length, 0) / 1024;
@@ -120,7 +134,7 @@ if (only.includes('frames')) {
   const server = await serve(['preview', '--outDir', dist]);
   const body = script('f4Frames.js'), CPU = process.env.F4_CPU === '0' ? [1] : [1, 4];
   for (const cpu of CPU) for (const size of sizes) for (const scene of SCENES) {
-    const { res: R, errs } = await page(server.url, size, { scene, trails: TRAILS }, body, { cpu, timeout: cpu > 1 ? 1500 : 600 });
+    const { res: R, errs, prof, t0 } = await page(server.url, size, { scene, trails: TRAILS }, body, { cpu, timeout: cpu > 1 ? 1500 : 600, profile: PROFILE });
     const tag = `${scene} ${size}${cpu > 1 ? ' 4x CPU' : ''}`;
     if (!R) { ok(false, `frames ${tag}: did not run: ${errs.slice(0, 3).join(' | ').slice(0, 600)}`); continue; }
     NUM.frames[tag] = R;
@@ -131,6 +145,7 @@ if (only.includes('frames')) {
       ok(R.calls <= 100 && R.tris <= 120000, `budget ${tag}: ${R.calls} calls, ${(R.tris / 1000).toFixed(1)}k tris at the end`);
     }
     if (R.spikes.length) console.log('     long frames ' + JSON.stringify(R.spikes.slice(0, 6)));
+    if (prof && R.spikes.length) { R.hot = hot(prof, t0, R.spikes); console.log(`     in the long frames: ${R.hot.busyMs} ms busy\n       ` + R.hot.top.join('\n       ')); }
   }
   server.stop();
 }

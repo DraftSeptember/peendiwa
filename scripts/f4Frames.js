@@ -8,7 +8,7 @@ const stats = ms => { const a = [...ms].sort((x, y) => x - y), q = p => +(a[Math
 let spikes = [], at = '';
 function meter() {
   const ms = []; let last = null, on = true;
-  const f = t => { if (!on) return; if (last !== null) { ms.push(t - last); if (t - last > 33.4) spikes.push({ at, ms: +(t - last).toFixed(1), frame: ms.length }); } last = t; requestAnimationFrame(f); };
+  const f = t => { if (!on) return; if (last !== null) { ms.push(t - last); if (t - last > 33.4) spikes.push({ at, ms: +(t - last).toFixed(1), frame: ms.length, t: +performance.now().toFixed(1) }); } last = t; requestAnimationFrame(f); };
   requestAnimationFrame(f); return () => { on = false; return stats(ms); };
 }
 const key = code => { window.dispatchEvent(new KeyboardEvent('keydown', { code, key: code, bubbles: true })); window.dispatchEvent(new KeyboardEvent('keyup', { code, key: code, bubbles: true })); };
