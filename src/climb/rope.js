@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { C } from '../config.js';
 import { toon } from '../render/toon.js';
+import { damp } from '../core/ease.js';
 
 const K = C.climb.lead, N = K.rope, SIDES = 3, G = -9.8;
 // B1b: how low a span of `len` m hangs under its ends with `slack` m of extra rope (0 = straight). The true sag of a shallow rope is sqrt(3 len slack / 8).
@@ -41,7 +42,7 @@ export function createRope() {
       sag.on = !!hang;
       if (hang) {
         const P = pins[hang.i], Q = pins[hang.i + 1], a0 = pinAt[hang.i], a1 = pinAt[hang.i + 1];
-        sag.want = sagDepth(P.distanceTo(Q), hang.slack); depth += (sag.want - depth) * Math.min(1, dt * C.belay.sag.ease); sag.from = a0; sag.to = a1;
+        sag.want = sagDepth(P.distanceTo(Q), hang.slack); depth += (sag.want - depth) * damp(C.belay.sag.ease, dt); sag.from = a0; sag.to = a1;
         // the belly hangs under a slanting chord, and bows OUT from the wall when the chord is near vertical (the belayer is under the draw: a plain 'down' would fold the rope onto itself)
         chord.subVectors(Q, P).normalize(); belly.copy(UP).multiplyScalar(-1).addScaledVector(chord, chord.y);
         if (wall) { out.copy(wall.front).setY(0).normalize(); belly.addScaledVector(out.addScaledVector(chord, -out.dot(chord)), 0.8); }

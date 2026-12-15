@@ -18,6 +18,7 @@ import { hashStr } from '../world/gen/rng.js';
 import { newPose, JOINTS } from '../char/rig.js';
 import { walkPose } from '../char/walk.js';
 import { clientLine } from '../data/dialogue.js';
+import { damp } from '../core/ease.js';
 
 const K = C.belay, SIDES = ['L', 'R'], UP = new THREE.Vector3(0, 1, 0);
 // G-I3b3 bring-up: on a multi-pitch you belay Nok up from the anchor above her (top rope: she clips nothing). Past UP_SLACK of loose rope she waits and calls "Take!"; left alone you take in by yourself.
@@ -273,7 +274,7 @@ export function createBelay({ climb, npcs, hero, camera }) {
     const w = B.w, W = K.lower, alone = B.idle >= K.idleT;
     if (alone) B.alone = true;
     const want = pay() && brake() ? W.slow : pay() ? W.fast : B.alone ? W.slow : 0;
-    B.speed += (want - B.speed) * Math.min(1, dt * (want > B.speed ? 4 : 10)); if (want === 0 && B.speed < 0.02) B.speed = 0;
+    B.speed += (want - B.speed) * damp(want > B.speed ? 4 : 10, dt); if (want === 0 && B.speed < 0.02) B.speed = 0;
     if (B.speed > 0.05) quiet('lower');
     B.work = B.speed > 0 ? 1 : 0;
     B.cool -= dt; B.top = Math.max(B.top, B.speed); if (B.speed > W.easy && B.cool <= 0) { B.cool = 4; B.easy++; B.fast++; say('easy'); }
@@ -317,7 +318,7 @@ export function createBelay({ climb, npcs, hero, camera }) {
     else if (B.step === 'untie') { const e = sstep(B.t / 0.8); for (const j of JOINTS) pose[j].lerpVectors(from[j], standing[j], e); if (B.t >= K.untieT) stop(); }
     if (B.up) B.work0 = B.work, B.at.work?.(B.work); else npcs.work(B.work);
     // N5: the rope shows how much slack there is: red = too tight, green = good, gold = too much (only while she climbs on it)
-    ropeTo.set(B.step === 'climb' ? (B.slack < band()[0] ? K.rope.tight : B.slack > band()[1] ? K.rope.loose : K.rope.good) : K.rope.good); ropeCol.lerp(ropeTo, Math.min(1, dt * 8)); lead.rope.tint(B.step === 'climb' || B.step === 'catch' ? ropeCol : null);
+    ropeTo.set(B.step === 'climb' ? (B.slack < band()[0] ? K.rope.tight : B.slack > band()[1] ? K.rope.loose : K.rope.good) : K.rope.good); ropeCol.lerp(ropeTo, damp(8, dt)); lead.rope.tint(B.step === 'climb' || B.step === 'catch' ? ropeCol : null);
     const L = lead.L; if (!L) return;
     const clip = L.clipped.length ? L.bolts[L.clipped.at(-1)].pos : L.bolts[0].pos, sag = lead.rope.sag;
     view.update(dt, { wall: B.w, belayer: B.up ? B.at : npcs.byId.nok, hips: pose.hips, head: pose.head, feet: [pose.lFoot, pose.rFoot], clip: B.up ? pose.hips : clip, fall: B.step === 'catch' || !!B.slip, drag: [...input.pointers.values()].some(p => p.role === 'orbit') });

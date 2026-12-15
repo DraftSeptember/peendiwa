@@ -26,6 +26,7 @@ import { toon } from '../render/toon.js';
 import { breathe, rub } from '../audio.js';
 import { gearFx, hook, NOFX, padHook } from './gearHook.js';   // N17 padHook: the crash pads you placed (a softer landing, less pump carried into the next try)
 import { trainHook } from './trainHook.js';   // N16: the massage / stretching buff (S.loose: pump cost of this climb)   // N9: what you wear changes a few of the numbers below (S.gx)
+import { damp } from '../core/ease.js';
 
 const K = C.climb, P = K.pump, CO = K.core, M = K.mastery, FT = K.feet, TR = K.train, BR = K.bare, MT = K.match, FX = K.fx, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 const SLICE = 8;   // B4: ms of wall building a frame (addWallsEased)
@@ -315,7 +316,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
   // ---------- body solve
   const handFace = h => S.wall.uy(h.state === 'grip' || h.state === 'snap' ? h.grip : h.pos);
   function solveStance(dt, snap) {
-    grab.update(); const w = S.wall, gr = SIDES.filter(k => isG(S.hands[k])), kk = snap ? 1 : Math.min(1, dt * 8);
+    grab.update(); const w = S.wall, gr = SIDES.filter(k => isG(S.hands[k])), kk = snap ? 1 : damp(8, dt);
     const footDrag = SIDES.some(k => S.feet[k].state === 'drag');
     if (gr.length && !footDrag) {
       let au = 0, ay = 0; for (const k of gr) { const q = handFace(S.hands[k]); au += q.u - (gr.length === 1 ? SD[k] * 0.2 : 0); ay += q.y; } au /= gr.length; ay /= gr.length;
@@ -328,14 +329,20 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
       bodyJoints(w, S.fu, S.fy, scratch, info);
       for (const k of SIDES) { const h = S.hands[k]; if (h.state !== 'drag') continue; tmp.subVectors(h.pos, scratch[JK[k] + 'Sh']).multiplyScalar(0.5); if (tmp.length() > lx) tmp.setLength(lx); lu += tmp.dot(w.right); ly += w.along(tmp, S.fy); }
       const lm = Math.hypot(lu, ly); if (lm > lx) { lu *= lx / lm; ly *= lx / lm; }
-      S.lean.u += (lu - S.lean.u) * Math.min(1, dt * 10 || 1); S.lean.y += (ly - S.lean.y) * Math.min(1, dt * 10 || 1);
+      S.lean.u += (lu - S.lean.u) * (dt ? damp(10, dt) : 1); S.lean.y += (ly - S.lean.y) * (dt ? damp(10, dt) : 1);
     }
     S.hu = S.fu + S.lean.u + S.shift.u; S.hy = S.fy + S.lean.y + S.shift.y - dyno.sink();
+    const hu0 = S.hu, hy0 = S.hy;
     for (let it = 0; it < 5; it++) {          // arms never over-stretch: pull the hips towards any gripped hold that is too far
       bodyJoints(w, S.hu, S.hy, scratch, info); let moved = false;
       for (const k of gr) { const sh = scratch[JK[k] + 'Sh'], g = S.hands[k].grip, d = sh.distanceTo(g); if (d > K.solveReach) { tmp.subVectors(g, sh).multiplyScalar(1 - K.solveReach / d); S.hu += tmp.dot(w.right); S.hy += w.along(tmp, S.hy); moved = true; } }
       if (!moved) break;
     }
+    // F4: the arms' pull on the hips is eased in and out (14 /s, 3.5 m/s at most): a hand letting go or taking a far hold moved them 0.3 m in one frame.
+    // Right away after a snap or a catch (S.headInit false), where the body is put somewhere anyway.
+    const pull = S.pull ||= { u: 0, y: 0 }; let du = S.hu - hu0 - pull.u, dy = S.hy - hy0 - pull.y;
+    if (!snap && S.headInit) { const l = Math.hypot(du, dy), k = l ? Math.min(damp(14, dt), 3.5 * dt / l) : 0; du *= k; dy *= k; }
+    pull.u += du; pull.y += dy; S.hu = hu0 + pull.u; S.hy = hy0 + pull.y;
     grab.after(dyno.sink());
   }
   function updateHands(dt) {
@@ -344,7 +351,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
       const h = S.hands[k], sh = shoulder(k);
       if (h.state === 'grip') h.pos.copy(h.grip);
       else if (h.state === 'fly') continue;   // G16a: placed by the flight
-      else if (h.state === 'snap') { h.snapT += dt; h.pos.lerpVectors(h.from, h.grip, sstep(h.snapT / K.snapT)); if (h.snapT >= K.snapT) { h.state = 'grip'; h.pos.copy(h.grip); } }
+      else if (h.state === 'snap') { h.snapT += dt; const e = sstep(h.snapT / K.snapT); h.pos.lerpVectors(h.from, h.grip, e).addScaledVector(info.n, Math.min(0.06, h.from.distanceTo(h.grip) * 0.25) * Math.sin(Math.PI * e));   if (h.snapT >= K.snapT) { h.state = 'grip'; h.pos.copy(h.grip); } }   // F4: on a curve, off the rock and onto the hold
       else {
         let tgt;
         const sliding = h.state === 'dangle' && h.slideT > 0; if (sliding) h.slideT -= dt;
@@ -358,7 +365,10 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
           if (!h.dipped && h.chalking >= P.chalkT / 2) { h.dipped = true; ui.puff(bag, 'bag'); }   // into the bag: a small cloud at the hip
         }
         else { tgt = tmp2.copy(sh).addScaledVector(w.b.angle > 0 ? UP : info.t, -0.68).addScaledVector(info.n, 0.12).addScaledVector(w.right, SD[k] * 0.1); }   // loose arm hangs nearly straight, by gravity under an overhang (elbow stays out of the rock)
-        tmp.subVectors(tgt, h.pos); const l = tmp.length(), mx = (h.state === 'drag' ? K.handSpeed : sliding ? BR.slide / BR.slideT : h.chalking >= 0 ? 9 : 2.5) * dt; h.pos.addScaledVector(tmp, l > mx ? mx / l : 1);
+        tmp.subVectors(tgt, h.pos); const l = tmp.length(), own = h.state !== 'drag' && !sliding;
+        // F4: a free arm picks up speed and brakes (it went at full speed from its first frame); a dragged hand follows your finger, a slide runs at its own speed
+        const v0 = h.v || 0; h.v = own ? Math.min(h.chalking >= 0 ? 9 : 2.5, (h.v || 0) + (h.chalking >= 0 ? 60 : 14) * dt, Math.sqrt(60 * l)) : 0;
+        const mx = (own ? (v0 + h.v) / 2 : h.state === 'drag' ? K.handSpeed : BR.slide / BR.slideT) * dt; h.pos.addScaledVector(tmp, l > mx ? mx / l : 1);
         const q = w.uy(h.pos); w.surf(q.u, q.y, A); const off = tmp.subVectors(h.pos, A.p).dot(A.n); if (off < 0.05) h.pos.addScaledVector(A.n, 0.05 - off);   // skim the wall, never inside
         h.cand = h.state === 'drag' && !S.nok ? candidate(h) : null; if (h.state === 'drag' && !S.nok && S.phase === 'climb') feel(h, dt);
       }
@@ -401,10 +411,10 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
       } else if (F.state === 'loose') {   // swings under the hips, dying out
         F.looseT += dt; hipRoot({ hips: hipsP }, w, k, tmp); tmp.y -= 0.8; tmp.addScaledVector(w.right, FT.swing * Math.exp(-F.looseT) * Math.sin(F.looseT * FT.swingHz * 2 * Math.PI + (k === 'L' ? 0 : 0.7)));
         const q = w.uy(tmp); w.surf(q.u, q.y, A); const off = tmp2.subVectors(tmp, A.p).dot(A.n); if (off < 0.14) tmp.addScaledVector(A.n, 0.14 - off); tmp.y = Math.max(tmp.y, w.floor(tmp.x, tmp.z) + 0.07);
-        F.pos.lerp(tmp, Math.min(1, dt * 10)); if (F.looseT >= FT.looseT) toAuto(F, hipsP);
+        F.pos.lerp(tmp, damp(10, dt)); if (F.looseT >= FT.looseT) toAuto(F, hipsP);
       } else if (F.state === 'flag') {
         w.surf(S.hu + F.off.u, S.hy + F.off.y, A); F.to.copy(A.p).addScaledVector(A.n, TOE); F.to.y = Math.max(F.to.y, w.floor(F.to.x, F.to.z) + 0.07);
-        if (F.t < 1) { F.t = Math.min(1, F.t + dt / FT.snapT); F.pos.lerpVectors(F.from, F.to, sstep(F.t)); } else F.pos.lerp(F.to, Math.min(1, dt * 10));
+        if (F.t < 1) { F.t = Math.min(1, F.t + dt / FT.snapT); F.pos.lerpVectors(F.from, F.to, sstep(F.t)); } else F.pos.lerp(F.to, damp(10, dt));
       } else if (F.t < 1) { F.t = Math.min(1, F.t + dt / (F.state === 'set' ? FT.snapT : 0.28)); const e = sstep(F.t); F.pos.lerpVectors(F.from, F.to, e); if (F.state === 'auto') F.pos.addScaledVector(info.n, 0.12 * Math.sin(Math.PI * F.t)); F.cur = F.hold; }
     }
     const auto = SIDES.filter(k => S.feet[k].state === 'auto');
@@ -473,9 +483,9 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
   function buildPose(dt) {
     solveStance(dt, false);
     const hx = pose.head.clone(), nx = pose.neck.clone(), first = S.headInit; bodyJoints(S.wall, S.hu, S.hy, pose, info);
-    if (first) { pose.head.lerp(hx, 0.6); pose.neck.lerp(nx, 0.5); } S.headInit = true;   // head/neck ride the bumpy surface samples: low-pass them (no bone constraint)
+    if (first) { pose.head.lerp(hx, dt ? Math.pow(0.6, dt * 60) : 0.6); pose.neck.lerp(nx, dt ? Math.pow(0.5, dt * 60) : 0.5); } S.headInit = true;   // head/neck ride the bumpy surface samples: low-pass them (no bone constraint)
     updateHands(dt); updateFeet(dt, pose.hips); clampHands();
-    limbs(S.wall, pose, handPoses(), footPoses(), info); hookLegs(); lead.sit(info); S.nok?.shape(info, S.wall);
+    info.dt = dt; limbs(S.wall, pose, handPoses(), footPoses(), info); hookLegs(); lead.sit(info); S.nok?.shape(info, S.wall);
     OUT.top = OUTFITS.hero.top; OUT.pants = OUTFITS.hero.pants; OUT.hat = OUTFITS.hero.hat;   // N9: the clothes you wear
     for (const k of SIDES) { const h = S.hands[k], j = JK[k]; OUT.fingers[j] = h.state === 'drag' && h.felt >= 0 ? info.t : null; OUT.chalkCol[j] = h.tint > 0.03 ? tintC[j].set(OUTFITS.hero.skin).lerp(WHITE, 0.3 + 0.7 * h.tint) : null; }   // feel pose: fingers spread; N3: a chalked hand is white
   }
@@ -485,7 +495,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     lookD.copy(info.n).multiplyScalar(-0.55).addScaledVector(info.t, 0.45);
     const dh = SIDES.map(k => S.hands[k]).find(h => h.state === 'drag');
     if (dh) { tmp.subVectors(dh.aim, pose.head); if (tmp.lengthSq() > 1e-4) lookD.multiplyScalar(0.35).addScaledVector(tmp.normalize(), 0.9); }
-    lookD.normalize(); OUT.look.lerp(lookD, Math.min(1, dt * 8)).normalize();
+    lookD.normalize(); OUT.look.lerp(lookD, damp(8, dt)).normalize();
   }
   const grips = () => SIDES.filter(k => isG(S.hands[k]));
   // ---------- G12: pump (forearms) + core
@@ -525,7 +535,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     const mh = gr.length === 2 && S.hands.L.state === 'grip' && S.hands.R.state === 'grip' && S.hands.L.hold === S.hands.R.hold ? S.hands.L.hold : null, mrest = mh && mh.slots.length > 1 ? MT.rest[mh.type] ?? 0 : 0;
     S.matched = mh ? { i: mh.i, type: mh.type, big: mh.slots.length > 1, rest: mrest } : null; if (mrest) S.rest = true;
     let drain = 0, kind = null;
-    for (const q of SIDES) { const o = S.hands[q]; o.tint += ((o.chalked > 0 ? o.chalkMoves / FX.moves : 0) - o.tint) * Math.min(1, dt * 6); }
+    for (const q of SIDES) { const o = S.hands[q]; o.tint += ((o.chalked > 0 ? o.chalkMoves / FX.moves : 0) - o.tint) * damp(6, dt); }
     if (mrest) { S.pump -= mrest * dt; drain = mrest; kind = 'match'; }
     else if (S.rest) { S.pump -= P.rest * dt; drain = P.rest; kind = 'rest'; }
     else if (S.shake) { S.pump -= S.shakeRate * dt; drain = S.shakeRate; kind = 'shake'; }
@@ -588,7 +598,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
       solveStance(dt, true); bodyJoints(w, S.hu, S.hy, scratch, info);
       const e = sstep(S.t / 0.7);
       for (const k of SIDES) { S.hands[k].pos.copy(S.hands[k].grip); }
-      limbs(w, scratch, handPoses(), footPoses(), info);
+      info.dt = dt; limbs(w, scratch, handPoses(), footPoses(), info);
       for (const j of ['hips', 'tail', 'chest', 'neck', 'head', 'lSh', 'rSh', 'lHand', 'rHand', 'lFoot', 'rFoot']) pose[j].lerpVectors(walkSnap[j], scratch[j], e);
       limbs(w, pose, { L: pose.rHand, R: pose.lHand }, { L: pose.rFoot, R: pose.lFoot }, info, e);
       view(dt, scratch.hips);
@@ -620,7 +630,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     if (S.phase === 'landed') { lead.draw(dt); return; }   // B1: Nok on the ground, untying (climb/belay.js moves the pose, then nokStop)
     if (S.phase === 'fall') {
       S.fallT += dt; S.rd.update(dt, pose); S.wall.b.show?.(pose, dt, S.jumped);
-      tmp.set(0, 0, 0); for (const j of ['hips', 'chest', 'head']) tmp.add(pose[j]); tmp.multiplyScalar(1 / 3); if (!S.nok) ccam.update(dt, tmp);   // (Nok's fall is not framed by the climb camera: it was never begun on a fresh page)
+      tmp.set(0, 0, 0); for (const j of ['hips', 'chest', 'head']) tmp.add(pose[j]); tmp.multiplyScalar(1 / 3); if (!S.nok) ccam.update(dt, tmp, false, false, false, true);   // (Nok's fall is not framed by the climb camera: it was never begun on a fresh page)
       if (S.land && S.rd.touched && !S.nok) { const L = S.land; if (L.t === undefined) { L.t = 0; padHook.landed(L, pose.hips); } L.t += dt; camera.position.y -= L.bump * Math.exp(-L.t * 6) * Math.sin(Math.min(L.t * 24, Math.PI * 3)); camera.updateMatrixWorld(); }   // N17: the camera bumps as the body lands (hard on the ground, soft on pads)
       if (S.wall.b.dws) seaCam();
       if (S.fallT > 2.5 || (S.rd.settled && S.fallT > 0.7)) { if (S.fallT < 2.5) S.fallT = 2.5; }

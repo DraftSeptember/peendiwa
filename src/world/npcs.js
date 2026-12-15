@@ -14,6 +14,7 @@ import { load, save, getTicks } from '../core/save.js';
 import { NPCS, talking } from '../data/dialogue.js';
 import { t as tr, pname } from '../data/lang.js';
 import { forecast, feelOf, SLOTS } from './conditions.js';
+import { damp } from '../core/ease.js';
 
 export const NPC_RANGE = 2.2, HEAD_UP = 0.08; // bubble tail tip sits on the hat brim, this far above the head joint
 const UP = new THREE.Vector3(0, 1, 0), f = new THREE.Vector3(), r = new THREE.Vector3(), t = new THREE.Vector3(), pole = new THREE.Vector3();
@@ -129,7 +130,7 @@ export function createNpcs(camera, hero, opts = {}) {
     nokCol.x = nokCol.z = 999;   // she does not push against herself
     const [x, z] = last && d < 0.6 ? [nok.x + dx / d * m, nok.z + dz / d * m] : resolve(nok.x + dx / d * m, nok.z + dz / d * m, 0.3), made = d - Math.hypot(tx - x, tz - z);
     stuck = made < m * 0.3 ? stuck + dt : 0; put(x, z); if (stuck > 0.5) { const k = Math.min(1, 1.5 / d); put(nok.x + dx * k, nok.z + dz * k); stuck = 0; }   // caught on something: a step past it
-    const want = Math.atan2(dx, dz), turn = Math.atan2(Math.sin(want - nok.yaw), Math.cos(want - nok.yaw)); nok.yaw += turn * Math.min(1, dt * 10);
+    const want = Math.atan2(dx, dz), turn = Math.atan2(Math.sin(want - nok.yaw), Math.cos(want - nok.yaw)); nok.yaw += turn * damp(10, dt);
     speed = v; phase += m / 2.4 * Math.PI * 2;
   }
 
@@ -192,7 +193,7 @@ export function createNpcs(camera, hero, opts = {}) {
       n.dist = Math.hypot(hero.s.x - n.x, hero.s.z - n.z);
       if (n.id === 'nok') { // turns to look at you when you are near
         walk(dt); belay = modes.mode !== 'walk' && modes.lastProblem === spot.wall && !speed;
-        if (!speed) { const want = !belay && n.dist < 6 ? Math.atan2(hero.s.x - n.x, hero.s.z - n.z) : spot.yaw; let d = want - n.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); n.yaw += d * Math.min(1, dt * 4); }
+        if (!speed) { const want = !belay && n.dist < 6 ? Math.atan2(hero.s.x - n.x, hero.s.z - n.z) : spot.yaw; let d = want - n.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); n.yaw += d * damp(4, dt); }
       }
       (n.id === 'nok' ? poseNok : poseDaeng)(n, tm);
       n.cool = Math.max(0, n.cool - dt);
@@ -223,7 +224,7 @@ export function createFriend(camera, hero) {
     say(html, sec = 6, wave = 2) { bubble.set(`<div class="t1">${html}</div>`); n.sayT = sec; n.wave = wave; },
     update(dt, tm) {
       if (!n.on) return;
-      const d = Math.hypot(hero.s.x - n.x, hero.s.z - n.z), want = d < 9 ? Math.atan2(hero.s.x - n.x, hero.s.z - n.z) : n.yaw; let a = want - n.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); n.yaw += a * Math.min(1, dt * 3);
+      const d = Math.hypot(hero.s.x - n.x, hero.s.z - n.z), want = d < 9 ? Math.atan2(hero.s.x - n.x, hero.s.z - n.z) : n.yaw; let a = want - n.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); n.yaw += a * damp(3, dt);
       walkPose({ x: n.x, y: n.y, z: n.z, yaw: n.yaw, phase: 0, speed: 0, t: tm }, n.pose);
       if (n.wave > 0) { n.wave -= dt; const p = n.pose; p.rHand.copy(p.rSh).addScaledVector(UP, 0.5); p.rHand.x += Math.sin(tm * 9) * 0.12; p.rEl.copy(p.rSh).lerp(p.rHand, 0.5); p.rEl.y -= 0.04; }
       n.sayT = Math.max(0, n.sayT - dt); const show = n.sayT > 0 && modes.mode === 'walk' && !modes.uiOpen && d < 40;
@@ -242,10 +243,10 @@ export function walkPath(n, dt, gh, speed = 1.35) {
   const [tx, tz] = n.path[0], dx = tx - n.x, dz = tz - n.z, d = Math.hypot(dx, dz), m = Math.min(d, speed * dt);
   if (d < 0.06) { n.path.shift(); return !n.path.length; }
   n.x += dx / d * m; n.z += dz / d * m; n.y = gh(n.x, n.z);
-  const want = Math.atan2(dx, dz); n.yaw += Math.atan2(Math.sin(want - n.yaw), Math.cos(want - n.yaw)) * Math.min(1, dt * 8);
+  const want = Math.atan2(dx, dz); n.yaw += Math.atan2(Math.sin(want - n.yaw), Math.cos(want - n.yaw)) * damp(8, dt);
   n.speed = speed; n.phase += m / 1.7 * Math.PI * 2; return false;
 }
-export function turnPerson(n, yaw, dt, rate = 5) { n.yaw += Math.atan2(Math.sin(yaw - n.yaw), Math.cos(yaw - n.yaw)) * Math.min(1, dt * rate); }
+export function turnPerson(n, yaw, dt, rate = 5) { n.yaw += Math.atan2(Math.sin(yaw - n.yaw), Math.cos(yaw - n.yaw)) * damp(rate, dt); }
 const P_ = new THREE.Vector3(), Q_ = new THREE.Vector3();
 export function posePerson(n, tm) {
   walkPose({ x: n.x, y: n.y, z: n.z, yaw: n.yaw, phase: n.phase, speed: n.speed, t: tm + n.t }, n.pose);
