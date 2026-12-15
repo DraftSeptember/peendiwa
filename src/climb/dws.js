@@ -89,11 +89,11 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
   }
 
   // ---------- D1: the climbing camera (climb/climbCam.js asks the wall for it: r.eye) stands back over the water and looks down past you; in a fall it goes down with the body
-  const Kc = D.cam, aimAt = new THREE.Vector3(), mtx = new THREE.Matrix4(), fall = { on: false, t: 0, y: 0, from: new THREE.Vector3(), fromAt: new THREE.Vector3(), at: new THREE.Vector3(), anchor: new THREE.Vector3() };
+  const Kc = D.cam, aimAt = new THREE.Vector3(), mtx = new THREE.Matrix4(), fall = { on: false, t: 0, y: 0, T: 0.45, from: new THREE.Vector3(), fromAt: new THREE.Vector3(), at: new THREE.Vector3(), anchor: new THREE.Vector3() };
   function eye(c, pos, quat) {
     const w = c.wall, tall = camera.aspect < 1;
     if (fall.on) {
-      const h = hero.pose.hips, k = sstep(fall.t / 0.45);
+      const h = hero.pose.hips, k = sstep(fall.t / fall.T);
       V.copy(fall.anchor).addScaledVector(w.front, fall.dist).addScaledVector(w.right, fall.side); V.y = Math.max(SEA + Kc.low, h.y + fall.up);
       pos.copy(fall.from).lerp(V, k); aimAt.copy(fall.fromAt).lerp(h, k); aimAt.y = Math.max(SEA + 0.1, aimAt.y);
     } else {
@@ -377,7 +377,9 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
     boat.update(dt, t); fxUpdate(dt); bubUpdate(dt); buoyUpdate(t);
     // a body that comes off a route: a little push out from the rock (it leans out over the water), and the show begins
     if (falling() && mine()) { if (!st.launched && dbg.restPoseRd) { st.launched = true; const h = hero.pose.hips, wf = S.wall.front; for (const x of dbg.restPoseRd.pts) x.q.addScaledVector(wf, -D.push / 60);
-      Object.assign(fall, { on: true, t: 0, y: h.y }); fall.from.copy(camera.position); fall.fromAt.copy(fall.at); fall.anchor.copy(h); Object.assign(fall, place(S.wall, [1, 0.75, 0.5, 0.25, 0].map(k => SEA + 0.3 + (h.y - SEA - 0.3) * k).map(y => new THREE.Vector3(h.x, y, h.z).addScaledVector(wf, 0.6)), camera.aspect < 1 ? Kc.fallPortrait : Kc.fall, Kc.fallSide, Kc.fallUp, 0)); st.h0 = Math.max(0, h.y - SEA); st.jumped = false; } } else st.launched = fall.on = false;
+      Object.assign(fall, { on: true, t: 0, y: h.y }); fall.from.copy(camera.position); fall.fromAt.copy(fall.at); fall.anchor.copy(h); Object.assign(fall, place(S.wall, [1, 0.75, 0.5, 0.25, 0].map(k => SEA + 0.3 + (h.y - SEA - 0.3) * k).map(y => new THREE.Vector3(h.x, y, h.z).addScaledVector(wf, 0.6)), camera.aspect < 1 ? Kc.fallPortrait : Kc.fall, Kc.fallSide, Kc.fallUp, 0));
+      fall.T = Math.min(0.9, Math.max(0.45, fall.from.distanceTo(V.copy(h).addScaledVector(wf, fall.dist).addScaledVector(S.wall.right, fall.side).setY(Math.max(SEA + Kc.low, h.y + fall.up))) / 5));   // F4: the way to the falling view takes longer when it is long (in 0.45 s it was 17 cm a frame from a standing start)
+      st.h0 = Math.max(0, h.y - SEA); st.jumped = false; } } else st.launched = fall.on = false;
     // the sea is the floor of a fall: the splash, the sink
     if (falling() && mine()) { const h = hero.pose.hips; if (!st.splashed && h.y < SEA + 0.6) { st.splashed = true; st.sinkT = 0; impact(h.x, h.z); } if (st.splashed) st.sinkT += dt; } else { st.splashed = false; st.sinkT = -1; }
     if (st.after && !npcOn() && dbg.phase === 'idle') { const f = st.after; st.after = null; f(); }
