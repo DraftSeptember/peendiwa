@@ -6,13 +6,17 @@ import { buildSeaCliffs } from './dwsCliffs.js';
 import { createCliff } from '../climb/cliff.js';
 import { createDws } from '../climb/dws.js';
 
-export function createAzure({ D, scene, group, camera, cam, hero, climb, isLive }) {
-  const az = buildSeaCliffs(D); az.faces = az.buttresses;
+export async function createAzure({ D, scene, group, camera, cam, hero, climb, isLive, pause }) {
+  const az = await buildSeaCliffs(D, pause); az.faces = az.buttresses;
+  await pause();
+  const walls = await climb.addWallsEased(az.routes, pause);
+  await pause();
   group.add(az.body, az.far, az.band, az.water.mesh);
-  const walls = climb.addWalls(az.routes); group.add(walls.group);
+  group.add(walls.group);
   const cliff = createCliff(group, 'rock', true);
   for (const r of az.routes) cliff.add(climb.walls[r.id], r.mesh, 'dws');
   cliff.finish();
+  await pause();
   const dws = createDws({ scene, group, camera, cam, hero, climb, routes: az.routes, isLive, blocked: az.blocked });
   const set = { routes: az.routes, faces: az.faces };
   // seen from another zone (the Woods trail, 200 m off, keeps this one shown) the cliffs are the coarse loft alone: the trail stays under its triangle budget

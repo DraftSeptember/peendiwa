@@ -65,9 +65,9 @@ function colourOf(c, x, s, a, relief, sTop, seed) {
 }
 
 // one buttress: a loft of plan outlines (columns round it, rows up the line). Its own frame: x = right of the face, y = up from BASE, z = out over the water from the back.
-function buttress(D, c) {
+function buttress(D, c, made) {   // made: its routes' defs
   const yaw = c.yaw * D2R, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = fz, rz = -fx, hw = c.w / 2, [px, pz] = c.pos;
-  const lines = D.routes.filter(r => r.cliff === c.id).map(r => routeDef(D, c, r)).sort((a, b) => a.u - b.u);
+  const lines = made.sort((a, b) => a.u - b.u);
   const seed = (c.pos[1] % 37) / 3.1, sTop = Math.max(...lines.map(l => l.def.h)) + TOP_OVER, E = hw - 0.5;
   // columns round the outline: left flank (back to front), the front (strips exactly), right flank, the back
   const cols = [];
@@ -212,10 +212,11 @@ function ledgeSkirt(zone) {
 
 // deep water under the cliffs: darker than the open sea near the rock, a white foam ring where rock meets water, and rings of foam that run out from it in a slow rhythm.
 // One sheet just over the sea; its texture holds the distance to the rock (metres / 8).
-function water(lines) {
+async function water(lines, pause) {
   const X0 = 236, X1 = 270, Z0 = 24, Z1 = 148, CS = 0.4, nx = Math.ceil((X1 - X0) / CS), nz = Math.ceil((Z1 - Z0) / CS), d = new Uint8Array(nx * nz);
   const segs = []; for (const l of lines) for (let i = 0; i + 1 < l.length; i++) { const [ax, az] = l[i], [bx, bz] = l[i + 1], dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz; if (L > 1e-6) segs.push([ax, az, dx, dz, L]); }
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    if (!i && j % 40 === 0) await pause();
     const x = X0 + (i + 0.5) * CS, z = Z0 + (j + 0.5) * CS; let best = 64;
     for (const [ax, az, dx, dz, L] of segs) { const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)), ex = x - ax - dx * t, ez = z - az - dz * t, q = ex * ex + ez * ez; if (q < best) best = q; }
     d[j * nx + i] = Math.round(Math.min(1, Math.sqrt(best) / 8) * 255);
@@ -246,14 +247,20 @@ void main(){
 }
 
 // everything: -> { routes, body (one mesh), band (one mesh), water, colliders, blocked(x, z) (a swimmer can not be inside rock), buttresses, bridge }
-export function buildSeaCliffs(D) {
-  const zone = D.zones.find(z => z.id === 'azure'), list = (D.cliffs || []).filter(c => c.zone === 'azure' && c.shape === 'sea').map(c => buttress(D, c));
+export async function buildSeaCliffs(D, pause) {   // pause(): between the pieces, so a build during play is not one long frame
+  const zone = D.zones.find(z => z.id === 'azure'), list = [];
+  for (const c of (D.cliffs || []).filter(c => c.zone === 'azure' && c.shape === 'sea')) {
+    const lines = []; for (const r of D.routes.filter(r => r.cliff === c.id)) { await pause(); lines.push(routeDef(D, c, r)); }
+    await pause(); list.push(buttress(D, c, lines));
+  }
+  await pause();
   const br = bridge(list[2], list[3]), skirt = ledgeSkirt(zone);
   const geos = [...list.map(b => b.body), br.geo.toNonIndexed(), skirt.geo].map(g => (g.index ? g.toNonIndexed() : g));
   const body = new THREE.Mesh(mergeGeometries(geos), toon('vc', { pal: 'rock' })); body.name = 'cliffs-azure'; body.receiveShadow = true;
   const band = new THREE.Mesh(mergeGeometries([...list.map(b => b.band), skirt.band]), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6, side: THREE.DoubleSide }));
   band.name = 'azure-tide'; band.renderOrder = 2;
   const far = new THREE.Mesh(mergeGeometries([...list.map(b => b.far), br.geo.toNonIndexed()]), body.material); far.name = 'cliffs-azure-far'; far.visible = false;
-  return { routes: list.flatMap(b => b.routes), body, far, band, water: water([...list.map(b => b.shore), skirt.line]), colliders: list.flatMap(b => b.colliders), buttresses: list, bridge: br,
+  const sheet = await water([...list.map(b => b.shore), skirt.line], pause);
+  return { routes: list.flatMap(b => b.routes), body, far, band, water: sheet, colliders: list.flatMap(b => b.colliders), buttresses: list, bridge: br,
     blocked: (x, z) => list.some(b => b.inside(x, z)) };
 }

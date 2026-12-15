@@ -375,14 +375,16 @@ function updatePlaceCard() {
 }
 onLang(() => { pcKey = ''; });
 C.karstWalls.splice(0, C.karstWalls.length, ...routeSet.faces.flatMap(f => f.routes), ...XDEF);   // (N2: and the problems on the Blender rocks, so findProblem finds woods-b3 for the journal, the Sent card and the chip)   // the Crags' routes (name, grade, holds) are found by findProblem: the journal, the Sent card and the climb chip read them there
-const loadAzure = () => (azLoad ||= import('./world/azure.js').then(m => {
-  azure = m.createAzure({ D, scene, group: AZ.group, camera, cam, hero, climb, isLive: () => live.has(AZ) });
+// pause: a frame between the pieces while you play (B4's way, as the Monolith's walls); behind the loading card there is nothing to keep smooth
+const nextFrame = () => new Promise(r => { let done = false; const go = () => { if (!done) { done = true; setTimeout(r, 0); } }; requestAnimationFrame(go); setTimeout(go, 50); });
+const loadAzure = (pause = nextFrame) => (azLoad ||= import('./world/azure.js').then(async m => {
+  azure = await m.createAzure({ D, scene, group: AZ.group, camera, cam, hero, climb, isLive: () => live.has(AZ), pause });
   AZ.colliders.push(...azure.colliders); colliders.push(...azure.colliders); C.karstWalls.push(...azure.routes);
   const real = azure.dws, draw = real.draw; Object.defineProperties(dws, Object.getOwnPropertyDescriptors(real)); dws.draw = (r, shoe) => { draw(r, shoe); boards?.draw(r); };
   return azure;
 }));
 // The chunk imports from this one, so it is never awaited at the top level (a built page would hang, each side waiting for the other): the first frame waits for it at the end.
-const azFirst = C.debug || load().island?.zone === 'azure' ? loadAzure() : null;
+const azFirst = C.debug || load().island?.zone === 'azure' ? loadAzure(() => Promise.resolve()) : null;
 if (!azFirst) (window.requestIdleCallback ? cb => requestIdleCallback(cb, { timeout: 3000 }) : cb => setTimeout(cb, 1500))(() => loadAzure());
 input.on('key', c => { if (c === 'KeyJ') openBook(); });
 let sentId = null; addEventListener('climb:complete', e => { sentId = e.detail.id; }); modes.listeners.push(m => { if (m === 'walk' && sentId) { journal.showSent(sentId); sentId = null; } });
