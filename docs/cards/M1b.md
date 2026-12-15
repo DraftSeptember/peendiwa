@@ -74,3 +74,6 @@
 
 ### ภาพ
 `docs/cards/shots-m1/`: `p2p-panel-{start,invite,reply,linked}` · `two-{walk,belay,lower}-p2p` และ `-p2p-build` · `two-catch-A-p2p` (จอคนปีนตอนรับตก)
+
+### f4 (ท้ายรายงาน)
+รอบแรกในชุดเดียวกับ m1/b1/n3 ตก 1 ข้อ ("frames book 1180x820 4x CPU: did not run: timeout 1500 s", ใช้ 3007 s) รันซ้ำเดี่ยวหนึ่งครั้ง: **ผ่าน 44/0 ใน 1561 s** (ปกติราว 1520 s) จึงเป็น timeout ของเครื่องรอบนั้น ไม่ใช่โค้ดของ M1b (ไม่ได้แตะกล้อง/ฟิสิกส์)
