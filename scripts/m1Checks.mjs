@@ -41,7 +41,7 @@ if (!process.env.M1_BEFORE && (!only.length || only.includes('unit'))) {
   const tr = createTracker(), at = t => Array.from({ length: 45 }, (_, i) => (i % 3 === 0 ? 3 * t / 1000 : 1)); let worst = 0;
   for (let now = 0, sent = 0; now < 4000; now += 16) { while (sent <= now - 150) { if (Math.sin(sent * 7.7) > -0.9) tr.push(sent, at(sent)); sent += 66; } const q = tr.sample(now, 0.016); if (q && now > 1000) worst = Math.max(worst, Math.abs(q[9] - 3 * now / 1000)); }
   ok(worst <= 0.15, `prediction: at 3 m/s, 150 ms late and some lost, at most ${worst.toFixed(3)} m out`);
-  ok(openTransport() === null, 'with no way to a friend the transport says null (the button is then not shown)');
+  ok(openTransport() === null && openTransport('vite') === null && openTransport('p2p') === null, 'with no way to a friend the transport says null (the button is then not shown)');
   {   // the sender and the buffered view together, on a made-up climb: a move every 0.7 s, a lead fall, and one time put 20 m away; 150 ms line (+ 0..16 ms), 5 % lost
     let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647, ease = x => x * x * (3 - 2 * x);
     const hips = ms => { const s = ms / 1000, step = Math.floor(s / 0.7), in1 = ease(Math.min(1, (s / 0.7 - step) / 0.45)); let y = 1 + 0.35 * (step + in1), x = 0.25 * Math.sin((step + in1) * 2.1);

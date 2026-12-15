@@ -14,10 +14,10 @@ async function socket(address) {
   ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } else for (const f of listeners) f(m); };
   return { listeners, send: (method, params = {}) => new Promise(r => { const id = ++n; pend.set(id, r); ws.send(JSON.stringify({ id, method, params })); }), close: () => ws.close() };
 }
-async function browser([W, H]) {
+export async function browser([W, H], extra = []) {
   const port = 9900 + Math.floor(Math.random() * 90);
   const edge = launchEdge(EXE, ['--headless=new', `--remote-debugging-port=${port}`, '--use-angle=d3d11', '--ignore-gpu-blocklist', '--hide-scrollbars', '--mute-audio', '--lang=en-US', '--accept-lang=en-US', `--window-size=${W},${H}`,
-    '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows']);
+    '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', ...extra]);
   let v; for (let i = 0; i < 60 && !v; i++) { try { v = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch { await sleep(200); } }
   if (!v) { edge.close(); throw new Error('Edge did not start'); }
   const root = await socket(v.webSocketDebuggerUrl);
@@ -79,7 +79,7 @@ const kit = () => {
   return true;
 };
 
-const until = async (tab, expr, ms, every = 100) => { const t0 = Date.now(); for (;;) { if (await tab.ev(expr)) return (Date.now() - t0) / 1000; if (Date.now() - t0 > ms) return null; await sleep(every); } };
+export const until = async (tab, expr, ms, every = 100) => { const t0 = Date.now(); for (;;) { if (await tab.ev(expr)) return (Date.now() - t0) / 1000; if (Date.now() - t0 > ms) return null; await sleep(every); } };
 const pct = (list, p) => { const s = [...list].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * p))] : NaN; };
 const f3 = x => (Number.isFinite(x) ? +x.toFixed(3) : x);
 // distance of each of B's samples [time, x, y, z] from where A was at that time (A's log interpolated; where A's own body jumps between two frames there is no in between: either of the two);
@@ -99,26 +99,52 @@ const hipsOf = 'window.__m1.log = []; window.__m1.rec = () => { const g = window
 // the error is against where A was at that moment, and how old the moment was when B's screen had it is the delay the player sees
 const hipsSeen = 'window.__m1.log = []; window.__m1.rec = () => { const p = window.__game.net?.pose; if (p) window.__m1.log.push([window.__m1.wall(), p[9], p[10], p[11]]); };';
 
-export async function runNet({ url, size, ok, shotDir }) {
-  const dim = size.split('x').map(Number), br = await browser(dim), shots = {};
+// pairing through the panel the player sees (M1b): A makes an invite, its text is read from the box and pasted into B's, B's reply text is pasted back into A's. Nothing else passes between the pages.
+export const pairP2p = async (A, B, nameA, nameB, { pre = '', wait = true } = {}) => {
+  const open = t => t.ev(`window.__game.netApi.openPanel(); const m = document.querySelector('.fr-mode'); if (m && m.style.display !== 'none' && /same Wi-Fi/.test(m.textContent)) m.click(); 1`);
+  const fill = (t, text) => t.ev(`const i = document.querySelector('.fr-in'); i.value = ${JSON.stringify(text)}; i.dispatchEvent(new Event('input')); 1`);
+  const outText = t => t.ev(`document.querySelector('.fr-out').value`);
+  const t0 = Date.now();
+  await A.ev(`localStorage.setItem('peendiwa.friendName', '${nameA}'); window.__game.loadFriend().then(() => 1)`); await B.ev(`localStorage.setItem('peendiwa.friendName', '${nameB}'); window.__game.loadFriend().then(() => 1)`);
+  if (pre) for (const t of [A, B]) await t.ev(pre + '; 1');
+  await open(A); await open(B);
+  await A.ev(`document.querySelector('.fr-create').click(); 1`);
+  const gotInvite = await until(A, `document.querySelector('.fr-out').value.length > 0`, 15000, 50), invite = await outText(A);
+  await fill(B, invite); await B.ev(`document.querySelector('.fr-go').click(); 1`);
+  const gotReply = await until(B, `document.querySelector('.fr-out').value.length > 0`, 15000, 50), reply = await outText(B);
+  await fill(A, reply); await A.ev(`document.querySelector('.fr-go').click(); 1`);
+  if (!wait) return { invite, reply, gotInvite, gotReply };
+  const seenA = await until(A, `!!window.__game.net.pose && window.__game.net.name === '${nameB}'`, 25000, 50), seenB = await until(B, `!!window.__game.net.pose && window.__game.net.name === '${nameA}'`, 25000, 50);
+  for (const t of [A, B]) await t.ev(`document.querySelector('.fr-close').click(); 1`);
+  const shown = await A.ev(`document.querySelector('.fr-card').style.display`) === 'none' && await A.ev('window.__game.modes.uiOpen') === false;   // (the panel closes and the game is playable again)
+  return { invite, reply, gotInvite, gotReply, seenA, seenB, took: (Date.now() - t0) / 1000, shown };
+};
+export async function runNet({ url, size, ok, shotDir, via = 'vite', tag = '', edgeArgs = [] }) {
+  const tagged = size + tag, dim = size.split('x').map(Number), br = await browser(dim, edgeArgs), shots = {};
   const strip = async (name, pngs, scale) => {   // pictures of one page in a row, each scaled
     const page = await br.tab(null, [Math.round((dim[0] * scale + 8) * pngs.length), Math.round(dim[1] * scale)]);
     await page.ev(`document.documentElement.innerHTML = '<body style="margin:0;background:#26312f;display:flex;gap:8px"></body>'; const ims = ${JSON.stringify(pngs)}.map(x => { const i = document.createElement('img'); i.width = ${Math.round(dim[0] * scale)}; i.src = 'data:image/png;base64,' + x; document.body.appendChild(i); return i; }); Promise.all(ims.map(i => i.decode())).then(() => 1)`);
-    fs.writeFileSync(path.join(shotDir, `${name}-${size}.png`), Buffer.from(await page.shot(), 'base64')); shots[name] = true; await page.close();
+    fs.writeFileSync(path.join(shotDir, `${name}${tag}-${size}.png`), Buffer.from(await page.shot(), 'base64')); shots[name] = true; await page.close();
   };
   const sideBySide = async (name, a, b) => {
     const [x, y] = [await a.shot(), await b.shot()], page = await br.tab(null, [dim[0] * 2 + 8, dim[1]]);
     await page.ev(`document.documentElement.innerHTML = '<body style="margin:0;background:#26312f;display:flex;gap:8px"><img><img></body>'; const im = document.querySelectorAll('img'); im[0].src = 'data:image/png;base64,${x}'; im[1].src = 'data:image/png;base64,${y}'; Promise.all([...im].map(i => i.decode())).then(() => 1)`);
-    fs.writeFileSync(path.join(shotDir, `${name}-${size}.png`), Buffer.from(await page.shot(), 'base64')); shots[name] = true; await page.close();
+    fs.writeFileSync(path.join(shotDir, `${name}${tag}-${size}.png`), Buffer.from(await page.shot(), 'base64')); shots[name] = true; await page.close();
   };
   try {
     const A = await br.tab(url), B = await br.tab(url);
-    await A.ev(`localStorage.setItem('peendiwa.friendName', 'Ann'); window.__game.loadFriend().then(f => { f.open('create'); return 1; })`);
-    await B.ev(`localStorage.setItem('peendiwa.friendName', 'Bo'); window.__game.loadFriend().then(() => 1)`);
-    const gotCode = await until(A, `!!window.__game.net.code`, 5000), code = await A.ev(`window.__game.net.code`);
-    await B.ev(`window.__game.netApi.open('join', ${JSON.stringify(code)})`);
-    const seenA = await until(A, `!!window.__game.net.pose && window.__game.net.name === 'Bo'`, 5000, 50), seenB = await until(B, `!!window.__game.net.pose && window.__game.net.name === 'Ann'`, 5000, 50);
-    ok(gotCode !== null && /^[A-Z2-9]{5}$/.test(code) && seenA !== null && seenB !== null && Math.max(seenA, seenB) <= 2, `${size} join by code ${code}: both see each other in ${f3(Math.max(seenA ?? 99, seenB ?? 99))} s (limit 2)`);
+    let code = '';
+    if (via === 'p2p') {
+      const r = await pairP2p(A, B, 'Ann', 'Bo'); code = r.invite;
+      ok(r.gotInvite !== null && r.gotReply !== null && r.seenA !== null && r.seenB !== null && r.invite.length <= 600 && r.shown === true, `${tagged} pair by pasting two codes: invite ${r.invite.length} characters, reply ${r.reply.length}, linked and both see each other ${f3(r.took)} s after the first click (the invite took ${f3(r.gotInvite)} s, the reply ${f3(r.gotReply)} s; limit 600 characters)`);
+    } else {
+      await A.ev(`localStorage.setItem('peendiwa.friendName', 'Ann'); window.__game.loadFriend().then(f => { f.open('create'); return 1; })`);
+      await B.ev(`localStorage.setItem('peendiwa.friendName', 'Bo'); window.__game.loadFriend().then(() => 1)`);
+      const gotCode = await until(A, `!!window.__game.net.code`, 5000); code = await A.ev(`window.__game.net.code`);
+      await B.ev(`window.__game.netApi.open('join', ${JSON.stringify(code)})`);
+      const seenA = await until(A, `!!window.__game.net.pose && window.__game.net.name === 'Bo'`, 5000, 50), seenB = await until(B, `!!window.__game.net.pose && window.__game.net.name === 'Ann'`, 5000, 50);
+      ok(gotCode !== null && /^[A-Z2-9]{5}$/.test(code) && seenA !== null && seenB !== null && Math.max(seenA, seenB) <= 2, `${tagged} join by code ${code}: both see each other in ${f3(Math.max(seenA ?? 99, seenB ?? 99))} s (limit 2)`);
+    }
 
     // ---- walking
     for (const t of [A, B]) await t.ev(`window.__game.goto('crags'); 1`);
@@ -130,7 +156,7 @@ export async function runNet({ url, size, ok, shotDir }) {
     for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD']) { await A.ev(`window.__m1.key('${k}', true); 1`); await sleep(1200); await A.ev(`window.__m1.key('${k}', false); 1`); }
     await sleep(500);
     const wa = await A.ev('window.__m1.log'), wb = await B.ev('window.__m1.log'), we = errors(wa, wb), moved = wa.reduce((s, p, i) => s + (i ? Math.hypot(p[1] - wa[i - 1][1], p[3] - wa[i - 1][3]) : 0), 0);
-    ok(moved > 6 && we.length > 100 && Math.max(...we) <= 0.3, `${size} walking ${f3(moved)} m: the friend is seen within ${f3(Math.max(...we))} m of where they are (p95 ${f3(pct(we, 0.95))}, limit 0.3, ${we.length} frames)`);
+    ok(moved > 6 && we.length > 100 && Math.max(...we) <= 0.3, `${tagged} walking ${f3(moved)} m: the friend is seen within ${f3(Math.max(...we))} m of where they are (p95 ${f3(pct(we, 0.95))}, limit 0.3, ${we.length} frames)`);
     await A.ev(`const g = window.__game, h = g.state; g.netApi.debug.now(); 1`);
     await sideBySide('two-walk', A, B);
 
@@ -147,7 +173,7 @@ export async function runNet({ url, size, ok, shotDir }) {
       return { climbing: climbing !== null, pill: pill === 1, on: on !== null, mate: mate !== null };
     };
     const s = await onRoute('c4', A, B);
-    ok(s.climbing && s.pill && s.on && s.mate, `${size} at the foot of c4: A presses Climb, B presses "Belay Ann" (${s.pill ? 'the pill' : 'no pill shown'}), A has B on the rope, Nok steps back`);
+    ok(s.climbing && s.pill && s.on && s.mate, `${tagged} at the foot of c4: A presses Climb, B presses "Belay Ann" (${s.pill ? 'the pill' : 'no pill shown'}), A has B on the rope, Nok steps back`);
     for (const t of [A, B]) await t.ev(`Object.assign(window.__game.net.sim, ${JSON.stringify(BAD_LINE)}); 1`);
     await A.ev(hipsOf + ' window.__m1.bot = window.__m1.climber(); 1');
     await B.ev(`window.__m1.log = []; window.__m1.rec = () => { const g = window.__game; if (g.belay.on && g.net.there) { const h = g.hero.pose.hips; window.__m1.log.push([g.net.shown, h.x, h.y, h.z, window.__m1.wall()]); } }; window.__m1.bot = window.__m1.belayer(); 1`);
@@ -160,30 +186,30 @@ export async function runNet({ url, size, ok, shotDir }) {
     const hung = await until(A, `window.__game.climb.phase === 'climb' && window.__game.climb.leadMode.L.hang`, 8000);
     await sleep(1500);
     const c1 = await B.ev(`({ ...window.__game.belay.B.count, step: window.__game.belay.B.step, run: window.__game.belay.B.run })`), h1 = await A.ev(`const h = window.__game.climb.S.last.hang; ({ ground: h.ground, soft: h.soft, drop: +h.drop.toFixed(2), minHips: +h.minHips.toFixed(2) })`);
-    ok(four !== null && fellAt > 0 && hung !== null && c1.soft + c1.hard === 1 && h1.ground === false && h1.minHips > 0.3, `${size} a fall after 4 clips: B catches it (${c1.soft ? 'soft' : 'hard'} on B's side, ${h1.soft ? 'soft' : 'hard'} for A), ${h1.drop} m, lowest ${h1.minHips} m over the ground`);
+    ok(four !== null && fellAt > 0 && hung !== null && c1.soft + c1.hard === 1 && h1.ground === false && h1.minHips > 0.3, `${tagged} a fall after 4 clips: B catches it (${c1.soft ? 'soft' : 'hard'} on B's side, ${h1.soft ? 'soft' : 'hard'} for A), ${h1.drop} m, lowest ${h1.minHips} m over the ground`);
     const info = await B.ev('window.__m1.catchInfo'), late = await A.ev('window.__game.net.late');
-    ok(c1.soft + c1.hard === 1 && c1.soft === 1 && h1.soft === true, `${size} the soft catch B gives reaches A's rope (B: ${JSON.stringify(info)})`);
+    ok(c1.soft + c1.hard === 1 && c1.soft === 1 && h1.soft === true, `${tagged} the soft catch B gives reaches A's rope (B: ${JSON.stringify(info)})`);
     {   const laNow = await A.ev('window.__m1.log');   // how much later than the rope coming tight A gets B's catch, and whether A's body steps at that moment (A's hips, frame to frame)
       const steps = laNow.filter(s => s[0] >= fellAt && s[0] < fellAt + 3000).map((s, i, l) => (i ? Math.hypot(s[1] - l[i - 1][1], s[2] - l[i - 1][2], s[3] - l[i - 1][3]) : 0)), at = late.soft?.at ?? late.run?.at ?? 0;
       const near = laNow.filter(s => Math.abs(s[0] - at) < 150).map(s => laNow.indexOf(s)).map(i => (i ? Math.hypot(laNow[i][1] - laNow[i - 1][1], laNow[i][2] - laNow[i - 1][2], laNow[i][3] - laNow[i - 1][3]) : 0));
-      ok(!!late.soft && late.soft.ms !== null, `${size} on A's screen B's soft catch comes ${late.soft?.ms} ms after the rope came tight (hard-catch run-out: ${late.run?.ms ?? '-'} ms); A's hips move at most ${f3(Math.max(...near, 0))} m in one frame within 150 ms of it (at most ${f3(Math.max(...steps))} m in any frame of the catch, median ${f3(pct(steps, 0.5))}); pictures: two-catch-A-${size}.png`);
+      ok(!!late.soft && late.soft.ms !== null, `${tagged} on A's screen B's soft catch comes ${late.soft?.ms} ms after the rope came tight (hard-catch run-out: ${late.run?.ms ?? '-'} ms); A's hips move at most ${f3(Math.max(...near, 0))} m in one frame within 150 ms of it (at most ${f3(Math.max(...steps))} m in any frame of the catch, median ${f3(pct(steps, 0.5))}); pictures: two-catch-A-${size}.png`);
     }
     const top = await until(A, `window.__game.climb.leadMode.L?.sent`, 120000, 250);
     const bolts = await A.ev(`({ n: window.__game.climb.leadMode.L?.bolts.length, c: window.__game.climb.leadMode.L?.clipped.length })`);
-    ok(top !== null && bolts.c === bolts.n, `${size} A climbs on to the anchor with B on the rope: ${bolts.c} of ${bolts.n} clipped, A waits there to be lowered`);
+    ok(top !== null && bolts.c === bolts.n, `${tagged} A climbs on to the anchor with B on the rope: ${bolts.c} of ${bolts.n} clipped, A waits there to be lowered`);
     const lowering = await until(B, `window.__game.belay.B?.step === 'lower'`, 30000);
     await sleep(1500);
     await sideBySide('two-lower', A, B);
     const down = await until(A, `window.__game.modes.mode === 'walk'`, 90000, 250), done = await until(B, `!window.__game.belay.on`, 20000, 250);
     const la = await A.ev('window.__m1.log'), lb = await B.ev('window.__m1.log'), end = await B.ev(`({ rate: window.__game.belay.debug?.last?.rate ?? window.__game.belay.last?.rate, count: window.__game.belay.last.count })`);
-    ok(lowering !== null && down !== null && done !== null && !!end.rate, `${size} B lowers A to the ground and the belay ends on both sides (rating "${end.rate}", ${JSON.stringify(end.count)})`);
+    ok(lowering !== null && down !== null && done !== null && !!end.rate, `${tagged} B lowers A to the ground and the belay ends on both sides (rating "${end.rate}", ${JSON.stringify(end.count)})`);
     // the body B sees, against A's own at the moment B shows (every frame from the first clip to the ground: the fall, the hang and the lower too)
     const worst = {}, all = errors(la, lb, worst), age = lb.map(s => s[4] - s[0]);
-    ok(all.length > 600 && pct(all, 0.95) <= 0.15, `${size} at 150 ms and 5 % loss the hips B sees are within ${f3(pct(all, 0.95))} m (p95) of where A was at that moment (limit 0.15; ${all.length} frames)`);
-    ok(all.length > 600 && Math.max(...all) <= 0.5, `${size} no jump: at most ${f3(Math.max(...all))} m off in any frame (limit 0.5; the worst while A was in "${worst.phase}", ${f3((worst.t - fellAt) / 1000)} s from the fall)`);
-    ok(Math.max(...age) <= 300 && Math.min(...age) >= 0, `${size} what B sees is at most ${Math.round(Math.max(...age))} ms old (median ${Math.round(pct(age, 0.5))}, limit 300, line delay 150 ms included)`);
+    ok(all.length > 600 && pct(all, 0.95) <= 0.15, `${tagged} at 150 ms and 5 % loss the hips B sees are within ${f3(pct(all, 0.95))} m (p95) of where A was at that moment (limit 0.15; ${all.length} frames)`);
+    ok(all.length > 600 && Math.max(...all) <= 0.5, `${tagged} no jump: at most ${f3(Math.max(...all))} m off in any frame (limit 0.5; the worst while A was in "${worst.phase}", ${f3((worst.t - fellAt) / 1000)} s from the fall)`);
+    ok(Math.max(...age) <= 300 && Math.min(...age) >= 0, `${tagged} what B sees is at most ${Math.round(Math.max(...age))} ms old (median ${Math.round(pct(age, 0.5))}, limit 300, line delay 150 ms included)`);
     const stats = await A.ev('({ calls: window.__m1.calls, tris: window.__m1.tris })'), stats2 = await B.ev('({ calls: window.__m1.calls, tris: window.__m1.tris })');
-    ok(Math.max(stats.calls, stats2.calls) <= 100 && Math.max(stats.tris, stats2.tris) <= 120000, `${size} with the friend drawn: at most ${Math.max(stats.calls, stats2.calls)} draw calls and ${(Math.max(stats.tris, stats2.tris) / 1000).toFixed(1)}k triangles (limits 100 and 120k)`);
+    ok(Math.max(stats.calls, stats2.calls) <= 100 && Math.max(stats.tris, stats2.tris) <= 120000, `${tagged} with the friend drawn: at most ${Math.max(stats.calls, stats2.calls)} draw calls and ${(Math.max(stats.tris, stats2.tris) / 1000).toFixed(1)}k triangles (limits 100 and 120k)`);
 
     // ---- B's page closes mid-route
     for (const t of [A, B]) await t.ev(`Object.assign(window.__game.net.sim, { delay: 0, loss: 0 }); window.__m1.bot = null; window.__m1.rec = null; window.__m1.release(); 1`);
@@ -194,13 +220,14 @@ export async function runNet({ url, size, ok, shotDir }) {
     const before = await A.ev('window.__m1.frames'), t0 = Date.now(); await B.close();
     const took = await until(A, `!window.__game.netApi.mate && window.__game.npcs.nokSpot.wall === 'c1' && window.__game.npcs.nokSpot.left < 2.5`, 10000);
     await sleep(2000); const after = await A.ev('window.__m1.frames'), more = await A.ev('window.__game.climb.leadMode.L?.clipped.length ?? 0');
-    ok(d.on && d.mate && took !== null && (Date.now() - t0) / 1000 <= 14 && after - before > 30, `${size} B's page closed mid-route: A does not freeze (${after - before} frames since), Nok has the rope after ${f3(took)} s (limit 10; ${more} clipped now)`);
+    ok(d.on && d.mate && took !== null && (Date.now() - t0) / 1000 <= 14 && after - before > 30, `${tagged} B's page closed mid-route: A does not freeze (${after - before} frames since), Nok has the rope after ${f3(took)} s (limit 10; ${more} clipped now)`);
 
     // ---- rubbish from the other side
     await A.ev('window.__m1.bot = null; 1');
     const C2 = await br.tab(url);
-    await C2.ev(`localStorage.setItem('peendiwa.friendName', 'Cee'); window.__game.loadFriend().then(f => { f.open('join', ${JSON.stringify(code)}); return 1; })`);
-    await until(C2, `window.__game.net.there`, 5000);
+    if (via === 'p2p') { await A.ev('window.__game.netApi.hangUp(); 1'); await pairP2p(A, C2, 'Ann', 'Cee'); }   // (a room of two: A makes a new one for the third page)
+    else { await C2.ev(`localStorage.setItem('peendiwa.friendName', 'Cee'); window.__game.loadFriend().then(f => { f.open('join', ${JSON.stringify(code)}); return 1; })`); }
+    await until(C2, `window.__game.net.there`, 8000);
     const sent = await C2.ev(`(async () => {
       const api = window.__game.netApi.debug, big = 'x'.repeat(5000), html = '<img src=x onerror="window.__pwned=1">', good = { k: 's', t: api.now(), n: 1e6, m: 'belay', r: 'c1', p: Array(45).fill(0), c: null, b: null };
       const junk = [null, 5, 'str', [], {}, { k: 's' }, { ...good, t: NaN }, { ...good, n: -1 }, { ...good, m: html }, { ...good, r: html }, { ...good, p: Array(45).fill(1e12) }, { ...good, p: Array(45).fill(NaN) }, { ...good, p: big }, { ...good, c: { cl: html } }, { ...good, b: { st: 'climb', sl: 1e9 } }, { k: 'hi', name: big }, { k: 'hi', name: html }, { k: 'ping', t0: html }, { k: 'pong', t0: Infinity, t1: 0 }, { k: html }];
@@ -209,8 +236,8 @@ export async function runNet({ url, size, ok, shotDir }) {
     await sleep(1500);
     const hurt = await A.ev(`({ imgs: document.querySelectorAll('img[src="x"]').length, pwned: !!window.__pwned, name: window.__game.net.name, frames: window.__m1.frames })`);
     await sleep(500); const still = await A.ev('window.__m1.frames');
-    ok(sent === 200 && hurt.imgs === 0 && !hurt.pwned && hurt.name.length <= 16 && still > hurt.frames && A.errors.length === 0, `${size} ${sent} bad messages: nothing shown as HTML, the name is at most 16 characters ("${hurt.name}"), the game runs on, ${A.errors.length} errors`);
-    ok(A.errors.length === 0 && B.errors.length === 0 && C2.errors.length === 0, `${size} no console errors on any page${[...A.errors, ...B.errors, ...C2.errors].slice(0, 3).map(e => ' | ' + e).join('')}`);
-    ok(['two-walk', 'two-belay', 'two-lower'].every(k => shots[k]), `${size} shots: two pages side by side (walking, belaying, lowering)`);
-  } catch (e) { ok(false, `${size} two players: ${String(e.message || e).slice(0, 400)}`); } finally { br.close(); }
+    ok(sent === 200 && hurt.imgs === 0 && !hurt.pwned && hurt.name.length <= 16 && still > hurt.frames && A.errors.length === 0, `${tagged} ${sent} bad messages: nothing shown as HTML, the name is at most 16 characters ("${hurt.name}"), the game runs on, ${A.errors.length} errors`);
+    ok(A.errors.length === 0 && B.errors.length === 0 && C2.errors.length === 0, `${tagged} no console errors on any page${[...A.errors, ...B.errors, ...C2.errors].slice(0, 3).map(e => ' | ' + e).join('')}`);
+    ok(['two-walk', 'two-belay', 'two-lower'].every(k => shots[k]), `${tagged} shots: two pages side by side (walking, belaying, lowering)`);
+  } catch (e) { ok(false, `${tagged} two players: ${String(e.message || e).slice(0, 400)}`); } finally { br.close(); }
 }
