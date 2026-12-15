@@ -234,7 +234,7 @@ export function createBelay({ climb, npcs, hero, camera }) {
     ropeTo.set(B.step === 'climb' ? (B.slack < band()[0] ? K.rope.tight : B.slack > band()[1] ? K.rope.loose : K.rope.good) : K.rope.good); ropeCol.lerp(ropeTo, Math.min(1, dt * 8)); lead.rope.tint(B.step === 'climb' || B.step === 'catch' ? ropeCol : null);
     const L = lead.L; if (!L) return;
     const pose = src.pose, clip = L.clipped.length ? L.bolts[L.clipped.at(-1)].pos : L.bolts[0].pos;
-    view.update(dt, { wall: B.w, belayer: B.up ? B.at : npcs.byId.nok, hips: pose.hips, head: pose.head, feet: [pose.lFoot, pose.rFoot], clip: B.up ? pose.hips : clip, fall: B.step === 'catch' || !!B.slip, drag: [...input.pointers.values()].some(p => p.role === 'orbit') });
+    view.update(dt, { wall: B.w, belayer: B.up ? B.at : npcs.byId.nok, hips: pose.hips, head: pose.head, feet: [pose.lFoot, pose.rFoot], clip: B.up || B.step === 'untie' ? pose.hips : clip, fall: B.step === 'catch' || !!B.slip, drag: [...input.pointers.values()].some(p => p.role === 'orbit') });
     hud.update(dt, B.lineT > 0 && B.line ? clientLine(B.line) : '', pose.head, pose.lHand, pose.rHand, cue(dt), pose);
   }
 

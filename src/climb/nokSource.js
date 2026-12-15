@@ -61,7 +61,7 @@ export function createNokSource({ climb, rig, gear, shortPump }) {
     if (h.state !== 'drag') { drop(h); B.clip = null; return; }
     c.t += dt;
     h.aim.copy(pose.hips).lerp(pose.chest, 0.12).addScaledVector(B.w.front, -0.06);   // the tie-in (as lead.js)
-    if (c.phase === 'reach' && c.t <= K.reachT * 0.35) h.aim.y -= K.signal.dip;   // M1: the hand goes under the knot first: taking the rope
+    if (c.phase === 'reach' && c.t <= K.reachT * 0.5) h.aim.y -= K.signal.dip;   // M1: the hand goes under the knot first: taking the rope
     if (c.phase === 'wait' || c.t > K.reachT * 0.5) h.aim.addScaledVector(UP, 0.46 + (c.phase === 'wait' ? 0.12 * Math.sin(c.t * 9) : 0)).addScaledVector(B.w.front, 0.1);   // up with it; short of rope she tugs
     if (c.phase === 'reach') { if (c.t >= K.reachT) { c.phase = 'wait'; c.t = 0; } return; }
     if (B.slack >= K.clipOk - rig.gearTol() / 2) {

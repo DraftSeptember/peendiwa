@@ -33,14 +33,14 @@ const CASES = {
   // a whole lead line: every draw clipped, to the anchor, down, and the rating line on the screen
   async clipAll() {
     const ok = startBelay(CASE_ARG); if (!ok) return { ok };
-    const bolts = L().bolts.length, rope = { max: 0 }; let clipped = 0, sent = false, rateShown = null, rateText = '', minOver = 9;
+    const bolts = L().bolts.length, rope = { max: 0 }; let clipped = 0, sent = false, rateShown = null, rateText = '', bubble = '', minOver = 9;
     run({}, null, b => {
       const q = L(); if (q) { clipped = Math.max(clipped, q.clipped.length); sent ||= q.sent; }
       minOver = Math.min(minOver, C.pose.hips.y - b.w.floor(C.pose.hips.x, C.pose.hips.z)); rope.max = Math.max(rope.max, b.slack);
-      if (b.step === 'untie' && b.rate && rateShown === null && b.t > 2) { rateText = DLG.clientLine({ great: 'rateGreat', ok: 'rateOk', scary: 'rateScary' }[b.rate]); rateShown = document.body.innerText.replace(/\s+/g, ' ').includes(rateText.replace(/\s+/g, ' ')); }
+      if (b.step === 'untie' && b.rate && rateShown === null && b.t > 2) { rateText = DLG.clientLine({ great: 'rateGreat', ok: 'rateOk', scary: 'rateScary' }[b.rate]); rateShown = document.body.innerText.replace(/\s+/g, ' ').includes(rateText.replace(/\s+/g, ' ')); const e = document.getElementById('nokbubble'), h = g.worldToScreen(C.pose.head, g.camera, new g.THREE.Vector2()); bubble = `${e?.style.display}/${e?.style.visibility}/her head at ${Math.round(h.x)},${Math.round(h.y)} of ${innerWidth}x${innerHeight}`; }
     });
     releaseAll(); const last = g.belay.last;
-    return { ok, ended: !g.belay.on, mode: g.modes.mode, bolts, clipped, sent, rate: last.rate, count: last.count, run: last.run, deck: last.deck, alone: last.alone, rateShown, rateText, minOver: r2(minOver), good: last.count.good };
+    return { ok, ended: !g.belay.on, mode: g.modes.mode, bolts, clipped, sent, rate: last.rate, count: last.count, run: last.run, deck: last.deck, alone: last.alone, rateShown, rateText, bubble, minOver: r2(minOver), good: last.count.good };
   },
   // before a clip: she sinks a little, looks down to you, and her hand goes under the knot before the rope comes up
   async signal() {

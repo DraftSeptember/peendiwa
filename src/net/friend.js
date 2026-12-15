@@ -31,7 +31,7 @@ const wall = () => performance.timeOrigin + performance.now();   // ms, the same
 const NAME_KEY = 'peendiwa.friendName';
 
 export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay, modes}
-  const { climb, npcs, hero, camera, belay, modes } = env, lead = climb.lead, K = C.belay;
+  const { climb, npcs, hero, camera, belay, modes } = env, lead = climb.lead, S = climb.nok.S, K = C.belay;   // S: the climb's state
   const tracker = createTracker(), friendPose = newPose(), screen = new THREE.Vector2(), view = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const sim = { delay: 0, loss: 0 };   // (checks only, with ?debug: a bad line)
   let link = null, code = '', there = false, peerName = '', peer = null, peerAt = 0, peerN = -1, heard = 0, offset = 0, bestRtt = Infinity, sample = null;
@@ -122,13 +122,13 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
 
   // ---------- what goes out
   const pack = pose => { const p = []; for (const j of JOINTS) p.push(Math.round(pose[j].x * 100), Math.round(pose[j].y * 100), Math.round(pose[j].z * 100)); return p; };
-  const climbing = () => !belay.on && !!lead.L && climb.S.phase !== 'idle';
+  const climbing = () => !belay.on && !!lead.L && S.phase !== 'idle';
   function snapshot() {
     const now = wall(), me = belay.on ? npcs.byId.nok.pose : hero.pose, source = belay.friend;
     let m = 'other', r = '', c = null, b = null;
     if (source) { m = 'belay'; r = belay.debug.B.id; b = source.state(); }
     else if (climbing()) {
-      const L = lead.L, ph = climb.S.phase; m = 'climb'; r = climb.S.id;
+      const L = lead.L, ph = S.phase; m = 'climb'; r = S.id;
       let f = null;
       if (ph === 'catch' && L.fall) { if (fallN !== L.falls) { fallN = L.falls; fallT0 = now - L.fall.t * 1000; } f = { t0: fallT0, y0: +L.fall.y0.toFixed(3), rest: +(L.fall.air ? L.fall.y0 - L.fall.len : L.fall.rest).toFixed(3) }; }
       c = { ph: ph === 'catch' || ph === 'lower' || ph === 'climb' ? ph : ph === 'dyno' ? 'climb' : ph === 'exit' || ph === 'fall' || ph === 'fallend' ? 'end' : 'start', cl: L.clipped.slice(0, 40), wc: L.clip ? L.clip.i : -1, ck: L.clip?.k ?? '', hg: !!L.hang, sn: !!L.sent, fn: L.falls, ta, la, f };
@@ -149,10 +149,10 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
     ask(what) { if (what === 'take') ta++; else la++; toast(tr(what === 'take' ? 'askTake' : 'askLower')); },
   };
   function climberSide() {
-    const L = lead.L, on = climbing() && fresh() && peer.m === 'belay' && peer.r === climb.S.id && !!peer.b && peer.b.st !== 'untie' && peer.b.st !== 'done';
+    const L = lead.L, on = climbing() && fresh() && peer.m === 'belay' && peer.r === S.id && !!peer.b && peer.b.st !== 'untie' && peer.b.st !== 'done';
     if (on) {
-      if (L.mate !== mate) { L.mate = mate; mateRoute = climb.S.id; softDone = runDone = -1; lowered = false; npcs.belayAt(null); toast(tr('onBelay', peerName || tr('friend'))); }
-      const b = peer.b, ph = climb.S.phase;
+      if (L.mate !== mate) { L.mate = mate; mateRoute = S.id; softDone = runDone = -1; lowered = false; npcs.belayAt(null); toast(tr('onBelay', peerName || tr('friend'))); }
+      const b = peer.b, ph = S.phase;
       if (ph === 'climb' && L.hang && b.tk !== L.taking) lead.take();
       if (ph === 'climb' && b.lw && !lowered && (L.sent || L.hang)) lowered = lead.lower();
       if (ph === 'catch' && L.fall) {
@@ -162,9 +162,9 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
     } else if (L?.mate === mate) {
       const done = fresh() && peer.b && (peer.b.st === 'untie' || peer.b.st === 'done');
       L.mate = null;
-      if (!done && climb.S.phase !== 'idle' && climb.S.phase !== 'exit') {   // Nok takes the rope, and lets you down if that is what you were waiting for
-        const to = climb.walls[climb.S.id]?.b.belay || null; npcs.belayAt(to); npcs.hurry(2);
-        if (climb.S.phase === 'climb' && L.sent && L.hang) lead.lower();
+      if (!done && S.phase !== 'idle' && S.phase !== 'exit') {   // Nok takes the rope, and lets you down if that is what you were waiting for
+        const to = climb.walls[S.id]?.b.belay || null; npcs.belayAt(to); npcs.hurry(2);
+        if (S.phase === 'climb' && L.sent && L.hang) lead.lower();
         toast(tr('takeover', peerName || tr('friend')));
       }
     }

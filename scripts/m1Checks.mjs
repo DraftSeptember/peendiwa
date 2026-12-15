@@ -76,7 +76,7 @@ for (const size of browserWanted ? sizes : []) {
   if (want('clipAll')) for (const id of ['c4', 'c5', 'lead1']) {
     const R = T(`clip all ${id}`, `clipAll:${id}`); if (!R) continue;
     ok(R.ok && R.ended && R.mode === 'walk' && R.clipped === R.bolts && R.sent, `${id}: ${R.clipped} of ${R.bolts} draws clipped, anchor reached, down, back to walking (${R.good} clips with rope in time)`);
-    ok((R.rate === 'great' || R.rate === 'ok') && R.rateShown === true && !R.alone && R.run === 0 && R.minOver > 0.3, `${id}: rating "${R.rate}" and its line on screen "${R.rateText}", hips never under ${R.minOver} m`);
+    ok((R.rate === 'great' || R.rate === 'ok') && R.rateShown === true && !R.alone && R.run === 0 && R.minOver > 0.3, `${id}: rating "${R.rate}" and its line on screen "${R.rateText}"${R.rateShown ? '' : ` NOT SHOWN (${R.bubble}; alone ${R.alone}, run ${R.run})`}, hips never under ${R.minOver} m`);
   }
   if (want('signal')) {
     const R = T('clip signal', 'signal:c4');

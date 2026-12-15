@@ -28,7 +28,7 @@ async function browser([W, H]) {
     s.listeners.push(m => { if (m.method === 'Runtime.exceptionThrown') errors.push(String(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text).slice(0, 300)); else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push('console.error ' + m.params.args.map(a => a.value ?? a.description).join(' ').slice(0, 300)); });
     await s.send('Page.enable'); await s.send('Runtime.enable');
     await s.send('Emulation.setDeviceMetricsOverride', { width: size[0], height: size[1], deviceScaleFactor: 1, mobile: false });
-    const ev = async e => { const r = (await s.send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result; if (r?.exceptionDetails) throw new Error(String(r.exceptionDetails.exception?.description || r.exceptionDetails.text).slice(0, 400)); return r?.result?.value; };
+    const ev = async e => { const r = (await s.send('Runtime.evaluate', { expression: `{ ${e}\n }`, awaitPromise: true, returnByValue: true })).result; if (r?.exceptionDetails) throw new Error(String(r.exceptionDetails.exception?.description || r.exceptionDetails.text).slice(0, 400)); return r?.result?.value; };
     if (url) { await s.send('Page.navigate', { url }); await sleep(500); await ev(`new Promise((r, x) => { let n = 0; const f = () => window.__game ? r(1) : ++n > 600 ? x(new Error('no game')) : setTimeout(f, 100); f(); })`); await ev(`(${kit})()`); }
     return { ev, errors, send: s.send, shot: async () => (await s.send('Page.captureScreenshot', { format: 'png' })).result.data, close: async () => { s.close(); await root.send('Target.closeTarget', { targetId: target }); } };
   }
@@ -54,7 +54,7 @@ const kit = () => {
     S.pump = Math.min(S.pump, 8); const holds = S.wall.holds, now = wall();
     if (L.hang) {   // sitting on the rope: a few seconds, then back on the highest pair in reach
       if (!sat) sat = now; if (now - sat < 5000 || L.taking === undefined) return;
-      const top = Math.max(0, ...holds.filter(h => h.y - S.wall.base.y < g.hero.pose.hips.y - S.wall.base.y + 1.1).map(h => h.i));
+      const at = new g.THREE.Vector3(), top = Math.max(0, ...holds.filter(h => S.wall.gripPos(h, 0, at).y < g.hero.pose.hips.y + 1.1).map(h => h.i));
       grip('L', holds[Math.max(0, top - 1)], 0); grip('R', holds[top], 0); moved = now; sat = 0; return;
     }
     sat = 0; if (L.clip) return;
