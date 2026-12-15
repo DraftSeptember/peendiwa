@@ -12,7 +12,7 @@ import { peerBelay } from '../ui/bubble.js';
 import { worldToScreen } from '../render/lens.js';
 import { openTransport } from './transport.js';
 import { clean, cleanName, cleanCode, NAME_MAX, CODE_LEN } from './protocol.js';
-import { createTracker, unpack } from './snapshots.js';
+import { createTracker, createSender, viewLag, unpack } from './snapshots.js';
 import { createFriendSource, putPose, FRIEND_LOOK } from './friendSource.js';
 
 export const NET = { hz: 15, quiet: 3000, pingEvery: 1000, near: 10, toast: 3.5 };
@@ -32,14 +32,14 @@ const NAME_KEY = 'peendiwa.friendName';
 
 export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay, modes}
   const { climb, npcs, hero, camera, belay, modes } = env, lead = climb.lead, S = climb.nok.S, K = C.belay;   // S: the climb's state
-  const tracker = createTracker(), friendPose = newPose(), screen = new THREE.Vector2(), view = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  const tracker = createTracker(), sender = createSender(NET.hz), friendPose = newPose(), screen = new THREE.Vector2(), view = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const sim = { delay: 0, loss: 0 };   // (checks only, with ?debug: a bad line)
   let link = null, code = '', there = false, peerName = '', peer = null, peerAt = 0, peerN = -1, heard = 0, offset = 0, bestRtt = Infinity, sample = null;
-  let n = 0, sentAt = 0, wanted = '', mateRoute = '', ta = 0, la = 0, fallN = -1, fallT0 = 0, softDone = -1, runDone = -1, lowered = false, pinger = 0, status = 'off', toastT = 0;
+  let n = 0, line = 0.05, lag = 0, shownAt = 0, wanted = '', mateRoute = '', ta = 0, la = 0, fallN = -1, fallT0 = 0, softDone = -1, runDone = -1, lowered = false, pinger = 0, status = 'off', toastT = 0;
   const name = () => cleanName(localStorage.getItem(NAME_KEY) || '') || tr('friend');
   const local = t => t - offset;
   const fresh = () => there && !!peer && wall() - peerAt < NET.quiet;
-  const session = { local, name: () => peerName, pose: () => sample, climb: id => (fresh() && peer.m === 'climb' && peer.r === id ? peer.c : null) };
+  const session = { local, lag: () => lag, name: () => peerName, pose: () => sample, climb: id => (fresh() && peer.m === 'climb' && peer.r === id ? peer.c : null) };
 
   // ---------- on screen: the panel, one line of news, their name over them
   const style = document.createElement('style');
@@ -80,7 +80,7 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
   panels.add('friend', { get open() { return !!card && card.style.display !== 'none'; }, close: hidePanel });
 
   // ---------- the line
-  function reset() { there = false; peerName = ''; peer = null; peerAt = 0; peerN = -1; offset = 0; bestRtt = Infinity; sample = null; tracker.reset(); peerBelay.name = ''; wanted = ''; }
+  function reset() { there = false; peerName = ''; peer = null; peerAt = 0; peerN = -1; offset = 0; bestRtt = Infinity; sample = null; line = 0.05; lag = 0; tracker.reset(); sender.reset(); peerBelay.name = ''; wanted = ''; }
   function hangUp(why = 'off') { const l = link; link = null; code = ''; status = why; clearInterval(pinger); reset(); l?.close(); }
   function open(op, c = '') {
     const tp = openTransport(); if (!tp) return false;
@@ -116,6 +116,7 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
     else if (d.k === 'pong') { const now = wall(), rtt = now - d.t0; if (rtt >= 0 && rtt < bestRtt * 1.2 + 5) { bestRtt = Math.min(bestRtt, rtt); offset = d.t1 - (d.t0 + now) / 2; } }
     else if (d.k === 's') {
       if (d.n <= peerN) return; peerN = d.n; peer = d; peerAt = wall();
+      const took = Math.max(0, Math.min(1, (peerAt - local(d.t)) / 1000)); line += (took - line) * (took > line ? 0.3 : 0.05);   // how long their line takes (quick to believe it got slower)
       tracker.push(local(d.t), unpack(d.p), d.c?.f ? { t0: local(d.c.f.t0), y0: d.c.f.y0, rest: d.c.f.rest } : null);
     }
   }
@@ -123,8 +124,9 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
   // ---------- what goes out
   const pack = pose => { const p = []; for (const j of JOINTS) p.push(Math.round(pose[j].x * 100), Math.round(pose[j].y * 100), Math.round(pose[j].z * 100)); return p; };
   const climbing = () => !belay.on && !!lead.L && S.phase !== 'idle';
-  function snapshot() {
-    const now = wall(), me = belay.on ? npcs.byId.nok.pose : hero.pose, source = belay.friend;
+  const body = () => (belay.on ? npcs.byId.nok.pose : hero.pose);
+  function snapshot() {   // what you are doing (the body and its time are put in by the sender)
+    const now = wall(), source = belay.friend;
     let m = 'other', r = '', c = null, b = null;
     if (source) { m = 'belay'; r = belay.debug.B.id; b = source.state(); }
     else if (climbing()) {
@@ -133,7 +135,7 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
       if (ph === 'catch' && L.fall) { if (fallN !== L.falls) { fallN = L.falls; fallT0 = now - L.fall.t * 1000; } f = { t0: fallT0, y0: +L.fall.y0.toFixed(3), rest: +(L.fall.air ? L.fall.y0 - L.fall.len : L.fall.rest).toFixed(3) }; }
       c = { ph: ph === 'catch' || ph === 'lower' || ph === 'climb' ? ph : ph === 'dyno' ? 'climb' : ph === 'exit' || ph === 'fall' || ph === 'fallend' ? 'end' : 'start', cl: L.clipped.slice(0, 40), wc: L.clip ? L.clip.i : -1, ck: L.clip?.k ?? '', hg: !!L.hang, sn: !!L.sent, fn: L.falls, ta, la, f };
     } else if (!belay.on && modes.mode === 'walk') m = 'walk';
-    return { k: 's', t: now, n: ++n, m, r, p: pack(me), c, b };
+    return { k: 's', m, r, c, b };
   }
 
   // ---------- you climb, their hands are on your rope
@@ -190,6 +192,13 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
 
   return {
     openPanel, hidePanel, open, hangUp, ask,
+    // once a frame, after everyone has moved: your body as it is now (15 times a second, and at once around a jump)
+    post() {
+      if (!link || !there) return;
+      const list = sender.feed(wall(), pack(body())); if (!list.length) return;
+      const what = snapshot(); let last = null, msg = null;
+      for (const s of list) { if (s !== last) { msg = { ...what, t: s.t, n: ++n, p: s.p }; last = s; } send(msg); }   // (the same one twice keeps its number: the second is dropped there)
+    },
     get paired() { return there; },
     get mate() { return lead.L?.mate === mate; },
     // once a frame, before the belay and the climb
@@ -197,10 +206,10 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
       if (toastT > 0 && (toastT -= dt) <= 0) note.style.display = 'none';
       if (!link) { if (lead.L?.mate === mate) climberSide(); return; }
       if (there && wall() - heard > NET.quiet) { const who = peerName || tr('friend'); reset(); there = false; status = 'lost'; toast(tr('gone', who)); paint(); }
-      sample = there ? tracker.sample(wall(), dt) : null;
+      lag = viewLag(lag, line, peer?.m === 'climb', dt); const at = wall();
+      sample = there ? tracker.sample(at, dt, lag) : null; shownAt = at - lag * 1000 + offset;   // (their clock: what you see is how they were then)
       if (sample) putPose(sample, friendPose);
       climberSide(); belayerSide();
-      const now = wall(); if (there && now - sentAt >= 1000 / NET.hz - 4) { sentAt = now; send(snapshot()); }   // (wall time: the line has a rate, whatever the frame rate)
     },
     // into the one instanced figure mesh: them, unless the climber on your rope already is them
     draw(rig) {
@@ -215,7 +224,7 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
       tag.style.display = 'none';
     },
     debug: {
-      sim, send, get code() { return code; }, get there() { return there; }, get name() { return peerName; }, get peer() { return peer; }, get pose() { return sample; }, get offset() { return offset; }, get rtt() { return bestRtt; }, get status() { return status; }, get wanted() { return wanted; }, now: wall,
+      sim, send, get code() { return code; }, get there() { return there; }, get name() { return peerName; }, get peer() { return peer; }, get pose() { return sample; }, get offset() { return offset; }, get rtt() { return bestRtt; }, get status() { return status; }, get wanted() { return wanted; }, get lag() { return lag; }, get line() { return line; }, get shown() { return shownAt; }, now: wall,
     },
   };
 }

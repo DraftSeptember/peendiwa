@@ -81,16 +81,21 @@ const kit = () => {
 const until = async (tab, expr, ms, every = 100) => { const t0 = Date.now(); for (;;) { if (await tab.ev(expr)) return (Date.now() - t0) / 1000; if (Date.now() - t0 > ms) return null; await sleep(every); } };
 const pct = (list, p) => { const s = [...list].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * p))] : NaN; };
 const f3 = x => (Number.isFinite(x) ? +x.toFixed(3) : x);
-// distance of each of B's samples from where A really was at that moment (A's log interpolated in time)
-function errors(a, b, skip = () => false) {
+// distance of each of B's samples [time, x, y, z] from where A was at that time (A's log interpolated; where A's own body jumps between two frames there is no in between: either of the two);
+// `worst` gets the sample that is farthest off
+function errors(a, b, worst = {}) {
   const out = []; let i = 0;
   for (const [t, x, y, z] of b) {
-    while (i < a.length - 2 && a[i + 1][0] < t) i++; const p = a[i], q = a[i + 1]; if (!q || t < p[0] || t > q[0] || skip(t)) continue;
-    const k = (t - p[0]) / Math.max(1e-6, q[0] - p[0]); out.push(Math.hypot(x - (p[1] + (q[1] - p[1]) * k), y - (p[2] + (q[2] - p[2]) * k), z - (p[3] + (q[3] - p[3]) * k)));
+    while (i < a.length - 2 && a[i + 1][0] < t) i++; const p = a[i], q = a[i + 1]; if (!q || t < p[0] || t > q[0]) continue;
+    const k = (t - p[0]) / Math.max(1e-6, q[0] - p[0]), far = v => Math.hypot(x - v[1], y - v[2], z - v[3]);
+    const d = Math.hypot(q[1] - p[1], q[2] - p[2], q[3] - p[3]) > 0.35 ? Math.min(far(p), far(q)) : far(p.map((v, i) => (i && i < 4 ? v + (q[i] - v) * k : v)));
+    out.push(d); if (!(d <= worst.d)) Object.assign(worst, { d, t, phase: q[4] });
   }
   return out;
 }
-const hipsOf = 'window.__m1.log = []; window.__m1.rec = () => { const h = window.__game.hero.pose.hips; window.__m1.log.push([window.__m1.wall(), h.x, h.y, h.z]); };';
+const hipsOf = 'window.__m1.log = []; window.__m1.rec = () => { const g = window.__game, h = g.hero.pose.hips; window.__m1.log.push([window.__m1.wall(), h.x, h.y, h.z, g.climb.phase]); };';
+// the measure of the belay's picture (card M1, lead 2026-12-15): each of B's samples says which moment of A's it shows (net.shown, the sender's clock: here one machine, one clock);
+// the error is against where A was at that moment, and how old the moment was when B's screen had it is the delay the player sees
 const hipsSeen = 'window.__m1.log = []; window.__m1.rec = () => { const p = window.__game.net?.pose; if (p) window.__m1.log.push([window.__m1.wall(), p[9], p[10], p[11]]); };';
 
 export async function runNet({ url, size, ok, shotDir }) {
@@ -139,7 +144,7 @@ export async function runNet({ url, size, ok, shotDir }) {
     ok(s.climbing && s.pill && s.on && s.mate, `${size} at the foot of c4: A presses Climb, B presses "Belay Ann" (${s.pill ? 'the pill' : 'no pill shown'}), A has B on the rope, Nok steps back`);
     for (const t of [A, B]) await t.ev(`Object.assign(window.__game.net.sim, ${JSON.stringify(BAD_LINE)}); 1`);
     await A.ev(hipsOf + ' window.__m1.bot = window.__m1.climber(); 1');
-    await B.ev(`window.__m1.log = []; window.__m1.rec = () => { const g = window.__game; if (g.belay.on) { const h = g.hero.pose.hips; window.__m1.log.push([window.__m1.wall(), h.x, h.y, h.z]); } }; window.__m1.bot = window.__m1.belayer(); 1`);
+    await B.ev(`window.__m1.log = []; window.__m1.rec = () => { const g = window.__game; if (g.belay.on && g.net.there) { const h = g.hero.pose.hips; window.__m1.log.push([g.net.shown, h.x, h.y, h.z, window.__m1.wall()]); } }; window.__m1.bot = window.__m1.belayer(); 1`);
     const four = await until(A, `window.__game.climb.leadMode.L?.clipped.length >= 4`, 90000);
     await sideBySide('two-belay', A, B);
     await until(A, `!window.__game.climb.leadMode.L.clip`, 8000, 30);
@@ -158,9 +163,11 @@ export async function runNet({ url, size, ok, shotDir }) {
     const down = await until(A, `window.__game.modes.mode === 'walk'`, 90000, 250), done = await until(B, `!window.__game.belay.on`, 20000, 250);
     const la = await A.ev('window.__m1.log'), lb = await B.ev('window.__m1.log'), end = await B.ev(`({ rate: window.__game.belay.debug?.last?.rate ?? window.__game.belay.last?.rate, count: window.__game.belay.last.count })`);
     ok(lowering !== null && down !== null && done !== null && !!end.rate, `${size} B lowers A to the ground and the belay ends on both sides (rating "${end.rate}", ${JSON.stringify(end.count)})`);
-    // the body B sees, against A's own: everything, and with the first 0.35 s of the fall apart (nobody can know of a fall before the line has carried it)
-    const all = errors(la, lb), calm = errors(la, lb, t => t > fellAt - 50 && t < fellAt + 350);
-    ok(calm.length > 300 && Math.max(...calm) <= 0.15, `${size} at 150 ms and 5 % loss the hips B sees are within ${f3(Math.max(...calm))} m of A's (p95 ${f3(pct(calm, 0.95))}, limit 0.15; ${calm.length} frames; with the fall's first 0.35 s too: max ${f3(Math.max(...all))} m)`);
+    // the body B sees, against A's own at the moment B shows (every frame from the first clip to the ground: the fall, the hang and the lower too)
+    const worst = {}, all = errors(la, lb, worst), age = lb.map(s => s[4] - s[0]);
+    ok(all.length > 600 && pct(all, 0.95) <= 0.15, `${size} at 150 ms and 5 % loss the hips B sees are within ${f3(pct(all, 0.95))} m (p95) of where A was at that moment (limit 0.15; ${all.length} frames)`);
+    ok(all.length > 600 && Math.max(...all) <= 0.5, `${size} no jump: at most ${f3(Math.max(...all))} m off in any frame (limit 0.5; the worst while A was in "${worst.phase}", ${f3((worst.t - fellAt) / 1000)} s from the fall)`);
+    ok(Math.max(...age) <= 300 && Math.min(...age) >= 0, `${size} what B sees is at most ${Math.round(Math.max(...age))} ms old (median ${Math.round(pct(age, 0.5))}, limit 300, line delay 150 ms included)`);
     const stats = await A.ev('({ calls: window.__m1.calls, tris: window.__m1.tris })'), stats2 = await B.ev('({ calls: window.__m1.calls, tris: window.__m1.tris })');
     ok(Math.max(stats.calls, stats2.calls) <= 100 && Math.max(stats.tris, stats2.tris) <= 120000, `${size} with the friend drawn: at most ${Math.max(stats.calls, stats2.calls)} draw calls and ${(Math.max(stats.tris, stats2.tris) / 1000).toFixed(1)}k triangles (limits 100 and 120k)`);
 

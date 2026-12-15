@@ -418,6 +418,7 @@ function logic(dt, t) {
   myCamp.update(dt, t);   // N6
   stream(); if (modes.mode === 'walk') flushExtras(); gates(dt); ropeSign(); updatePlaceCard(); if (live.has(CZ)) routeSet.update(hero.s, modes.mode === 'walk' && !modes.uiOpen, t); if (live.has(AZ)) azure?.update(t);   // G-I3b2
   const nokHere = live.has(CZ); if (nokHere) { npcs.update(dt, t); if (!belay.on && !net?.mate) callNok(modes.mode !== 'walk' ? modes.lastProblem : null); }   // N5
+  net?.post();   // M1: your body as it is after this frame, to the other player
   rig.begin(); shoes.update(); if (belay.on || dws.npcOn) rig.draw(hero.pose, belay.outfit, belay.scale, belay.shoes); else if (modes.mode !== 'inspect') rig.draw(hero.pose, climb.outfit, 1, shoes.S); if (nokHere) npcs.draw(rig, shoes.S); dws.draw(rig, shoes.S); net?.draw(rig); rig.end();
   sky.position.set(camera.position.x, 0, camera.position.z); sea.update(camera.position, t);
   const c = new THREE.Vector3(Math.round(hero.s.x), hero.s.y, Math.round(hero.s.z)); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 55); sun.target.updateMatrixWorld();

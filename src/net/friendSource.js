@@ -1,7 +1,8 @@
 // M1 part 2: a friend on another device as the belay's "climber source" (climb/belay.js; the other source is climb/nokSource.js). Their machine climbs: it sends their body and what they
 // ask for. Yours holds the rope: this puts their body on your wall, turns what they do into the belay's steps (a reach for a clip, a fall, the anchor, Take, Lower, the ground), and
 // hands their machine your rope (`state()`). Nothing here runs Nok's climbing or the climber's physics.
-// session: {pose() 45 numbers in metres or null, climb(id) their climber state while they are on route `id`, else null, name()}.
+// What you see of them is `lag` s old (net/snapshots.js), so a fall of theirs runs on that same clock here: the ring and the catch go with the body on your screen.
+// session: {lag(), pose() 45 numbers in metres or null, climb(id) their climber state while they are on route `id`, else null, name()}.
 import { C } from '../config.js';
 import { JOINTS } from '../char/rig.js';
 import { input } from '../core/input.js';
@@ -29,7 +30,7 @@ export function createFriendSource({ climb, rig, session, now }) {
     if (c.ta !== seen.ta) { seen.ta = c.ta; if (B.step === 'climb' || B.step === 'hang') rig.say('take'); }
     if (c.la !== seen.la) { seen.la = c.la; if (B.step === 'climb' || B.step === 'hang') { B.step = 'top'; B.clip = null; rig.say('lower', 99); } }
     if (c.fn > seen.fn && c.ph === 'catch' && c.f && (B.step === 'climb' || B.step === 'hang' || B.step === 'top')) {
-      seen.fn = c.fn; F = { n: c.fn, t0: session.local(c.f.t0), y0: c.f.y0, rest: c.f.rest, t: 0, nok: { ground: false }, low: 9 };
+      seen.fn = c.fn; F = { n: c.fn, t0: session.local(c.f.t0) + session.lag() * 1000, y0: c.f.y0, rest: c.f.rest, t: 0, nok: { ground: false }, low: 9 };
       rig.fall();
     }
   }
@@ -44,8 +45,8 @@ export function createFriendSource({ climb, rig, session, now }) {
     stop: () => nok.stop(),
     get left() { return left; },   // the belay ended because they stopped climbing, not because you did
     frame(dt, t) {
-      if (S.phase === 'exit') { climb.update(dt, t); return; }   // (the belay is over: the climber's own way off the wall)
       const p = session.pose(), c = on(), L = lead.L;
+      if (S.phase === 'exit') { climb.update(dt, t); if (p) putPose(p, pose); return; }   // (the belay is over: the climber's own way off the wall, but the body stays theirs, not this machine's last stance)
       if (F) { F.t = Math.max(0, (now() - F.t0) / 1000); const tc = Math.sqrt(2 * Math.max(0.05, F.y0 - F.rest) / 9.8); if (F.caughtAt === undefined && F.t >= tc) F.caughtAt = tc; }
       if (!p || !L) return;
       putPose(p, pose); if (F) F.low = Math.min(F.low, pose.hips.y - L.wall.floor(pose.hips.x, pose.hips.z));
@@ -63,7 +64,7 @@ export function createFriendSource({ climb, rig, session, now }) {
     canFall: () => !!F && !!lead.L?.clipped.length,
     fall() {},
     fallInfo: () => F,
-    tightIn: () => (F ? Math.max(0, Math.sqrt(2 * Math.max(0.05, F.y0 - F.rest) / 9.8) - F.t) : null),
+    tightIn: () => (F ? Math.max(0, Math.sqrt(2 * Math.max(0.05, F.y0 - F.rest) / 9.8) - (now() - F.t0) / 1000) : null),   // (the fall on your screen may not have begun: that wait counts)
     tightNow: f => f.caughtAt !== undefined,
     dropM: f => f.y0 - f.rest,
     softCatch() { if (!F) return false; soft = F.n; return true; },

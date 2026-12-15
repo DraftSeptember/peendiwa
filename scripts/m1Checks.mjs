@@ -5,6 +5,7 @@
 // the island: the island versions of those criteria are in n3 and n12, and the hop rule is checked again here.)
 // Env: G7URL=http://localhost:<port>/?debug to use a dev server that is already running; otherwise a fresh one is started on port 5211 (and stopped again).
 //      M1_SIZES=1180x820,1920x1080 (default) · M1_ONLY=catch,sign (cases by name) · M1_NOBUILD=1 skips the size check.
+//      M1_BEFORE=1 takes only the "before" pictures: main as it was before this card (15b7f16), unpacked into .cache/m1-before and served on port 5212.
 // Browser cases are in scripts/m1Browser.js (one case per headless Edge run through scripts/g7Shot.mjs); shots go to docs/cards/shots-m1/.
 import { guardPort, guardAlive } from './viteGuard.mjs';
 import { spawn, spawnSync } from 'node:child_process';
@@ -16,7 +17,7 @@ import zlib from 'node:zlib';
 import { runNet } from './m1Net.mjs';
 import { createRooms } from './netRelay.mjs';
 import { clean, cleanName, cleanCode } from '../src/net/protocol.js';
-import { createTracker } from '../src/net/snapshots.js';
+import { createTracker, createSender, viewLag, unpack } from '../src/net/snapshots.js';
 import { openTransport } from '../src/net/transport.js';
 
 const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), req = createRequire(import.meta.url), sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -27,7 +28,7 @@ const sizes = (process.env.M1_SIZES || '1180x820,1920x1080').split(','), only = 
 fs.mkdirSync(shotDir, { recursive: true });
 
 // ---- part 2 without a browser: the door for what comes from the other machine, the relay's rooms, the predictor
-if (!only.length || only.includes('unit')) {
+if (!process.env.M1_BEFORE && (!only.length || only.includes('unit'))) {
   const good = { k: 's', t: 1000, n: 1, m: 'climb', r: 'c4', p: Array(45).fill(100), c: { ph: 'climb', cl: [0], wc: -1, ck: '', hg: false, sn: false, fn: 0, ta: 0, la: 0, f: null }, b: null };
   const bad = [null, 1, 'x', [], {}, { ...good, t: NaN }, { ...good, m: 'fly' }, { ...good, r: '<b>' }, { ...good, p: Array(44).fill(0) }, { ...good, p: [...good.p.slice(1), 1e9] }, { ...good, c: { ...good.c, cl: Array(99).fill(0) } }, { ...good, b: { st: 'x' } }, { k: 'hi', name: '' }, { k: 'pong', t0: 1 }];
   const extra = clean({ ...good, evil: '<img>' });
@@ -41,10 +42,26 @@ if (!only.length || only.includes('unit')) {
   for (let now = 0, sent = 0; now < 4000; now += 16) { while (sent <= now - 150) { if (Math.sin(sent * 7.7) > -0.9) tr.push(sent, at(sent)); sent += 66; } const q = tr.sample(now, 0.016); if (q && now > 1000) worst = Math.max(worst, Math.abs(q[9] - 3 * now / 1000)); }
   ok(worst <= 0.15, `prediction: at 3 m/s, 150 ms late and some lost, at most ${worst.toFixed(3)} m out`);
   ok(openTransport() === null, 'with no way to a friend the transport says null (the button is then not shown)');
+  {   // the sender and the buffered view together, on a made-up climb: a move every 0.7 s, a lead fall, and one time put 20 m away; 150 ms line (+ 0..16 ms), 5 % lost
+    let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647, ease = x => x * x * (3 - 2 * x);
+    const hips = ms => { const s = ms / 1000, step = Math.floor(s / 0.7), in1 = ease(Math.min(1, (s / 0.7 - step) / 0.45)); let y = 1 + 0.35 * (step + in1), x = 0.25 * Math.sin((step + in1) * 2.1);
+      if (s > 6 && s < 9) { const tau = s - 6, top = 1 + 0.35 * 9; y = tau < 0.7 ? top - 4.9 * tau * tau : top - 4.9 * 0.49 + 0.25 * (1 - Math.exp(-(tau - 0.7) * 3)); x = 0.25 * Math.sin(9 * 2.1) * Math.exp(-tau); } if (s >= 12) y += 20; return [x, y, 0]; };
+    const cm = ms => { const h = hips(ms); return Array.from({ length: 45 }, (_, i) => Math.round(h[i % 3] * 100)); };
+    const sender = createSender(15), view = createTracker(), air = [], err = [], ages = []; let lag = 0, line = 0.05, frames = 0;
+    for (let now = 0, f = 0; now < 16000; now = ++f * 1000 / 60) {
+      for (const s of sender.feed(now, cm(now))) if (rnd() > 0.05) air.push({ at: now + 150 + rnd() * 16, ...s });
+      for (let i = 0; i < air.length;) if (air[i].at <= now) { const m = air.splice(i, 1)[0]; line += ((now - m.t) / 1000 - line) * ((now - m.t) / 1000 > line ? 0.3 : 0.05); view.push(m.t, unpack(m.p)); } else i++;
+      lag = viewLag(lag, line, true, 1 / 60); const q = view.sample(now, 1 / 60, lag); if (!q || now < 2000) continue;
+      const T = now - lag * 1000, k = Math.floor(T * 60 / 1000), u = T * 60 / 1000 - k, a = hips(k * 1000 / 60), b = hips((k + 1) * 1000 / 60);   // the sender's screen at T: between its two frames round T
+      const far = v => Math.hypot(q[9] - v[0], q[10] - v[1], q[11] - v[2]), jump = Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.35; err.push(jump ? Math.min(far(a), far(b)) : far(a.map((v, i) => v + (b[i] - v) * u))); ages.push(now - T); frames++;
+    }
+    const s = [...err].sort((a, b) => a - b), p95 = s[Math.floor(s.length * 0.95)], max = s[s.length - 1];
+    ok(frames > 700 && p95 <= 0.15 && max <= 0.5 && Math.max(...ages) <= 300, `buffered view on a made-up climb (moves, a fall, a 20 m jump): p95 ${p95.toFixed(3)} m, at most ${max.toFixed(3)} m, ${Math.round(Math.max(...ages))} ms behind at most (limits 0.15, 0.5, 300)`);
+  }
 }
 
 // ---- the bundle: JS loaded at start (index.html's script and its static imports)
-if (!process.env.M1_NOBUILD && !only.length) {
+if (!process.env.M1_NOBUILD && !process.env.M1_BEFORE && !only.length) {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'm1-build-')), r = run([vite, 'build', '--outDir', out, '--emptyOutDir', '--logLevel', 'warn']);
   const dir = path.join(out, 'assets'), js = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.js')) : [];
   const html = fs.existsSync(path.join(out, 'index.html')) ? fs.readFileSync(path.join(out, 'index.html'), 'utf8') : '', startJs = new Set([...html.matchAll(/assets\/([^"]+\.js)/g)].map(m => m[1])), gz = list => list.reduce((a, f) => a + zlib.gzipSync(fs.readFileSync(path.join(dir, f)), { level: 9 }).length, 0) / 1024;
@@ -53,6 +70,7 @@ if (!process.env.M1_NOBUILD && !only.length) {
 }
 
 const browserWanted = !(only.length && only.every(x => x === 'unit'));
+// (M1_BEFORE: no checks of this build, only the old one's pictures)
 let server = null, url = process.env.G7URL;
 if (!url && browserWanted) {
   const port = 5211; await guardPort(port); server = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
@@ -68,6 +86,17 @@ function runCase(c, size, shot) {
   return { R, clean: lines.some(l => l.trim() === 'errors: none'), out: R ? '' : b.stdout.slice(0, 600) + b.stderr.slice(0, 300), shot: shot && fs.existsSync(out) };
 }
 const want = name => !only.length || only.includes(name);
+
+if (process.env.M1_BEFORE) {   // the same three moments as the "after" pictures, on the old belay
+  const old = path.join(root, '.cache', 'm1-before'), port = 5212; fs.mkdirSync(old, { recursive: true });
+  const git = spawnSync('git', ['archive', '-o', '.cache/m1-before/old.tar', '15b7f16', 'src', 'public', 'scripts', 'index.html', 'vite.config.js', 'package.json'], { cwd: root }), unpacked = spawnSync('tar', ['-xf', 'old.tar'], { cwd: old });   // (relative names: a tar from Git reads "C:" as a host)
+  if (git.status || unpacked.status) { ok(false, `could not unpack the old build: ${git.stderr}${unpacked.stderr}`); process.exit(1); }
+  server?.kill(); await guardPort(port); server = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: old, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
+  for (let i = 0; i < 100; i++) { try { if ((await fetch(`http://localhost:${port}/`)).ok) break; } catch { /* wait */ } await sleep(200); }
+  guardAlive(server, port);
+  for (const size of sizes) for (const k of ['clip', 'catch', 'hang']) { const r = runCase(`shot:${k}`, size, `before-${k}`); ok(r.shot && r.clean && !!r.R, `before-${k}-${size}.png${r.R ? '' : ': ' + r.out}`); }
+  server.kill(); fs.rmSync(tmp, { recursive: true, force: true }); console.log(fail ? `${fail} FAILED` : 'ALL OK'); process.exit(fail ? 1 : 0);
+}
 
 for (const size of browserWanted ? sizes : []) {
   console.log(`\n== ${size}`);
