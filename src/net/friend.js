@@ -10,7 +10,8 @@ import { lang } from '../data/lang.js';
 import { panels } from '../ui/panels.js';
 import { peerBelay } from '../ui/bubble.js';
 import { worldToScreen } from '../render/lens.js';
-import { openTransport } from './transport.js';
+import { openTransport, kinds } from './transport.js';
+import { P2P } from './p2p.js';
 import { clean, cleanName, cleanCode, NAME_MAX, CODE_LEN } from './protocol.js';
 import { createTracker, createSender, viewLag, unpack } from './snapshots.js';
 import { createFriendSource, putPose, FRIEND_LOOK } from './friendSource.js';
@@ -20,11 +21,19 @@ const T = {
   en: { title: 'Play with a friend', name: 'Your name (they see it)', create: 'Create a room', code: 'Room code', join: 'Join', leave: 'Leave the room', close: 'Close', friend: 'Friend',
     off: 'Not connected. Both of you open the game from the same address.', wait: c => `Room ${c}: give your friend this code. Waiting…`, linking: 'Connecting…', joined: c => `In room ${c}.`, with: n => `With ${n}.`,
     nocode: 'No room has that code.', full: 'That room has two already.', lost: 'Connection lost.', here: n => `${n} is here.`, gone: n => `${n} has left.`,
-    onBelay: n => `${n} has your rope.`, takeover: n => `${n} is gone: Nok has your rope now.`, waitFor: n => `Waiting for ${n} to start that line…`, stopped: n => `${n} stopped climbing.`, askTake: 'You: "Take!"', askLower: 'You: "Lower me!"' },
+    onBelay: n => `${n} has your rope.`, takeover: n => `${n} is gone: Nok has your rope now.`, waitFor: n => `Waiting for ${n} to start that line…`, stopped: n => `${n} stopped climbing.`, askTake: 'You: "Take!"', askLower: 'You: "Lower me!"',
+    modeNear: 'Your friend is on the same Wi-Fi', modeFar: 'Your friend is somewhere else', offFar: 'Make an invite and send it to your friend in any chat, or paste the invite you got.', makeInvite: 'Make an invite', pasteInvite: 'Or paste the invite you got:',
+    making: 'Making the code…', invite: 'Send this invite to your friend in a chat. When they send a reply back, paste it below.', outInvite: 'Your invite', outReply: 'Your reply', reply: 'Send this reply back to your friend. Waiting for them…', pasteReply: 'Their reply', connect: 'Connect', joinInvite: 'Join', copy: 'Copy', copied: 'Copied',
+    connecting: 'Connecting…', badcode: 'That code does not look right. Copy all of it and try again.',
+    nolink: 'These two networks cannot connect straight to each other. Try another network (for example Wi-Fi on one side and phone data on the other). Nok can still belay you.' },
   th: { title: 'เล่นกับเพื่อน', name: 'ชื่อของคุณ (เพื่อนจะเห็น)', create: 'สร้างห้อง', code: 'รหัสห้อง', join: 'เข้าห้อง', leave: 'ออกจากห้อง', close: 'ปิด', friend: 'เพื่อน',
     off: 'ยังไม่ได้เชื่อมต่อ ทั้งสองคนต้องเปิดเกมจากที่อยู่เดียวกัน', wait: c => `ห้อง ${c}: บอกรหัสนี้ให้เพื่อน กำลังรอ…`, linking: 'กำลังเชื่อมต่อ…', joined: c => `อยู่ในห้อง ${c}`, with: n => `เล่นกับ ${n}`,
     nocode: 'ไม่มีห้องรหัสนี้', full: 'ห้องนี้ครบสองคนแล้ว', lost: 'การเชื่อมต่อหลุด', here: n => `${n} มาแล้ว`, gone: n => `${n} ออกไปแล้ว`,
-    onBelay: n => `${n} ถือเชือกให้คุณแล้ว`, takeover: n => `${n} หายไป นกรับเชือกต่อแล้ว`, waitFor: n => `รอ ${n} เริ่มปีนเส้นนี้…`, stopped: n => `${n} เลิกปีนแล้ว`, askTake: 'คุณ: "ตึง!"', askLower: 'คุณ: "หย่อนลง!"' },
+    onBelay: n => `${n} ถือเชือกให้คุณแล้ว`, takeover: n => `${n} หายไป นกรับเชือกต่อแล้ว`, waitFor: n => `รอ ${n} เริ่มปีนเส้นนี้…`, stopped: n => `${n} เลิกปีนแล้ว`, askTake: 'คุณ: "ตึง!"', askLower: 'คุณ: "หย่อนลง!"',
+    modeNear: 'เพื่อนอยู่ Wi-Fi เดียวกัน', modeFar: 'เพื่อนอยู่ที่อื่น', offFar: 'สร้างรหัสเชิญแล้วส่งให้เพื่อนทางแชทไหนก็ได้ หรือวางรหัสเชิญที่ได้รับมา', makeInvite: 'สร้างรหัสเชิญ', pasteInvite: 'หรือวางรหัสเชิญที่ได้รับมา:',
+    making: 'กำลังทำรหัส…', invite: 'ส่งรหัสเชิญนี้ให้เพื่อนทางแชท พอเพื่อนส่งรหัสตอบกลับมา ให้วางด้านล่าง', outInvite: 'รหัสเชิญของคุณ', outReply: 'รหัสตอบของคุณ', reply: 'ส่งรหัสตอบนี้กลับไปให้เพื่อน แล้วรอสักครู่…', pasteReply: 'รหัสตอบของเพื่อน', connect: 'เชื่อมต่อ', joinInvite: 'เข้าร่วม', copy: 'คัดลอก', copied: 'คัดลอกแล้ว',
+    connecting: 'กำลังเชื่อมต่อ…', badcode: 'รหัสนี้ดูไม่ถูกต้อง ลองคัดลอกให้ครบทั้งก้อนอีกครั้ง',
+    nolink: 'สองเครือข่ายนี้ต่อหากันตรง ๆ ไม่ได้ ลองเปลี่ยนเครือข่าย (เช่น ฝั่งหนึ่งใช้ Wi-Fi อีกฝั่งใช้เน็ตมือถือ) ระหว่างนี้นกยังบีเลย์ให้คุณได้' },
 };
 const tr = (k, a) => { const v = (T[lang] || T.en)[k]; return typeof v === 'function' ? v(a) : v; };
 const wall = () => performance.timeOrigin + performance.now();   // ms, the same scale on every machine (their offset is measured)
@@ -36,6 +45,7 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
   const sim = { delay: 0, loss: 0 };   // (checks only, with ?debug: a bad line)
   let link = null, code = '', there = false, peerName = '', peer = null, peerAt = 0, peerN = -1, heard = 0, offset = 0, bestRtt = Infinity, sample = null;
   let late = { soft: null, run: null };   // (checks) when their catch reached your rope: ms after it came tight (negative: before), and the clock
+  let mode = kinds().includes('vite') ? 'near' : 'far', role = '', out = '', accepted = false;   // mode: near (the dev server's relay) | far (a direct link, codes swapped by hand); out: the code to give your friend
   let n = 0, line = 0.05, lag = 0, shownAt = 0, wanted = '', mateRoute = '', ta = 0, la = 0, fallN = -1, fallT0 = 0, softDone = -1, runDone = -1, lowered = false, pinger = 0, status = 'off', toastT = 0;
   const name = () => cleanName(localStorage.getItem(NAME_KEY) || '') || tr('friend');
   const local = t => t - offset;
@@ -46,6 +56,7 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
   const style = document.createElement('style');
   style.textContent = `.fr-card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;background:#f8f0da;border:3px solid #26312f;border-radius:18px 14px 19px 13px;padding:18px 20px;box-sizing:border-box;z-index:40;color:#26312f;font-weight:600;pointer-events:auto;text-align:center}
 .fr-card h2{margin:0 0 10px;font-size:22px}.fr-card label{display:block;text-align:left;font-size:14px;margin:8px 0 3px}
+.fr-card textarea{width:100%;box-sizing:border-box;font:inherit;font-size:13px;line-height:1.25;height:5.2em;padding:7px 10px;border:2.5px solid #26312f;border-radius:10px;background:#fffaec;color:#26312f;resize:none;word-break:break-all;user-select:text;-webkit-user-select:text}
 .fr-card input{width:100%;box-sizing:border-box;font:inherit;font-size:18px;padding:9px 12px;border:2.5px solid #26312f;border-radius:10px;background:#fffaec;color:#26312f;user-select:text;-webkit-user-select:text}
 .fr-card button{font:inherit;font-weight:800;font-size:17px;min-height:46px;padding:8px 16px;margin:10px 4px 0;border:2.5px solid #26312f;border-radius:12px 10px 13px 9px;background:#e9e2cf;color:#26312f;cursor:pointer}
 .fr-card .fr-status{margin:12px 0 0;font-size:16px;min-height:22px}
@@ -55,26 +66,44 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
   document.head.appendChild(style);
   const el = (tag, cls, parent, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; parent?.appendChild(e); return e; };
   const note = el('div', 'fr-note', document.body), tag = el('div', 'fr-name', document.body); note.style.display = tag.style.display = 'none';
-  const toast = text => { note.textContent = text; note.style.display = 'block'; toastT = NET.toast; };
+  const toast = (text, secs = NET.toast) => { note.textContent = text; note.style.display = 'block'; toastT = secs; };
   let card = null, ui = null;
+  const kindOf = () => (mode === 'far' ? 'p2p' : 'vite');
   function build() {
     card = el('div', 'fr-card', document.body); card.style.display = 'none'; card.setAttribute('role', 'dialog');
-    const h = el('h2', '', card), l1 = el('label', '', card), nameIn = el('input', 'fr-name-in', card), create = el('button', 'fr-create', card), l2 = el('label', '', card), codeIn = el('input', 'fr-code-in', card), join = el('button', 'fr-join', card);
+    const h = el('h2', '', card), l1 = el('label', '', card), nameIn = el('input', 'fr-name-in', card), modeB = el('button', 'fr-mode', card), create = el('button', 'fr-create', card), l2 = el('label', '', card), codeIn = el('input', 'fr-code-in', card), join = el('button', 'fr-join', card);
+    const outL = el('label', 'fr-out-l', card), outT = el('textarea', 'fr-out', card), copy = el('button', 'fr-copy', card), inL = el('label', 'fr-in-l', card), inT = el('textarea', 'fr-in', card), go = el('button', 'fr-go', card);
     const line = el('p', 'fr-status', card), leave = el('button', 'fr-leave', card), close = el('button', 'fr-close', card);
     nameIn.maxLength = NAME_MAX; nameIn.autocomplete = 'off'; codeIn.maxLength = CODE_LEN; codeIn.autocomplete = 'off'; codeIn.autocapitalize = 'characters';
-    for (const i of [nameIn, codeIn]) { i.addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Escape') hidePanel(); }); i.addEventListener('keyup', e => e.stopPropagation()); }   // typing is not playing (J and I open cards)
+    outT.readOnly = true; outT.spellcheck = inT.spellcheck = false; inT.maxLength = P2P.maxCode; inT.autocomplete = 'off'; outT.addEventListener('focus', () => outT.select());
+    for (const i of [nameIn, codeIn, inT, outT]) { i.addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Escape') hidePanel(); }); i.addEventListener('keyup', e => e.stopPropagation()); }   // typing is not playing (J and I open cards)
     nameIn.addEventListener('input', () => localStorage.setItem(NAME_KEY, cleanName(nameIn.value)));
-    create.addEventListener('click', () => open('create')); join.addEventListener('click', () => { const c = cleanCode(codeIn.value); if (c) open('join', c); else { status = 'nocode'; paint(); } });
+    modeB.addEventListener('click', () => { mode = mode === 'far' ? 'near' : 'far'; status = 'off'; paint(); });
+    create.addEventListener('click', () => open('create', '', kindOf()));
+    join.addEventListener('click', () => { const c = cleanCode(codeIn.value); if (c) open('join', c, 'vite'); else { status = 'nocode'; paint(); } });
+    copy.addEventListener('click', () => { outT.select(); const done = () => { copy.textContent = tr('copied'); setTimeout(paint, 1500); }; if (navigator.clipboard?.writeText) navigator.clipboard.writeText(out).then(done, () => document.execCommand('copy')); else document.execCommand('copy'); });
+    go.addEventListener('click', () => {
+      if (role === 'create' && link) { if (link.accept?.(inT.value)) { accepted = true; status = 'connecting'; } else status = 'badcode'; }   // (a wrong reply is just said, the invite stays good)
+      else open('join', inT.value, 'p2p');
+      paint();
+    });
     leave.addEventListener('click', () => { hangUp(); paint(); }); close.addEventListener('click', () => hidePanel());
     card.addEventListener('pointerdown', e => e.stopPropagation());
-    ui = { h, l1, nameIn, create, l2, codeIn, join, line, leave, close };
+    ui = { h, l1, nameIn, modeB, create, l2, codeIn, join, outL, outT, copy, inL, inT, go, line, leave, close };
   }
   function paint() {
     if (!ui) return;
-    ui.h.textContent = tr('title'); ui.l1.textContent = tr('name'); ui.create.textContent = tr('create'); ui.l2.textContent = tr('code'); ui.join.textContent = tr('join'); ui.leave.textContent = tr('leave'); ui.close.textContent = tr('close');
-    ui.line.textContent = there && peerName ? `${tr('joined', code)} ${tr('with', peerName)}` : status === 'wait' ? tr('wait', code) : status === 'joined' ? tr('joined', code) : tr(status);
-    for (const e of [ui.create, ui.l2, ui.codeIn, ui.join]) e.style.display = link ? 'none' : '';
-    ui.leave.style.display = link ? '' : 'none';
+    const far = mode === 'far', hasLink = !!link, own = far && role === 'create' && hasLink && !!out && !accepted && !there, back = far && role === 'join' && hasLink && !!out;
+    ui.h.textContent = tr('title'); ui.l1.textContent = tr('name'); ui.create.textContent = far ? tr('makeInvite') : tr('create'); ui.l2.textContent = tr('code'); ui.join.textContent = tr('join'); ui.leave.textContent = tr('leave'); ui.close.textContent = tr('close');
+    ui.modeB.textContent = tr(far ? 'modeFar' : 'modeNear'); ui.copy.textContent = tr('copy'); ui.go.textContent = tr(own ? 'connect' : 'joinInvite');
+    ui.outL.textContent = tr(role === 'create' ? 'outInvite' : 'outReply'); ui.inL.textContent = tr(own ? 'pasteReply' : 'pasteInvite'); ui.outT.value = out;
+    ui.line.textContent = there && peerName ? (code ? `${tr('joined', code)} ${tr('with', peerName)}` : tr('with', peerName)) : status === 'wait' ? tr('wait', code) : status === 'joined' ? tr('joined', code) : status === 'linking' && far ? tr('making') : status === 'off' && far ? tr('offFar') : tr(status);
+    const show = (e, on) => { e.style.display = on ? '' : 'none'; };
+    show(ui.modeB, kinds().length > 1 && !hasLink);
+    show(ui.create, !hasLink); for (const e of [ui.l2, ui.codeIn]) show(e, !hasLink && !far); show(ui.join, !hasLink && !far);
+    show(ui.outL, far && !!out && hasLink); show(ui.outT, far && !!out && hasLink); show(ui.copy, far && !!out && hasLink);
+    show(ui.inL, far && (!hasLink || own)); show(ui.inT, far && (!hasLink || own)); show(ui.go, far && (!hasLink || own));
+    show(ui.leave, hasLink);
   }
   function openPanel() { if (!card) build(); panels.claim('friend'); ui.nameIn.value = cleanName(localStorage.getItem(NAME_KEY) || ''); paint(); card.style.display = 'block'; modes.uiOpen = true; }
   function hidePanel() { if (!card || card.style.display === 'none') return; card.style.display = 'none'; modes.uiOpen = false; }
@@ -82,16 +111,17 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
 
   // ---------- the line
   function reset() { there = false; peerName = ''; peer = null; peerAt = 0; peerN = -1; offset = 0; bestRtt = Infinity; sample = null; line = 0.05; lag = 0; tracker.reset(); sender.reset(); peerBelay.name = ''; wanted = ''; }
-  function hangUp(why = 'off') { const l = link; link = null; code = ''; status = why; clearInterval(pinger); reset(); l?.close(); }
-  function open(op, c = '') {
-    const tp = openTransport(); if (!tp) return false;
-    hangUp(); status = 'linking';
+  function hangUp(why = 'off') { const l = link; link = null; code = ''; out = ''; role = ''; accepted = false; status = why; clearInterval(pinger); reset(); l?.close(); }
+  function open(op, c = '', kind = kindOf()) {
+    const tp = openTransport(kind); if (!tp) return false;
+    hangUp(); status = 'linking'; role = op; mode = kind === 'p2p' ? 'far' : 'near';
     let mine = null;
     const on = {
+      signal: x => { if (link !== mine) return; out = x; status = op === 'create' ? 'invite' : 'reply'; paint(); },
       room: x => { if (link !== mine) return; code = cleanCode(x); status = there ? 'joined' : op === 'create' ? 'wait' : 'joined'; paint(); },
       peer: x => {
         if (link !== mine) return;
-        if (x) { there = true; peerN = -1; bestRtt = Infinity; heard = wall(); send({ k: 'hi', name: name() }); send({ k: 'ping', t0: wall() }); }
+        if (x) { there = true; status = 'joined'; accepted = true; peerN = -1; bestRtt = Infinity; heard = wall(); send({ k: 'hi', name: name() }); send({ k: 'ping', t0: wall() }); }
         else { const who = peerName || tr('friend'), had = there; reset(); status = 'wait'; if (had) toast(tr('gone', who)); }
         paint();
       },
@@ -100,7 +130,7 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
         if (sim.loss && Math.random() < sim.loss) return;
         if (sim.delay) setTimeout(() => { if (link === mine) receive(d); }, sim.delay); else receive(d);
       },
-      error: why => { if (link !== mine) return; const had = there, who = peerName || tr('friend'); hangUp(why === 'nocode' || why === 'full' ? why : 'lost'); if (had) toast(tr('gone', who)); paint(); },
+      error: why => { if (link !== mine) return; const had = there, who = peerName || tr('friend'); hangUp(['nocode', 'full', 'badcode', 'nolink'].includes(why) ? why : 'lost'); if (why === 'nolink') toast(tr('nolink'), 12); else if (had) toast(tr('gone', who)); paint(); },
     };
     mine = link = tp.open({ op, code: c, on });
     pinger = setInterval(() => { if (there) send({ k: 'ping', t0: wall() }); }, NET.pingEvery);   // (also while this tab draws nothing)
@@ -226,7 +256,7 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
       tag.style.display = 'none';
     },
     debug: {
-      sim, send, get code() { return code; }, get there() { return there; }, get name() { return peerName; }, get peer() { return peer; }, get pose() { return sample; }, get offset() { return offset; }, get rtt() { return bestRtt; }, get status() { return status; }, get wanted() { return wanted; }, get late() { return late; }, get lag() { return lag; }, get line() { return line; }, get shown() { return shownAt; }, now: wall,
+      sim, p2p: P2P, send, get out() { return out; }, get code() { return code; }, get there() { return there; }, get name() { return peerName; }, get peer() { return peer; }, get pose() { return sample; }, get offset() { return offset; }, get rtt() { return bestRtt; }, get status() { return status; }, get wanted() { return wanted; }, get late() { return late; }, get lag() { return lag; }, get line() { return line; }, get shown() { return shownAt; }, now: wall,
     },
   };
 }
