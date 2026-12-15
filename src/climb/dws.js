@@ -120,16 +120,31 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
     }
     return soup;
   }
-  function place(w, pts, d0, sideAmt, up) {
-    const reach = new THREE.Box3().setFromPoints(pts).expandByVector(look.set(d0 + 3, up + 3, d0 + 3)), local = triangles().filter(q => q.box.intersectsBox(reach));
-    const hit = (from, dir, near, far, stacksOnly) => { ray.set(from, dir); for (const q of local) if ((q.stack || !stacksOnly) && ray.intersectTriangle(q.a, q.b, q.c, true, hitAt)) { const d = hitAt.distanceTo(from); if (d >= near && d <= far) return true; } return false; };
+  // the first triangle of the list a ray meets between near and far: only those whose box meets the ray's own box are tried
+  const seg = new THREE.Box3(), endAt = new THREE.Vector3(), aim = new THREE.Vector3(), across = new THREE.Vector3(), upright = new THREE.Vector3(), dir3 = new THREE.Vector3();
+  let local = [];   // what any ray of this pick could reach (set by place)
+  const hit = (from, dir, near, far, stacksOnly) => {
+    ray.set(from, dir); seg.makeEmpty().expandByPoint(from).expandByPoint(endAt.copy(from).addScaledVector(dir, far));
+    for (const q of local) if ((q.stack || !stacksOnly) && seg.intersectsBox(q.box) && ray.intersectTriangle(q.a, q.b, q.c, true, hitAt)) { const d = hitAt.distanceTo(from); if (d >= near && d <= far) return true; }
+    return false;
+  };
+  // screen: judge the whole picture, a grid of rays over the lens, not only the line to you and a row beside it (a fall: the camera is on its own out over the water)
+  function place(w, pts, d0, sideAmt, up, screen = false) {
+    // an eye stands within R of its point and a ray ends within R of the eye: nothing outside 2R of the points can be met
+    const R = Math.hypot(d0, sideAmt, up) + 1, reach = new THREE.Box3().setFromPoints(pts).expandByScalar(2 * R); local = triangles().filter(q => q.box.intersectsBox(reach));
     const score = (dist, side) => {
       let n = 0;
       for (const a of pts) {
         eyeAt.copy(a).addScaledVector(w.front, dist).addScaledVector(w.right, side); eyeAt.y = Math.max(SEA + Kc.low, a.y + up); seeAt.copy(a); seeAt.y += 0.4;
-        look.subVectors(eyeAt, seeAt); const L = look.length(); if (hit(seeAt, look.normalize(), 0.9, L, false)) n += 1;
-        for (const turn of [-0.9, -0.65, -0.35, 0.35, 0.65, 0.9]) {   // (to the edges of a wide screen)
+        look.subVectors(eyeAt, seeAt); const L = look.length(); if (hit(seeAt, look.normalize(), 0.9, L, false)) n += screen ? 4 : 1;   // (to see you counts for most)
+        if (!screen) for (const turn of [-0.9, -0.65, -0.35, 0.35, 0.65, 0.9]) {   // (to the edges of a wide screen)
           look.subVectors(seeAt, eyeAt); const M = look.length(); if (hit(eyeAt, look.normalize().applyAxisAngle(UP, turn), 0.1, M, true)) n += 0.25;
+        }
+        else {
+          aim.subVectors(seeAt, eyeAt); const M = aim.length(), ty = Math.tan(camera.fov * Math.PI / 360), tx = ty * camera.aspect; aim.normalize(); across.crossVectors(aim, UP).normalize(); upright.crossVectors(across, aim);
+          for (const y of [-0.75, -0.25, 0.25, 0.75]) for (const x of [-0.9, -0.65, -0.4, -0.15, 0.15, 0.4, 0.65, 0.9]) {
+            dir3.copy(aim).addScaledVector(across, x * tx).addScaledVector(upright, y * ty).normalize(); if (hit(eyeAt, dir3, 0.1, M - 1.2, false)) n += 0.25;
+          }
         }
       }
       return n;
@@ -358,7 +373,7 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
     boat.update(dt, t); fxUpdate(dt); bubUpdate(dt); buoyUpdate(t);
     // a body that comes off a route: a little push out from the rock (it leans out over the water), and the show begins
     if (falling() && mine()) { if (!st.launched && dbg.restPoseRd) { st.launched = true; const h = hero.pose.hips, wf = S.wall.front; for (const x of dbg.restPoseRd.pts) x.q.addScaledVector(wf, -D.push / 60);
-      Object.assign(fall, { on: true, t: 0, y: h.y }); fall.from.copy(camera.position); fall.fromAt.copy(fall.at); fall.anchor.copy(h); Object.assign(fall, place(S.wall, [h.y, (h.y + SEA) / 2, SEA + 0.3].map(y => new THREE.Vector3(h.x, y, h.z).addScaledVector(wf, 0.6)), camera.aspect < 1 ? Kc.fallPortrait : Kc.fall, Kc.fallSide, Kc.fallUp)); st.h0 = Math.max(0, h.y - SEA); st.jumped = false; } } else st.launched = fall.on = false;
+      Object.assign(fall, { on: true, t: 0, y: h.y }); fall.from.copy(camera.position); fall.fromAt.copy(fall.at); fall.anchor.copy(h); Object.assign(fall, place(S.wall, [h.y, (h.y + SEA) / 2, SEA + 0.3].map(y => new THREE.Vector3(h.x, y, h.z).addScaledVector(wf, 0.6)), camera.aspect < 1 ? Kc.fallPortrait : Kc.fall, Kc.fallSide, Kc.fallUp, true)); st.h0 = Math.max(0, h.y - SEA); st.jumped = false; } } else st.launched = fall.on = false;
     // the sea is the floor of a fall: the splash, the sink
     if (falling() && mine()) { const h = hero.pose.hips; if (!st.splashed && h.y < SEA + 0.6) { st.splashed = true; st.sinkT = 0; impact(h.x, h.z); } if (st.splashed) st.sinkT += dt; } else { st.splashed = false; st.sinkT = -1; }
     if (st.after && !npcOn() && dbg.phase === 'idle') { const f = st.after; st.after = null; f(); }

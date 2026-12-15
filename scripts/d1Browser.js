@@ -80,6 +80,34 @@ if (PART === 'world') {
   settle();
 }
 
+// a fall from low, half way and high on every line: how much of the picture something steep between the camera and you takes (a grid of rays through the screen), and
+// what picking the fall's camera costs (the first frames of the fall)
+if (PART === 'wall') {
+  R.falls = [];
+  const NX = 16, NY = 10, n = new V(), nm = new g.THREE.Matrix4();
+  for (const r of routes) for (const k of [0.3, 0.6, 0.9]) {
+    const stop = holdAt(r, k); let o = await climbTo(r, stop); if (C.phase !== 'climb') o = await climbTo(r, stop, 'practised');
+    if (C.phase !== 'climb') { R.falls.push({ id: r.id, k, fail: o.fail ?? C.phase }); continue; }
+    const from = r2(g.hero.pose.hips.y - SEA), sp = D.st.splashes | 0, who = {}; let max = 0, at = null, frames = 0, ms = 0;
+    key('Escape');
+    for (let f = 0; f < 60 * 8 && (D.st.splashes | 0) === sp; f++) {
+      const t0 = performance.now(); step(1); if (f < 8) ms = Math.max(ms, performance.now() - t0);
+      if (C.phase !== 'fall' || f % 3) continue;
+      frames++; g.camera.updateMatrixWorld();
+      const list = everything(), far = g.camera.position.distanceTo(g.hero.pose.hips) - 1.5, seen = {}; let hit = 0;
+      for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+        const ray = g.screenToRay((i + 0.5) / NX * innerWidth, (j + 0.5) / NY * innerHeight, g.camera); rc.set(ray.origin, ray.direction); rc.near = 0.1; rc.far = far;
+        const q = rc.intersectObjects(list, false)[0]; if (!q?.face) continue;
+        n.copy(q.face.normal).transformDirection(q.object.matrixWorld); if (Math.abs(n.y) >= 0.7) continue;
+        hit++; const name = q.object.name || q.object.parent?.name || q.object.type; seen[name] = (seen[name] || 0) + 1;
+      }
+      if (hit / (NX * NY) > max) { max = hit / (NX * NY); at = r2(g.hero.pose.hips.y - SEA); Object.assign(who, seen); }
+    }
+    R.falls.push({ id: r.id, k, from, frames, max: r2(max), at, who, ms: r2(ms) });
+    for (let i = 0; i < 60 * 6 && C.phase !== 'idle'; i++) step(1);
+  }
+}
+
 if (PART === 'release') {
   R.falls = [];
   for (const r of routes) {

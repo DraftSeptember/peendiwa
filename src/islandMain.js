@@ -383,9 +383,11 @@ const loadAzure = (pause = nextFrame) => (azLoad ||= import('./world/azure.js').
   const real = azure.dws, draw = real.draw; Object.defineProperties(dws, Object.getOwnPropertyDescriptors(real)); dws.draw = (r, shoe) => { draw(r, shoe); boards?.draw(r); };
   return azure;
 }));
-// The chunk imports from this one, so it is never awaited at the top level (a built page would hang, each side waiting for the other): the first frame waits for it at the end.
-const azFirst = C.debug || load().island?.zone === 'azure' ? loadAzure(() => Promise.resolve()) : null;
-if (!azFirst) (window.requestIdleCallback ? cb => requestIdleCallback(cb, { timeout: 3000 }) : cb => setTimeout(cb, 1500))(() => loadAzure());
+// A lazy chunk imports from this one, so none is ever awaited at the top level (a built page would hang, each side waiting for the other). What the save needs before the
+// first frame (the zone you wake in) goes into firstFrame, and the start at the end of this file waits for it behind the loading card.
+const firstFrame = [];
+if (C.debug || load().island?.zone === 'azure') firstFrame.push(loadAzure(() => Promise.resolve()));
+else (window.requestIdleCallback ? cb => requestIdleCallback(cb, { timeout: 3000 }) : cb => setTimeout(cb, 1500))(() => loadAzure());
 input.on('key', c => { if (c === 'KeyJ') openBook(); });
 let sentId = null; addEventListener('climb:complete', e => { sentId = e.detail.id; }); modes.listeners.push(m => { if (m === 'walk' && sentId) { journal.showSent(sentId); sentId = null; } });
 // ---- N9 gear, the inventory and the camp shop: ui/n9.js, in the same lazy chunk as the journal (see ui/lazy.js, loadJournal above): the Gear pebble and I, the shop at the camp, the numbers behind climb/gearHook.js.
@@ -393,7 +395,7 @@ const N9 = { D, zones, live, hero, camera, input, OUTFITS, makeBubble, groundHei
 function toggleMusic() { const o = toggleAudio(); const s = load(); s.music = o; save(s); buttons.setMusic(o); return o; }
 // ---- N6: My Camp, our own zone `home` south of Basecamp (world/myCamp.js): a tent to rest in, a fire to build, sit at and roast on, and things to decorate it with. Its fire, placer and buttons are a lazy chunk.
 const myCamp = createMyCamp({ group: zones.get('home').group, hero, cam, camera, modes, input, veil, colliders, journal, renderer, live: () => live.has(zones.get('home')), debug: C.debug });
-if (load().island?.zone === 'home') await myCamp.ready();   // saved at My Camp: its fire and decorations are there before the first frame
+if (load().island?.zone === 'home') firstFrame.push(myCamp.ready());   // saved at My Camp: its fire and decorations are there before the first frame
 climb.ui.bind(climb.debug, camera);
 initInput(canvas);
 // S1: sound starts from a click or a tap only. pointerup: a phone counts the finger lifting as the tap, not the touch. Not once: a refused start is tried again on the next one.
@@ -508,7 +510,7 @@ if (window.__game) Object.defineProperties(window.__game, { pitch: { get: () => 
 let hike = null, hikeLoad = null;
 const loadHike = () => (hikeLoad ||= import('./world/trails.js').then(m => (hike = m.createHike({ D, scene, camera, cam, hero, modes, input, veil, colliders, groundHeight, SEA, journal, myCamp, occl: () => [...[...live].map(Z => Z.group), backdrop] }))));
 const wakeAt = load().hike?.respawn;
-if (wakeAt && D.wildCamps.some(c => c.id === wakeAt)) await loadHike(); else (C.debug ? f => f() : cb => (window.requestIdleCallback ? requestIdleCallback(cb, { timeout: 4000 }) : setTimeout(cb, 2500)))(() => loadHike());
+if (wakeAt && D.wildCamps.some(c => c.id === wakeAt)) firstFrame.push(loadHike()); else (C.debug ? f => f() : cb => (window.requestIdleCallback ? requestIdleCallback(cb, { timeout: 4000 }) : setTimeout(cb, 2500)))(() => loadHike());
 const logic2 = logic; logic = (dt, t) => { logic2(dt, t); hike?.update(dt, t); };   // last: a Look moves the camera after everything else has
 if (window.__game) Object.defineProperties(window.__game, { hike: { get: () => hike }, loadHike: { value: loadHike } });
 // ---- N16: the training corner and the massage hut at Basecamp (world/training.js with massage.js and ui/trainHud.js: a lazy chunk, loaded when Basecamp is first shown). A hangboard
@@ -617,4 +619,5 @@ function start() {
   if (game) window.__game = game;
   if (import.meta.env.DEV && C.debug) import(/* @vite-ignore */ '/src/world/islandDebug.js').then(m => m.initIslandDebug(window.__game));
 }
-if (azFirst) { delete window.__game; azFirst.finally(start); } else start();
+if (!firstFrame.length) start();
+else { delete window.__game; Promise.allSettled(firstFrame).then(all => { for (const r of all) if (r.status === 'rejected') console.error(r.reason); start(); }); }   // (a chunk that fails still leaves you a game)

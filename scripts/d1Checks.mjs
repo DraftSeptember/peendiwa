@@ -16,7 +16,7 @@ import { shoot, SHOTS } from './d1Shots.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), req = createRequire(import.meta.url), sleep = ms => new Promise(r => setTimeout(r, ms));
 const vite = path.join(path.dirname(req.resolve('vite/package.json')), 'bin', 'vite.js');
 let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fail++; };
-const PARTS = (process.env.PARTS || 'build,world,release,camera,shots').split(',');
+const PARTS = (process.env.PARTS || 'build,world,release,wall,camera,shots').split(',');
 
 if (PARTS.includes('build')) {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'd1-build-')), r = spawnSync(process.execPath, [vite, 'build', '--outDir', out, '--emptyOutDir', '--logLevel', 'warn'], { cwd: root, encoding: 'utf8' });
@@ -97,6 +97,13 @@ if (PARTS.includes('release')) {
   if (budget.length) budgetOk('falls', budget);
   if (tops) { const rows = tops.map(t => { const h = Math.max(...good.filter(f => f.id === t.id).map(f => f.from)), f = good.find(q => q.id === t.id && q.from === h); return f ? { id: t.id, jump: t.big, fall: f.big, per: (t.big / Math.min(2.3, Math.max(0.7, 0.55 + t.from / 11))), spread: t.spread } : null; }).filter(Boolean);
     ok(rows.length === 7 && rows.every(q => q.per >= 1.3), `the jump from the top splashes bigger than a fall from the same height (x${rows.map(q => q.per.toFixed(2)).join(', x')}), arms out to ${Math.max(...rows.map(q => q.spread))} m`); }
+}
+
+if (PARTS.includes('wall')) for (const size of ['1180x820', '1920x1080']) {
+  const R = browse('wall ' + size, size, 'wall', null); if (!R) continue;
+  const good = R.falls.filter(f => !f.fail), over = good.filter(f => f.max > 0.1);
+  ok(good.length === 21 && good.every(f => f.frames > 0) && !over.length, `${size} no wall across the picture in a fall: ${good.length} of 21 falls (low, half way, high on 7 lines), the most a steep thing between the camera and you takes is ${(100 * Math.max(0, ...good.map(f => f.max))).toFixed(0)}% of the frame (at most 10)${over.slice(0, 5).map(f => ` · ${f.id} from ${f.from} m: ${(100 * f.max).toFixed(0)}% at ${f.at} m ${JSON.stringify(f.who)}`).join('')}`);
+  ok(good.length > 0 && good.every(f => f.ms <= 50), `${size} picking the fall's camera: the longest of a fall's first frames takes ${Math.max(0, ...good.map(f => f.ms))} ms (at most 50)`);
 }
 
 if (PARTS.includes('camera')) for (const size of ['1180x820', '1920x1080']) {
