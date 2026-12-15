@@ -121,6 +121,10 @@ function buttress(D, c) {
   const nor = full.attributes.normal.array.slice();
   const body = full.clone(); body.setIndex(idx);
   const world = new THREE.Matrix4().makeRotationY(yaw).setPosition(px, BASE, pz); body.applyMatrix4(world);
+  // the same loft seen from another zone: every few columns and rows of the grid (the strips included), so the far shape and colours are the near ones
+  let far; { const fi = [], quadF = (a, b, d, e) => fi.push(a, b, d, b, e, d), ci = cols.map((q, i) => i).filter(i => cols[i].k < 1 || i % 5 === 0 || cols[i - 1]?.k < 1 || cols[i + 1]?.k < 1), rj = rows.map((s, j) => j).filter(j => j % 5 === 0 || j === M - 1);
+    ci.forEach((i, n) => { const i2 = ci[(n + 1) % ci.length], top = (M - 1) * N, mid = M * N; for (let m = 0; m + 1 < rj.length; m++) quadF(rj[m] * N + i, rj[m] * N + i2, rj[m + 1] * N + i, rj[m + 1] * N + i2); quadF(top + i, top + i2, mid + i, mid + i2); fi.push(mid + i, mid + i2, mid + N); });
+    const g = full.clone(); g.setIndex(fi); far = g.toNonIndexed(); far.applyMatrix4(world); }
   // the strips: each route's own face mesh (climb/wall.js reads it, climb/cliff.js draws it)
   const routes = lines.map((l, li) => {
     const sc = cols.map((q, i) => [q, i]).filter(([q]) => q.k === 1 && q.strips.includes(li)).map(([, i]) => i), nx = sc.length - 1, ns = rows.findIndex(s => Math.abs(s - l.def.h) < 1e-6);
@@ -153,9 +157,11 @@ function buttress(D, c) {
   for (let u = -E; u <= E + 0.01; u += E / 4) circle(u, c.reach - 0.55, 0.8);
   for (let zl = 0.5; zl < c.reach - 0.6; zl += 1.1) for (const s of [-1, 1]) circle(s * (hw - 0.5), zl, 0.65);
   for (let u = -E; u <= E + 0.01; u += E / 3) circle(u, 0.55, 0.65);
-  const inside = (x, z, m = 0.35) => { const u = (x - px) * rx + (z - pz) * rz, zl = (x - px) * fx + (z - pz) * fz; if (zl < -m || zl > c.reach + m || Math.abs(u) > hw + m) return false;
-    const du = Math.abs(u) - (hw - 1.1), dz = zl - (c.reach - 1.1); return !(du > 0 && dz > 0 && Math.hypot(du, dz) > 1.1 + m); };
-  return { c, body, routes, shore, band, colliders, inside, top: sTop, world };
+  // closed to a swimmer: the rock's own plan at the height of a head over the water (the faces come up to a metre out past `reach` there)
+  let out = c.reach, wide = hw; for (let k = 0; k < N * M * 3; k += 3) if (pos[k + 1] > 1.2 && pos[k + 1] < 2.8) { wide = Math.max(wide, Math.abs(pos[k])); out = Math.max(out, pos[k + 2]); }
+  const inside = (x, z, m = 0.1) => { const u = (x - px) * rx + (z - pz) * rz, zl = (x - px) * fx + (z - pz) * fz; if (zl < -m || zl > out + m || Math.abs(u) > wide + m) return false;
+    const du = Math.abs(u) - (wide - 1.1), dz = zl - (out - 1.1); return !(du > 0 && dz > 0 && Math.hypot(du, dz) > 1.1 + m); };
+  return { c, body, far, routes, shore, band, colliders, inside, top: sTop, world };
 }
 
 // the rock bridge over a bay: from one buttress's flank to the next, high over the water (original shape: a lopsided vault with a thick shoulder)
@@ -247,6 +253,7 @@ export function buildSeaCliffs(D) {
   const body = new THREE.Mesh(mergeGeometries(geos), toon('vc', { pal: 'rock' })); body.name = 'cliffs-azure'; body.receiveShadow = true;
   const band = new THREE.Mesh(mergeGeometries([...list.map(b => b.band), skirt.band]), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6, side: THREE.DoubleSide }));
   band.name = 'azure-tide'; band.renderOrder = 2;
-  return { routes: list.flatMap(b => b.routes), body, band, water: water([...list.map(b => b.shore), skirt.line]), colliders: list.flatMap(b => b.colliders), buttresses: list, bridge: br,
+  const far = new THREE.Mesh(mergeGeometries([...list.map(b => b.far), br.geo.toNonIndexed()]), body.material); far.name = 'cliffs-azure-far'; far.visible = false;
+  return { routes: list.flatMap(b => b.routes), body, far, band, water: water([...list.map(b => b.shore), skirt.line]), colliders: list.flatMap(b => b.colliders), buttresses: list, bridge: br,
     blocked: (x, z) => list.some(b => b.inside(x, z)) };
 }

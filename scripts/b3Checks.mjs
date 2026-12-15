@@ -90,7 +90,12 @@ const solid = (x, z, m = HR) => near(x, z).some(c => Math.hypot(x - c.x, z - c.z
   for (const id of [...g.zones.keys()]) {
     for (const p of cliffRock(D, id, gh)) { const a = p.g.attributes.position; for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); const h = v.y - gh(v.x, v.z); if (h < 0.5 || h > 1.6) continue; pts++; if (!solid(v.x, v.z)) open.push([+v.x.toFixed(1), +v.z.toFixed(1), +h.toFixed(2)]); } }
   }
-  R.rocks = { spots, pts, open: open.slice(0, 6), nOpen: open.length };
+  // D1: the Azure cliffs are no longer pillars but sea cliffs (world/dwsCliffs.js): their rock at the same height over the ground or the water. Where one can walk or wade it has
+  // to be solid for a walker; over deep water (no walker gets there) solid or closed to a swimmer
+  let sea = 0; const dryAt = (x, z) => gh(x, z) >= SEA - C.open.deep;
+  g.zones.get('azure').group.traverse(o => { if (o.name !== 'cliffs-azure' && o.name !== 'rock-dws') return; o.updateWorldMatrix(true, false); const a = o.geometry.attributes.position;
+    for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); const h = v.y - Math.max(gh(v.x, v.z), SEA); if (h < 0.5 || h > 1.6) continue; sea++; if (!solid(v.x, v.z) && (dryAt(v.x, v.z) || !g.az.blocked(v.x, v.z))) open.push([+v.x.toFixed(1), +v.z.toFixed(1), +h.toFixed(2)]); } });
+  R.rocks = { spots, pts, sea, open: open.slice(0, 6), nOpen: open.length };
 }
 // ledge
 {
@@ -163,7 +168,7 @@ try {
     ok(U.seated > 0 && U.nOff === 0, `clutter seated: ${U.seated} pieces on the decks, off their top: ${U.nOff} ${JSON.stringify(U.off)}`);
     ok(U.cells > 0 && U.nMiss === 0, `clutter solid: ${U.cells} circles of camp clutter in the colliders, missing ${U.nMiss} ${JSON.stringify(U.miss)}`);
     ok(O.spots.every(s => s[2] > 0 && s[3] === 0), `far rocks solid: [x, z, rock points 0.6 to 1.5 m over the ground, walked into] ${JSON.stringify(O.spots)}`);
-    ok(O.pts > 100 && O.nOpen === 0, `cliff pillars: ${O.pts} rock points 0.5 to 1.6 m over the ground, walked into: ${O.nOpen} ${JSON.stringify(O.open)}`);
+    ok(O.pts + O.sea > 100 && O.pts > 0 && O.sea > 0 && O.nOpen === 0, `cliff pillars and sea cliffs: ${O.pts} + ${O.sea} rock points 0.5 to 1.6 m over the ground or the water, walked or swum into: ${O.nOpen} ${JSON.stringify(O.open)}`);
     ok(L.n > 5 && L.nOff === 0, `Azure ledge: drawn at the walk height at ${L.n} points by its edge, off: ${L.nOff} ${JSON.stringify(L.off)}`);
     ok(G.n > 1000 && G.nOn === 0, `grass: ${G.n} tufts and pebbles, on planks: ${G.nOn} ${JSON.stringify(G.on)}`);
     ok(S.length >= 3 && S.every(s => Math.abs(s.dy) < 1), `belay spots level with their route: ${S.map(s => `${s.id} ${s.dy} m`).join(', ')}`);

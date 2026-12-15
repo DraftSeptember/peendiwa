@@ -381,7 +381,9 @@ const loadAzure = () => (azLoad ||= import('./world/azure.js').then(m => {
   const real = azure.dws, draw = real.draw; Object.defineProperties(dws, Object.getOwnPropertyDescriptors(real)); dws.draw = (r, shoe) => { draw(r, shoe); boards?.draw(r); };
   return azure;
 }));
-if (C.debug || load().island?.zone === 'azure') await loadAzure(); else (window.requestIdleCallback ? cb => requestIdleCallback(cb, { timeout: 3000 }) : cb => setTimeout(cb, 1500))(() => loadAzure());
+// The chunk imports from this one, so it is never awaited at the top level (a built page would hang, each side waiting for the other): the first frame waits for it at the end.
+const azFirst = C.debug || load().island?.zone === 'azure' ? loadAzure() : null;
+if (!azFirst) (window.requestIdleCallback ? cb => requestIdleCallback(cb, { timeout: 3000 }) : cb => setTimeout(cb, 1500))(() => loadAzure());
 input.on('key', c => { if (c === 'KeyJ') openBook(); });
 let sentId = null; addEventListener('climb:complete', e => { sentId = e.detail.id; }); modes.listeners.push(m => { if (m === 'walk' && sentId) { journal.showSent(sentId); sentId = null; } });
 // ---- N9 gear, the inventory and the camp shop: ui/n9.js, in the same lazy chunk as the journal (see ui/lazy.js, loadJournal above): the Gear pebble and I, the shop at the camp, the numbers behind climb/gearHook.js.
@@ -434,7 +436,7 @@ function draw(dt) {
     camera.position.set(-30, 150 + SEA, 610); camera.fov = 2 * Math.atan(Math.tan(Math.atan(18 / 30)) / camera.aspect) * 180 / Math.PI; camera.updateProjectionMatrix();
     camera.lookAt(-30 + 0.0815, 150 + SEA - 0.0815, 610 - 0.9933); sky.position.set(camera.position.x, 0, camera.position.z); sea.update(camera.position, T0);
   }
-  cliff.cull(camera); azure?.cliff.cull(camera); renderer.info.reset(); post.render(scene, camera);
+  cliff.cull(camera); azure?.cliff.cull(camera); azure?.lod(camera); renderer.info.reset(); post.render(scene, camera);
   stats.calls = renderer.info.render.calls; stats.tris = renderer.info.render.triangles;
   fa += dt; fn++; if (fa > 0.5) { stats.fps = Math.round(fn / fa); fa = fn = 0; if (C.debug) dbg.textContent = `${stats.fps}fps ${stats.calls} calls ${(stats.tris / 1000).toFixed(1)}k tris · ${here.z.id}`; }
 }
@@ -601,10 +603,16 @@ const loadScan = () => (scanLoad ||= import('./world/scanLazy.js').then(m => (sc
 if (!C.debug) (window.requestIdleCallback ? cb => requestIdleCallback(cb, { timeout: 5000 }) : cb => setTimeout(cb, 3000))(() => loadScan());
 const logicN17 = logic; logic = (dt, t) => { logicN17(dt, t); if (!photo?.on) scanRun?.frame(dt); };
 if (window.__game) Object.defineProperties(window.__game, { scan: { get: () => scanRun?.scan }, scanHud: { get: () => scanRun?.hud }, loadScan: { value: loadScan } });
-const saved = load().island?.zone, wake = hike?.camps.spawnOf(wakeAt);   // N10: rested at a wild camp -> you wake up there
-goTo(wake ? wake.zone : zones.has(saved) ? saved : D.start, wake ? { pos: wake.pos, yaw: wake.yaw } : undefined, true);
-{ logic(0.001, 0); const was = []; scene.traverse(o => { if (o.isMesh) { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; } }); draw(0); for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } }   // every shader on the GPU before the card goes
-document.getElementById('load')?.remove();
-const firstLoadMs = Math.round(performance.now());   // G-I4: from navigation start to the first frame ready, island files included
-startLoop((dt, t) => { T0 = t; logic(dt, t); draw(dt); });
-if (import.meta.env.DEV && C.debug) import(/* @vite-ignore */ '/src/world/islandDebug.js').then(m => m.initIslandDebug(window.__game));
+let firstLoadMs = 0;
+const game = window.__game;   // the checks' hook shows only when the game is ready, Azure's lines included
+function start() {
+  const saved = load().island?.zone, wake = hike?.camps.spawnOf(wakeAt);   // N10: rested at a wild camp -> you wake up there
+  goTo(wake ? wake.zone : zones.has(saved) ? saved : D.start, wake ? { pos: wake.pos, yaw: wake.yaw } : undefined, true);
+  { logic(0.001, 0); const was = []; scene.traverse(o => { if (o.isMesh) { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; } }); draw(0); for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } }   // every shader on the GPU before the card goes
+  document.getElementById('load')?.remove();
+  firstLoadMs = Math.round(performance.now());   // G-I4: from navigation start to the first frame ready, island files included
+  startLoop((dt, t) => { T0 = t; logic(dt, t); draw(dt); });
+  if (game) window.__game = game;
+  if (import.meta.env.DEV && C.debug) import(/* @vite-ignore */ '/src/world/islandDebug.js').then(m => m.initIslandDebug(window.__game));
+}
+if (azFirst) { delete window.__game; azFirst.finally(start); } else start();

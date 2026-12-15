@@ -103,16 +103,34 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
   }
   // where a camera stands off a wall: the sea stacks rise a few metres out from some lines, so try the usual place first and then nearer and to the other side, and keep the
   // one with a clear line to you (and to the water below) and no stack filling a side of the picture. Picked once: per wall for climbing, per fall for falling.
-  const ray = new THREE.Raycaster(), eyeAt = new THREE.Vector3(), seeAt = new THREE.Vector3(), look = new THREE.Vector3(); ray.camera = camera;
+  // The rays go through our own list of the triangles round the lines (the stacks in the island's far mesh, the cliffs), made once with the chunk: against the whole
+  // island mesh the first press of a climb took an 85 ms frame.
+  const ray = new THREE.Ray(), eyeAt = new THREE.Vector3(), seeAt = new THREE.Vector3(), look = new THREE.Vector3(), hitAt = new THREE.Vector3(), AREA = new THREE.Box3(new THREE.Vector3(222, SEA - 0.5, 15), new THREE.Vector3(295, 60, 160));
+  let soup = null;
+  function triangles() {
+    if (soup) return soup;
+    soup = []; const meshes = new Set(), add = o => { if (o.isMesh && /^(islandBackdrop|cliffs-azure|rock-dws)$/.test(o.name)) meshes.add(o); }; scene.traverse(add); group.traverse(add);
+    for (const o of meshes) {
+      o.updateWorldMatrix(true, false);
+      const pos = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : pos.count, stack = o.name === 'islandBackdrop', T = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], box = new THREE.Box3();
+      for (let i = 0; i + 2 < n; i += 3) {
+        for (let k = 0; k < 3; k++) T[k].fromBufferAttribute(pos, ix ? ix.getX(i + k) : i + k).applyMatrix4(o.matrixWorld);
+        box.setFromPoints(T); if (box.intersectsBox(AREA)) soup.push({ a: T[0].clone(), b: T[1].clone(), c: T[2].clone(), box: box.clone(), stack });
+      }
+    }
+    return soup;
+  }
   function place(w, pts, d0, sideAmt, up) {
-    const solid = [], stacks = []; scene.traverse(o => { if (!o.isMesh) return; if (o.name === 'islandBackdrop') stacks.push(o); if (/^(islandBackdrop|cliffs-azure|rock-dws)$/.test(o.name)) solid.push(o); });
+    const reach = new THREE.Box3().setFromPoints(pts).expandByVector(look.set(d0 + 3, up + 3, d0 + 3)), local = triangles().filter(q => q.box.intersectsBox(reach));
+    const hit = (from, dir, near, far, stacksOnly) => { ray.set(from, dir); for (const q of local) if ((q.stack || !stacksOnly) && ray.intersectTriangle(q.a, q.b, q.c, true, hitAt)) { const d = hitAt.distanceTo(from); if (d >= near && d <= far) return true; } return false; };
     const score = (dist, side) => {
       let n = 0;
       for (const a of pts) {
         eyeAt.copy(a).addScaledVector(w.front, dist).addScaledVector(w.right, side); eyeAt.y = Math.max(SEA + Kc.low, a.y + up); seeAt.copy(a); seeAt.y += 0.4;
-        look.subVectors(eyeAt, seeAt); ray.near = 0.9; ray.far = look.length(); ray.set(seeAt, look.normalize()); if (ray.intersectObjects(solid, false).length) n += 1;
-        for (const turn of [-0.9, -0.65, -0.35, 0.35, 0.65, 0.9])   // (to the edges of a wide screen)
-           { look.subVectors(seeAt, eyeAt); ray.near = 0.1; ray.far = look.length(); ray.set(eyeAt, look.normalize().applyAxisAngle(UP, turn)); if (ray.intersectObjects(stacks, false).length) n += 0.25; }
+        look.subVectors(eyeAt, seeAt); const L = look.length(); if (hit(seeAt, look.normalize(), 0.9, L, false)) n += 1;
+        for (const turn of [-0.9, -0.65, -0.35, 0.35, 0.65, 0.9]) {   // (to the edges of a wide screen)
+          look.subVectors(seeAt, eyeAt); const M = look.length(); if (hit(eyeAt, look.normalize().applyAxisAngle(UP, turn), 0.1, M, true)) n += 0.25;
+        }
       }
       return n;
     };
@@ -124,10 +142,14 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
   function climbSpot(w, tall) {
     const key = w.b.id + (tall ? 'p' : ''); let p = spots.get(key);
     if (!p) {   // tried low, half way and high on the line (the face comes a long way out on the steep ones)
-      const b = w.b, pts = [2.5, b.h * 0.5, b.h - 2].map(h => b.mesh.localToWorld(b.dev.point(0, h, new THREE.Vector3())).addScaledVector(w.front, 0.7));
+      const b = w.b; b.mesh.updateWorldMatrix(true, false); const pts = [2.5, b.h * 0.5, b.h - 2].map(h => b.mesh.localToWorld(b.dev.point(0, h, new THREE.Vector3())).addScaledVector(w.front, 0.7));
       spots.set(key, p = place(w, pts, tall ? Kc.distPortrait : Kc.dist, Kc.side, Kc.up));
     }
     return p;
+  }
+  {
+    const todo = [() => triangles(), ...dwsWalls.flatMap(w => [false, true].map(tall => () => climbSpot(w, tall)))], next = () => { todo.shift()?.(); if (todo.length) setTimeout(next, 30); };
+    setTimeout(next, 30);
   }
   // the body in the air (climb/climber.js, after the ragdoll has placed it: r.show): arms and legs going, then, near the water, feet first with the arms up; a jump from the top is a star first
   const want = newPose(), rt = new THREE.Vector3(), PARTS = ['chest', 'neck', 'head', 'tail', 'lSh', 'rSh', 'lHand', 'rHand', 'lFoot', 'rFoot'];
