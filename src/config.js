@@ -204,7 +204,7 @@ export const C = {
   // swim = m/s on the surface (the body is chest-deep; 1.2 until 2026-12-14, owner: too slow), swimAcc = m/s^2 to get there, sink = s under water after the splash, sinkDepth = m, ladders: where the rope ladders hang off the ledge's seaward lip (x, z), outRange = how near
   // the ladder climbs you out. boat: the rowboat's mooring (the water off the ledge's south tip), the spectator spot it rows out to, rowing speed (m/s), the slow drift (amplitude m, period s) there.
   // cheer: s of the raised arm and emote; npc: s she waits between laps, her chance to come off mid-route, hold at the top before the dive.
-  dws: { watchDist: 6.2, edgeX: 246.5, push: 0.7, grab: 2.8, cam: { dist: 4.4, distPortrait: 3.8, up: 2.4, side: 1.7, aim: -0.95, low: 1.3, fall: 8, fallPortrait: 7.4, fallSide: 4.4, fallUp: 3.2 }, lodFar: 90, swim: 2.4, swimAcc: 6, sink: 0.8, sinkDepth: 1.1, outRange: 2.0, swimBox: [214, -34, 330, 196], ladderX: 246.4, ladders: [38, 62, 86, 110, 134], boatRange: 7,
+  dws: { watchDist: 6.2, edgeX: 246.5, push: 0.7, grab: 2.8, cam: { dist: 4.4, distPortrait: 3.8, up: 2.4, side: 1.7, aim: -0.95, low: 1.3, fall: 8, fallPortrait: 7.4, fallSide: 4.4, fallUp: 2.2 }, lodFar: 90, swim: 2.4, swimAcc: 6, sink: 0.8, sinkDepth: 1.1, outRange: 2.0, swimBox: [214, -34, 330, 196], ladderX: 246.4, ladders: [38, 62, 86, 110, 134], boatRange: 7,
     boat: { moor: [254.5, 154], spot: [281, 88], face: Math.PI * 1.5, speed: 4, drift: [1.6, 17], deck: 0.38, len: 4.2, wid: 1.5, via: [[268, 156], [276, 128]] },
     cheer: { sec: 1.4, reply: 0.9 }, npc: { wait: 4, fall: 0.25, top: 1.2, start: 2 } },
 };
