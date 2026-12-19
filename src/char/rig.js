@@ -29,14 +29,18 @@ export function ik2(a, t, l1, l2, pole, out = new THREE.Vector3()) {
 export function createRig(maxChars = 8, lo = false) {   // N12 lo: a far copy for background people (coarser spheres, no face details)
   // L1c: both spheres cast their shadow with a coarser one (a little wider, to the same outline)
   const ball = (w, h, lw, lh, m, n) => { const a = new THREE.SphereGeometry(1, w, h), b = new THREE.SphereGeometry(1, lw, lh).scale(1.08, 1.04, 1.08), im = new THREE.InstancedMesh(mergeGeometries([a, b]), m, n); shadowRange(im, a.index.count, b.index.count); return im; };
-  const mesh = lo ? ball(6, 4, 4, 2, toon('#ffffff', { cloth: 'hero' }), maxChars * 80) : ball(10, 6, 6, 3, toon('#ffffff', { cloth: 'hero' }), maxChars * 80);
+  const mesh = lo ? ball(6, 4, 4, 2, toon('#ffffff', { cloth: 'hero' }), maxChars * 80) : ball(8, 6, 6, 3, toon('#ffffff', { cloth: 'hero' }), maxChars * 80);   // CC1 tris budget: 8 round (was 10): 80 + 24 triangles an ellipsoid instead of 124
   mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(maxChars * 80 * 3), 3);
   mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true; mesh.count = 0;
   // heads: own finer sphere (12x9, the 8x5 sphere had a cone chin), child of the rig mesh
   const hmesh = lo ? ball(8, 6, 5, 3, mesh.material, maxChars) : ball(12, 9, 7, 5, mesh.material, maxChars);
   hmesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(maxChars * 3), 3);
   hmesh.frustumCulled = false; hmesh.castShadow = true; hmesh.receiveShadow = true; hmesh.count = 0; mesh.add(hmesh);
-  let nh = 0;
+  // CC1 tris budget: the small pieces (eyes, brows, cheeks, ears, nose, mouth, buttons, fingers: every radius under 4.5 cm) are drawn from their own coarse sphere (6x4: 36 + 16 triangles)
+  const smesh = lo ? ball(4, 3, 3, 2, mesh.material, maxChars * 32) : ball(6, 4, 4, 2, mesh.material, maxChars * 32), SMALL = 0.045, SCAP = maxChars * 32;
+  smesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(SCAP * 3), 3);
+  smesh.frustumCulled = false; smesh.castShadow = true; smesh.receiveShadow = true; smesh.count = 0; mesh.add(smesh);
+  let nh = 0, ns = 0;
   const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4(), col = new THREE.Color(), tmp = new THREE.Vector3();
   let n = 0;
   function put(c, axis, side, rx, ry, rz, hex) {
@@ -44,7 +48,7 @@ export function createRig(maxChars = 8, lo = false) {   // N12 lo: a far copy fo
     X.copy(side).addScaledVector(Y, -side.dot(Y)); if (X.lengthSq() < 1e-6) X.set(1, 0, 0).addScaledVector(Y, -Y.x); X.normalize();
     Z.crossVectors(X, Y);
     M.makeBasis(X.multiplyScalar(rx), Y.multiplyScalar(ry), Z.multiplyScalar(rz)).setPosition(c);
-    mesh.setMatrixAt(n, M); mesh.setColorAt(n, col.set(hex)); n++;
+    if (ns < SCAP && rx < SMALL && ry < SMALL && rz < SMALL) { smesh.setMatrixAt(ns, M); smesh.setColorAt(ns, col.set(hex)); ns++; } else { mesh.setMatrixAt(n, M); mesh.setColorAt(n, col.set(hex)); n++; }
   }
   const _a2 = new THREE.Vector3(), _c2 = new THREE.Vector3(), hc = new THREE.Vector3(), _b = new THREE.Vector3(), mid = new THREE.Vector3(), ax = new THREE.Vector3();
   function seg(a, b, r, hex, side, rz = r) { mid.addVectors(a, b).multiplyScalar(0.5); ax.subVectors(b, a); const l = ax.length(); put(mid, ax, side, r, l / 2 * 1.12 + r * 0.45, rz, hex); }
@@ -57,8 +61,8 @@ export function createRig(maxChars = 8, lo = false) {   // N12 lo: a far copy fo
   const UP = new THREE.Vector3(0, 1, 0), fwd = new THREE.Vector3(), side = new THREE.Vector3(), fwdL = new THREE.Vector3(), hatA = new THREE.Vector3(), shAx = new THREE.Vector3(), shW = new THREE.Vector3();
   return {
     mesh,
-    begin() { n = 0; nh = 0; },
-    end() { mesh.count = n; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; hmesh.count = nh; hmesh.instanceMatrix.needsUpdate = true; hmesh.instanceColor.needsUpdate = true; },
+    begin() { n = 0; nh = 0; ns = 0; },
+    end() { mesh.count = n; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; hmesh.count = nh; hmesh.instanceMatrix.needsUpdate = true; hmesh.instanceColor.needsUpdate = true; smesh.count = ns; smesh.instanceMatrix.needsUpdate = true; smesh.instanceColor.needsUpdate = true; },
     // draw one character from its pose. scale s adjusts thickness only (NPC variety)
     draw(p, o = OUTFITS.hero, s = 1, sh = null) {
       const shoeOn = sh?.mode === 'feet';

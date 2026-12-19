@@ -8,7 +8,7 @@ for (let i = 0; i < 150 && !card(); i++) await sleep(100);
 out.first = !!card(); out.cardFlag = ui.classList.contains('card'); out.showOn = !!g.cam.st.show;
 const saved = () => JSON.parse(localStorage.getItem('peendiwa.v1') || '{}');
 // a fingerprint of everything the rig drew for the hero (matrices and colours of its instances): a change in any part changes it
-const sig = () => { g.step(1, 0); g.draw(); const m = g.rigMesh, n = m.count, a = m.instanceMatrix.array, c = m.instanceColor.array; let h = 0; for (let i = 0; i < n * 16; i++) h = (h * 31 + Math.round(a[i] * 1000)) | 0; for (let i = 0; i < n * 3; i++) h = (h * 31 + Math.round(c[i] * 255)) | 0; return `${n}:${h}`; };
+const sig = () => { g.step(1, 0); g.draw(); let h = 0, tot = ''; for (const m of [g.rigMesh, ...g.rigMesh.children]) { const n = m.count, a = m.instanceMatrix.array, c = m.instanceColor.array; for (let i = 0; i < n * 16; i++) h = (h * 31 + Math.round(a[i] * 1000)) | 0; for (let i = 0; i < n * 3; i++) h = (h * 31 + Math.round(c[i] * 255)) | 0; tot += n + '/'; } return `${tot}:${h}`; };   // the body, the head and the small pieces (the rig has three instanced meshes)
 const heroBox = () => { const p = g.hero.pose, xs = [], ys = []; for (const k of ['head', 'lFoot', 'rFoot', 'lHand', 'rHand', 'hips']) { const s = g.worldToScreen(p[k], g.camera); xs.push(s.x); ys.push(s.y); } return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; };
 out.sig0 = sig(); out.box0 = heroBox(); out.panel = card()?.getBoundingClientRect().toJSON();
 out.tabs = [...document.querySelectorAll('.cc-tabs button')].map(b => b.textContent);
