@@ -117,8 +117,7 @@ export function createPaddle({ scene, camera, cam, hero, isFree = () => true, ri
     place(dt); for (const j of JOINTS) seatedP[j].copy(hero.pose[j]);   // (place wrote the seated pose into the hero's: keep it, then lay the walking pose over it)
     step.pose(hero.pose); const w = out ? 1 - sstep(k / 0.3) : sstep((k - 0.6) / 0.4);   // w: the share of the seated pose
     for (const j of JOINTS) hero.pose[j].lerp(seatedP[j], w);
-    hero.s.x = step.sim.x; hero.s.z = step.sim.z; hero.s.y = step.sim.y; hero.s.yaw = step.sim.yaw; hero.s.speed = step.sim.speed; hero.s.vx = hero.s.vz = 0;
-    if (out) { cam.st.yaw += wrap(st.leave.yaw - cam.st.yaw) * damp(3, dt); cam.st.pitch += (0 - cam.st.pitch) * damp(3, dt); }
+    hero.s.x = step.sim.x; hero.s.z = step.sim.z; hero.s.y = step.sim.y; hero.s.yaw = step.sim.hd; hero.s.speed = step.sim.speed; hero.s.vx = hero.s.vz = 0;
     cam.update(dt, hero, t); if (!going) { if (out) finishLand(); else st.boarding = false; }
   }
   input.on('key', c => {
