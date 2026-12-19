@@ -22,15 +22,16 @@ const T = (1 + Math.sqrt(5)) / 2, IV = [[-1, T, 0], [1, T, 0], [-1, -T, 0], [1, 
 const IF = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
 
 function builder() {
-  const pos = [], col = [], nor = []; let clumps = 0;
+  const pos = [], col = [], nor = [], centres = [], leafAt = []; let clumps = 0;
   const corner = (p, n, c) => { pos.push(p[0], p[1], p[2]); nor.push(n[0], n[1], n[2]); col.push(c[0], c[1], c[2]); };
   // a clump at (cx, cy, cz), radii (rx, ry, rz); jit = how lumpy; pal = [shade, mid, light]; y0..y1 = the crown's height range (the colour climbs with it); bias shifts the clump's colour
-  const clump = (r, cx, cy, cz, rx, ry, rz, pal, y0, y1, jit = 0.12, bias = 0) => {
-    clumps++; const j = IV.map(() => 1 + (r() - 0.5) * 2 * jit), spin = r() * 6.2832, cs = Math.cos(spin), sn = Math.sin(spin), tone = (r() - 0.5) * 0.16 + bias;
+  const clump = (r, cx, cy, cz, rx, ry, rz, pal, y0, y1, jit = 0.08, bias = 0) => {
+    clumps++; centres.push([cx, cy, cz]); const j = IV.map(() => 1 + (r() - 0.5) * 2 * jit), spin = r() * 6.2832, cs = Math.cos(spin), sn = Math.sin(spin), tone = (r() - 0.5) * 0.16 + bias;
     const P = IV.map((v, i) => { const x = v[0] * cs - v[2] * sn, z = v[0] * sn + v[2] * cs; return { x, y: v[1], z, p: [cx + x * rx * j[i], cy + v[1] * ry * j[i], cz + z * rz * j[i]] }; });
     for (const f of IF) for (const i of f) {
       const q = P[i], l = Math.hypot(q.x, q.y * 0.8 + 0.3, q.z), up = q.y * 0.5 + 0.5, t = Math.min(1, Math.max(0, (q.p[1] - y0) / (y1 - y0 || 1)));
-      corner(q.p, [q.x / l, (q.y * 0.8 + 0.3) / l, q.z / l], leaf(pal, Math.min(1, Math.max(0, 0.5 * t + 0.5 * up + tone))));
+      leafAt.push(pos.length / 3);
+      corner(q.p, [q.x / l, (q.y * 0.8 + 0.3) / l, q.z / l], leaf(pal, Math.min(1, Math.max(0, 0.8 * t + 0.2 * up + tone))));
     }
   };
   // a tube along pts [[x, y, z]] with radii, `sides` round: bark (foot colour at the first point, top colour at the last); smooth normals
@@ -46,7 +47,14 @@ function builder() {
       for (const q of [a, c, b, b, c, d]) corner(q.p, q.n, q.c);
     }
   };
-  return { clump, tube, done: () => ({ pos: new Float32Array(pos), col: new Float32Array(col), nor: new Float32Array(nor), tris: pos.length / 9, clumps }) };
+  // done(): the leaf corners' normals are half the clump's own (a ball each) and half pointing away from the middle of the whole crown, so the crown lights as one soft ball
+  // (a clump has 12 corners only: on its own its light would band along the faces)
+  return { clump, tube, done: () => {
+    const m = centres.reduce((a, c) => [a[0] + c[0] / centres.length, a[1] + c[1] / centres.length, a[2] + c[2] / centres.length], [0, 0, 0]);
+    for (const k of leafAt) { const o = k * 3; let dx = pos[o] - m[0], dy = (pos[o + 1] - m[1]) * 0.8 + 0.15, dz = pos[o + 2] - m[2]; const dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;
+      const x = nor[o] * 0.5 + dx * 0.5, y = nor[o + 1] * 0.5 + dy * 0.5, z = nor[o + 2] * 0.5 + dz * 0.5, l = Math.hypot(x, y, z) || 1; nor[o] = x / l; nor[o + 1] = y / l; nor[o + 2] = z / l; }
+    return { pos: new Float32Array(pos), col: new Float32Array(col), nor: new Float32Array(nor), tris: pos.length / 9, clumps };
+  } };
 }
 
 // the trees. Heights are the old models' (kit units: about 10 m a unit), crowns wider (the goal's crowns lean on each other)
@@ -98,6 +106,8 @@ function bush(name, seed) {
   }
   return b.done();
 }
+// the old tree (world/poi.js): the same oak, for one big landmark tree. -> { pos, col, nor, tris } in kit units (about 1.5 high)
+export const landmarkTree = () => broadleaf('tree_oak', 0.21, 9001);
 export const bushModel = () => bush('plant_bush', 4242);   // the scatter's bush (islandScatter.js): three small clumps, 60 triangles
 // a pine or a palm of the kit: keep its shape, give its leaf colours the same light-on-top look. A leaf corner is the one where green beats red.
 function recolour(kit, key) {

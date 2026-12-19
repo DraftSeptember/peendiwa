@@ -70,12 +70,14 @@ for (const id of ['coast', 'camp', 'home', 'woods', 'crags', 'wallbase']) {
       const sp = Z.spawn.pos; if (k !== 'pebble' && Math.hypot(v.x - sp[0], v.z - sp[1]) < 1.2) tag('spawn');
       if (k === 'bush' || k === 'flower') for (const [a, b] of trails) if (segDist(v.x, v.z, a, b) < 0.5) tag('on the trail');
       if (walkTop(v.x, v.z) > v.y - 0.1) tag('plank'); } }
+  const Fq = (await import('../src/world/islandField.js')).fieldNew(), edgeShare = {};   // how many tufts and flowers stand at a path's edge (0.02 < path < 0.6)
+  for (const k of ['tuft', 'flower']) { const A = sc.kinds[k]?.userData.all; if (!A || !A.n) continue; let e = 0; for (let i = 0; i < A.n; i++) { const x = A.mat[i * 16 + 12], z = A.mat[i * 16 + 14]; field.sample(x, z, ground(x, z) - SEA, Fq); if (Fq.path > 0.02 && Fq.path < 0.6) e++; } edgeShare[k] = +(e / A.n).toFixed(2); }
   let old = null;
   if (OLD) { const f = OLD.F.makeField(D, id), so = OLD.S.makeScatter(f, ramp); so.fill(ctx); let t = 0; const o = {}; for (const [k, m] of Object.entries(so.kinds)) { const A = m.userData.all, tri = m.geometry.attributes.position.count / 3; o[k] = A.n; t += A.n * tri; } old = { n: o, full: t }; }
   const dT = nt.tris - ntOld.tris;
   R[id] = { cnt, full, old, dT, trees: { n: nt.count, tris: nt.tris }, bad };
   const calm = bad.length === 0 && (id === 'coast' || cnt.bush > 0 || id === 'wallbase' || id === 'home' || true);
-  out(calm, `${id}: scatter ${JSON.stringify(cnt)} (${(full / 1000).toFixed(1)}k tris if all drawn; main ${old ? (old.full / 1000).toFixed(1) + 'k ' + JSON.stringify(old.n) : '?'}), near trees ${nt.count} (${(nt.tris / 1000).toFixed(1)}k tris; main ${ntOld.count} = ${(ntOld.tris / 1000).toFixed(1)}k, budget ${TREES.zone[id] ?? TREES.budget}); over a marker, post, prop/rock/pad, trunk, spawn, trail or plank: ${bad.length} ${JSON.stringify(bad.slice(0, 6))}`);
+  out(calm, `${id}: scatter ${JSON.stringify(cnt)} (${(full / 1000).toFixed(1)}k tris if all drawn; main ${old ? (old.full / 1000).toFixed(1) + 'k ' + JSON.stringify(old.n) : '?'}), near trees ${nt.count} (${(nt.tris / 1000).toFixed(1)}k tris; main ${ntOld.count} = ${(ntOld.tris / 1000).toFixed(1)}k, budget ${TREES.zone[id] ?? TREES.budget}); at a path edge ${JSON.stringify(edgeShare)}; over a marker, post, prop/rock/pad, trunk, spawn, trail or plank: ${bad.length} ${JSON.stringify(bad.slice(0, 6))}`);
   if (measured[id] !== undefined && old) { const est = measured[id] + 0.6 * (full - old.full) + dT; out(est <= 120000, `${id}: main's worst view ${(measured[id] / 1000).toFixed(1)}k + 60 % of the scatter difference ${((full - old.full) / 1000).toFixed(1)}k + the near trees' difference ${(dT / 1000).toFixed(1)}k (their shadows are the crown proxies, unchanged) = about ${(est / 1000).toFixed(1)}k triangles (limit 120k)`, { est }); }
 }
 out(R.camp.cnt.bush >= 5 && R.woods.cnt.bush >= 10 && R.crags.cnt.bush >= 5, `bushes placed: camp ${R.camp.cnt.bush}, home ${R.home.cnt.bush}, woods ${R.woods.cnt.bush}, crags ${R.crags.cnt.bush}, wallbase ${R.wallbase.cnt.bush}`);
@@ -92,7 +94,7 @@ out(R.camp.cnt.bush >= 5 && R.woods.cnt.bush >= 10 && R.crags.cnt.bush >= 5, `bu
       for (const [u, yy] of pts) { const d = Math.hypot(lat - u, y - (r.base + yy)); if (d < 1.2) { bad.push([r.id, +d.toFixed(2)]); break; } } }
   }
   let under = 0; if (a) for (let i = 0; i < a.count; i++) if (a.getY(i) < ground(a.getX(i), a.getZ(i)) - 0.05) under++;
-  out(S.cliffs >= 1 && S.vines >= 10 && Math.min(...len) >= 1.6 && Math.max(...len) <= 6.01 && S.bushes >= 3, `vines (Crags, node): ${S.vines} strands ${Math.min(...len)}-${Math.max(...len)} m, ${S.bushes} ledge bushes, ${S.tris} triangles, ${S.rim} rim points on ${S.cliffs} cliff mesh(es), ${S.skipped} skipped`, { vines: S.vines });
+  out(S.cliffs >= 1 && S.vines >= 10 && S.strands >= 30 && Math.min(...len) >= 1.6 && Math.max(...len) <= 6.01 && S.bushes >= 3, `vines (Crags, node): ${S.vines} curtains of ${S.strands} strands, ${Math.min(...len)}-${Math.max(...len)} m, ${S.bushes} ledge bushes, ${S.tris} triangles, ${S.rim} rim points on ${S.cliffs} cliff mesh(es), ${S.skipped} skipped`, { vines: S.vines });
   out(a && P.routes.length >= 3 && bad.length === 0, `vines and ledge bushes: ${P.routes.length} routes (${P.routes.reduce((n, r) => n + r.holds.length, 0)} holds), too close (< 1.2 m) to a hold or bolt: ${bad.length} ${JSON.stringify(bad.slice(0, 5))}`);
   out(under === 0, `no vine or ledge-bush vertex under the ground (${under})`);
   { const c = R.crags, est = 104000 + 0.6 * (c.full - c.old.full) + c.dT + S.tris * 0.5, d = est - 104000;   // R1's Crags: 101-104k; the vines are not in the shadow pass and about half of them are in a view

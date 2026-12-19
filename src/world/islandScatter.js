@@ -104,11 +104,19 @@ export function makeScatter(field, ramp) {
     const place = (mesh, x, q, y, yaw, sx, sy, color) => {
       const i = mesh.count++; dummy.position.set(x, y, q); dummy.rotation.set(0, yaw, 0); dummy.scale.set(sx, sy, sx); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); mesh.setColorAt(i, color);
     };
-    const run = (kind, accept, tries = 14) => {
+    // V2: a point just beside a trail (1.0-2.1 m from its middle line), for the grass and flowers that show the path in a forest where the open ground is thin
+    const segs = field.trail.filter(([ax, az, bx, bz]) => Math.max(ax, bx) > x0 - PAD && Math.min(ax, bx) < x1 + PAD && Math.max(az, bz) > z0 - PAD && Math.min(az, bz) < z1 + PAD), segLen = segs.map(([ax, az, bx, bz]) => Math.hypot(bx - ax, bz - az)), segSum = segLen.reduce((a, b) => a + b, 0);
+    const edgePt = o => {   // V2: a point 1.0-2.1 m beside a trail's middle line: the grass and flowers that show the path in a forest, where the open ground is thin
+      let u = r() * segSum, k = 0; while (k < segs.length - 1 && u > segLen[k]) u -= segLen[k++];
+      const [ax, az, bx, bz] = segs[k], L = segLen[k] || 1, t = u / L, s = (r() < 0.5 ? -1 : 1) * (1 + r() * 1.1);
+      o[0] = ax + (bx - ax) * t - s * (bz - az) / L; o[1] = az + (bz - az) * t + s * (bx - ax) / L;
+    };
+    const run = (kind, accept, tries = 14, edgeFrac = 0) => {
       const mesh = kinds[kind]; if (!mesh) return;
-      const cap = mesh.instanceMatrix.count;
+      const cap = mesh.instanceMatrix.count, ep = [0, 0];
       for (let n = 0; n < cap * tries && mesh.count < cap; n++) {
-        const x = x0 - PAD + r() * W, q = z0 - PAD + r() * Hh, rd = field.rectDist(x, q), fade = 1 - smoothstep(0, PAD, rd);
+        let x, q; if (edgeFrac && segSum > 0 && r() < edgeFrac) { edgePt(ep); x = ep[0]; q = ep[1]; } else { x = x0 - PAD + r() * W; q = z0 - PAD + r() * Hh; }
+        const rd = field.rectDist(x, q), fade = 1 - smoothstep(0, PAD, rd);
         if (fade <= 0.02 || !keep(x, q)) continue;
         const y = ctx.height(x, q);
         field.sample(x, q, y - ctx.sea, F);
@@ -118,27 +126,27 @@ export function makeScatter(field, ramp) {
       const n = mesh.count; mesh.userData.all = { mat: mesh.instanceMatrix.array.slice(0, n * 16), col: mesh.instanceColor.array.slice(0, n * 3), n, kind };   // P3: the full set (cullScatter draws the part in view)
     };
     run('tuft', (x, q, y, fade, f, mesh) => {
-      const edge = smoothstep(0.02, 0.2, f.path) * (1 - smoothstep(0.5, 0.95, f.path)), nr = near(x, q), p = f.grass * (1 - f.path) * (0.18 + 1.5 * edge + 1.1 * nr.rock + 1.1 * nr.trunk) * (0.55 + 0.9 * vnoise(x * 0.35, q * 0.35));
+      const edge = smoothstep(0.02, 0.2, f.path) * (1 - smoothstep(0.5, 0.95, f.path)), nr = near(x, q), p = (1 - f.path) * (f.grass * (0.18 + 1.1 * nr.rock + 1.1 * nr.trunk) + 3.2 * edge * (0.45 + 0.8 * f.grass)) * (0.55 + 0.9 * vnoise(x * 0.35, q * 0.35));   // the path's edge shows even in the forest (its grass is thin)
       if (r() > p) return;
       col.copy(tc[Math.floor(r() * tc.length)]); col.offsetHSL((r() - 0.5) * 0.03, 0, (f.hi - f.lo) * 0.07 + (r() - 0.5) * 0.08);
       const s = (0.8 + r() * 0.7) * fade; place(mesh, x, q, y - 0.03, r() * 6.2832, s, s * (0.8 + r() * 0.5), col);
-    });
+    }, 14, 0.3);
     run('flower', (x, q, y, fade, f, mesh) => {   // V2: in drifts, and a few more where the grass crowds a path's edge, a rock's foot and a tree's
-      const edge = smoothstep(0.02, 0.2, f.path) * (1 - smoothstep(0.5, 0.95, f.path)), nr = near(x, q), p = f.drift * 0.95 * (0.5 + 0.7 * vnoise(x * 0.5 + 9, q * 0.5)) + f.grass * 0.2 * (edge + nr.rock + nr.trunk) * vnoise(x * 0.9 + 4, q * 0.9);
+      const edge = smoothstep(0.02, 0.2, f.path) * (1 - smoothstep(0.5, 0.95, f.path)), nr = near(x, q), p = f.drift * 0.95 * (0.5 + 0.7 * vnoise(x * 0.5 + 9, q * 0.5)) + (f.grass * 0.2 * (nr.rock + nr.trunk) + 0.5 * edge) * vnoise(x * 0.9 + 4, q * 0.9);
       if (f.path > 0.35 || r() > p) return;
       const idx = r() < 0.7 ? Math.floor(vnoise(x * 0.13 + 3, q * 0.13 + 8) * fc.length * 0.999) % fc.length : Math.floor(r() * fc.length);
       col.copy(fc[idx]); col.offsetHSL(0, 0, (r() - 0.5) * 0.05);
       const s = (0.8 + r() * 0.6) * fade; place(mesh, x, q, y - 0.02, r() * 6.2832, s, s * (0.8 + r() * 0.5), col);
-    });
+    }, 14, 0.25);
     const bushAt = [];   // V2: the bushes: round the feet of trees and rocks and along the zone's edge, never on a path, never within 2 m of one another
     run('bush', (x, q, y, fade, f, mesh) => {
       if (f.path > 0.01 || f.grass < 0.3 || f.slope > 0.6) return;
       for (const [sx, sz, sr] of field.spots) if (Math.hypot(x - sx, q - sz) < sr + 2.2) return;
       for (const c of ctx.colliders) if (Math.hypot(x - c.x, q - c.z) < c.r + (c.h < 12 ? 1.6 : 0.9)) return;
       if (bushAt.some(b => Math.hypot(b[0] - x, b[1] - q) < 2.6)) return;
-      const nr = near(x, q), p = f.grass * (0.03 + 0.75 * nr.trunk + 0.5 * nr.rock) * (0.5 + vnoise(x * 0.2 + 3, q * 0.2 + 1));
-      if (r() > p) return;
-      bushAt.push([x, q]); const k = r(); col.setRGB(0.88 + k * 0.28, 1.0, 0.82 + (1 - k) * 0.2);
+      const nr = near(x, q);
+      if (r() > f.grass * (0.03 + 0.75 * nr.trunk + 0.5 * nr.rock) * (0.5 + vnoise(x * 0.2 + 3, q * 0.2 + 1))) return;
+      bushAt.push([x, q]); col.setRGB(0.9 + r() * 0.25, 1, 0.9);
       const s = (5.2 + r() * 3.4) * fade; place(mesh, x, q, y - 0.08, r() * 6.2832, s, s * (0.8 + r() * 0.5), col);
     }, 80);
     run('pebble', (x, q, y, fade, f, mesh) => {

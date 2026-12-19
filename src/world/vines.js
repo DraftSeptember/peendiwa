@@ -12,7 +12,7 @@ import { ramp } from '../render/toon.js';
 import { rng } from './noise.js';
 import { bushModel } from './treeKit.js';
 
-const K = { clear: 1.8, hang: [2, 6], gap: 2, bushGap: 3.5, perFrame: 3, maxVines: 56, maxBush: 16, minHigh: 3 };
+const K = { clear: 1.8, hang: [2, 6], gap: 3.6, bushGap: 3.5, perFrame: 3, maxVines: 15, maxBush: 16, minHigh: 3 };
 const srgb = h => new THREE.Color(h);
 const STEM = srgb('#3f6a38'), LEAF = ['#5d9440', '#74a742', '#8fba49', '#a9c755'].map(srgb), UP = new THREE.Vector3(0, 1, 0);
 let mat = null;
@@ -50,7 +50,7 @@ const guarded = (G, x, z, yLo, yHi) => G.some(g => { const dx = x - g.x, dz = z 
 
 export function createVines({ zones, groundHeight, hero, avoid = [] }) {
   mat ||= new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp(), side: THREE.DoubleSide });
-  const jobs = [], done = new Set(), stats = { cliffs: 0, vines: 0, bushes: 0, tris: 0, rim: 0, skipped: 0, len: [] }, meshes = [], ray = new THREE.Raycaster(), bush = bushModel();
+  const jobs = [], done = new Set(), stats = { cliffs: 0, vines: 0, strands: 0, bushes: 0, tris: 0, rim: 0, skipped: 0, len: [] }, meshes = [], ray = new THREE.Raycaster(), bush = bushModel();
   const scan = () => {   // find cliffs not seen yet
     for (const Z of zones.values()) Z.group.traverse(o => {
       if (!o.isMesh || !/^cliffs-(?!.*far)/.test(o.name) || done.has(o)) return; done.add(o);
@@ -69,35 +69,40 @@ export function createVines({ zones, groundHeight, hero, avoid = [] }) {
     return true;
   };
   const add = (geo, P, N, c) => { geo.pos.push(P.x, P.y, P.z); geo.nor.push(N.x, N.y, N.z); geo.col.push(c.r, c.g, c.b); };
+  // a curtain: 3-6 strands side by side from one rim point, each a band 0.4-0.8 m wide at the top that thins to the tip, thick with leaves at the top, several greens
   function vine(j, p) {
-    const { r } = j, hang = K.hang[0] + r() * (K.hang[1] - K.hang[0]), g = groundHeight(p.p.x, p.p.z), len = Math.min(hang, p.p.y - g - 0.3); if (len < 1.6) return false;
-    let segs = Math.max(2, Math.ceil(len / 0.8));
-    const  T = new THREE.Vector3().crossVectors(UP, p.w).normalize(), pts = [], nors = [];
-    j.mesh.updateWorldMatrix(true, false);
-    for (let i = 0; i <= segs; i++) {
-      const y = p.p.y - 0.1 - len * i / segs, o = new THREE.Vector3(p.p.x + p.w.x * 1.4, y, p.p.z + p.w.z * 1.4);
-      ray.set(o, new THREE.Vector3(-p.w.x, 0, -p.w.z)); ray.far = 4; const h = ray.intersectObject(j.mesh, false)[0];
-      let q, nn; if (h && h.face) { nn = h.face.normal.clone().transformDirection(j.mesh.matrixWorld); q = h.point.clone().addScaledVector(nn, 0.07); } else if (pts.length) { q = pts[pts.length - 1].clone(); q.y = y; nn = nors[nors.length - 1]; } else { q = new THREE.Vector3(p.p.x + p.w.x * 0.1, y, p.p.z + p.w.z * 0.1); nn = p.w; }
-      pts.push(q); nors.push(nn);
+    const { r } = j, g = groundHeight(p.p.x, p.p.z), room = p.p.y - g - 0.3, T = new THREE.Vector3().crossVectors(UP, p.w).normalize(), n = 3 + Math.floor(r() * 4), gap = 0.45 + r() * 0.35;
+    const hang = K.hang[0] + r() * (K.hang[1] - K.hang[0]); if (Math.min(hang, room) < 1.6) return false;
+    j.mesh.updateWorldMatrix(true, false); let made = 0; const geo = j.geo;
+    for (let s = 0; s < n; s++) {
+      const off = (s - (n - 1) / 2) * gap + (r() - 0.5) * 0.2, len = Math.min(hang * (0.55 + 0.45 * r()), room); if (len < 1.6) continue;
+      const w0 = 0.4 + r() * 0.4, segs = Math.max(3, Math.ceil(len / 0.7)), pts = [], nors = [], tone = 0.85 + r() * 0.3;
+      for (let q = 0; q <= segs; q++) {
+        const y = p.p.y - 0.1 - len * q / segs, o = new THREE.Vector3(p.p.x + p.w.x * 1.4 + T.x * off, y, p.p.z + p.w.z * 1.4 + T.z * off);
+        ray.set(o, new THREE.Vector3(-p.w.x, 0, -p.w.z)); ray.far = 4; const h = ray.intersectObject(j.mesh, false)[0];
+        let c, nn; if (h && h.face) { nn = h.face.normal.clone().transformDirection(j.mesh.matrixWorld); c = h.point.clone().addScaledVector(nn, 0.07); } else if (pts.length) { c = pts[pts.length - 1].clone(); c.y = y; nn = nors[nors.length - 1]; } else { c = new THREE.Vector3(p.p.x + p.w.x * 0.1 + T.x * off, y, p.p.z + p.w.z * 0.1 + T.z * off); nn = p.w.clone(); }
+        pts.push(c); nors.push(nn);
+      }
+      if (pts.some(c => nearHold(j.G, c.x, c.y, c.z, 2.0))) continue;
+      while (pts.length > 2 && pts[pts.length - 1].y < groundHeight(pts[pts.length - 1].x, pts[pts.length - 1].z) + 0.3) { pts.pop(); nors.pop(); }   // a talus slope can bring the wall's face down to the ground earlier than the plan says
+      const m = pts.length - 1, real = len * m / segs; if (real < 1.6 || m < 2) continue;
+      stats.len.push(+real.toFixed(2)); made++;
+      for (let q = 0; q < m; q++) {   // the band: wide at the top, a point at the tip; dark green at the top, lighter below
+        const a = pts[q], b = pts[q + 1], t0 = q / m, t1 = (q + 1) / m, w0q = w0 * (1 - t0 * 0.85) * 0.5, w1q = w0 * (1 - t1 * 0.85) * 0.5;
+        const c0 = STEM.clone().multiplyScalar(0.8 + 0.5 * t0), c1 = STEM.clone().multiplyScalar(0.8 + 0.5 * t1);
+        const L0 = a.clone().addScaledVector(T, -w0q), R0 = a.clone().addScaledVector(T, w0q), L1 = b.clone().addScaledVector(T, -w1q), R1 = b.clone().addScaledVector(T, w1q);
+        for (const [c, nn, cc] of [[L0, nors[q], c0], [R0, nors[q], c0], [L1, nors[q + 1], c1], [R0, nors[q], c0], [R1, nors[q + 1], c1], [L1, nors[q + 1], c1]]) add(geo, c, nn, cc);
+      }
+      for (let q = 0; q <= m; q++) for (let k = 0; k < 2; k++) {   // leaves: little diamonds along both edges, thick near the top, none near the very tip
+        const t = q / m; if (t > 0.92 || r() > 0.95 - t * 0.55) continue;
+        const side = k ? 1 : -1, sz = (0.2 + r() * 0.2) * (1 - t * 0.5), c = LEAF[Math.floor(r() * LEAF.length)].clone().multiplyScalar(tone), ang = (r() - 0.5) * 1.2, ca = Math.cos(ang), sa = Math.sin(ang), edge = w0 * (1 - t * 0.85) * 0.5;
+        const mid = pts[q].clone().addScaledVector(T, side * (edge * 0.7 + sz * 0.3)).addScaledVector(nors[q], 0.03 + r() * 0.04);
+        const au = new THREE.Vector3(0, ca, 0).addScaledVector(T, sa * side).multiplyScalar(sz * 1.15), av = T.clone().multiplyScalar(sz * 0.62 * side).addScaledVector(UP, -sa * sz * 0.3);
+        const A = mid.clone().add(au), Bq = mid.clone().add(av), Cq = mid.clone().sub(au), Dq = mid.clone().sub(av), hi = c.clone().multiplyScalar(1.12), lo = c.clone().multiplyScalar(0.8);
+        for (const [c2, cc] of [[A, hi], [Bq, c], [Cq, lo], [A, hi], [Cq, lo], [Dq, c]]) add(geo, c2, nors[q], cc);
+      }
     }
-    if (pts.some(q => nearHold(j.G, q.x, q.y, q.z, 1.7))) return false;
-    while (pts.length > 2 && pts[pts.length - 1].y < groundHeight(pts[pts.length - 1].x, pts[pts.length - 1].z) + 0.3) { pts.pop(); nors.pop(); }   // a talus slope can bring the wall's face down to the ground earlier than the plan says
-    segs = pts.length - 1; const real = len * segs / Math.max(1, Math.ceil(len / 0.8)); if (real < 1.6) return false;
-    stats.len.push(+real.toFixed(2));
-    const geo = j.geo, W = [0.17, 0.08];
-    for (let i = 0; i < segs; i++) {
-      const a = pts[i], b = pts[i + 1], t0 = i / segs, t1 = (i + 1) / segs, w0 = W[0] + (W[1] - W[0]) * t0, w1 = W[0] + (W[1] - W[0]) * t1, c0 = STEM, c1 = STEM;
-      const L0 = a.clone().addScaledVector(T, -w0), R0 = a.clone().addScaledVector(T, w0), L1 = b.clone().addScaledVector(T, -w1), R1 = b.clone().addScaledVector(T, w1);
-      for (const [q, nn, c] of [[L0, nors[i], c0], [R0, nors[i], c0], [L1, nors[i + 1], c1], [R0, nors[i], c0], [R1, nors[i + 1], c1], [L1, nors[i + 1], c1]]) add(geo, q, nn, c);
-    }
-    for (let i = 1; i <= segs; i++) for (let k = 0; k < 2; k++) {   // leaves: little diamonds along both sides
-      if (r() < 0.08) continue; const side = k ? 1 : -1, sz = 0.17 + r() * 0.15, c = LEAF[Math.floor(r() * LEAF.length)], ang = (r() - 0.5) * 1.2, ca = Math.cos(ang), sa = Math.sin(ang);
-      const mid = pts[i].clone().addScaledVector(T, side * (0.07 + sz * 0.6)).addScaledVector(nors[i], 0.03 + r() * 0.03);
-      const au = new THREE.Vector3(0, ca, 0).addScaledVector(T, sa * side).multiplyScalar(sz * 1.15), av = T.clone().multiplyScalar(sz * 0.62 * side).addScaledVector(UP, -sa * sz * 0.3);
-      const A = mid.clone().add(au), Bq = mid.clone().add(av), Cq = mid.clone().sub(au), Dq = mid.clone().sub(av), hi = c.clone().multiplyScalar(1.12), lo = c.clone().multiplyScalar(0.8);
-      for (const [q, cc] of [[A, hi], [Bq, c], [Cq, lo], [A, hi], [Cq, lo], [Dq, c]]) add(geo, q, nors[i], cc);
-    }
-    return true;
+    stats.strands += made; return made > 0;
   }
   function ledgeBush(j, p) {
     const { r } = j, s = 2.6 + r() * 2.4, yaw = r() * 6.2832, cs = Math.cos(yaw), sn = Math.sin(yaw), geo = j.geo, c = new THREE.Vector3(p.p.x - p.w.x * (0.5 + r() * 0.4), p.p.y - 0.12, p.p.z - p.w.z * (0.5 + r() * 0.4)), tint = 0.9 + r() * 0.25;
