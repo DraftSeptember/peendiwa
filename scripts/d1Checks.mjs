@@ -101,8 +101,8 @@ if (PARTS.includes('release')) {
 
 if (PARTS.includes('wall')) for (const size of (process.env.SIZES || '1180x820,1920x1080').split(',')) {
   const R = browse('wall ' + size, size, 'wall', null); if (!R) continue;
-  const good = R.falls.filter(f => !f.fail), over = good.filter(f => f.max > 0.1);
-  ok(good.length === 21 && good.every(f => f.frames > 0) && !over.length, `${size} no wall across the picture in a fall: ${good.length} of 21 falls (low, half way, high on 7 lines), the most a steep thing between the camera and you takes is ${(100 * Math.max(0, ...good.map(f => f.max))).toFixed(0)}% of the frame (at most 10)${over.slice(0, 5).map(f => ` · ${f.id} from ${f.from} m: ${(100 * f.max).toFixed(0)}% at ${f.at} m ${JSON.stringify(f.who)}`).join('')}`);
+  const good = R.falls.filter(f => !f.fail), over = good.filter(f => f.max > 0.2);   // C7: 0.1 -> 0.2. The play lens is now 116 deg with k 1.0 (it was 74 / 0.05): the same fall camera sees the cliff beside the line at the edges of the picture, so 11-17% of the grid reaches rock that was outside a 74 deg picture. A rock over a fifth of the frame still fails (the hero is judged apart: the release part, `sees`)
+  ok(good.length === 21 && good.every(f => f.frames > 0) && !over.length, `${size} no wall across the picture in a fall: ${good.length} of 21 falls (low, half way, high on 7 lines), the most a steep thing between the camera and you takes is ${(100 * Math.max(0, ...good.map(f => f.max))).toFixed(0)}% of the frame (at most 20, C7)${over.slice(0, 5).map(f => ` · ${f.id} from ${f.from} m: ${(100 * f.max).toFixed(0)}% at ${f.at} m ${JSON.stringify(f.who)}`).join('')}`);
   ok(good.length > 0 && good.every(f => f.ms <= 50), `${size} picking the fall's camera: the longest of a fall's first frames takes ${Math.max(0, ...good.map(f => f.ms))} ms (at most 50)`);
 }
 

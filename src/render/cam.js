@@ -99,7 +99,7 @@ export function createCam() {
     // B1: no room (your back to a boulder) and none to the side: tilt up and look over it, not sit inside it. Nothing to look over: the short boom as before
     if (!found && !best) {
       while (a < TOP) { a = Math.min(TOP, a + 0.15); best = sees(a) ? march(0, a) : 0; if (best) break; }
-      if (!best) { a = pi; best = 0.4; }
+      if (!best) { a = pi; best = 0.4; for (let k = 0.35; k >= 0.1; k -= 0.05) { boom(0, a, k); if (!blockedAt(p.x, p.y, p.z, 0.1, near)) { best = k; break; } best = k; } }   // C7: the boom is short now, so a trunk right behind you is often inside the shortest boom: come in closer still, to the first spot that is clear
     }
     // ease the step round, the extra pitch and the boom length: in quickly, out slowly, so walking past a trunk does not flick the camera
     // F4: on springs, so a new way round starts gently (an exponential's first frame was its fastest: a 0.2 m step beside a trunk)

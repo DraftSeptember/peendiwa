@@ -4,10 +4,12 @@ export const C = {
     leaf:'#5f9b4c', leafDark:'#3f7a45', terracotta:'#d9683c', marigold:'#f2b441', ink:'#26312f', skin:'#b9805a', teal:'#2fa3a0', dirt:'#c9a56e' },
   sound: false,   // owner 2026-12-09: sound out for now. true brings back the music button, the journal row and all sound
   render: { dpr: 2, dprTouch: 1.5 },   // PERF1: picture pixels a screen pixel, at most; touch screens get dprTouch unless the journal's picture setting asks for sharp
-  lens: { k: 0.05 },   // N20: was 1.0 (G1b: a 2x centre zoom and bowed edges the owner read as a fisheye); a hint of curve, no centre zoom to speak of
-  // N20 cam: vertical fov 74 (was 117; portrait keeps >= 58 deg across), 5.4 m back and 2.55 m up, looking `aim` m over the chest so the hero sits lower with more world round them.
-  // The climb cams (climb, lead, cave, belay, inspect, dws watch) were rescaled for the same framing: distances about x1.3 in landscape, x0.85 in portrait (a little more rock round the climber).
-  cam: { fov: 74, minHFov: 58, dist: 5.4, up: 2.55, aim: 0.75, near: 0.3, far: 3000, followDelay: 1.5, orbitSpeed: 0.005, distPortrait: 3.5, talkAngle: 0.9, talkEase: 3.2 },
+  // C7 (owner 2026-12-19, replaces N20): the play camera like the reference video's technique: close low follow, a very wide curved lens. k 1.0 (barrel; centre zoom 1 + k, the corners stay put: no black corner), fov 116 at the corners.
+  // To go back to N20 (a hint of curve): lens.k 0.05, cam fov 74, dist 5.4, up 2.55, aim 0.75, distPortrait 3.5 and the climb numbers marked "N20:" below.
+  lens: { k: 1.0 },
+  // C7 cam: vertical fov 116 at the corners (portrait keeps >= 58 deg across), 2.7 m back and 1.8 m up (about shoulder height), looking `aim` m over the chest: the hero stands low in the picture, about a third of its height, sky above.
+  // (N20: the climb cams (climb, lead, cave, belay, inspect, dws watch) were rescaled for fov 74: distances about x1.3 in landscape, x0.85 in portrait. C7 brings them in and a little under the climber so the rock looks tall.)
+  cam: { fov: 116, minHFov: 58, dist: 2.7, up: 1.8, aim: 0.95, near: 0.3, far: 3000, followDelay: 1.5, orbitSpeed: 0.005, distPortrait: 2.6, talkAngle: 0.9, talkEase: 3.2 },
   ink: { width: 1.0, crease: 0.1, pos: 0.05, neg: 0.3, fadeA: 70, fadeB: 300 },   // unused since A1 (no black ink); kept for the old world's files
   // A1 light (island): warm golden sun from high left of the start views, cool blue-grey sky fill with a warm ground bounce (shade never black),
   // blue air haze by distance (exp2: near things keep full colour, far cliffs and the backdrop go lighter and bluer)
@@ -82,7 +84,7 @@ export const C = {
     scale: 0.92,
     // N5 camera (climb/belayCam.js): a free orbit round the point between you and her last clip. dist: first distance (it grows to fit a long line), min / max: the wheel's limits (m); pitch: first height angle and its limits (rad);
     // yaw0: first angle off the wall's normal to your side; assist: the most it backs off by itself while she falls. rope: the rope's colour by its slack (tight, good, loose).
-    cam: { dist: 7, min: 2.5, max: 40, pitch: 0.3, pitchMin: -0.15, pitchMax: 1.3, yaw0: 0.85, assist: 9 }, rope: { tight: '#d23b30', good: '#2f9d62', loose: '#f2b441' } },
+    cam: { dist: 4.6, min: 2.5, max: 40, pitch: 0.3, pitchMin: -0.15, pitchMax: 1.3, yaw0: 0.85, assist: 9 }, rope: { tight: '#d23b30', good: '#2f9d62', loose: '#f2b441' } },
   // climb (G2)
   climb: {
     reach: 0.78, solveReach: 0.74, lean: 0.35, snapT: 0.12, offT: 0.35, handSpeed: 3.8,
@@ -133,10 +135,10 @@ export const C = {
     // slide: a release without a grip drops the hand `slide` m in slideT s. Help: helpN slides in a row within helpDist m of the topo line = one chalk puff on the next unfound hold.
     bare: { a: 0.13, b: 0.11, chalk: [0.085, 0.052], start: 1.2, lift: [0.012, 0.012, 0.01, 0.008], oldChalk: 0.4, old: [[2, 0.7, 1], [5, 0.4, 2], [8, 0.15, 2], [99, 0, 0]], decoyClear: 0.35, slide: 0.06, slideT: 0.2, helpN: 3, helpDist: 0.6, topSteps: 3 },
     // G13 inspect camera: distance off the face (m), yaw span (rad), drag speeds, tap = a pointer that moved less than tapPx and lasted less than tapT s
-    inspect: { dist: 2.3, distPortrait: 1.9, min: 0.6, max: 2.9, yaw: 1.1, turn: 0.006, lift: 0.006, zoom: 0.0015, tapPx: 10, tapT: 0.5 },
+    inspect: { dist: 1.7, distPortrait: 1.45, min: 0.6, max: 2.9, yaw: 1.1, turn: 0.006, lift: 0.006, zoom: 0.0015, tapPx: 10, tapT: 0.5 },
     core: { max: 100, cost: 1.5, rest: 3, low: 15, back: 30, lowReach: 0.62 },
     drain: { jug: 1, tufa: 2, pocket: 2.6, pinch: 2.9, sloper: 3.2, crimp: 3.9 },
-    arm: 0.39, leg: 0.46, camDist: 3.1, camDistPortrait: 2.45, camSwing: 0.9, enterT: 0.8, padH: 0.14,
+    arm: 0.39, leg: 0.46, camDist: 2.1, camDistPortrait: 1.75, camLow: -0.2, camSwing: 0.9, enterT: 0.8, padH: 0.14,
     // G16a dyno. Two thumbs still (under still px) for armT, or Space: charge 0-1 in chargeT, hips sink `sink`. Aim: a thumb's drag x aimGain from its hold (desktop: the mouse), at least minAim;
     // the jump goes up to base + extra x charge m. Flight: at the top after apex s, then drops at fallG; a tap within +/- window of the top catches a hold within the hand's radius of the aim (grip no farther than
     // the jump + slack, no nearer than minGap). The other hand trails `trail` of the way. Costs cost core (needs more than need); a catch adds pump. The second thumb may leave liftT after the first.
@@ -146,7 +148,7 @@ export const C = {
     // (within harnessR of the tie-in, on screen in its depth plane), then let go within manualR of the draw. A fall after the first clip drops 2 x (harness above the last clip) + slack, the rope
     // stretches `stretch` more and comes back; the belayer never lets the hips under floor + minRest. Hanging: Take rests pump `take` /s and core `takeCore` /s. lowerSpeed m/s.
     lead: { clipR: 0.7, clipT: 1.2, pullT: 0.5, drawDrop: 0.14, manualR: 0.12, harnessR: 0.2, slack: 0.5, stretch: 0.4, minRest: 1.0, minLow: 0.6, take: 10, takeCore: 3, lowerSpeed: 2, swingPush: 1.1, catchT: 2.2,
-      rope: 44, ropeW: 0.016, camDist: 3.7, camDistPortrait: 2.8, camAim: 0.75, hangDist: 5.4, hangDistPortrait: 4.1,
+      rope: 44, ropeW: 0.016, camDist: 2.5, camDistPortrait: 2.0, camAim: 0.75, hangDist: 3.8, hangDistPortrait: 3.0,
       // L4 the back mountain (world/karst.js makeBackMassif): the long lines on its two front buttresses, placed as the ring's (below; turn from +z, the sea). bolts under the anchor; gi: hold mix (world/gen/leadRoute.js);
       // ledge: the bolt a person standing on the rest ledge clips from. ropeLen: m (lowering from the anchor reaches the ground). standPump / standCore: per second standing on a ledge; viewT: s at the anchor looking out.
       // view: that camera [out to the side (the line's `side`), off the rock, up] from the hips, looking [back across, out to sea, down] m
@@ -181,7 +183,7 @@ export const C = {
         // pay out to steerAt over the floor, then Nok steers you to the ground spot (steerT)
         air: { push: 1.5, k: 42, damp: 7, swing: 0.5, tie: 0.35, guard: 0.55, minHang: 1.15, catchT: 3.2, upright: [0.3, 0.9], pullT: 1.6, pullBelow: 0.35, settleT: 1.5, drop: 1.7, steerAt: 3.6, steerT: 2.8 },
         // camera: it looks up at the rock by (angle - tiltFrom) deg, at most tiltMax; distance, aim up the line; in the air: distance, and the look-up. margin: head, hands, hips and the next quickdraw are kept this far inside the picture
-        cam: { side: 24, tiltFrom: 30, tiltMax: 58, dist: 3.8, distPortrait: 2.85, aim: 0.5, air: 5.6, airPortrait: 4.5, airTilt: 6, margin: [0.09, 0.14] },
+        cam: { side: 24, tiltFrom: 30, tiltMax: 58, dist: 2.7, distPortrait: 2.1, aim: 0.5, air: 4.0, airPortrait: 3.3, airTilt: 6, margin: [0.09, 0.14] },
         lines: [
           { id: 'drip-r1', u0: -1.5, bolts: 7, gi: 5, restEvery: 1, tufas: true, grade: '6c+ (5.11b)', oldAs: 'V3', name: 'Rain Gutter', nameTh: 'รางน้ำฝน' },
           { id: 'drip-r2', u0: 1.5, bolts: 7, gi: 7, restEvery: 2, grade: '7b (5.12b)', oldAs: 'V4', name: 'Bat Hour', nameTh: 'ชั่วโมงค้างคาว' },
@@ -202,7 +204,7 @@ export const C = {
   // swim = m/s on the surface (the body is chest-deep; 1.2 until 2026-12-14, owner: too slow), swimAcc = m/s^2 to get there, sink = s under water after the splash, sinkDepth = m, ladders: where the rope ladders hang off the ledge's seaward lip (x, z), outRange = how near
   // the ladder climbs you out. boat: the rowboat's mooring (the water off the ledge's south tip), the spectator spot it rows out to, rowing speed (m/s), the slow drift (amplitude m, period s) there.
   // cheer: s of the raised arm and emote; npc: s she waits between laps, her chance to come off mid-route, hold at the top before the dive.
-  dws: { watchDist: 9, edgeX: 246.5, push: 0.7, grab: 2.8, cam: { dist: 5.2, distPortrait: 4.5, up: 2.8, side: 1.7, aim: -0.95, low: 1.3, fall: 8, fallPortrait: 7.4, fallSide: 3.2, fallUp: 2.2 }, lodFar: 90, swim: 2.4, swimAcc: 6, sink: 0.8, sinkDepth: 1.1, outRange: 2.0, swimBox: [214, -34, 330, 196], ladderX: 246.4, ladders: [38, 62, 86, 110, 134], boatRange: 7,
+  dws: { watchDist: 6.2, edgeX: 246.5, push: 0.7, grab: 2.8, cam: { dist: 4.4, distPortrait: 3.8, up: 2.4, side: 1.7, aim: -0.95, low: 1.3, fall: 8, fallPortrait: 7.4, fallSide: 4.4, fallUp: 2.2 }, lodFar: 90, swim: 2.4, swimAcc: 6, sink: 0.8, sinkDepth: 1.1, outRange: 2.0, swimBox: [214, -34, 330, 196], ladderX: 246.4, ladders: [38, 62, 86, 110, 134], boatRange: 7,
     boat: { moor: [254.5, 154], spot: [281, 88], face: Math.PI * 1.5, speed: 4, drift: [1.6, 17], deck: 0.38, len: 4.2, wid: 1.5, via: [[268, 156], [276, 128]] },
     cheer: { sec: 1.4, reply: 0.9 }, npc: { wait: 4, fall: 0.25, top: 1.2, start: 2 } },
 };
