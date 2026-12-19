@@ -100,6 +100,7 @@ const solid = (x, z, m = HR) => near(x, z).some(c => Math.hypot(x - c.x, z - c.z
 // ledge
 {
   const Z = g.zones.get('azure'), z = D.zones.find(q => q.id === 'azure'), x1 = z.center[0] + z.size[0] / 2, ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0), off = []; let n = 0;
+  const wasShown = [Z.group.visible, Z.ground.visible];   // (put back below: left shown, the Azure zone was drawn in the budget walk of the Woods trail, 14.9k triangles of a zone that is 200 m off, seen at the edge of the wide lens)
   Z.group.visible = Z.ground.visible = true; Z.ground.updateMatrixWorld(true);
   for (let q = z.center[1] - z.size[1] / 2 + 1; q < z.center[1] + z.size[1] / 2; q += 4) for (const x of [0.2, 1, 1.8].map(k => (z.ledge && q > z.ledge.from && q < z.ledge.to ? z.ledge.x : x1) - k)) {   // D1: behind the sea cliffs the edge is the cut one (island.json zones[].ledge)
     const y = gh(x, q); if (Math.abs(y - (SEA + 0.4)) > 0.01 || walkTop(x, q) > -Infinity) continue;
@@ -107,6 +108,7 @@ const solid = (x, z, m = HR) => near(x, z).some(c => Math.hypot(x - c.x, z - c.z
     if (!hit || Math.abs(hit.point.y - y) > 0.15) off.push([+x.toFixed(1), +q.toFixed(1), hit ? +(hit.point.y - y).toFixed(2) : null]);
   }
   R.ledge = { n, off: off.slice(0, 6), nOff: off.length };
+  [Z.group.visible, Z.ground.visible] = wasShown;
 }
 // boulders: the Monolith warm-ups stand on ground level with their base in front of the face (their start holds were under the slope)
 R.boulders = g.pitch.debug.boulders.map(b => ({ id: b.id, up: [0.3, 1].map(v => +(g.ground(b.pos[0] + b.front.x * (b.d / 2 + v), b.pos[1] + b.front.z * (b.d / 2 + v)) - b.mesh.position.y).toFixed(2)) }));
