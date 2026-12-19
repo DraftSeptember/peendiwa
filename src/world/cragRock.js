@@ -5,18 +5,16 @@
 // shader and the outline read big facets, and the same seed always gives the same rock. The mesh is indexed with position / normal / colour (as world/karst.js pillar(): it merges with
 // it, and the lead routes lay on it, world/gen/leadFaces.js).
 import * as THREE from 'three';
-import { C } from '../config.js';
-import { hash } from './noise.js';
-import { stream } from './gen/rng.js';
+// (no other imports: this file is a lazy chunk that the start chunk waits for at load, so it must not import anything out of the start chunk, or the two wait for each other for ever; config, hash and stream come in as `o.deps`)
 
 const LIP = 0.45;                  // the height of the sloping strip between two bands: a ledge, or the underside of a roof
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const q05 = v => Math.round(v * 20) / 20;
 
-// o: { x, z, y0, H, W, yaw, seed, ground(x, z), corridors: [[u, half width]] (route lines: kept smooth, no roofs, no talus), tilt (rad, + leans out over the foot), roofs (count), avoid(x, z, r) (rubble keeps clear) }
+// o: { deps: { C, hash, stream }, x, z, y0, H, W, yaw, seed, ground(x, z), corridors: [[u, half width]] (route lines: kept smooth, no roofs, no talus), tilt (rad, + leans out over the foot), roofs (count), avoid(x, z, r) (rubble keeps clear) }
 // -> { g (BufferGeometry), cores: [{ x, z, r }] (circles inside the rock, for the walk collision), tris }
 export function cragFace(o) {
-  const { x: cx, z: cz, y0, H, W, yaw, ground, corridors = [], tilt = 0, zpush = 0, roofs = 1, avoid = () => false } = o, rnd = stream(o.seed, 'cragFace');
+  const { C, hash, stream } = o.deps, { x: cx, z: cz, y0, H, W, yaw, ground, corridors = [], tilt = 0, zpush = 0, roofs = 1, avoid = () => false } = o, rnd = stream(o.seed, 'cragFace');
   const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = fz, rz = -fx;
   const R = W / 2, hw = R * 1.04, Zf = 0.92 * R + zpush, D = 0.55 * R, yTop = y0 + H, tk = Math.tan(tilt);
   const wx = (lx, lz) => cx + rx * lx + fx * lz, wz = (lx, lz) => cz + rz * lx + fz * lz;

@@ -34,6 +34,9 @@ if (process.argv.includes('--node-only')) { console.log(fail ? `${fail} FAILED` 
   const gz = f => zlib.gzipSync(fs.readFileSync(path.join(dir, f)), { level: 9 }).length / 1024, kb = js.filter(f => startJs.has(f)).reduce((a, f) => a + gz(f), 0), cr = js.find(f => /^cragRock-/.test(f));
   ok(r.status === 0 && kb <= 320, `build: JS at start ${kb.toFixed(2)} KB gzip (max 320, main 317.9)${r.status ? '\n' + r.stderr : ''}`);
   ok(!!cr && !startJs.has(cr), `build: the crag faces are a lazy chunk (${cr} ${cr ? gz(cr).toFixed(2) + ' KB gzip' : 'missing'}, not in the start JS)`);
+  // the start chunk waits (top-level await) for the lazy chunk: if the lazy chunk imported anything out of the start chunk the two would wait for each other for ever (the game never starts: s1 and f4 frames saw it)
+  const crImp = cr ? imports(cr) : ['?'];
+  ok(crImp.every(f => /^three-/.test(f)), `build: the crag chunk imports only three (${crImp.join(', ') || 'nothing'}), not the start chunk (no deadlock at load)`);
   fs.rmSync(out, { recursive: true, force: true });
 }
 
