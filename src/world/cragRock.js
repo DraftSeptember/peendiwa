@@ -54,7 +54,7 @@ export function cragFace(o) {
     xs.sort((a, b) => a - b).forEach(x => { if (!joints.length || x - joints[joints.length - 1].bx > 1.5) joints.push({ bx: x }); });
   }
   joints.forEach(j => {
-    const inLine = corridors.some(([u, h]) => Math.abs(Math.abs(j.bx - u) - h) < 0.01), r = rnd();
+    const inLine = j.edge = corridors.some(([u, h]) => Math.abs(Math.abs(j.bx - u) - h) < 0.01), r = rnd();
     j.type = r < 0.4 || inLine && r < 0.8 ? 'step' : r < 0.75 ? 'groove' : 'rib';
     j.jw = j.type === 'step' ? 0.12 : j.type === 'groove' ? 0.2 : 0.3;
     j.k = (inLine ? 0.4 : 1) * (0.25 + 0.3 * rnd());
@@ -68,18 +68,18 @@ export function cragFace(o) {
   }
   for (let b = 0; b < nB; b++) {   // one face over a run of blocks with no crack between them
     for (let j = 0; j < nBl; j++) blocks[j].bd[b].ref = (blocks[j].xa + blocks[j].xb) / 2;
-    let j = 0; while (j < nBl) { let k = j; while (k + 1 < nBl && joints[k].s[b] === 0) k++; for (let m = j + 1; m <= k; m++) Object.assign(blocks[m].bd[b], { off: blocks[j].bd[b].off, slope: blocks[j].bd[b].slope, lean: blocks[j].bd[b].lean, dy: blocks[j].bd[b].dy, ref: (blocks[j].xa + blocks[k].xb) / 2 }); blocks[j].bd[b].ref = (blocks[j].xa + blocks[k].xb) / 2; j = k + 1; }
+    let j = 0; while (j < nBl) { let k = j; while (k + 1 < nBl && joints[k].s[b] === 0 && !joints[k].edge) k++; for (let m = j + 1; m <= k; m++) Object.assign(blocks[m].bd[b], { off: blocks[j].bd[b].off, slope: blocks[j].bd[b].slope, lean: blocks[j].bd[b].lean, dy: blocks[j].bd[b].dy, ref: (blocks[j].xa + blocks[k].xb) / 2 }); blocks[j].bd[b].ref = (blocks[j].xa + blocks[k].xb) / 2; j = k + 1; }
   }
   // roofs: one band juts out over the one under it, over a block that is off every route line, well above the heads of the walkers
-  for (let n = 0, tries = 0; n < roofs && tries < 40; tries++) {
+  for (let n = 0, tries = 0; n < roofs && tries < 200; tries++) {
     const k = 1 + Math.floor(rnd() * (nB - 3)), j = Math.floor(rnd() * nBl), bl = blocks[j];
-    if (bands[k].yb < gHi + 4.5 || near(bl.a - 0.8, bl.b + 0.8) || bl.b - bl.a < 1.5) continue;
-    for (const m of [j, j + 1 < nBl && !near(blocks[j + 1].a - 0.8, blocks[j + 1].b + 0.8) && rnd() < 0.6 ? j + 1 : -1]) if (m >= 0) { const B = blocks[m]; B.bd[k].off -= 0.55; B.bd[k + 1].off += 1.1; if (k + 2 < nB) B.bd[k + 2].off += 0.5; B.roof = [...(B.roof || []), k]; }
+    if (bands[k].yb < gHi + 4.5 || near(bl.a + 0.1, bl.b - 0.1) || bl.b - bl.a < 1.5) continue;
+    for (const m of [j, j + 1 < nBl && !near(blocks[j + 1].a + 0.1, blocks[j + 1].b - 0.1) && rnd() < 0.6 ? j + 1 : -1]) if (m >= 0) { const B = blocks[m]; B.bd[k].off -= 0.55; B.bd[k + 1].off += 1.1; if (k + 2 < nB) B.bd[k + 2].off += 0.5; B.roof = [...(B.roof || []), k]; }
     n++;
   }
   // the front of block j at x, bottom or top of band b: [depth, height shift]
   const dipAt = (b, x) => bands[b].dip * x;
-  const zAt = (j, x, b, top) => { const B = bands[b], d = blocks[j].bd[b]; return Zf + B.off + d.off + (top ? (B.lean + d.lean) * B.t : 0) + d.slope * (x - d.ref); };
+  const zAt = (j, x, b, top) => { const B = bands[b], d = blocks[j].bd[b], k = blocks[j].cf < 1 ? 0.35 : 1; return Zf + k * (B.off + (top ? B.lean * B.t : 0)) + d.off + (top ? d.lean * B.t : 0) + d.slope * (x - d.ref); };   // (a route's own panel: the ledges and leans of the strata are a third as deep)
   const yAt = (j, x, b) => blocks[j].bd[b].dy + dipAt(b, x);
 
   // ---- the ring of one row: the front (left to right), the right end, the back (right to left), the left end. [lx, lz, dy]
@@ -148,6 +148,9 @@ export function cragFace(o) {
   // the flat top: a fan round the middle of the last ring, the grass of the rim
   { const T = rows[rows.length - 1], mx = T.P.reduce((s, p) => s + p[0], 0) / nP, mz = T.P.reduce((s, p) => s + p[1], 0) / nP, mid = [wx(mx, mz), T.y - 0.7, wz(mx, mz)], up = [mid[0], T.y - 10, mid[2]];
     for (let i = 0; i < nP; i++) tri(mid, world(T, (i + 1) % nP), world(T, i), () => ML, up); }
+  // and a floor under it (where the ground falls away from the foot, as at the west end of crags-w, you see it from below)
+  { const T = rows[0], mx = T.P.reduce((s, p) => s + p[0], 0) / nP, mz = T.P.reduce((s, p) => s + p[1], 0) / nP, mid = [wx(mx, mz), T.y, wz(mx, mz)], dn = [mid[0], T.y + 10, mid[2]];
+    for (let i = 0; i < nP; i++) tri(mid, world(T, i), world(T, (i + 1) % nP), () => MD, dn); }
   const bodyTris = pos.length / 9;
 
   // ---- rockfall: a few blocks at the foot, off the route lines and whatever else `avoid` keeps clear
@@ -170,6 +173,7 @@ export function cragFace(o) {
   g.userData = { bodyTris, chunks: chunks.length, bands: nB, roofs: blocks.filter(b => b.roof).length, joints: joints.map(j => j.type) };
   // circles inside the slab for the walk collision (the foot of the rock is covered by islandCliffs.js bulges())
   const zm = (Zf - D) / 2, rc = 0.8 * (Zf + D) / 2, cores = [];
-  for (let lx = -hw + rc * 0.7; lx <= hw - rc * 0.7 + 1e-6; lx += rc * 0.9) cores.push({ x: wx(lx, zm), z: wz(lx, zm), r: rc });
+  const nC = Math.max(1, Math.ceil((2 * (hw - rc)) / (rc * 1.1)) + 1);   // as few circles as cover the middle, the ends of the first and last just inside the slab
+  for (let n = 0; n < nC; n++) { const lx = nC === 1 ? 0 : -(hw - rc) + 2 * (hw - rc) * n / (nC - 1); cores.push({ x: wx(lx, zm), z: wz(lx, zm), r: rc }); }
   return { g, cores, tris: n / 3 };
 }

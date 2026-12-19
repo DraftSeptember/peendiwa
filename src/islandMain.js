@@ -126,7 +126,8 @@ for (const [id, defs] of Object.entries(PLACE)) {
 }
 
 // ---- G-I3b1: Canopy Crags: the cliffs (limestone pillars, one mesh), the ramp to the rim ledge, and the lead routes laid on the cliffs (built once, below, after the climbing systems)
-const crags = planCliffs(D, 'crags', ground), CZ = zones.get('crags');
+const { cragFace } = await import('./world/cragRock.js');   // R1: a lazy chunk (the crag faces' code is not in the start JS)
+const crags = planCliffs(D, 'crags', ground, cragFace), CZ = zones.get('crags');
 CZ.group.add(crags.mesh); CZ.colliders.push(...crags.colliders); CZ.walls.push(...crags.routes);
 // the rappel (O6): from the rim of the cliff above the Azure ledge (link end a) down the island's own face to the ledge (end b): no pillar, no warp
 const ropeLink = D.links.find(l => l.id === 'crags-azure'), AZ = zones.get('azure');
