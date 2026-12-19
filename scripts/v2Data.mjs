@@ -17,6 +17,7 @@ import { loadTrees, nearTrees, trunkOf, TREES } from '../src/world/islandTrees.j
 import { makeField, STYLE } from '../src/world/islandField.js';
 import { makeScatter } from '../src/world/islandScatter.js';
 import { planCliffs } from '../src/world/islandCliffs.js';
+import { cragFace } from '../src/world/cragRock.js';
 import { createVines } from '../src/world/vines.js';
 import { walkTop } from '../src/world/walkways.js';
 import { ramp } from '../src/render/toon.js';
@@ -71,8 +72,8 @@ for (const id of ['coast', 'camp', 'home', 'woods', 'crags', 'wallbase']) {
       if (walkTop(v.x, v.z) > v.y - 0.1) tag('plank'); } }
   let old = null;
   if (OLD) { const f = OLD.F.makeField(D, id), so = OLD.S.makeScatter(f, ramp); so.fill(ctx); let t = 0; const o = {}; for (const [k, m] of Object.entries(so.kinds)) { const A = m.userData.all, tri = m.geometry.attributes.position.count / 3; o[k] = A.n; t += A.n * tri; } old = { n: o, full: t }; }
-  R[id] = { cnt, full, old, trees: { n: nt.count, tris: nt.tris }, bad };
   const dT = nt.tris - ntOld.tris;
+  R[id] = { cnt, full, old, dT, trees: { n: nt.count, tris: nt.tris }, bad };
   const calm = bad.length === 0 && (id === 'coast' || cnt.bush > 0 || id === 'wallbase' || id === 'home' || true);
   out(calm, `${id}: scatter ${JSON.stringify(cnt)} (${(full / 1000).toFixed(1)}k tris if all drawn; main ${old ? (old.full / 1000).toFixed(1) + 'k ' + JSON.stringify(old.n) : '?'}), near trees ${nt.count} (${(nt.tris / 1000).toFixed(1)}k tris; main ${ntOld.count} = ${(ntOld.tris / 1000).toFixed(1)}k, budget ${TREES.zone[id] ?? TREES.budget}); over a marker, post, prop/rock/pad, trunk, spawn, trail or plank: ${bad.length} ${JSON.stringify(bad.slice(0, 6))}`);
   if (measured[id] !== undefined && old) { const est = measured[id] + 0.6 * (full - old.full) + dT; out(est <= 120000, `${id}: main's worst view ${(measured[id] / 1000).toFixed(1)}k + 60 % of the scatter difference ${((full - old.full) / 1000).toFixed(1)}k + the near trees' difference ${(dT / 1000).toFixed(1)}k (their shadows are the crown proxies, unchanged) = about ${(est / 1000).toFixed(1)}k triangles (limit 120k)`, { est }); }
@@ -81,7 +82,7 @@ out(R.camp.cnt.bush >= 5 && R.woods.cnt.bush >= 10 && R.crags.cnt.bush >= 5, `bu
 
 // vines on the Crags
 {
-  const P = planCliffs(D, 'crags', ground), group = new THREE.Group(); group.add(P.mesh);
+  const P = planCliffs(D, 'crags', ground, cragFace), group = new THREE.Group(); group.add(P.mesh);
   const Zc = M.zone('crags'), zones = new Map([['crags', { z: Zc, group, walls: P.routes }]]), V = createVines({ zones, groundHeight: ground });
   for (let i = 0; i < 20000 && !V.done; i++) V.update();
   const S = V.stats, len = S.len, vm = group.children.find(o => o.name === 'vines-crags'), a = vm?.geometry.attributes.position, bad = [];
@@ -94,5 +95,7 @@ out(R.camp.cnt.bush >= 5 && R.woods.cnt.bush >= 10 && R.crags.cnt.bush >= 5, `bu
   out(S.cliffs >= 1 && S.vines >= 10 && Math.min(...len) >= 1.6 && Math.max(...len) <= 6.01 && S.bushes >= 3, `vines (Crags, node): ${S.vines} strands ${Math.min(...len)}-${Math.max(...len)} m, ${S.bushes} ledge bushes, ${S.tris} triangles, ${S.rim} rim points on ${S.cliffs} cliff mesh(es), ${S.skipped} skipped`, { vines: S.vines });
   out(a && P.routes.length >= 3 && bad.length === 0, `vines and ledge bushes: ${P.routes.length} routes (${P.routes.reduce((n, r) => n + r.holds.length, 0)} holds), too close (< 1.2 m) to a hold or bolt: ${bad.length} ${JSON.stringify(bad.slice(0, 5))}`);
   out(under === 0, `no vine or ledge-bush vertex under the ground (${under})`);
+  { const c = R.crags, est = 104000 + 0.6 * (c.full - c.old.full) + c.dT + S.tris * 0.5, d = est - 104000;   // R1's Crags: 101-104k; the vines are not in the shadow pass and about half of them are in a view
+    out(d <= 3000, `crags: R1's worst view 104k + 60 % of the scatter difference ${((c.full - c.old.full) / 1000).toFixed(1)}k + near trees ${(c.dT / 1000).toFixed(1)}k + half of the vines ${(S.tris / 2000).toFixed(1)}k = about ${(est / 1000).toFixed(1)}k (V2 adds ${(d / 1000).toFixed(1)}k; the lead's limit is +3k)`); }
   R.vines = { vines: S.vines, bushes: S.bushes, tris: S.tris };
 }

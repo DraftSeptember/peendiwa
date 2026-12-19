@@ -12,7 +12,7 @@ import { ramp } from '../render/toon.js';
 import { rng } from './noise.js';
 import { bushModel } from './treeKit.js';
 
-const K = { clear: 1.2, hang: [2, 6], gap: 2, bushGap: 3.5, perFrame: 3, maxVines: 90, maxBush: 40, minHigh: 3 };
+const K = { clear: 1.2, hang: [2, 6], gap: 2, bushGap: 3.5, perFrame: 3, maxVines: 56, maxBush: 16, minHigh: 3 };
 const srgb = h => new THREE.Color(h);
 const STEM = srgb('#3f6a38'), LEAF = ['#5d9440', '#74a742', '#8fba49', '#a9c755'].map(srgb), UP = new THREE.Vector3(0, 1, 0);
 let mat = null;
@@ -69,8 +69,8 @@ export function createVines({ zones, groundHeight, hero, avoid = [] }) {
   const add = (geo, P, N, c) => { geo.pos.push(P.x, P.y, P.z); geo.nor.push(N.x, N.y, N.z); geo.col.push(c.r, c.g, c.b); };
   function vine(j, p) {
     const { r } = j, hang = K.hang[0] + r() * (K.hang[1] - K.hang[0]), g = groundHeight(p.p.x, p.p.z), len = Math.min(hang, p.p.y - g - 0.3); if (len < 1.6) return false;
-    stats.len.push(+len.toFixed(2));
-    const segs = Math.max(2, Math.ceil(len / 0.8)), T = new THREE.Vector3().crossVectors(UP, p.w).normalize(), pts = [], nors = [];
+    let segs = Math.max(2, Math.ceil(len / 0.8));
+    const  T = new THREE.Vector3().crossVectors(UP, p.w).normalize(), pts = [], nors = [];
     j.mesh.updateWorldMatrix(true, false);
     for (let i = 0; i <= segs; i++) {
       const y = p.p.y - 0.1 - len * i / segs, o = new THREE.Vector3(p.p.x + p.w.x * 1.4, y, p.p.z + p.w.z * 1.4);
@@ -78,6 +78,9 @@ export function createVines({ zones, groundHeight, hero, avoid = [] }) {
       let q, nn; if (h && h.face) { nn = h.face.normal.clone().transformDirection(j.mesh.matrixWorld); q = h.point.clone().addScaledVector(nn, 0.07); } else if (pts.length) { q = pts[pts.length - 1].clone(); q.y = y; nn = nors[nors.length - 1]; } else { q = new THREE.Vector3(p.p.x + p.w.x * 0.1, y, p.p.z + p.w.z * 0.1); nn = p.w; }
       pts.push(q); nors.push(nn);
     }
+    while (pts.length > 2 && pts[pts.length - 1].y < groundHeight(pts[pts.length - 1].x, pts[pts.length - 1].z) + 0.12) { pts.pop(); nors.pop(); }   // a talus slope can bring the wall's face down to the ground earlier than the plan says
+    segs = pts.length - 1; const real = len * segs / Math.max(1, Math.ceil(len / 0.8)); if (real < 1.6) return false;
+    stats.len.push(+real.toFixed(2));
     const geo = j.geo, W = [0.1, 0.045];
     for (let i = 0; i < segs; i++) {
       const a = pts[i], b = pts[i + 1], t0 = i / segs, t1 = (i + 1) / segs, w0 = W[0] + (W[1] - W[0]) * t0, w1 = W[0] + (W[1] - W[0]) * t1, c0 = STEM, c1 = STEM;

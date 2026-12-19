@@ -46,7 +46,7 @@ if (!noBuild) {
   const dir = path.join(out, 'assets'), js = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.js')) : [];
   const html = fs.existsSync(path.join(out, 'index.html')) ? fs.readFileSync(path.join(out, 'index.html'), 'utf8') : '', startJs = new Set([...html.matchAll(/assets\/([^"]+\.js)/g)].map(m => m[1]));
   const gz = f => zlib.gzipSync(fs.readFileSync(path.join(dir, f)), { level: 9 }).length / 1024, kb = js.filter(f => startJs.has(f)).reduce((a, f) => a + gz(f), 0);
-  ok(r.status === 0 && kb <= 320, `JS at start ${kb.toFixed(2)} KB gzip (limit 320; main 317.75)${r.status ? '\n' + r.stderr : ''}`);
+  ok(r.status === 0 && kb <= 318.89, `JS at start ${kb.toFixed(2)} KB gzip (limit 318.89 = main 318.49 + 0.4; the game limit is 320)${r.status ? '\n' + r.stderr : ''}`);
   const lazy = js.filter(f => /^(treeKit|vines|nature)-/.test(f) && !startJs.has(f)).map(f => `${f.split('-')[0]} ${gz(f).toFixed(1)} KB`);
   ok(lazy.length >= 3 && js.filter(f => /^(treeKit|vines)-/.test(f)).every(f => !startJs.has(f)), `the trees' and the vines' code are chunks of their own, not in the start files: ${lazy.join(', ')}`);
   fs.rmSync(out, { recursive: true, force: true });
