@@ -51,8 +51,8 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
   let n = 0, line = 0.05, lag = 0, shownAt = 0, wanted = '', mateRoute = '', ta = 0, la = 0, fallN = -1, fallT0 = 0, softDone = -1, runDone = -1, lowered = false, pinger = 0, status = 'off', toastT = 0;
   const name = () => getName() || cleanName(localStorage.getItem(NAME_KEY) || '') || tr('friend');   // CC1: the creator's name first (core/save.js), the old field of this panel as before
   const myLook = () => wireLook(getLook(), OUTFITS.hero), hi = re => ({ k: 'hi', name: name(), ...(re ? { re: true } : {}), look: myLook() });
-  let peerOut = null, peerClimb = null;   // their figure's outfit (walking, and on a rope), made when their look arrives; none = FRIEND_LOOK
-  const outfits = look => { peerOut = look ? outfitOf(look, FRIEND_LOOK) : null; peerClimb = peerOut && { ...peerOut, climb: true }; };
+  let peerOut = null, peerClimb = null, peerLook = null;   // their figure's outfit (walking, and on a rope), made when their look arrives; none = FRIEND_LOOK
+  const outfits = look => { peerLook = look; peerOut = look ? outfitOf(look, FRIEND_LOOK) : null; peerClimb = peerOut && { ...peerOut, climb: true }; };
   const local = t => t - offset;
   const fresh = () => there && !!peer && wall() - peerAt < NET.quiet;
   const session = { local, lag: () => lag, name: () => peerName, pose: () => sample, outfit: () => peerClimb, climb: id => (fresh() && peer.m === 'climb' && peer.r === id ? peer.c : null) };
@@ -269,7 +269,7 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
       tag.style.display = 'none';
     },
     debug: {
-      sim, p2p: P2P, send, get out() { return out; }, get code() { return code; }, get there() { return there; }, get name() { return peerName; }, get peer() { return peer; }, get pose() { return sample; }, get offset() { return offset; }, get rtt() { return bestRtt; }, get status() { return status; }, get wanted() { return wanted; }, get late() { return late; }, get lag() { return lag; }, get line() { return line; }, get shown() { return shownAt; }, now: wall,
+      sim, p2p: P2P, send, get out() { return out; }, get code() { return code; }, get there() { return there; }, get name() { return peerName; }, get look() { return peerLook; }, get outfit() { return peerOut; }, get peer() { return peer; }, get pose() { return sample; }, get offset() { return offset; }, get rtt() { return bestRtt; }, get status() { return status; }, get wanted() { return wanted; }, get late() { return late; }, get lag() { return lag; }, get line() { return line; }, get shown() { return shownAt; }, now: wall,
     },
   };
 }
