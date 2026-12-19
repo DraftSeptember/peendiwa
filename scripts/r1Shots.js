@@ -7,7 +7,7 @@ window.__l1.fresh(); g.cam.setAspect(innerWidth / innerHeight);
 const climbAt = async (id, share) => { g.goto('crags'); step(20); await window.__l1b.enter(id); const w = C().walls[id], i = Math.round(w.holds.length * share), y = w.holds[i].pos.y, clips = C().leadMode.walls.get(id).bolts.filter(b => !b.anchor && b.pos.y < y).map(b => b.i); window.__l1b.stance(id, i, clips, 90); step(90); };
 const stand = (x, z, lookX, lookZ, pitch = 0) => { g.teleport(x, z, 0); const y = toward(lookX, lookZ); g.teleport(x, z, y); g.cam.st.yaw = y; g.cam.st.pitch = pitch; step(60); };
 if (SHOT === 'spawn') { g.goto('crags'); step(20); const s = g.hero.s; stand(s.x, s.z, -165, 30); }
-if (SHOT === 'foot') { g.goto('crags'); step(20); const r = g.crag.routes.find(q => q.id === 'c4'); stand(r.marker.x + 4, r.marker.z + 2.5, r.marker.x - 6, r.marker.z - 6, 0.1); }
+if (SHOT === 'foot') { g.goto('crags'); step(20); const r = g.crag.routes.find(q => q.id === 'c4'); stand(r.marker.x + 7, r.marker.z + 5, r.marker.x - 3, r.marker.z - 5, 0); }
 if (SHOT === 'c1') await climbAt('c1', 0.45);
 if (SHOT === 'c3') await climbAt('c3', 0.45);
 if (SHOT === 'c5') await climbAt('c5', 0.45);

@@ -46,9 +46,9 @@ R.holdDist = routes.map(r => { const w = wall(r.id); let worst = 0, n = 0; for (
   let pushedOut = 0, wasIn = 0, stillIn = 0, free = 0, stuck = 0; const bad = [];
   for (const p of g.crags.rock) {
     for (let n = 0; n < 400; n++) {
-      const x = p.x + (rng() - 0.5) * p.rad * 3.6, z = p.z + (rng() - 0.5) * p.rad * 3.6, y = gh(x, z), isIn = [0.5, 1, 1.6].some(h => inside(x, y + h, z));
+      const x = p.x + (rng() - 0.5) * p.rad * 3.6, z = p.z + (rng() - 0.5) * p.rad * 3.6, y = gh(x, z), isIn = [0.5, 1, 1.6].some(h => inside(x, y + h, z)) && [0.5, 1, 1.6].some(h => rockDist([x, y + h, z]) < 0.45);   // (a spot inside the rock and within 45 cm of its face: the shallow ones, as a step into the rock gets you; a teleport to the heart of the rock is not a walk)
       if (isIn) { wasIn++; g.teleport(x, z, 0); step(4); if ([0.5, 1, 1.6].some(h => inside(hero.x, gh(hero.x, hero.z) + h, hero.z))) { stillIn++; if (bad.length < 3) bad.push([p.deg, r2(x), r2(z), r2(hero.x), r2(hero.z)]); } else pushedOut++; }
-      else if (rockDist([x, y + 1, z]) > 1.25 && rockDist([x, y + 1, z]) < 1.8) { free++; g.teleport(x, z, 0); step(4); if (Math.hypot(hero.x - x, hero.z - z) > 0.05) stuck++; }
+      else if (![0.5, 1, 1.6].some(h => inside(x, y + h, z)) && rockDist([x, y + 1, z]) > 1.25 && rockDist([x, y + 1, z]) < 1.8) { free++; g.teleport(x, z, 0); step(4); if (Math.hypot(hero.x - x, hero.z - z) > 0.05) stuck++; }
     }
   }
   R.walk = { wasIn, pushedOut, stillIn, free, stuck, bad };

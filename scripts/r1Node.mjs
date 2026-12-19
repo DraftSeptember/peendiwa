@@ -16,8 +16,8 @@ const ground = (x, z) => islandHeight(D, x, z) + C.world.seaLevel, RAD = Math.PI
 const hashOf = g => { let h = 0; const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 7) h = (h * 31 + Math.round(a[i] * 1000)) | 0; return h; };
 
 // is the point (x, y, z) inside the rock? parity of the faces above it on the vertical line (the cliffs are closed above the ground)
-function occupancy(geo) {
-  const P = geo.attributes.position.array, I = geo.index.array, cell = 2, bins = new Map(), key = (i, j) => i * 100003 + j;
+export function occupancy(geo, from = 0, to = geo.userData.bodyTris ?? geo.index.count / 3) {
+  const P = geo.attributes.position.array, I = geo.index.array.subarray(from * 3, to * 3), cell = 2, bins = new Map(), key = (i, j) => i * 100003 + j;
   for (let t = 0; t < I.length; t += 3) {
     const v = [0, 1, 2].map(k => [P[I[t + k] * 3], P[I[t + k] * 3 + 1], P[I[t + k] * 3 + 2]]), x0 = Math.min(v[0][0], v[1][0], v[2][0]), x1 = Math.max(v[0][0], v[1][0], v[2][0]), z0 = Math.min(v[0][2], v[1][2], v[2][2]), z1 = Math.max(v[0][2], v[1][2], v[2][2]);
     for (let i = Math.floor(x0 / cell); i <= Math.floor(x1 / cell); i++) for (let j = Math.floor(z0 / cell); j <= Math.floor(z1 / cell); j++) { const k = key(i, j); if (!bins.has(k)) bins.set(k, []); bins.get(k).push(v); }
@@ -66,7 +66,7 @@ export function nodeChecks(ok, say = console.log) {
   ok(clear.every(d => d < 0.02), `every route's marker is open ground (a hero of radius ${HR} m stands on it unpushed: ${clear.map(d => d.toFixed(2)).join(' ')})`);
 
   // walking: the rock at hero height is solid, and nothing invisible is in the way
-  const inside = occupancy(P.mesh.geometry), HY = [0.5, 1.0, 1.6], solid = (x, z) => { const g = ground(x, z); return HY.some(h => inside(x, g + h, z)); };
+  const occ = P.rock.flatMap(p => [occupancy(p.g), occupancy(p.g, p.g.userData.talusFrom, p.g.userData.talusFrom + p.g.userData.talus)]), inside = (x, y, z) => occ.some(f => f(x, y, z)), HY = [0.5, 1.0, 1.6], solid = (x, z) => { const g = ground(x, z); return HY.some(h => inside(x, g + h, z)); };
   const rng = stream('r1', 'walk'); let clipped = 0, walked = 0, pushedAtMost = 0;
   const hit = [];
   for (const p of P.rock) {
