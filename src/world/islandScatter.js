@@ -10,8 +10,8 @@ import { windPatch } from './wind.js';   // N7: the wind (direction, gusts, the 
 const KIT = await import('./treeKit.js');   // V2: the bush clump's model (the same small chunk as the trees')
 
 // ---- geometry (all coordinates local, base on y = 0, normals up so the blades light like the ground under them)
-function tuftGeo() {   // V2: a tall tuft: six blades fanned out and bent over, dark at the foot, light and a little yellow at the tips (3 triangles a blade)
-  const pos = [], col = [], nor = [], BL = [[0.0, 0.62, 0.3, 1], [1.05, 0.52, 0.34, 0.8], [2.1, 0.72, 0.26, 1.15], [3.2, 0.46, 0.36, 0.9], [4.2, 0.66, 0.3, 1.05], [5.25, 0.5, 0.28, 1.2]];
+function tuftGeo() {   // V2: a tall tuft: five blades fanned out and bent over, dark at the foot, light and a little yellow at the tips (3 triangles a blade)
+  const pos = [], col = [], nor = [], BL = [[0.0, 0.64, 0.3, 1], [1.26, 0.54, 0.34, 0.8], [2.5, 0.74, 0.26, 1.15], [3.8, 0.5, 0.36, 0.9], [5.05, 0.68, 0.3, 1.1]];
   for (const [a, h, lean, tone] of BL) {
     const dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx, r0 = 0.03, w = 0.065;
     const at = (d, y, k) => [dx * d + px * k, y, dz * d + pz * k], P = [at(r0, 0, -w), at(r0, 0, w), at(r0 + lean * 0.5, h * 0.58, -w * 0.62), at(r0 + lean * 0.5, h * 0.58, w * 0.62), at(r0 + lean, h, 0)], C = [0.42, 0.42, 0.8, 0.8, 1.2].map(v => v * tone);

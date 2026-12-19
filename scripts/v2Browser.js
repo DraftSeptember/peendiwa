@@ -43,7 +43,7 @@ for (const z of ['coast', 'camp', 'home', 'woods', 'crags', 'azure', 'wallbase']
       }
     });
   }
-  R.clear = { seen, nBad: bad.length, bad: bad.slice(0, 8) };
+  R.clear = { seen, nBad: bad.length, nBush: bad.filter(b => b[1] === 'bush').length, bushBad: bad.filter(b => b[1] === 'bush').slice(0, 6), bad: bad.slice(0, 8) };
   // vines: strips of the routes (holds and bolts) on the Crags
   const vm = (g.zones.get('crags').group.children.find(o => o.name === 'vines-crags')), vb = [];
   if (vm) {

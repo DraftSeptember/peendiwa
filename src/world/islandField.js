@@ -24,8 +24,8 @@ export const FIELD = { height: null };
 // per zone: base ground, the colour the seam fades into, scatter counts, flowers on or off. tufts / flowers / pebbles are caps (the scatter fills what the field allows).
 export const STYLE = {
   coast:    { base: 'sand',  edge: 'sand',   grass: 0.0,  drift: 0.0,  clover: 0.0,  stony: 0.0,  dune: 1, tufts: 900,  flowers: 0,    pebbles: 520, bushes: 0, tuft: ['#b5b06a', '#a0a85f', '#c0b873'] },
-  camp:     { base: 'grass', edge: 'grass',  grass: 0.9,  drift: 0.35, clover: 0.6,  stony: 0.0,  dune: 0, tufts: 1700, flowers: 400,  pebbles: 380, bushes: 28, tuft: ['#7da859', '#8fb35f', '#6f9a50'] },
-  woods:    { base: 'forest', edge: 'forest', grass: 1.0, drift: 1.0,  clover: 1.0,  stony: 0.0,  dune: 0, tufts: 1200, flowers: 380, pebbles: 300, bushes: 50, tuft: ['#6f9d4f', '#85ad56', '#5e8e48', '#9bb85c'] },
+  camp:     { base: 'grass', edge: 'grass',  grass: 0.9,  drift: 0.35, clover: 0.6,  stony: 0.0,  dune: 0, tufts: 1700, flowers: 400,  pebbles: 380, bushes: 20, tuft: ['#7da859', '#8fb35f', '#6f9a50'] },
+  woods:    { base: 'forest', edge: 'forest', grass: 1.0, drift: 1.0,  clover: 1.0,  stony: 0.0,  dune: 0, tufts: 1000, flowers: 380, pebbles: 300, bushes: 50, tuft: ['#6f9d4f', '#85ad56', '#5e8e48', '#9bb85c'] },
   crags:    { base: 'forest', edge: 'forest', grass: 0.8, drift: 0.25, clover: 0.2,  stony: 0.9,  dune: 0, tufts: 1700, flowers: 220,  pebbles: 900, bushes: 30, tuft: ['#6c9450', '#7d9d58', '#8d9f5c'] },
   wallbase: { base: 'forest', edge: 'grass',  grass: 0.7, drift: 0.12, clover: 0.1,  stony: 1.0,  dune: 0, tufts: 1700, flowers: 90,   pebbles: 800, bushes: 30, tuft: ['#6c9450', '#7d9d58', '#8d9f5c'] },
   azure:    { base: 'sand',  edge: 'sand',   grass: 0.0,  drift: 0.0,  clover: 0.0,  stony: 0.0,  dune: 0, tufts: 0,    flowers: 0,    pebbles: 0,   tuft: [] },

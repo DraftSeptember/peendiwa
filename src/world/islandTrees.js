@@ -12,7 +12,7 @@ import D from '../data/island.json' with { type: 'json' };   // (with: node scri
 // V2: the trees' look (clumped broadleaf crowns, bushes, the pines and palms recoloured) is its own small chunk, fetched at the start: the start bundle does not carry it (world/treeKit.js)
 const KIT = await import('./treeKit.js');
 
-export const TREES = { budget: 30000, margin: 30, trail: 5.5, spot: 3.5, zone: { woods: 16500, crags: 26500 } };   // P2: woods 18500 -> 16500 (the woods' busiest spots were over 120k tris)
+export const TREES = { budget: 30000, margin: 30, trail: 5.5, spot: 3.5, zone: { woods: 16500, crags: 26500, camp: 24000 } };   // V2: camp 30000 -> 24000 (the broadleaf trees are a third bigger in triangles, and Home sees Camp's ring)   // P2: woods 18500 -> 16500 (the woods' busiest spots were over 120k tris)
 export const SHADOW_LAYER = 1;   // P2: the shadow proxy is only on this layer: the sun's shadow camera sees it, the game camera does not (it was a draw call of nothing)
 export function loadTrees(kitsBuf, treesBuf) { const T = { kits: KIT.restyle(readKits(kitsBuf)), trees: readTrees(treesBuf) }; settleTrees(T, walkGround(D, C.world.seaLevel).ground); return T; }
 // O1: every tree stands on the ground the game draws (islandBackdrop walkGround), drawn at sea level like the backdrop (nearTrees' group is lowered by it): its foot
