@@ -1,6 +1,8 @@
 // All tunables. Units: metres, Y up.
+// V1 (owner 2026-12-19, graphics overhaul toward docs/art/GOAL_camp.webp): the painterly light, colour and sky are on; ?v1=0 draws the look main had before (the numbers marked "V1 old" at the end of this file), for the before shots and checks
+export const V1 = !(typeof location !== 'undefined' && /[?&]v1=0\b/.test(location.search));
 export const C = {
-  pal: { skyTop:'#3f86cf', skyHor:'#cfe2ea', sea:'#2f9c9a', seaFar:'#6cc3b4', sand:'#f0dfb8', lime:'#e9e2cf', limeShade:'#a9aca0', stain:'#8a6f55',
+  pal: { skyTop:'#2a62bd', skyHor:'#b3d2ee', sea:'#2f9c9a', seaFar:'#6cc3b4', sand:'#f0dfb8', lime:'#e9e2cf', limeShade:'#a9aca0', stain:'#8a6f55',
     leaf:'#5f9b4c', leafDark:'#3f7a45', terracotta:'#d9683c', marigold:'#f2b441', ink:'#26312f', skin:'#b9805a', teal:'#2fa3a0', dirt:'#c9a56e' },
   sound: false,   // owner 2026-12-09: sound out for now. true brings back the music button, the journal row and all sound
   render: { dpr: 2, dprTouch: 1.5 },   // PERF1: picture pixels a screen pixel, at most; touch screens get dprTouch unless the journal's picture setting asks for sharp
@@ -10,11 +12,14 @@ export const C = {
   // C7 cam: vertical fov 116 at the corners (portrait keeps >= 58 deg across), 2.7 m back and 1.8 m up (about shoulder height), looking `aim` m over the chest: the hero stands low in the picture, about a third of its height, sky above.
   // (N20: the climb cams (climb, lead, cave, belay, inspect, dws watch) were rescaled for fov 74: distances about x1.3 in landscape, x0.85 in portrait. C7 brings them in and a little under the climber so the rock looks tall.)
   cam: { fov: 116, minHFov: 58, dist: 2.7, up: 1.8, aim: 0.95, near: 0.3, far: 3000, followDelay: 1.5, orbitSpeed: 0.005, distPortrait: 2.6, talkAngle: 0.9, talkEase: 3.2 },
-  ink: { width: 1.0, crease: 0.1, pos: 0.05, neg: 0.3, fadeA: 70, fadeB: 300 },   // unused since A1 (no black ink); kept for the old world's files
+  // V1 ink: an OPTIONAL outline in the post pass (?ink=1 or ink.on), off by default (owner 2026-12-09: no black outlines, like the goal picture). Lines where the depth buffer jumps or folds (silhouettes, creases), col, px wide (x height / 820, 1..1.5), crease = how sharp a fold must be (tan of the turn), fadeA..fadeB m: gone with distance
+  ink: { on: typeof location !== 'undefined' && /[?&]ink=1\b/.test(location.search), col: '#26312f', px: 1.2, crease: 0.55, fadeA: 90, fadeB: 260, amt: 0.9 },
   // A1 light (island): warm golden sun from high left of the start views, cool blue-grey sky fill with a warm ground bounce (shade never black),
   // blue air haze by distance (exp2: near things keep full colour, far cliffs and the backdrop go lighter and bluer)
-  light: { sun: '#ffe0b6', sunI: 2.1, dir: [-30, 34, 18], sky: '#bad2f2', bounce: '#c0bab2', hemiI: 2.45, haze: '#c6dce8', hazeDensity: 0.0016 },
-  grade: { sat: 1.2, tint: [1.04, 1.0, 0.95], lift: 0.05 },   // post.js: saturation, warm tint, cool lift of the darkest tones
+  // V1: the key is a warmer gold, the sky fill a deeper blue; shade = the key's shadow side AND a cast shadow: its own cool lift (col x k of the colour, so it is never black and never grey), cast = the shadow map's coloured shade;
+  // ao = contact darkening in the post pass from the depth buffer (r m round a point, k strength 0..1, tint of the dark)
+  light: { sun: '#ffe0b4', sunI: 2.2, dir: [-30, 34, 18], sky: '#a6c2f0', bounce: '#cdb89a', hemiI: 2.3, haze: '#b0d0ee', hazeDensity: 0.0024, shade: { col: '#6a80b4', k: 0.5, from: -0.05, to: 0.32, rock: 0.4, leafLit: 0.5, leafShade: 0.75, leafRim: 0.32 }, ao: { r: 0.85, k: 0.75, tint: '#6a6f98' } },
+  grade: { sat: 1.24, tint: [1.05, 1.0, 0.95], lift: 0.06, contrast: 0.14, split: 0.5, near: 0.06 },   // post.js: saturation, warm tint, cool lift of the darkest tones (V1: contrast = a soft S curve, split = blue shadows / warm lights)
   // N7 (night run 2026-12-09, owner: "lifeless: texture, shader, lighting, ambient, nature that moves and answers"). Look: ramp = colour of the toon bands (shade cool, key warm); rim = warm edge light on the
   // sun side of the hero / rock / the rest (render/toon.js); fog = the A1 haze x (lo + hi x e^(-height / h)): denser low over the sea; rock = strata (per metre, warped), mottle / band strengths, lichen spots
   // (threshold range, colour, share); ground = grain / mid / broad colour drift of the zone ground; edge = soft ink-free edge in the post pass (k strength, px width at 820 px high; 0 = off); sun = the sun disc
@@ -22,8 +27,8 @@ export const C = {
   // Life (world/life.js): counts; the guiding gust sends guide.n leaves, guide.speed m/s for guide.life s; birds rise when the hero is within birds.scare m, stay away birds.away s, come back when the hero is
   // farther than birds.back m; fireflies glow in these zones (night 0..1 = how dark the evening is there).
   n7: {
-    ramp: { shade: [0.72, 0.92, 1.5], key: [1.07, 1.0, 0.86] }, rim: { col: '#ffd9a0', pow: 2.6, hero: 0.55, rock: 0.3, other: 0.18 }, fog: { lo: 0.55, hi: 1.1, h: 55 },
-    rock: { strata: 2.4, mottle: 0.55, band: 0.3, lichen: [0.57, 0.7], lichenCol: '#8fa046', lichenAmt: 0.7 }, ground: { grain: 0.3, mid: 0.22, broad: 0.2 },
+    ramp: V1 ? { shade: [0.82, 0.94, 1.26], key: [1.05, 1.0, 0.92] } : { shade: [0.72, 0.92, 1.5], key: [1.07, 1.0, 0.86] }, rim: { col: '#ffd9a0', pow: 2.6, hero: 0.55, rock: 0.3, other: 0.18 }, fog: { lo: 0.55, hi: 1.1, h: 55 },
+    rock: { strata: 2.4, mottle: 0.55, band: 0.3, lichen: [0.57, 0.7], lichenCol: '#7d8f4c', lichenAmt: 0.7, top: [0.42, 0.9], topCol: '#6f8a4a', topAmt: 0.7 }, ground: { grain: 0.3, mid: 0.22, broad: 0.2 },
     edge: { k: 0.3, px: 1.0, col: '#2c3a36' }, sun: { disc: [0.9985, 0.9992], glow: 0.45, halo: 0.22 },
     pushR: 2.6, wind: { dir: 0.55, base: 0.8, gust: 0.45, guide: 1.8 }, clouds: 0.0016,
     life: { leaves: 90, butterflies: 12, birds: 7, fireflies: 36, range: 34, guide: { n: 40, speed: 7.5, life: 3.2 }, flock: { scare: 9, away: 14, back: 34 }, night: { camp: 1 }, extra: 1600 },   // N18: extra = vertices kept for world/nature.js (rings, drops, falling leaves, crabs)
@@ -208,3 +213,9 @@ export const C = {
     boat: { moor: [254.5, 154], spot: [281, 88], face: Math.PI * 1.5, speed: 4, drift: [1.6, 17], deck: 0.38, len: 4.2, wid: 1.5, via: [[268, 156], [276, 128]] },
     cheer: { sec: 1.4, reply: 0.9 }, npc: { wait: 4, fall: 0.25, top: 1.2, start: 2 } },
 };
+// V1 old: what main drew before V1 (?v1=0): the colours and numbers V1 changed
+if (!V1) {
+  Object.assign(C.pal, { skyTop: '#3f86cf', skyHor: '#cfe2ea' });
+  C.light = { sun: '#ffe0b6', sunI: 2.1, dir: [-30, 34, 18], sky: '#bad2f2', bounce: '#c0bab2', hemiI: 2.45, haze: '#c6dce8', hazeDensity: 0.0016 };
+  C.grade = { sat: 1.2, tint: [1.04, 1.0, 0.95], lift: 0.05 };
+}
