@@ -152,7 +152,10 @@ export function clothPatch(sh, mode) {
  diffuseColor.rgb *= 1.0 + clamp((d - 0.5) * ${CLOTH.hero}, -${CLOTH.cap}, ${CLOTH.cap}) * fdc * (1.0 - sk);` : `float k = ${kind};
  float dw = texture2D(uTK, vCP.zy * ${CLOTH.plank}).r * wc.x + texture2D(uTK, vCP.xz * ${CLOTH.plank}).r * wc.y + texture2D(uTK, vCP.xy * ${CLOTH.plank}).r * wc.z,
    dc = texture2D(uTK, vCP.zy * ${CLOTH.linen}).g * wc.x + texture2D(uTK, vCP.xz * ${CLOTH.linen}).g * wc.y + texture2D(uTK, vCP.xy * ${CLOTH.linen}).g * wc.z;
- diffuseColor.rgb *= 1.0 + clamp(k > 1.5 ? (dc - 0.5) * ${CLOTH.cloth} : k > 0.5 ? (dw - 0.66) * ${CLOTH.wood} : 0.0, -${CLOTH.cap}, ${CLOTH.cap}) * fdc;`} }
+ float dr = texture2D(uTR, vCP.zy * 0.3).r * wc.x + texture2D(uTR, vCP.xz * 0.3).r * wc.y + texture2D(uTR, vCP.xy * 0.3).r * wc.z;
+ float rq = smoothstep(0.30, 0.36, dr) * 0.5 + smoothstep(0.62, 0.68, dr) * 0.5, rcr = 1.0 - smoothstep(0.05, 0.15, dr);
+ float rockT = (rq - 0.5) * ${ROCK_TEX.band.toFixed(2)} + (dr - 0.5) * ${ROCK_TEX.lum.toFixed(2)} - rcr * 0.3;   // A4: the lumps added to the beach boulders (kind 3) read like the boulders
+ diffuseColor.rgb *= 1.0 + (k > 2.5 ? clamp(rockT, -0.4, 0.4) : clamp(k > 1.5 ? (dc - 0.5) * ${CLOTH.cloth} : k > 0.5 ? (dw - 0.66) * ${CLOTH.wood} : 0.0, -${CLOTH.cap}, ${CLOTH.cap})) * fdc;`} }
 #include <emissivemap_fragment>`);
 }
 // A4: the rock's photo detail (Poly Haven rock_boulder_dry on the round faces, cliff_side on the steep ones), three projections in world space: its grey detail goes to rkL (the colour pass

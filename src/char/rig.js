@@ -29,8 +29,8 @@ export function ik2(a, t, l1, l2, pole, out = new THREE.Vector3()) {
 export function createRig(maxChars = 8, lo = false) {   // N12 lo: a far copy for background people (coarser spheres, no face details)
   // L1c: both spheres cast their shadow with a coarser one (a little wider, to the same outline)
   const ball = (w, h, lw, lh, m, n) => { const a = new THREE.SphereGeometry(1, w, h), b = new THREE.SphereGeometry(1, lw, lh).scale(1.08, 1.04, 1.08), im = new THREE.InstancedMesh(mergeGeometries([a, b]), m, n); shadowRange(im, a.index.count, b.index.count); return im; };
-  const mesh = lo ? ball(6, 4, 4, 2, toon('#ffffff', { cloth: 'hero' }), maxChars * 64) : ball(10, 6, 6, 3, toon('#ffffff', { cloth: 'hero' }), maxChars * 64);
-  mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(maxChars * 64 * 3), 3);
+  const mesh = lo ? ball(6, 4, 4, 2, toon('#ffffff', { cloth: 'hero' }), maxChars * 80) : ball(10, 6, 6, 3, toon('#ffffff', { cloth: 'hero' }), maxChars * 80);
+  mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(maxChars * 80 * 3), 3);
   mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true; mesh.count = 0;
   // heads: own finer sphere (12x9, the 8x5 sphere had a cone chin), child of the rig mesh
   const hmesh = lo ? ball(8, 6, 5, 3, mesh.material, maxChars) : ball(12, 9, 7, 5, mesh.material, maxChars);
@@ -49,6 +49,11 @@ export function createRig(maxChars = 8, lo = false) {   // N12 lo: a far copy fo
   const _a2 = new THREE.Vector3(), _c2 = new THREE.Vector3(), hc = new THREE.Vector3(), _b = new THREE.Vector3(), mid = new THREE.Vector3(), ax = new THREE.Vector3();
   function seg(a, b, r, hex, side, rz = r) { mid.addVectors(a, b).multiplyScalar(0.5); ax.subVectors(b, a); const l = ax.length(); put(mid, ax, side, r, l / 2 * 1.12 + r * 0.45, rz, hex); }
   const _shc = new Map(), shade = (hex, f) => { const k = hex + '|' + f; let c = _shc.get(k); if (!c) _shc.set(k, c = new THREE.Color(hex).multiplyScalar(f)); return c; };   // A4: a darker / lighter tone of a cloth colour for folds and trims
+  const _la = new THREE.Vector3(), _lb = new THREE.Vector3();
+  function limb(a, b, r0, r1, n, cut, hexA, hexB, sideV) {   // n pieces from a to b, radius r0 -> r1, colour hexA while t < cut else hexB
+    _lb.subVectors(b, a); const L = _lb.length(), sp = L / n, h = sp * 1.3;
+    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; _la.copy(a).addScaledVector(_lb, t); const r = r0 + (r1 - r0) * t; put(_la, _lb, sideV, r, h, r, t < cut ? hexA : hexB); }
+  }
   const UP = new THREE.Vector3(0, 1, 0), fwd = new THREE.Vector3(), side = new THREE.Vector3(), fwdL = new THREE.Vector3(), hatA = new THREE.Vector3(), shAx = new THREE.Vector3(), shW = new THREE.Vector3();
   return {
     mesh,
@@ -119,11 +124,12 @@ export function createRig(maxChars = 8, lo = false) {   // N12 lo: a far copy fo
       for (const k of ['l', 'r']) {
         // A4: one run from the neck to the hand, no round shoulder ball: a sloped trapezius from the neck's base out to the shoulder, then the arm in overlapping, slowly tapering pieces
         ax.subVectors(p[k + 'Sh'], p.neck); mid.copy(p.neck).addScaledVector(ax, 0.5).addScaledVector(UP, -0.045); put(mid, ax, UP, 0.058, ax.length() * 0.5 * 1.15 + 0.03, 0.078, o.top);
-        _b.copy(p[k + 'Sh']).lerp(p[k + 'El'], 0.34); seg(p[k + 'Sh'], _b, 0.079, o.top, side);   // upper arm in three overlapping pieces, 7.9 -> 6.0 cm
-        _a2.copy(p[k + 'Sh']).lerp(p[k + 'El'], 0.68); seg(_b, _a2, 0.069, o.top, side);
-        _c2.copy(p[k + 'Sh']).lerp(p[k + 'El'], 0.94); seg(_a2, _c2, 0.06, o.top, side);
-        _a2.copy(p[k + 'El']).lerp(p[k + 'Hand'], 0.5); seg(p[k + 'El'], _a2, 0.054, o.skin, side);   // elbow into forearm
-        seg(_a2, p[k + 'Hand'], 0.04, o.skin, side);                                                  // forearm tapers to the wrist
+        // A4 (3rd pass, the arm read as inflatable rings): each limb is a run of long, heavily overlapping pieces whose radius falls in small steps, so the outline is one smooth taper
+        // (the ripple between two pieces is under 8%); the sleeve ends before the elbow, a skin elbow bump sits on the joint, the forearm narrows to a slim wrist and the fist is bigger than it
+        // (4th pass: several overlapping pieces still showed a crease at every joint, so each segment is ONE long ellipsoid whose centre sits towards the thick end: it tapers by itself)
+        _lb.subVectors(p[k + 'El'], p[k + 'Sh']); mid.copy(p[k + 'Sh']).addScaledVector(_lb, 0.42); put(mid, _lb, side, 0.074, _lb.length() * 0.64, 0.074, o.top);   // upper arm (sleeve): broad at the shoulder, narrow at the elbow
+        mid.copy(p[k + 'El']); put(mid, UP, side, 0.058, 0.062, 0.058, o.skin);        // the elbow
+        _lb.subVectors(p[k + 'Hand'], p[k + 'El']); mid.copy(p[k + 'El']).addScaledVector(_lb, 0.38); put(mid, _lb, side, 0.054, _lb.length() * 0.66, 0.054, o.skin);   // forearm: thick near the elbow, slim at the wrist
         const hcol = o.chalkCol?.[k] ?? o.skin, hs = o.chalkCol?.[k] ? 1.18 : 1;   // N3: a chalked hand is drawn white, a little fuller (climb/climber.js fades it over 3 moves)
         put(p[k + 'Hand'], UP, side, 0.052 * hs, 0.058 * hs, 0.05 * hs, hcol);
         const fg = o.fingers?.[k];   // G13 feel pose: four fingers fanned out from the hand, along the given direction (up the wall)
