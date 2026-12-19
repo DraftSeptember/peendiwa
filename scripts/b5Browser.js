@@ -14,6 +14,12 @@ function watch(stop, maxF = 60 * 40, first = null) {
 }
 const azure = () => { g.goto('azure'); step(30); g.flushExtras(true); step(10); };
 
+if (CASE === 'load') {
+  // the first load (navigation to the first frame, ?debug: the Azure chunk and the island files in it); the marks say where the time goes
+  const m = Object.fromEntries(performance.getEntriesByType('mark').filter(e => e.name.startsWith('boot:')).map(e => [e.name, Math.round(e.startTime)]));
+  return { first: g.firstLoadMs, data: g.dataMs, marks: m };
+}
+
 if (CASE === 'nok') {
   // she slips at the earliest place the game allows (Math.random near 0: willFall, the lowest fallAt): how high up is she by then?
   azure(); const D = g.dws, C = g.climb; g.teleport(250, 142, 0); step(5); D.board(); for (let i = 0; i < 60 * 60 && D.mode !== 'out'; i++) step(1);

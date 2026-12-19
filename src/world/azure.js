@@ -7,15 +7,15 @@ import { createCliff } from '../climb/cliff.js';
 import { createDws } from '../climb/dws.js';
 
 export async function createAzure({ D, scene, group, camera, cam, hero, climb, isLive, pause, look }) {
-  const az = await buildSeaCliffs(D, pause); az.faces = az.buttresses;
+  performance.mark('boot:az0'); const az = await buildSeaCliffs(D, pause); az.faces = az.buttresses; performance.mark('boot:azCliffs');
   await pause();
-  const walls = await climb.addWallsEased(az.routes, pause);
+  const walls = await climb.addWallsEased(az.routes, pause); performance.mark('boot:azWalls');
   await pause();
   group.add(az.body, az.far, az.band, az.water.mesh);
   group.add(walls.group);
   const cliff = createCliff(group, 'rock', true);
   for (const r of az.routes) cliff.add(climb.walls[r.id], r.mesh, 'dws');
-  cliff.finish();
+  cliff.finish(); performance.mark('boot:azCliff');
   await pause();
   const dws = createDws({ scene, group, camera, cam, hero, climb, routes: az.routes, isLive, blocked: az.blocked, onLook: look });
   const set = { routes: az.routes, faces: az.faces };

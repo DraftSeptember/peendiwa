@@ -1,6 +1,7 @@
 // B5 (the bugs left open by D1, F4 and M1; owner 2026-12-19): node scripts/b5Checks.mjs
-// Env: G7URL=http://localhost:<port>/?debug a dev server already running (else one on 5217) · B5_SIZES=1180x820,1920x1080 (default) · B5_ONLY=nok,rowboat,kayak,look,tight (by name)
+// Env: G7URL=http://localhost:<port>/?debug a dev server already running (else one on 5217) · B5_SIZES=1180x820,1920x1080 (default) · B5_ONLY=nok,rowboat,kayak,look,tight (by name: load, nok, ...)
 // Each check failed on main 0b0dbdb and passes now (the numbers of that run are on the card, docs/cards/B5.md). Browser cases are in scripts/b5Browser.js, one headless Edge run each.
+//   load     the first load (?debug, 1180x820) is 2.4 s or less (it was 2.6 s: the rock-ledge colliders were built inside it, not after it)
 //   nok      Nok's slip comes after 40% of the route (the node part: for every route, every roll) and, in the game, she is 3+ m up when she slips at the earliest place
 //   rowboat  getting into the rowboat and out of it at the mooring: no frame moves the figure more than 12 cm, it ends on the seat, the boat leaves after, you walk to the shore
 //   kayak    getting into a kayak and out of it at the Azure dock: the same
@@ -35,7 +36,7 @@ if (want('nok')) {
 
 // ---- the browser cases
 let server = null, url = process.env.G7URL;
-const browserNames = ['nok', 'rowboat', 'kayak', 'look', 'tight'].filter(want);
+const browserNames = ['load', 'nok', 'rowboat', 'kayak', 'look', 'tight'].filter(want);
 if (!url && browserNames.length) {
   const port = 5217; await guardPort(port); server = spawn(process.execPath, [vite, '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' }); url = `http://localhost:${port}/?debug`;
   for (let i = 0; i < 100; i++) { try { if ((await fetch(`http://localhost:${port}/`)).ok) break; } catch { /* wait */ } await sleep(200); }
@@ -53,6 +54,7 @@ for (const size of sizes) {
   if (!browserNames.length) break;
   console.log(`\n== ${size}`);
   const T = (name, f) => { if (!want(name)) return; const r = runCase(name, size); ok(!!r.R, `${size} ${name}: browser run${r.R ? '' : ': ' + r.out}`); ok(r.clean, `${size} ${name}: 0 page errors`); if (r.R) f(r.R); };
+  T('load', R => ok(R.first <= 2400, `${size} first load ${R.first} ms (limit 3000; this check holds it to 2400 for the slow rounds of a busy machine; before B5: 2.6-3.1 s here, the rock-ledge colliders were built inside it) · island files ${R.data} ms, first frame started at ${R.marks['boot:start']} ms, shaders ${R.marks['boot:draw'] - R.marks['boot:logic']} ms`));
   T('nok', R => ok(R.falls === 1 && R.gain >= 3 && R.holds >= 14, `${size} Nok slips at the earliest place the game allows: ${R.route} hold ${R.holds} of ${R.n}, hips ${R.gain} m up, after ${R.sec} s (needs 3 m)`));
   T('rowboat', R => {
     ok(R.board && R.far > 4 && R.mode === 'out' && R.seatErr < 1 && R.on.maxPos <= STEP && R.on.maxHips <= STEP * 1.5, `${size} into the rowboat from ${R.far} m: most in one frame ${R.on.maxPos} m (hips ${R.on.maxHips} m), ${R.on.sec} s to row out, ${R.seatErr} m from the boat (limit ${STEP})`);

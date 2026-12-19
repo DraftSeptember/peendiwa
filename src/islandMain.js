@@ -226,10 +226,9 @@ const backdrop = makeBackdrop(D, [farTrees(TR, farList), farTrunks(TR, gapTrees)
 { const sb = scene.onBeforeRender; scene.onBeforeRender = (r, s, cam) => { sb(r, s, cam); backdrop.cull(cam); sky.cull(cam); }; }   // P3: only the backdrop tiles in view, without what the zones shown cut out (world/islandBackdrop.js), and only the clouds in view (world/sky.js)
 for (const Z of zones.values()) ALL.push(...Z.colliders);
 setColliders(ALL);
-// B3: where the far rocks stand out of a slope they are solid too (world/boulderRocks.js rockLedges): made once the game has started (0.14 s the first load does not pay)
-(window.requestIdleCallback ? requestIdleCallback : f => setTimeout(f, 300))(() => {
-  const big = colliders.filter(c => c.r > 1); colliders.push(...rockLedges(BKD, SEA, ground, (x, z) => big.some(c => Math.hypot(x - c.x, z - c.z) < c.r)));
-}, { timeout: 2000 });
+// B3: where the far rocks stand out of a slope they are solid too (world/boulderRocks.js rockLedges): made once the game has started. B5: it was queued here, at load, and the browser ran it
+// in the idle gaps while the modules were still arriving: 0.55 s of the first load (the 0.14 s of the note was not true). Now start() queues it, after the first frame.
+const lateLedges = () => { const big = colliders.filter(c => c.r > 1); colliders.push(...rockLedges(BKD, SEA, ground, (x, z) => big.some(c => Math.hypot(x - c.x, z - c.z) < c.r))); };
 // ---- N5: Nok on the island (Canopy Crags): her spot at lead1 and at the foot of each route, the belay (climb/belay.js: pill "Belay Nok" / key B), and her walk from one to the next
 const leadWall = allWalls.find(b => b.lead), nokWalls = [leadWall, ...crags.routes];
 for (const f of crags.faces) for (const r of f.routes) r.belay = routeSpot(f, r, CZ.colliders);
@@ -622,12 +621,15 @@ if (window.__game) Object.defineProperties(window.__game, { scan: { get: () => s
 let firstLoadMs = 0;
 const game = window.__game;   // the checks' hook shows only when the game is ready, Azure's lines included
 function start() {
+  performance.mark('boot:start');
   const saved = load().island?.zone, wake = hike?.camps.spawnOf(wakeAt);   // N10: rested at a wild camp -> you wake up there
   goTo(wake ? wake.zone : zones.has(saved) ? saved : D.start, wake ? { pos: wake.pos, yaw: wake.yaw } : undefined, true);
-  { logic(0.001, 0); const was = []; scene.traverse(o => { if (o.isMesh) { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; } }); draw(0); for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } }   // every shader on the GPU before the card goes
+  performance.mark('boot:goto');
+  { logic(0.001, 0); performance.mark('boot:logic'); const was = []; scene.traverse(o => { if (o.isMesh) { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; } }); draw(0); performance.mark('boot:draw'); for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } }   // every shader on the GPU before the card goes
   document.getElementById('load')?.remove();
   firstLoadMs = Math.round(performance.now());   // G-I4: from navigation start to the first frame ready, island files included
   startLoop((dt, t) => { T0 = t; logic(dt, t); draw(dt); });
+  (window.requestIdleCallback ? requestIdleCallback : f => setTimeout(f, 300))(lateLedges, { timeout: 2000 });   // B5
   if (game) window.__game = game;
   if (import.meta.env.DEV && C.debug) import(/* @vite-ignore */ '/src/world/islandDebug.js').then(m => m.initIslandDebug(window.__game));
 }
