@@ -18,8 +18,8 @@ export const C = {
   // blue air haze by distance (exp2: near things keep full colour, far cliffs and the backdrop go lighter and bluer)
   // V1: the key is a warmer gold, the sky fill a deeper blue; shade = the key's shadow side AND a cast shadow: its own cool lift (col x k of the colour, so it is never black and never grey), cast = the shadow map's coloured shade;
   // ao = contact darkening in the post pass from the depth buffer (r m round a point, k strength 0..1, tint of the dark)
-  light: { sun: '#ffd8a0', sunI: 2.2, dir: [-30, 34, 18], sky: '#a6c2f0', bounce: '#cdb89a', hemiI: 2.3, haze: '#b0d0ee', hazeDensity: 0.0024, shade: { col: '#6a80b4', k: 0.42, from: -0.05, to: 0.32, rock: 0.4, leafLit: 0.6, leafShade: 0.75, leafRim: 0.32 }, ao: { r: 0.85, k: 0.75, tint: '#6a6f98' } },
-  grade: { sat: 1.3, tint: [1.06, 1.0, 0.94], lift: 0.06, contrast: 0.14, split: 0.5, near: 0.12 },   // post.js: saturation, warm tint, cool lift of the darkest tones (V1: contrast = a soft S curve, split = blue shadows / warm lights)
+  light: { sun: '#ffe0b4', sunI: 2.2, dir: [-30, 34, 18], sky: '#a6c2f0', bounce: '#cdb89a', hemiI: 2.3, haze: '#b0d0ee', hazeDensity: 0.0024, shade: { col: '#6a80b4', k: 0.42, from: -0.05, to: 0.32, rock: 0.4, leafLit: 0.5, leafShade: 0.75, leafRim: 0.32 }, ao: { r: 0.85, k: 0.75, tint: '#6a6f98' } },
+  grade: { sat: 1.24, tint: [1.05, 1.0, 0.95], lift: 0.06, contrast: 0.14, split: 0.5, near: 0.06 },   // post.js: saturation, warm tint, cool lift of the darkest tones (V1: contrast = a soft S curve, split = blue shadows / warm lights)
   // N7 (night run 2026-12-09, owner: "lifeless: texture, shader, lighting, ambient, nature that moves and answers"). Look: ramp = colour of the toon bands (shade cool, key warm); rim = warm edge light on the
   // sun side of the hero / rock / the rest (render/toon.js); fog = the A1 haze x (lo + hi x e^(-height / h)): denser low over the sea; rock = strata (per metre, warped), mottle / band strengths, lichen spots
   // (threshold range, colour, share); ground = grain / mid / broad colour drift of the zone ground; edge = soft ink-free edge in the post pass (k strength, px width at 820 px high; 0 = off); sun = the sun disc
@@ -27,8 +27,8 @@ export const C = {
   // Life (world/life.js): counts; the guiding gust sends guide.n leaves, guide.speed m/s for guide.life s; birds rise when the hero is within birds.scare m, stay away birds.away s, come back when the hero is
   // farther than birds.back m; fireflies glow in these zones (night 0..1 = how dark the evening is there).
   n7: {
-    ramp: V1 ? { shade: [0.82, 0.94, 1.26], key: [1.06, 1.0, 0.88] } : { shade: [0.72, 0.92, 1.5], key: [1.07, 1.0, 0.86] }, rim: { col: '#ffd9a0', pow: 2.6, hero: 0.55, rock: 0.3, other: 0.18 }, fog: { lo: 0.55, hi: 1.1, h: 55 },
-    rock: { strata: 2.4, mottle: 0.55, band: 0.3, lichen: [0.57, 0.7], lichenCol: '#8fa046', lichenAmt: 0.7, top: [0.5, 0.82], topCol: '#7da042', topAmt: 0.85 }, ground: { grain: 0.3, mid: 0.22, broad: 0.2 },
+    ramp: V1 ? { shade: [0.82, 0.94, 1.26], key: [1.05, 1.0, 0.92] } : { shade: [0.72, 0.92, 1.5], key: [1.07, 1.0, 0.86] }, rim: { col: '#ffd9a0', pow: 2.6, hero: 0.55, rock: 0.3, other: 0.18 }, fog: { lo: 0.55, hi: 1.1, h: 55 },
+    rock: { strata: 2.4, mottle: 0.55, band: 0.3, lichen: [0.57, 0.7], lichenCol: '#7d8f4c', lichenAmt: 0.7, top: [0.42, 0.9], topCol: '#6f8a4a', topAmt: 0.7 }, ground: { grain: 0.3, mid: 0.22, broad: 0.2 },
     edge: { k: 0.3, px: 1.0, col: '#2c3a36' }, sun: { disc: [0.9985, 0.9992], glow: 0.45, halo: 0.22 },
     pushR: 2.6, wind: { dir: 0.55, base: 0.8, gust: 0.45, guide: 1.8 }, clouds: 0.0016,
     life: { leaves: 90, butterflies: 12, birds: 7, fireflies: 36, range: 34, guide: { n: 40, speed: 7.5, life: 3.2 }, flock: { scare: 9, away: 14, back: 34 }, night: { camp: 1 }, extra: 1600 },   // N18: extra = vertices kept for world/nature.js (rings, drops, falling leaves, crabs)
