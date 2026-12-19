@@ -488,7 +488,7 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     if (first) { pose.head.lerp(hx, dt ? Math.pow(0.6, dt * 60) : 0.6); pose.neck.lerp(nx, dt ? Math.pow(0.5, dt * 60) : 0.5); } S.headInit = true;   // head/neck ride the bumpy surface samples: low-pass them (no bone constraint)
     updateHands(dt); updateFeet(dt, pose.hips); clampHands();
     info.dt = dt; limbs(S.wall, pose, handPoses(), footPoses(), info); hookLegs(); lead.sit(info); S.nok?.shape(info, S.wall);
-    OUT.top = OUTFITS.hero.top; OUT.pants = OUTFITS.hero.pants; OUT.hat = OUTFITS.hero.hat;   // N9: the clothes you wear
+    Object.assign(OUT, OUTFITS.hero);   // N9: the clothes you wear; CC1: and the figure you made (skin, hair, body, styles)
     for (const k of SIDES) { const h = S.hands[k], j = JK[k]; OUT.fingers[j] = h.state === 'drag' && h.felt >= 0 ? info.t : null; OUT.chalkCol[j] = h.tint > 0.03 ? tintC[j].set(OUTFITS.hero.skin).lerp(WHITE, 0.3 + 0.7 * h.tint) : null; }   // feel pose: fingers spread; N3: a chalked hand is white
   }
   // face direction while climbing: up and into the wall, turned towards the hand being dragged (smoothed)

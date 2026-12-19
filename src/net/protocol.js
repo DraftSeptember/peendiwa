@@ -1,6 +1,7 @@
 // M1 part 2: what goes between the two players, and the only door in: whatever the other machine sends is untrusted. clean(d) gives back a new object built field by field from
 // values of the right type inside their range, or null. Nothing of `d` itself is kept, so no extra key, no HTML and no huge string gets further than here.
-// (No imports: the node checks and the dev relay use this file too.)
+// (Imports only data/look.js, which has none itself: the node checks and the dev relay use this file too.)
+import { cleanLook } from '../data/look.js';
 export const NAME_MAX = 16, POSE_N = 45, CODE_LEN = 5, CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   // no I, L, O, 0, 1: read out loud without a mistake
 export const MODES = ['walk', 'climb', 'belay', 'other'], PHASES = ['start', 'climb', 'catch', 'lower', 'end'], STEPS = ['tie', 'climb', 'catch', 'hang', 'top', 'lower', 'untie', 'done'];
 
@@ -41,7 +42,7 @@ function belayer(b) {
 
 export function clean(d) {
   if (!obj(d)) return null;
-  if (d.k === 'hi') { const name = cleanName(d.name); return name ? { k: 'hi', name, re: d.re === true } : null; }
+  if (d.k === 'hi') { const name = cleanName(d.name); return name ? { k: 'hi', name, re: d.re === true, look: obj(d.look) ? cleanLook(d.look) : null } : null; }   // CC1: their look, every field back to its default when out of range; none sent = null
   if (d.k === 'bye') return { k: 'bye' };
   if (d.k === 'ping') { const t0 = num(d.t0, 0, 1e14); return t0 === null ? null : { k: 'ping', t0 }; }
   if (d.k === 'pong') { const o = all({ t0: num(d.t0, 0, 1e14), t1: num(d.t1, 0, 1e14) }); return o && { k: 'pong', ...o }; }

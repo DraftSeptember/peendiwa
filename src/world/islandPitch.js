@@ -368,7 +368,7 @@ function createGroup() {
   }
   const walkTo = (n, x, y, z, yaw) => { n.to = [x, y, z]; n.endYaw = yaw; };
   const put = (n, x, y, z, yaw, mode = 'stand') => { Object.assign(n, { x, y, z, mode, to: null, speed: 0 }); if (yaw !== undefined) n.yaw = yaw; };
-  function draw(rig, shoes) { for (const n of all) if (n.mode !== 'hidden') rig.draw(n.pose, n.outfit, n.s, n === me ? shoes : null); }
+  function draw(rig, shoes) { Object.assign(me.outfit, OUTFITS.hero); for (const n of all) if (n.mode !== 'hidden') rig.draw(n.pose, n.outfit, n.s, n === me ? shoes : null); }
   // a rope end at a figure: its upper hand, then down to the device at the hip (as Nok's ropeEnd)
   function ropeEnd(n, out) { const p = n.pose; out[0].copy(p.lHand); out[1].copy(p.hips).addScaledVector(UP, 0.05).addScaledVector(t.set(Math.sin(n.yaw), 0, Math.cos(n.yaw)), 0.14); return 2; }
   return { nok, pim, me, all, update, draw, put, walkTo, ropeEnd };

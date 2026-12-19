@@ -5,7 +5,9 @@
 // If they go quiet or leave, nothing waits for them: Nok takes the rope (climber), or the belay just ends (belayer), with one line that says so.
 import * as THREE from 'three';
 import { C } from '../config.js';
-import { JOINTS, newPose } from '../char/rig.js';
+import { JOINTS, newPose, OUTFITS } from '../char/rig.js';
+import { getLook, getName, setName } from '../core/save.js';
+import { wireLook, outfitOf } from '../data/lookTools.js';   // CC1: the look you made goes with your name; theirs draws their figure
 import { lang } from '../data/lang.js';
 import { panels } from '../ui/panels.js';
 import { peerBelay } from '../ui/bubble.js';
@@ -47,10 +49,13 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
   let late = { soft: null, run: null };   // (checks) when their catch reached your rope: ms after it came tight (negative: before), and the clock
   let mode = kinds().includes('vite') ? 'near' : 'far', role = '', out = '', accepted = false;   // mode: near (the dev server's relay) | far (a direct link, codes swapped by hand); out: the code to give your friend
   let n = 0, line = 0.05, lag = 0, shownAt = 0, wanted = '', mateRoute = '', ta = 0, la = 0, fallN = -1, fallT0 = 0, softDone = -1, runDone = -1, lowered = false, pinger = 0, status = 'off', toastT = 0;
-  const name = () => cleanName(localStorage.getItem(NAME_KEY) || '') || tr('friend');
+  const name = () => getName() || cleanName(localStorage.getItem(NAME_KEY) || '') || tr('friend');   // CC1: the creator's name first (core/save.js), the old field of this panel as before
+  const myLook = () => wireLook(getLook(), OUTFITS.hero), hi = re => ({ k: 'hi', name: name(), ...(re ? { re: true } : {}), look: myLook() });
+  let peerOut = null, peerClimb = null, peerLook = null;   // their figure's outfit (walking, and on a rope), made when their look arrives; none = FRIEND_LOOK
+  const outfits = look => { peerLook = look; peerOut = look ? outfitOf(look, FRIEND_LOOK) : null; peerClimb = peerOut && { ...peerOut, climb: true }; };
   const local = t => t - offset;
   const fresh = () => there && !!peer && wall() - peerAt < NET.quiet;
-  const session = { local, lag: () => lag, name: () => peerName, pose: () => sample, climb: id => (fresh() && peer.m === 'climb' && peer.r === id ? peer.c : null) };
+  const session = { local, lag: () => lag, name: () => peerName, pose: () => sample, outfit: () => peerClimb, climb: id => (fresh() && peer.m === 'climb' && peer.r === id ? peer.c : null) };
 
   // ---------- on screen: the panel, one line of news, their name over them
   const style = document.createElement('style');
@@ -77,7 +82,7 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
     nameIn.maxLength = NAME_MAX; nameIn.autocomplete = 'off'; codeIn.maxLength = CODE_LEN; codeIn.autocomplete = 'off'; codeIn.autocapitalize = 'characters';
     outT.readOnly = true; outT.spellcheck = inT.spellcheck = false; inT.maxLength = P2P.maxCode; inT.autocomplete = 'off'; outT.addEventListener('focus', () => outT.select());
     for (const i of [nameIn, codeIn, inT, outT]) { i.addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Escape') hidePanel(); }); i.addEventListener('keyup', e => e.stopPropagation()); }   // typing is not playing (J and I open cards)
-    nameIn.addEventListener('input', () => localStorage.setItem(NAME_KEY, cleanName(nameIn.value)));
+    nameIn.addEventListener('input', () => { localStorage.setItem(NAME_KEY, cleanName(nameIn.value)); setName(nameIn.value); dispatchEvent(new CustomEvent('look:change')); });
     modeB.addEventListener('click', () => { mode = mode === 'far' ? 'near' : 'far'; status = 'off'; paint(); });
     create.addEventListener('click', () => open('create', '', kindOf()));
     join.addEventListener('click', () => { const c = cleanCode(codeIn.value); if (c) open('join', c, 'vite'); else { status = 'nocode'; paint(); } });
@@ -105,12 +110,12 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
     show(ui.inL, far && (!hasLink || own)); show(ui.inT, far && (!hasLink || own)); show(ui.go, far && (!hasLink || own));
     show(ui.leave, hasLink);
   }
-  function openPanel() { if (!card) build(); panels.claim('friend'); ui.nameIn.value = cleanName(localStorage.getItem(NAME_KEY) || ''); paint(); card.style.display = 'block'; modes.uiOpen = true; }
+  function openPanel() { if (!card) build(); panels.claim('friend'); ui.nameIn.value = getName() || cleanName(localStorage.getItem(NAME_KEY) || ''); paint(); card.style.display = 'block'; modes.uiOpen = true; }
   function hidePanel() { if (!card || card.style.display === 'none') return; card.style.display = 'none'; modes.uiOpen = false; }
   panels.add('friend', { get open() { return !!card && card.style.display !== 'none'; }, close: hidePanel });
 
   // ---------- the line
-  function reset() { there = false; peerName = ''; peer = null; peerAt = 0; peerN = -1; offset = 0; bestRtt = Infinity; sample = null; line = 0.05; lag = 0; tracker.reset(); sender.reset(); peerBelay.name = ''; wanted = ''; }
+  function reset() { there = false; peerName = ''; outfits(null); peer = null; peerAt = 0; peerN = -1; offset = 0; bestRtt = Infinity; sample = null; line = 0.05; lag = 0; tracker.reset(); sender.reset(); peerBelay.name = ''; wanted = ''; }
   function hangUp(why = 'off') { const l = link; link = null; code = ''; out = ''; role = ''; accepted = false; status = why; clearInterval(pinger); reset(); l?.close(); }
   function open(op, c = '', kind = kindOf()) {
     const tp = openTransport(kind); if (!tp) return false;
@@ -121,7 +126,7 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
       room: x => { if (link !== mine) return; code = cleanCode(x); status = there ? 'joined' : op === 'create' ? 'wait' : 'joined'; paint(); },
       peer: x => {
         if (link !== mine) return;
-        if (x) { there = true; status = 'joined'; accepted = true; peerN = -1; bestRtt = Infinity; heard = wall(); send({ k: 'hi', name: name() }); send({ k: 'ping', t0: wall() }); }
+        if (x) { there = true; status = 'joined'; accepted = true; peerN = -1; bestRtt = Infinity; heard = wall(); send(hi()); send({ k: 'ping', t0: wall() }); }
         else { const who = peerName || tr('friend'), had = there; reset(); status = 'wait'; if (had) toast(tr('gone', who)); }
         paint();
       },
@@ -140,8 +145,8 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
   function receive(raw) {
     const d = clean(raw); if (!d) return;
     heard = wall();
-    if (!there) { there = true; peerN = -1; bestRtt = Infinity; send({ k: 'hi', name: name() }); }   // (the relay only brings the other one of the room: they are back after a silence)
-    if (d.k === 'hi') { const first = !peerName; peerName = d.name; peerBelay.name = d.name; if (!d.re) send({ k: 'hi', name: name(), re: true }); if (first) toast(tr('here', peerName)); paint(); }
+    if (!there) { there = true; peerN = -1; bestRtt = Infinity; send(hi()); }   // (the relay only brings the other one of the room: they are back after a silence)
+    if (d.k === 'hi') { const first = !peerName; peerName = d.name; peerBelay.name = d.name; outfits(d.look); if (!d.re) send(hi(true)); if (first) toast(tr('here', peerName)); paint(); }
     else if (d.k === 'bye') { const who = peerName || tr('friend'); reset(); toast(tr('gone', who)); paint(); }
     else if (d.k === 'ping') send({ k: 'pong', t0: d.t0, t1: wall() });
     else if (d.k === 'pong') { const now = wall(), rtt = now - d.t0; if (rtt >= 0 && rtt < bestRtt * 1.2 + 5) { bestRtt = Math.min(bestRtt, rtt); offset = d.t1 - (d.t0 + now) / 2; } }
@@ -224,6 +229,7 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
     if (modes.mode === 'walk' && !modes.uiOpen && beganOn(wanted)) wanted = '';
   }
 
+  addEventListener('look:change', () => { if (there) send(hi(true)); });   // CC1: you changed your look or name in the creator: they see it now
   return {
     openPanel, hidePanel, open, hangUp, ask,
     // once a frame, after everyone has moved: your body as it is now (15 times a second, and at once around a jump)
@@ -248,7 +254,7 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
     // into the one instanced figure mesh: them, unless the climber on your rope already is them
     draw(rig) {
       const show = there && !!sample && !belay.friend;
-      if (show) rig.draw(friendPose, FRIEND_LOOK, 1);
+      if (show) rig.draw(friendPose, peerOut ?? FRIEND_LOOK, 1);
       const who = there && !!sample && peerName;
       if (who) {
         const head = belay.friend ? hero.pose.head : friendPose.head; view.copy(head).addScaledVector(up, 0.38); worldToScreen(view, camera, screen);
@@ -263,7 +269,7 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
       tag.style.display = 'none';
     },
     debug: {
-      sim, p2p: P2P, send, get out() { return out; }, get code() { return code; }, get there() { return there; }, get name() { return peerName; }, get peer() { return peer; }, get pose() { return sample; }, get offset() { return offset; }, get rtt() { return bestRtt; }, get status() { return status; }, get wanted() { return wanted; }, get late() { return late; }, get lag() { return lag; }, get line() { return line; }, get shown() { return shownAt; }, now: wall,
+      sim, p2p: P2P, send, get out() { return out; }, get code() { return code; }, get there() { return there; }, get name() { return peerName; }, get look() { return peerLook; }, get outfit() { return peerOut; }, get peer() { return peer; }, get pose() { return sample; }, get offset() { return offset; }, get rtt() { return bestRtt; }, get status() { return status; }, get wanted() { return wanted; }, get late() { return late; }, get lag() { return lag; }, get line() { return line; }, get shown() { return shownAt; }, now: wall,
     },
   };
 }

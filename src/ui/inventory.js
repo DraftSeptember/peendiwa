@@ -31,6 +31,7 @@ const UI = {
   en: { gearT: 'Gear', coins: n => `${n} chalk coins`, slot: s => SLOTN[s][0], item: id => NAMES[id]?.[0] ?? S.en.evItem?.[id] ?? id, wear: 'Wear', wearing: 'Wearing', buy: p => `Buy · ${p}`, own: 'Yours', shopT: 'Chalk corner', shopHint: 'First send of a problem: +5 coins. Every send after: +1. Coins are only ever earned on the rock.', short: 'Not enough coins', toGear: 'Open gear', empty: 'You have everything here', chalkCoin: 'chalk coins', none: 'Nothing for sale in this slot' },
   th: { gearT: 'ชุดปีน', coins: n => `${n} เหรียญชอล์ก`, slot: s => SLOTN[s][1], item: id => NAMES[id]?.[1] ?? S.th.evItem?.[id] ?? id, wear: 'ใส่', wearing: 'ใส่อยู่', buy: p => `ซื้อ · ${p}`, own: 'ของคุณ', shopT: 'มุมชอล์ก', shopHint: 'ผ่านโจทย์ครั้งแรก +5 เหรียญ ผ่านครั้งต่อไปครั้งละ +1 เหรียญได้จากบนหินเท่านั้น', short: 'เหรียญไม่พอ', toGear: 'เปิดชุดปีน', empty: 'คุณมีครบแล้ว', chalkCoin: 'เหรียญชอล์ก', none: 'ช่องนี้ไม่มีของขาย' },
 };
+UI.en.lookBtn = 'Change look'; UI.th.lookBtn = 'เปลี่ยนหน้าตา';   // CC1: opens the character creator (ui/creator.js)
 for (const L of ['en', 'th']) for (const k in UI[L]) S[L]['n9_' + k] = UI[L][k];
 const T = (k, ...a) => t('n9_' + k, ...a);
 export const itemName = id => T('item', id), slotName = s => T('slot', s);
@@ -89,6 +90,8 @@ export function openGear() {
   const F = panel();
   return F.show(body => {
     head(body, T('gearT'));
+    const lk = document.createElement('div'); lk.className = 'n9o'; lk.style.margin = '0 0 12px'; body.append(lk);
+    btn(lk, T('lookBtn'), '#f2b441', 77, () => { F.close(); import('./creator.js').then(m => m.openCreator(gearApi.env)); }, 'chlook');   // CC1
     for (const s of SLOTS) {
       const w = gear.worn(s), row = document.createElement('div'); row.className = 'n9s'; row.dataset.slot = s;
       row.innerHTML = '<b></b><small></small><div class="n9o"></div>'; row.children[0].textContent = slotName(s); row.children[1].textContent = `${itemName(w.id)}: ${effectLine(w)}`;
