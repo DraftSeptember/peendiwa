@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { part, propMat } from './campProps.js';
+import { landmarkTree } from './treeKit.js';
 import { drape, embed } from './footing.js';
 import { inkEl } from '../ui/ink.js';
 import { t, onLang } from '../data/lang.js';
@@ -25,13 +26,12 @@ function arch(SEA) {
   P.push(part(new THREE.DodecahedronGeometry(1.1, 0), '#a79a88', -1.2, SEA + 8.6, 0.2, 1.1));
   return { parts: P, cols: [] };
 }
-function tree(y) {
-  const P = [];
-  P.push(foot(part(new THREE.CylinderGeometry(0.85, 1.45, 7.5, 8), '#7a5a3c', 0, y + 3.6, 0)));
+function tree(y) {   // V2: the crown and trunk are treeKit's oak (round leaf clumps, branches), 9.5 m to the kit's unit; the roots and the boulder stay
+  const P = [], K = landmarkTree(), g = new THREE.BufferGeometry(), S = 9.5, pos = Float32Array.from(K.pos, v => v * S);
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(K.nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(K.col, 3));
+  g.translate(0, y, 0); P.push(foot(g));
   for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + 0.4, g = new THREE.CylinderGeometry(0.22, 0.42, 2.6, 5); P.push(foot(part(g, '#6e5035', Math.sin(a) * 1.5, y + 0.35, Math.cos(a) * 1.5, a, 1.15 * Math.cos(a), -1.15 * Math.sin(a)))); }
   P.push(foot(part(new THREE.DodecahedronGeometry(1.05, 0), '#9c978a', 1.6, y + 0.55, 1.1, 0.6)));   // the boulder in its roots
-  const C = [['#4f8a4a', 0, 9.6, 0, 3.6], ['#5c9a52', 2.6, 8.6, 1.2, 2.7], ['#467f44', -2.4, 8.9, -0.8, 2.8], ['#63a058', 0.6, 11.2, -1.4, 2.4], ['#4f8a4a', -1.0, 8.2, 2.4, 2.3]];
-  for (const [hex, x, yy, z, r] of C) P.push(part(new THREE.IcosahedronGeometry(r, 0), hex, x, y + yy, z));
   return { parts: P, cols: [{ x: 0, z: 0, r: 1.6, h: 12 }] };
 }
 function falls(y) {

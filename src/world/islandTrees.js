@@ -9,10 +9,12 @@ import { readKits, readTrees } from './island.js';
 import { PART, walkGround } from './islandBackdrop.js';
 import { C } from '../config.js';
 import D from '../data/island.json' with { type: 'json' };   // (with: node scripts import this file too)
+// V2: the trees' look (clumped broadleaf crowns, bushes, the pines and palms recoloured) is its own small chunk, fetched at the start: the start bundle does not carry it (world/treeKit.js)
+const KIT = await import('./treeKit.js');
 
-export const TREES = { budget: 30000, margin: 30, trail: 5.5, spot: 3.5, zone: { woods: 16500, crags: 26500 } };   // P2: woods 18500 -> 16500 (the woods' busiest spots were over 120k tris)
+export const TREES = { budget: 30000, margin: 30, trail: 5.5, spot: 3.5, zone: { woods: 16500, crags: 26500, camp: 24000 } };   // V2: camp 30000 -> 24000 (the broadleaf trees are a third bigger in triangles, and Home sees Camp's ring)   // P2: woods 18500 -> 16500 (the woods' busiest spots were over 120k tris)
 export const SHADOW_LAYER = 1;   // P2: the shadow proxy is only on this layer: the sun's shadow camera sees it, the game camera does not (it was a draw call of nothing)
-export function loadTrees(kitsBuf, treesBuf) { const T = { kits: readKits(kitsBuf), trees: readTrees(treesBuf) }; settleTrees(T, walkGround(D, C.world.seaLevel).ground); return T; }
+export function loadTrees(kitsBuf, treesBuf) { const T = { kits: KIT.restyle(readKits(kitsBuf)), trees: readTrees(treesBuf) }; settleTrees(T, walkGround(D, C.world.seaLevel).ground); return T; }
 // O1: every tree stands on the ground the game draws (islandBackdrop walkGround), drawn at sea level like the backdrop (nearTrees' group is lowered by it): its foot
 // (the model's lowest point, a ring of the trunk's radius round the axis) goes 3 cm under the ground where it stands highest. t.y0: Blender's height, for the record.
 export const kitBase = kit => { let m = 1e9; const p = kit.near.pos; for (let i = 1; i < p.length; i += 3) m = Math.min(m, p[i]); return m; };
@@ -150,10 +152,11 @@ const geoCache = new Map();
 function kitGeo(kit) {
   let g = geoCache.get(kit); if (g) return g;
   g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(kit.near.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(kit.near.col, 3));
-  g.computeVertexNormals(); geoCache.set(kit, g); return g;
+  if (kit.near.nor) g.setAttribute('normal', new THREE.BufferAttribute(kit.near.nor, 3)); else g.computeVertexNormals();   // V2: the clumps carry their own smooth normals
+  geoCache.set(kit, g); return g;
 }
 let mat = null, proxyMat = null;
-const hash = (x, z) => { const h = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return h - Math.floor(h); };
+const tint = [0, 0, 0];
 
 // the near trees of a zone. rect = [x0, z0, x1, z1]; keep(t) = false drops a tree (trail, climbing spot, rock, building).
 // -> { group, colliders [{x, z, r, h}], box (the tree box for the backdrop cut), count, tris, margin }
@@ -172,7 +175,7 @@ export function nearTrees(T, rect, keep = () => true, opt = {}) {
   for (const t of near) { if (!byKind.has(t.k)) byKind.set(t.k, []); byKind.get(t.k).push(t); }
   for (const [k, list] of [...byKind].sort((a, b) => a[0] - b[0])) {
     const im = new THREE.InstancedMesh(kitGeo(T.kits[k]), mat, list.length); im.name = 'trees-' + T.kits[k].name;
-    list.forEach((t, i) => { im.setMatrixAt(i, place(t)); const b = 0.9 + hash(t.x, t.z) * 0.2; im.setColorAt(i, col.setRGB(b, b, b)); });
+    list.forEach((t, i) => { im.setMatrixAt(i, place(t)); KIT.tint(t.x, t.z, tint); im.setColorAt(i, col.setRGB(tint[0], tint[1], tint[2])); });   // V2: a yellower or bluer green, lighter or darker, by where it stands
     im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.castShadow = false; im.receiveShadow = true; group.add(im);
   }
   for (const t of near) { const kit = T.kits[t.k]; if (!kit.bush) colliders.push({ x: t.x, z: t.z, r: Math.max(0.3, kit.trunk * t.sh), h: 99 }); }

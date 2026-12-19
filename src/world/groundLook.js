@@ -30,11 +30,16 @@ float gN(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); fl
 // the old ground texture's fine terms (one random value per cell, bilinear between texels): the same, as linear value noise (no hard squares up close)
 float gL(vec2 p) { vec2 i = floor(p), f = p - i; return mix(mix(gH(i), gH(i + vec2(1.0, 0.0)), f.x), mix(gH(i + vec2(0.0, 1.0)), gH(i + vec2(1.0)), f.x), f.y); }
 vec3 gLin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+vec3 gTri(vec2 p, float h, vec3 n, float s, float slope) {
+  vec3 a = texture2D(uTG, p * s).rgb; if (slope < 0.3) return a;vec3 w = n * n; w *= w; w /= w.x + w.y + w.z + 1e-4; vec3 b = texture2D(uTG, vec2(p.y, h) * s).rgb, c = texture2D(uTG, vec2(p.x, h) * s).rgb;
+  return mix(a, a * w.y + b * w.x + c * w.z, smoothstep(0.3, 0.55, slope));
+}
 // the ground's colour (linear) at island point p (x, z), h m over the sea, n the surface normal
 vec3 groundLook(vec2 p, float h, vec3 n) {
   vec4 K = texture2D(gKind, (p - gKindBox.xy) * gKindBox.zw), PW = texture2D(gPath, (p - gPathBox.xy) * gPathBox.zw);
   float fw = length(fwidth(p)), fine = 1.0 - smoothstep(0.08, 0.3, fw), midOn = 1.0 - smoothstep(0.5, 1.4, fw);
-  float path = PW.r, wear = PW.g, free = 1.0 - path, ws = K.r, wg = K.g + K.b + 1e-4, stoneK = K.a;
+  float rg = gN(p * 2.4 + vec2(3.0, 8.0)) * 0.6 + gN(p * 6.3) * 0.4;
+  float path = mix(PW.r, smoothstep(0.34, 0.66, PW.r + (rg - 0.5) * 1.1 * (1.0 - abs(2.0 * PW.r - 1.0))), 0.75), wear = PW.g * path, free = 1.0 - path, ws = K.r, wg = K.g + K.b + 1e-4, stoneK = K.a;
   float L0 = gN(p * 0.045 + vec2(7.0, 3.0)), n2 = gN(p * 0.13 + vec2(1.0, 9.0)), L2 = gN(p * 0.05 + vec2(40.0, 17.0)), L3 = gN(p * 0.07 + vec2(13.0, 2.0)) * 0.7 + n2 * 0.3, L4 = gN(p * 0.09 + vec2(20.0, 5.0));
   float mid = mix(0.5, gN(p * 0.9 + vec2(2.0, 8.0)), midOn), grain = mix(0.5, gL(p * 5.0), fine);
   float hi = smoothstep(0.48, 0.74, L0) * free, lo = smoothstep(0.5, 0.76, L2) * free;
@@ -47,9 +52,13 @@ vec3 groundLook(vec2 p, float h, vec3 n) {
   float clover = smoothstep(0.62, 0.76, L4) * mix(0.6, 1.0, K.b / wg) * free, cl = gL(p * 4.5 + vec2(3.0, 9.0));
   g = mix(g, ${c3('clover')}, clover * (0.35 + 0.45 * smoothstep(0.5, 0.62, cl) * fine + 0.225 * (1.0 - fine))); g = mix(g, vec3(0.925, 0.933, 0.871), clover * 0.45 * smoothstep(0.8, 0.86, cl) * fine);
   g = mix(g, ${c3('dry')}, smoothstep(0.7, 0.9, mid) * 0.18 * (1.0 - lo));
+  { float pa = gN(p * 0.23 + 31.0), pb = gN(p * 0.34 + 47.0);
+    g = mix(g, ${c3('grassYel')}, smoothstep(0.56, 0.8, pa) * 0.4 * free); g = mix(g, ${c3('grassLo')}, smoothstep(0.58, 0.82, pb) * 0.38 * free); }
   float stony = stoneK > 0.004 ? smoothstep(0.46, 0.66, n2 * 0.6 + L0 * 0.4 + (stoneK - 0.5) * 0.25) * free : 0.0;
   g = mix(g, ${c3('stone')}, stony * 0.6); g = mix(g, ${c3('stoneHi')}, stony * smoothstep(0.6, 0.85, mid) * 0.5); g = mix(g, ${c3('stoneLo')}, stony * smoothstep(0.7, 0.78, grain) * 0.5);
   g = mix(g, ${c3('stone')}, steep * 0.55); g = mix(g, ${c3('stoneLo')}, steep * smoothstep(0.7, 1.4, slope) * 0.35); g = mix(g, ${c3('grassLo')}, low * 0.3); g = mix(g, ${c3('dry')}, high * 0.22);
+  { float st = smoothstep(0.62, 0.95, slope) * free * (1.0 - ws);
+    g = mix(g, mix(${c3('dirtWorn')}, ${c3('dry')}, 0.8), st * 0.62); }
   // sand
   float wet = smoothstep(0.7, 0.05, h + (n2 - 0.5) * 0.5), dune = smoothstep(0.55, 0.7, L3) * free;
   vec3 s = ${c3('sand')}; s = mix(s, ${c3('sandHi')}, hi * 0.7); s = mix(s, ${c3('sandLo')}, lo * 0.7); s = mix(s, ${c3('wet')}, wet * 0.55); s = mix(s, ${c3('duneGrass')}, dune * 0.55);
@@ -64,9 +73,9 @@ vec3 groundLook(vec2 p, float h, vec3 n) {
     c = mix(c, t, min(1.0, path * 1.15));
   }
   // A4: photo detail from three free ground textures (R sand = coast_sand_01, G grass and forest floor = forrest_ground_01, B trail and stones = rocky_trail), two sizes so it never reads as a tile
-  { vec3 a = texture2D(uTG, p * 0.42).rgb, b = texture2D(uTG, p * 0.11 + vec2(0.37, 0.61)).rgb, t = mix(a, b, 0.4);
+  { vec3 a = gTri(p, h, n, 0.42, slope), b = gTri(p + vec2(3.4, 5.5), h, n, 0.11, slope), t = mix(a, b, 0.4);
     float d = mix(t.g, t.r, ws / (ws + wg)); d = mix(d, t.b, clamp(max(path * 0.8, stony * 0.7 + steep * 0.8), 0.0, 1.0));
-    c *= 1.0 + (d - 0.5) * 0.7 * uDet; }
+    c *= 1.0 + (d - 0.5) * 0.7 * uDet * (1.0 - 0.6 * smoothstep(0.62, 0.95, slope) * free); }
   c += (grain - 0.5) * 7.0 / 255.0;
   return gLin(clamp(c, 0.0, 1.0));
 }
