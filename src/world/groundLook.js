@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { PAL } from './islandField.js';
 import { C } from '../config.js';
 import { noiseTex } from '../render/toon.js';
+import { DET, DET_PARS } from '../render/detailTex.js';
 
 let maps = null;
 const tex = m => {
@@ -62,6 +63,10 @@ vec3 groundLook(vec2 p, float h, vec3 n) {
     t = mix(t, ${c3('fleckHi')}, 0.3 * smoothstep(0.78, 0.84, fk) * fine); t = mix(t, ${c3('fleckLo')}, 0.3 * smoothstep(0.22, 0.16, fk) * fine);
     c = mix(c, t, min(1.0, path * 1.15));
   }
+  // A4: photo detail from three free ground textures (R sand = coast_sand_01, G grass and forest floor = forrest_ground_01, B trail and stones = rocky_trail), two sizes so it never reads as a tile
+  { vec3 a = texture2D(uTG, p * 0.42).rgb, b = texture2D(uTG, p * 0.11 + vec2(0.37, 0.61)).rgb, t = mix(a, b, 0.4);
+    float d = mix(t.g, t.r, ws / (ws + wg)); d = mix(d, t.b, clamp(max(path * 0.8, stony * 0.7 + steep * 0.8), 0.0, 1.0));
+    c *= 1.0 + (d - 0.5) * 0.7 * uDet; }
   c += (grain - 0.5) * 7.0 / 255.0;
   return gLin(clamp(c, 0.0, 1.0));
 }
@@ -80,9 +85,9 @@ export function groundMaterial(mat, { off = 0, when = null, n7 = false, key }) {
   let later = null, laterKey = null;
   const own = (sh, r) => {
     base?.call(mat, sh, r);
-    Object.assign(sh.uniforms, maps); if (n7) sh.uniforms.uN = { value: noiseTex() };
+    Object.assign(sh.uniforms, maps, DET); if (n7) sh.uniforms.uN = { value: noiseTex() };
     sh.vertexShader = 'varying vec3 vGIsl; varying vec3 vGN; varying vec3 vGW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGIsl = position; vGN = normal; vGW = (modelMatrix * vec4(position, 1.0)).xyz;');
-    sh.fragmentShader = 'varying vec3 vGIsl; varying vec3 vGN; varying vec3 vGW;\n' + (n7 ? 'uniform sampler2D uN;\n' : '') + GLSL + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    sh.fragmentShader = 'varying vec3 vGIsl; varying vec3 vGN; varying vec3 vGW;\n' + (n7 ? 'uniform sampler2D uN;\n' : '') + DET_PARS + GLSL + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
  ${when ? `if (${when}) {` : '{'} diffuseColor.rgb = groundLook(vGIsl.xz, vGIsl.y - ${off.toFixed(3)}, normalize(vGN)); ${n7 ? N7() : ''} }`);
     later?.call(mat, sh, r);
   };

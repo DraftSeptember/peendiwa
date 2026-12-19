@@ -22,8 +22,8 @@ function oarGeo() { return mergeGeometries([paint(new THREE.BoxGeometry(0.06, 0.
 
 export function createBoat() {
   const group = new THREE.Group(), body = new THREE.Group(); group.add(body); group.name = 'rowboat';
-  const hull = new THREE.Mesh(hullGeo(), toon('vc')); hull.castShadow = hull.receiveShadow = true; body.add(hull);
-  const oars = [-1, 1].map(sd => { const o = new THREE.Group(), m = new THREE.Mesh(oarGeo(), toon('vc')); m.castShadow = true; o.add(m); o.position.set(sd * (B.wid / 2 + 0.02), 0.6, -0.2); body.add(o); return { o, sd }; });
+  const hull = new THREE.Mesh(hullGeo(), toon('vc', { cloth: 'wood' })); hull.castShadow = hull.receiveShadow = true; body.add(hull);
+  const oars = [-1, 1].map(sd => { const o = new THREE.Group(), m = new THREE.Mesh(oarGeo(), toon('vc', { cloth: 'wood' })); m.castShadow = true; o.add(m); o.position.set(sd * (B.wid / 2 + 0.02), 0.6, -0.2); body.add(o); return { o, sd }; });
   // the way out: the mooring, round the ledge's tip, the spot (a polyline with its running lengths)
   const way = [B.moor, ...B.via, B.spot].map(([x, z]) => new THREE.Vector3(x, 0, z)), len = [0]; for (let i = 1; i < way.length; i++) len.push(len[i - 1] + way[i].distanceTo(way[i - 1]));
   const total = len.at(-1), S = { at: 0, to: 0, dir: 0, t: 0, x: B.moor[0], z: B.moor[1], yaw: Math.PI, state: 'moored', roll: 0, oar: 0, drift: 0 };   // at: metres along the way; dir +1 out, -1 back

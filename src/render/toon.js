@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { C } from '../config.js';
 import { rng } from '../world/noise.js';
+import { DET, DET_PARS } from './detailTex.js';
 let grad;
 // N7: three tweaks of the stock shader chunks, made once before any shader compiles (they reach every toon / basic material: the ground, the backdrop, the trees, the rock):
 // the toon ramp texture may carry COLOUR (a warm key, a cool shade); the fog gets a height falloff (denser low, over the sea and the beach, clearer high up).
@@ -111,6 +112,7 @@ function rockSurface(N) {
    float li = smoothstep(${N.rock.lichen[0].toFixed(2)}, ${N.rock.lichen[1].toFixed(2)}, m.a * 0.6 + n.g * 0.4) * (0.2 + 0.8 * smoothstep(0.15, 0.7, Nw.y + 0.2));
    vec3 c = diffuseColor.rgb;
    c *= 1.0 + fd * ((n.g - 0.5) * ${RK.mottle.toFixed(2)} + (hb - 0.5) * ${RK.bedTone.toFixed(2)} + ledge * ${RK.lip.toFixed(2)} + (m.b - 0.5) * 0.08);
+   c *= 1.0 + (rkL - 0.5) * ${ROCK_TEX.lum} * uDet;
    c *= 1.0 - ${RK.fluteDeep.toFixed(2)} * smoothstep(0.35, 0.95, -gr) * fl;
    c += ${RK.fluteLit.toFixed(2)} * smoothstep(0.55, 1.0, gr) * fl;
    c = mix(c, ${lin(RK.dark)} * (0.85 + n.b * 0.3), ${RK.streakDark.toFixed(2)} * sd * fd);
@@ -123,14 +125,53 @@ function rockSurface(N) {
 // rim: a thin warm light on the sun side of the silhouette, so the hero and the rock keep their outline against the green without any ink
 // O2: rockMask (a GLSL bool expression) limits the rock surface and its ink to some fragments of a mixed mesh, e.g. the island backdrop's Monolith and rocks:
 //   lookPatch(sh, { rock: true, rockMask: '(vPart > 0.5 && vPart < 1.5) || (vPart > 2.5 && vPart < 3.5)' })
+// A4: declare the detail textures' uniforms once per program (islandGround's own ground shader and lookPatch can both reach the same fragment shader)
+export function detailPars(sh) { Object.assign(sh.uniforms, DET); if (!sh.fragmentShader.includes('uniform float uDet')) sh.fragmentShader = DET_PARS + sh.fragmentShader; }
+// A4: cloth and wood from the free textures (Poly Haven weathered_planks, rough_linen, denim_fabric), in the TOON look: a soft grey grain over the colour, near only (the weave fades by 14-45 m).
+// mode 'attr': the mesh has a per-vertex `aKind` (1 wood, 2 cloth: world space, islandProps.js); 'wood' / 'cloth': one kind for the whole mesh; 'hero': the instanced body parts, in each
+// part's own metres (so the weave moves with the body), the denim weave, and the skin tones left alone.
+const CLOTH = { plank: 0.9, linen: 3.4, denim: 5.5, wood: 0.5, cloth: 0.42, hero: 0.34 };
+export function clothPatch(sh, mode) {
+  detailPars(sh); const attr = mode === 'attr', hero = mode === 'hero';
+  sh.vertexShader = (attr ? 'attribute float aKind; varying float vKind;\n' : '') + 'varying vec3 vCP; varying vec3 vCN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+ vCP = ${hero ? 'transformed * vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz))' : '(modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz'}; vCN = objectNormal;
+#else
+ vCP = (modelMatrix * vec4(transformed, 1.0)).xyz; vCN = mat3(modelMatrix) * objectNormal;
+#endif
+ ${attr ? 'vKind = aKind;' : ''}`);
+  const kind = attr ? 'vKind' : mode === 'wood' ? '1.0' : '2.0';
+  sh.fragmentShader = (attr ? 'varying float vKind;\n' : '') + 'varying vec3 vCP; varying vec3 vCN;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `
+ { vec3 Nc = normalize(vCN), wc = pow(abs(Nc), vec3(4.0)); wc /= wc.x + wc.y + wc.z; float fdc = uDet * (1.0 - smoothstep(14.0, 45.0, length(vViewPosition)));
+ ${hero ? `vec3 q = diffuseColor.rgb; float sk = step(q.g, q.r) * step(q.b, q.g) * step(0.2, (q.g - q.b) / max(q.r - q.b, 1e-3)) * (1.0 - step(0.45, (q.g - q.b) / max(q.r - q.b, 1e-3))) * step(0.1, q.r - q.b);
+ float d = texture2D(uTK, vCP.zy * ${CLOTH.denim}).b * wc.x + texture2D(uTK, vCP.xz * ${CLOTH.denim}).b * wc.y + texture2D(uTK, vCP.xy * ${CLOTH.denim}).b * wc.z;
+ diffuseColor.rgb *= 1.0 + (d - 0.5) * ${CLOTH.hero} * fdc * (1.0 - sk);` : `float k = ${kind};
+ float dw = texture2D(uTK, vCP.zy * ${CLOTH.plank}).r * wc.x + texture2D(uTK, vCP.xz * ${CLOTH.plank}).r * wc.y + texture2D(uTK, vCP.xy * ${CLOTH.plank}).r * wc.z,
+   dc = texture2D(uTK, vCP.zy * ${CLOTH.linen}).g * wc.x + texture2D(uTK, vCP.xz * ${CLOTH.linen}).g * wc.y + texture2D(uTK, vCP.xy * ${CLOTH.linen}).g * wc.z;
+ diffuseColor.rgb *= 1.0 + (k > 1.5 ? (dc - 0.5) * ${CLOTH.cloth} : k > 0.5 ? (dw - 0.5) * ${CLOTH.wood} : 0.0) * fdc;`} }
+#include <emissivemap_fragment>`);
+}
+// A4: the rock's photo detail (Poly Haven rock_boulder_dry on the round faces, cliff_side on the steep ones), three projections in world space: its grey detail goes to rkL (the colour pass
+// below multiplies it in) and its normal tilts the shading normal a little, near only. Until the files have loaded uDet is 0 and rkL stays 0.5: the shader draws what it drew before.
+const ROCK_TEX = { s1: 0.3, s2: 0.16, lum: 0.8, bump: 0.5, near: [22, 70] };
+const rockDetail = mk => `
+ float rkL = 0.5; ${mk} { vec3 Nd = normalize(vWN), wd = pow(abs(Nd), vec3(4.0)); wd /= wd.x + wd.y + wd.z;
+   float st = smoothstep(0.3, 0.75, 1.0 - abs(Nd.y)) * 0.7, kd = uDet * (1.0 - smoothstep(${ROCK_TEX.near[0].toFixed(1)}, ${ROCK_TEX.near[1].toFixed(1)}, length(vViewPosition)));
+   vec3 tX = mix(texture2D(uTR, vWP.zy * ${ROCK_TEX.s1}).rgb, texture2D(uTC, vWP.zy * ${ROCK_TEX.s2}).rgb, st), tY = mix(texture2D(uTR, vWP.xz * ${ROCK_TEX.s1}).rgb, texture2D(uTC, vWP.xz * ${ROCK_TEX.s2}).rgb, st), tZ = mix(texture2D(uTR, vWP.xy * ${ROCK_TEX.s1}).rgb, texture2D(uTC, vWP.xy * ${ROCK_TEX.s2}).rgb, st);
+   rkL = tX.r * wd.x + tY.r * wd.y + tZ.r * wd.z;
+   vec2 nX = tX.gb * 2.0 - 1.0, nY = tY.gb * 2.0 - 1.0, nZ = tZ.gb * 2.0 - 1.0;
+   vec3 dN = wd.x * vec3(0.0, nX.y, nX.x) + wd.y * vec3(nY.x, 0.0, nY.y) + wd.z * vec3(nZ.x, nZ.y, 0.0);
+   normal = normalize(mat3(viewMatrix) * normalize(Nd + dN * ${ROCK_TEX.bump} * kd)); }`;
 export function lookPatch(sh, f) {
   const N = C.n7;
+  if (f.rock) detailPars(sh);
   if (f.rock || f.ground) {
     sh.uniforms.uN = { value: noiseTex() };
     sh.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
   }
   let add = '';
   const mk = f.rockMask ? `if (${f.rockMask})` : '';
+  if (f.rock) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + rockDetail(mk));
   if (f.rock) add += mk + rockSurface(N);
   if (f.ground) add += `
  { vec4 n = texture2D(uN, vWP.xz * 0.37), m = texture2D(uN, vWP.xz * 0.043); float fd = 1.0 - smoothstep(45.0, 140.0, length(vViewPosition));
@@ -150,12 +191,12 @@ export function lookPatch(sh, f) {
 }
 // soft-ramp toon material (A1); colour string or 'vc' for vertex colours (white base).
 export function toon(color = '#ffffff', opts = {}) {
-  const key = color + JSON.stringify(opts); const pal = opts.pal || 'ground', sway = opts.sway; opts = { ...opts }; delete opts.pal; delete opts.sway;
+  const key = color + JSON.stringify(opts); const pal = opts.pal || 'ground', sway = opts.sway, cloth = opts.cloth; opts = { ...opts }; delete opts.pal; delete opts.sway; delete opts.cloth;
   let m = cache.get(key); if (m) return m;
   m = new THREE.MeshToonMaterial({ color: color === 'vc' ? '#ffffff' : color, gradientMap: gradient(), vertexColors: color === 'vc', ...opts });
   const rock = color === 'vc' && pal.startsWith('rock'), R = C.n7.rim, rim = rock ? R.rock : color === '#ffffff' && !opts.vertexColors ? R.hero : R.other, vc = color === 'vc';
-  m.onBeforeCompile = sh => { if (vc) { snapPatch(sh, PALS[pal]); if (sway) swayPatch(sh); } lookPatch(sh, { rim, rock }); };
-  m.customProgramCacheKey = () => (vc ? 'snap-' + pal + (sway ? '-sway' : '') : 'plain') + '-n7-' + rim + (rock ? 'r' : '');
+  m.onBeforeCompile = sh => { if (vc) { snapPatch(sh, PALS[pal]); if (sway) swayPatch(sh); } lookPatch(sh, { rim, rock }); if (cloth) clothPatch(sh, cloth); };
+  m.customProgramCacheKey = () => (vc ? 'snap-' + pal + (sway ? '-sway' : '') : 'plain') + '-n7-' + rim + (rock ? 'r' : '') + (cloth ? '-a4' + cloth : '');
   cache.set(key, m); return m;
 }
 // the ground's material is made in islandGround.js: islandMain hands it here once (grain and broad colour drift from the noise texture, in world space)

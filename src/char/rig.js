@@ -24,8 +24,8 @@ export function ik2(a, t, l1, l2, pole, out = new THREE.Vector3()) {
 export function createRig(maxChars = 8, lo = false) {   // N12 lo: a far copy for background people (coarser spheres, no face details)
   // L1c: both spheres cast their shadow with a coarser one (a little wider, to the same outline)
   const ball = (w, h, lw, lh, m, n) => { const a = new THREE.SphereGeometry(1, w, h), b = new THREE.SphereGeometry(1, lw, lh).scale(1.08, 1.04, 1.08), im = new THREE.InstancedMesh(mergeGeometries([a, b]), m, n); shadowRange(im, a.index.count, b.index.count); return im; };
-  const mesh = lo ? ball(6, 4, 4, 2, toon('#ffffff'), maxChars * 32) : ball(8, 5, 6, 3, toon('#ffffff'), maxChars * 32);
-  mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(maxChars * 32 * 3), 3);
+  const mesh = lo ? ball(6, 4, 4, 2, toon('#ffffff', { cloth: 'hero' }), maxChars * 40) : ball(8, 5, 6, 3, toon('#ffffff', { cloth: 'hero' }), maxChars * 40);
+  mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(maxChars * 40 * 3), 3);
   mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true; mesh.count = 0;
   // heads: own finer sphere (12x9, the 8x5 sphere had a cone chin), child of the rig mesh
   const hmesh = lo ? ball(8, 6, 5, 3, mesh.material, maxChars) : ball(12, 9, 7, 5, mesh.material, maxChars);
@@ -80,6 +80,10 @@ export function createRig(maxChars = 8, lo = false) {   // N12 lo: a far copy fo
       if (!lo) for (const sd of [-1, 1]) {
         mid.copy(hc).addScaledVector(face, 0.138).addScaledVector(side, sd * 0.058).addScaledVector(tmp, 0.012); put(mid, UP, side, 0.016, 0.021, 0.012, o.eye ?? "#2b2420");      // eyes
         mid.copy(hc).addScaledVector(face, 0.128).addScaledVector(side, sd * 0.1).addScaledVector(tmp, -0.05); put(mid, UP, side, 0.03, 0.022, 0.016, o.cheek ?? '#d98f6a');   // cheeks
+        // A4 (the camera comes close now): a bright catch-light in each eye, a brow over it, an ear at each side of the head
+        mid.copy(hc).addScaledVector(face, 0.1495).addScaledVector(side, sd * 0.0535).addScaledVector(tmp, 0.022); put(mid, UP, side, 0.0055, 0.0055, 0.004, '#fffaf0');
+        mid.copy(hc).addScaledVector(face, 0.131).addScaledVector(side, sd * 0.06).addScaledVector(tmp, 0.05); put(mid, UP, side, 0.027, 0.0065, 0.011, o.hair);
+        mid.copy(hc).addScaledVector(side, sd * 0.151).addScaledVector(tmp, -0.012).addScaledVector(face, -0.012); put(mid, UP, side, 0.02, 0.036, 0.03, o.skin);
       }
       mid.copy(hc).addScaledVector(face, 0.162).addScaledVector(tmp, -0.03); if (!lo) put(mid, UP, side, 0.021, 0.022, 0.024, o.nose ?? (o.skin === '#b9805a' ? '#a06d49' : o.skin));   // nose
       if (!o.beard && !lo) {   // small smile: flat bar with the corners lifted
