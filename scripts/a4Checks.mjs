@@ -76,7 +76,7 @@ if (!withTex.R || !without.R) { ok(false, 'browser body ran: ' + withTex.raw + '
 if (shots) {
   const dir = path.join(root, 'docs', 'cards', 'shots-a4'); fs.mkdirSync(dir, { recursive: true });
   const sb = fs.readFileSync(path.join(root, 'scripts', 'a4Shots.js'), 'utf8'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'a4-shots-'));
-  const scenes = ['coast', 'camp', 'home', 'woods', 'crags', 'azure', 'campclose', 'herolook'];
+  const scenes = ['coast', 'camp', 'home', 'woods', 'crags', 'azure', 'coastrock', 'campclose', 'herolook'];
   for (const size of ['1180x820', '1920x1080']) for (const name of scenes) for (const phase of ['before', 'after']) {
     const f = path.join(tmp, `${name}-${phase}.js`), png = path.join(dir, `${name}-${phase}-${size}.png`); fs.writeFileSync(f, `const SHOT = '${name}', PHASE = '${phase}';\n` + sb);
     const r = run(['scripts/g7Shot.mjs', size, png, f], { env: { ...env, G7URL: phase === 'before' ? url + '&notex' : url } }), lines = r.stdout.trim().split('\n');
