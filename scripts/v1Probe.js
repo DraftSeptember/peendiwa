@@ -6,7 +6,9 @@ const ui = document.getElementById('ui'); if (ui) ui.style.display = 'none';
 g.goto('camp'); step(30); g.cam.setAspect(innerWidth / innerHeight);
 const s = g.hero.s, sun = g.sunDir.clone().normalize(), hx = Math.hypot(sun.x, sun.z), side = new T.Vector3(-sun.z / hx, 0, sun.x / hx);   // the horizontal direction at right angles to the sun
 const c0 = new T.Vector3(s.x + Math.sin(s.yaw) * 5, 0, s.z + Math.cos(s.yaw) * 5), gy = g.groundHeight(c0.x, c0.z) + 0.3, mat = toon('#e6e6e6');
-const plane = new T.Mesh(new T.PlaneGeometry(16, 16).rotateX(-Math.PI / 2), mat), ball = new T.Mesh(new T.SphereGeometry(1.1, 32, 20), mat);
+const BG = Object.getPrototypeOf(T.SphereGeometry), FA = new T.SphereGeometry(1, 4, 2).attributes.position.constructor, pg = new BG();   // the debug handle has no PlaneGeometry: a 16 m square from the base classes
+pg.setAttribute('position', new FA([-8, 0, -8, -8, 0, 8, 8, 0, 8, 8, 0, -8], 3)); pg.setAttribute('normal', new FA([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); pg.setIndex([0, 1, 2, 0, 2, 3]);
+const plane = new T.Mesh(pg, mat), ball = new T.Mesh(new T.SphereGeometry(1.1, 32, 20), mat);
 plane.position.set(c0.x, gy, c0.z); plane.receiveShadow = true; const c = new T.Vector3(c0.x, gy + 1.5, c0.z); ball.position.copy(c); ball.castShadow = true; ball.receiveShadow = true; g.scene.add(plane, ball);
 step(10);
 const cam = c.clone().addScaledVector(side, 6.5); cam.y += 0.6; g.camera.position.copy(cam); g.camera.lookAt(c.x, c.y - 0.5, c.z); g.camera.updateMatrixWorld(); g.scene.updateMatrixWorld(true); g.draw();
