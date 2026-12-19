@@ -80,7 +80,7 @@ const lin = h => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(4)},
 // joints (thin dark cracks, mostly vertical, in patches), water streaks (long grey-black and rust runs down steep faces), flutes (grooves and ridges down the fall line,
 // following the rock's own shape), the old lichen on the tops. Lines are anti-aliased by their screen width and fade out with distance, so far rock stays calm.
 const RK = {
-  strata: 1.45, warp: 1.8, tilt: 0.05, bedTone: 0.16, lip: 0.18, bedLine: 0.55,
+  strata: 1.45, warp: 0.3, tilt: 0.05, bedTone: 0.1, lip: 0.12, bedLine: 0.3,   // A4: warp 1.8 -> 0.3 (the warped bed lines closed into rings like wood grain), beds and lines calmer: the CC0 rock texture leads
   flute: 3.6, fluteDeep: 0.24, fluteLit: 0.08,
   crack: 0.6, crackW: 0.012, streakDark: 0.34, streakRust: 0.3, mottle: 0.4,
   ink: '#3d3530', dark: '#5f625c', rust: '#a0683f', near: [28, 85], edge: [0.1, 0.32], edgeAmt: 0.42, inkFar: [40, 110],
@@ -112,7 +112,11 @@ function rockSurface(N) {
    float li = smoothstep(${N.rock.lichen[0].toFixed(2)}, ${N.rock.lichen[1].toFixed(2)}, m.a * 0.6 + n.g * 0.4) * (0.2 + 0.8 * smoothstep(0.15, 0.7, Nw.y + 0.2));
    vec3 c = diffuseColor.rgb;
    c *= 1.0 + fd * ((n.g - 0.5) * ${RK.mottle.toFixed(2)} + (hb - 0.5) * ${RK.bedTone.toFixed(2)} + ledge * ${RK.lip.toFixed(2)} + (m.b - 0.5) * 0.08);
-   c *= 1.0 + (rkL - 0.5) * ${ROCK_TEX.lum} * uDet;
+   // A4: the photo rock's grey detail in 3 toon levels (dark / mid / light with soft steps), its darkest bits as cracks, and a lit chisel line where two faces meet
+   float rq = smoothstep(0.30, 0.36, rkL) * 0.5 + smoothstep(0.62, 0.68, rkL) * 0.5, rcr = 1.0 - smoothstep(0.14, 0.27, rkL);
+   c *= 1.0 + ((rq - 0.5) * ${ROCK_TEX.band.toFixed(2)} + (rkL - 0.5) * ${ROCK_TEX.lum.toFixed(2)}) * uDet;
+   c = mix(c, ${lin(RK.ink)}, rcr * ${ROCK_TEX.crack.toFixed(2)} * uDet * fn);
+   { vec3 gn = normalize(cross(dFdx(vWP), dFdy(vWP))); float eg = smoothstep(0.08, 0.4, length(fwidth(gn))); c *= 1.0 + ${ROCK_TEX.edge.toFixed(2)} * eg * fn; }
    c *= 1.0 - ${RK.fluteDeep.toFixed(2)} * smoothstep(0.35, 0.95, -gr) * fl;
    c += ${RK.fluteLit.toFixed(2)} * smoothstep(0.55, 1.0, gr) * fl;
    c = mix(c, ${lin(RK.dark)} * (0.85 + n.b * 0.3), ${RK.streakDark.toFixed(2)} * sd * fd);
@@ -153,7 +157,7 @@ export function clothPatch(sh, mode) {
 }
 // A4: the rock's photo detail (Poly Haven rock_boulder_dry on the round faces, cliff_side on the steep ones), three projections in world space: its grey detail goes to rkL (the colour pass
 // below multiplies it in) and its normal tilts the shading normal a little, near only. Until the files have loaded uDet is 0 and rkL stays 0.5: the shader draws what it drew before.
-const ROCK_TEX = { s1: 0.3, s2: 0.16, lum: 0.8, bump: 0.5, near: [22, 70] };
+const ROCK_TEX = { s1: 0.3, s2: 0.16, lum: 0.3, band: 0.7, crack: 0.55, edge: 0.3, bump: 0.95, near: [22, 70] };   // A4 2nd pass: three toon levels (band), cracks, chisel edges, a stronger normal
 const rockDetail = mk => `
  float rkL = 0.5; ${mk} { vec3 Nd = normalize(vWN), wd = pow(abs(Nd), vec3(4.0)); wd /= wd.x + wd.y + wd.z;
    float st = smoothstep(0.3, 0.75, 1.0 - abs(Nd.y)) * 0.7, kd = uDet * (1.0 - smoothstep(${ROCK_TEX.near[0].toFixed(1)}, ${ROCK_TEX.near[1].toFixed(1)}, length(vViewPosition)));
