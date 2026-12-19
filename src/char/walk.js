@@ -4,6 +4,7 @@ import { ik2 } from './rig.js';
 import { groundHeight } from '../world/terrain.js';
 
 const UP = new THREE.Vector3(0, 1, 0), f = new THREE.Vector3(), r = new THREE.Vector3(), t = new THREE.Vector3(), pole = new THREE.Vector3(), hip = new THREE.Vector3();
+const WALK_ARM = 0.25;   // each arm bone when walking or standing
 // s: {x,y,z,yaw,phase,speed,t}
 export function walkPose(s, p) {
   const amp = Math.min(1.4, s.speed / 3.2), run = Math.max(0, (s.speed - 3.2) / 1.8);
@@ -26,8 +27,9 @@ export function walkPose(s, p) {
     // arms swing opposite to the same-side leg
     const sh = p[k + 'Sh'].copy(p.chest).addScaledVector(r, sd * 0.2).addScaledVector(UP, -0.07);
     const sa = -sw * (0.28 + 0.2 * run) * Math.min(1, amp);
-    t.copy(sh).addScaledVector(UP, -0.62 + 0.14 * run * Math.max(0, -sa * 2)).addScaledVector(f, sa).addScaledVector(r, sd * 0.05);
+    t.copy(sh).addScaledVector(UP, -0.44 + 0.1 * run * Math.max(0, -sa * 2)).addScaledVector(f, sa).addScaledVector(r, sd * 0.05);
+    pole.subVectors(t, sh); const reach = pole.length(); if (reach > WALK_ARM * 1.96) t.copy(sh).addScaledVector(pole, WALK_ARM * 1.96 / reach);   // CC1: a walking arm is a short one (shoulder to wrist ~0.5 m, the wrist at the hip: the fingertips were at the knee); the climb arm (C.climb.arm) is not changed
     p[k + 'Hand'].copy(t);
-    pole.copy(f).multiplyScalar(-0.5).addScaledVector(r, sd * 0.6); ik2(sh, t, 0.39, 0.39, pole, p[k + "El"]);
+    pole.copy(f).multiplyScalar(-0.5).addScaledVector(r, sd * 0.6); ik2(sh, t, WALK_ARM, WALK_ARM, pole, p[k + "El"]);
   }
 }

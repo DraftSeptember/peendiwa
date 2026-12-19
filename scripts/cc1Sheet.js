@@ -7,7 +7,7 @@
 const L = await import('/src/data/look.js'), P = new URLSearchParams(location.search), which = P.get('sheet') || 'bodies', O = g.outfit, cv = g.renderer.domElement;
 const set = (o = {}) => { const k = { b: 0, hs: 1, ey: 0, br: 0, tp: 0, pn: 0, ht: 2, sk: 3, hc: 0, ...o }; Object.assign(O.lk, { b: k.b, hs: k.hs, ey: k.ey, br: k.br, tp: k.tp, pn: k.pn, ht: k.ht }); O.skin = L.SKIN[k.sk]; O.hair = L.HAIR[k.hc]; O.top = o.top ?? '#2fa3a0'; O.pants = o.pants ?? '#d9683c'; O.hat = o.hat ?? '#f2b441'; };
 const TOPC = ['#2fa3a0', '#e8743b', '#7a5cc7', '#f4ecd8'], PANTC = ['#d9683c', '#34437a', '#3a4240'], HATC = ['#f2b441', '#c0392b', '#5f8f4e', '#e0607e'];
-g.cam.st.show = { ang: 0, d: 3.0, aimX: 0, aimY: 0.02 }; g.step(12, 0.3);
+g.hero.s.yaw = 0; g.cam.st.show = { ang: 0, d: 3.0, aimX: 0, aimY: 0.02 }; g.step(12, 0.3);
 const cells = [];
 function shot(ang, view = 'body', size = 300) {   // a crop of the picture round the figure, scaled to `size` px high
   g.cam.st.show = { ang, d: view === 'head' ? 1.7 : 3.0, aimX: 0, aimY: view === 'head' ? 0.52 : 0.02 }; g.step(2, 0.3); g.step(1, 0); g.draw();
