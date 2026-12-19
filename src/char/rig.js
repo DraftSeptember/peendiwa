@@ -95,7 +95,7 @@ export function createRig(maxChars = 8, lo = false) {   // N12 lo: a far copy fo
       }
       for (const k of ['l', 'r']) {
         // A4: one run from the neck to the hand, no round shoulder ball: a sloped trapezius from the neck's base out to the shoulder, then the arm in overlapping, slowly tapering pieces
-        ax.subVectors(p[k + 'Sh'], p.neck); mid.copy(p.neck).addScaledVector(ax, 0.5).addScaledVector(UP, -0.045); put(mid, ax, UP, 0.058, ax.length() * 0.5 * 1.15 + 0.03, 0.105, o.top);
+        ax.subVectors(p[k + 'Sh'], p.neck); mid.copy(p.neck).addScaledVector(ax, 0.5).addScaledVector(UP, -0.045); put(mid, ax, UP, 0.058, ax.length() * 0.5 * 1.15 + 0.03, 0.078, o.top);
         _b.copy(p[k + 'Sh']).lerp(p[k + 'El'], 0.34); seg(p[k + 'Sh'], _b, 0.079, o.top, side);   // upper arm in three overlapping pieces, 7.9 -> 6.0 cm
         _a2.copy(p[k + 'Sh']).lerp(p[k + 'El'], 0.68); seg(_b, _a2, 0.069, o.top, side);
         _c2.copy(p[k + 'Sh']).lerp(p[k + 'El'], 0.94); seg(_a2, _c2, 0.06, o.top, side);
