@@ -33,7 +33,7 @@ export function createClimbCam(camera) {
     if (st.wall.b.eye) return st.wall.b.eye(st, pos, quat);   // D1: a deep water solo wall has its own (climb/dws.js)
     if (st.wall.dev) return under(pos, quat);
     const w = st.wall, D = st.dist || (camera.aspect < 1 ? C.climb.camDistPortrait : C.climb.camDist) * (w.b.lead ? 1 : C.open.boulderCam);   // N2: a boulder is framed from further off, so the whole problem and its pad are in the picture
-    pos.copy(st.focus).addScaledVector(w.front, D); pos.y = st.focus.y + 0.15; pos.y = Math.max(pos.y, groundHeight(pos.x, pos.z) + 0.5);
+    pos.copy(st.focus).addScaledVector(w.front, D); pos.y = st.focus.y + C.climb.camLow; pos.y = Math.max(pos.y, groundHeight(pos.x, pos.z) + 0.5);   // C7: a little under the climber, looking up (N20: +0.15)
     _t.copy(st.focus); _t.y += st.aimUp;
     _m.lookAt(pos, _t, UP); quat.setFromRotationMatrix(_m);
     if (st.look > 1e-3) {   // L4: at the anchor of a long line the camera swings out beside the climber and looks out past them to the sea
