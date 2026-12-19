@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { C } from '../config.js';
+import { C, V1 } from '../config.js';
 import { rng } from '../world/noise.js';
 import { DET, DET_PARS } from './detailTex.js';
 let grad;
@@ -12,6 +12,23 @@ swap('fog_pars_vertex', 'varying float vFogDepth;', 'varying float vFogDepth; va
 swap('fog_pars_fragment', 'varying float vFogDepth;', 'varying float vFogDepth; varying float vFogY;');
 swap('fog_vertex', 'vFogDepth = - mvPosition.z;', 'vFogDepth = - mvPosition.z; vFogY = cameraPosition.y + dot(mvPosition.xyz, vec3(viewMatrix[1][0], viewMatrix[1][1], viewMatrix[1][2]));');
 swap('fog_fragment', 'fogDensity * fogDensity * vFogDepth * vFogDepth', `pow(fogDensity * (${F7.lo.toFixed(3)} + ${F7.hi.toFixed(3)} * exp(-max(vFogY, 0.0) * ${(1 / F7.h).toFixed(4)})) * vFogDepth, 2.0)`);
+
+// V1 painterly shade (every toon material: zone ground, rock, trees, props, hero, backdrop): the directional light's shadow-map value is kept (v1Sh), and what the key does not reach, a cast shadow or a surface turned
+// away from the sun (ndl under light.shade.to), gets its own cool lift (light.shade.col x k x the surface colour) on top of the sky fill: a blue-violet shade that is brighter than the old grey one and never black.
+if (V1) {
+  const H = C.light.shade, sc = new THREE.Color(H.col), g = x => x.toFixed(4);
+  swap('lights_toon_pars_fragment', 'struct ToonMaterial {', 'float v1Sh = 1.0, v1s = 1.0;\nstruct ToonMaterial {');
+  { const E = '( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;';
+    swap('lights_fragment_begin', 'directLight.color *= ' + E, `#ifdef TOON\n\t\tv1s = ${E}\n\t\tdirectLight.color *= v1s;\n\t\tv1Sh = min( v1Sh, v1s );\n\t\t#else\n\t\tdirectLight.color *= ${E}\n\t\t#endif`); }
+  swap('opaque_fragment', 'gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `#ifdef TOON
+ { float v1d = 1.0;
+ #if NUM_DIR_LIGHTS > 0
+  v1d = smoothstep(${g(H.from)}, ${g(H.to)}, dot(normal, directionalLights[0].direction));
+ #endif
+  outgoingLight += diffuseColor.rgb * vec3(${g(sc.r * H.k)}, ${g(sc.g * H.k)}, ${g(sc.b * H.k)}) * (1.0 - min(v1Sh, v1d)); }
+#endif
+gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
+}
 
 // A1 soft painterly ramp: sun light by n.l as three soft bands (shade, half light, key), each blended over a short width, so the turn into shade reads as a brush edge.
 // N7: the ramp carries colour: the shade band leans cool blue, the key band warm, so the sunlit and the shaded side differ in hue and not only in value.
@@ -47,7 +64,7 @@ const ROCK = ['#e9e2cf','#a9aca0','#8a6f55','#3f7a45','#5f9b4c'];
 const swapPal = (base, m) => ({ in: base, out: base.map(h => m[h] ?? h) });
 const DRIP = { '#a9aca0': '#8f93a8' }; // only the shade side of rock turns cool; limestone, stain, floor and foliage keep the base colours
 // A1: limestone in sun reads golden-cream, not white (the warm sun does most of it; the base colour moves a little towards ochre)
-const WARM = { '#e9e2cf': '#ebdfc2' };
+const WARM = V1 ? { '#e9e2cf': '#ebd3a0', '#a9aca0': '#8e9ab2', '#8a6f55': '#a9805a' } : { '#e9e2cf': '#ebdfc2' };   // V1: warm cream-tan limestone in the sun, blue-grey crevices, a warmer stain (the goal picture's cliffs)
 const PALS = {
   rock: swapPal(ROCK, WARM),
   ground: swapPal(PALL, {}),
@@ -83,7 +100,7 @@ const RK = {
   strata: 1.45, warp: 0.0, tilt: 0.05, bedTone: 0.1, lip: 0.12, bedLine: 0.3,   // A4: warp 1.8 -> 0.3 (the warped bed lines closed into rings like wood grain), beds and lines calmer: the CC0 rock texture leads
   flute: 3.6, fluteDeep: 0.08, fluteLit: 0.03,   // A4: the flutes' phase noise made closed contour rings (wood grain): weaker, and nearly straight now
   crack: 0.6, crackW: 0.012, streakDark: 0.34, streakRust: 0.3, mottle: 0.4,
-  ink: '#3d3530', dark: '#5f625c', rust: '#a0683f', near: [28, 85], edge: [0.1, 0.32], edgeAmt: 0.42, inkFar: [40, 110],
+  ink: V1 ? '#665a66' : '#3d3530', dark: V1 ? '#68708a' : '#5f625c', rust: V1 ? '#b07a4c' : '#a0683f', near: [28, 85], edge: [0.1, 0.32], edgeAmt: V1 ? 0.2 : 0.42, inkFar: [40, 110],   // V1: the dark lines are a soft plum-grey, not near-black
 };
 function rockSurface(N) {
   return `
@@ -122,6 +139,8 @@ function rockSurface(N) {
    c = mix(c, ${lin(RK.dark)} * (0.85 + n.b * 0.3), ${RK.streakDark.toFixed(2)} * sd * fd);
    c = mix(c, ${lin(RK.rust)} * (0.85 + m.b * 0.3), ${RK.streakRust.toFixed(2)} * sr * fd);
    c = mix(c, ${lin(N.rock.lichenCol)} * (0.9 + m.b * 0.3), li * fd * ${N.rock.lichenAmt.toFixed(2)} * 0.8);
+   ${V1 ? `float tp = smoothstep(${N.rock.top[0].toFixed(2)}, ${N.rock.top[1].toFixed(2)}, Nw.y + (n.g - 0.5) * 0.34 + (m.a - 0.5) * 0.22);   // V1: what faces the sky grows green (moss, grass), ragged by the noise
+   c = mix(c, ${lin(N.rock.topCol)} * (0.86 + m.b * 0.28), tp * ${N.rock.topAmt.toFixed(2)});` : ''}
    c = mix(c, ${lin(RK.ink)}, max(bl * ${RK.bedLine.toFixed(2)}, ck * ${RK.crack.toFixed(2)}) * fn);
    diffuseColor.rgb = c; }`;
 }
