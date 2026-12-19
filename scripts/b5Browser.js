@@ -2,8 +2,10 @@
 const step = n => g.step(n, 1 / 60), r2 = v => +v.toFixed(2), r3 = v => +v.toFixed(3), key = c => dispatchEvent(new KeyboardEvent('keydown', { code: c, bubbles: true }));
 const hero = () => g.hero.s, P = () => g.hero.pose.hips, drv = window.__climbDriver;
 // the largest one-frame move of the hero's position and of its hips, and the camera's, over a stretch of frames: stepOne() runs one frame; stop() says when to end
-function watch(stop, maxF = 60 * 40) {
+// `first` is the act that starts it (board, land): its own jump is counted too
+function watch(stop, maxF = 60 * 40, first = null) {
   const R = { frames: 0, maxPos: 0, maxHips: 0, maxCam: 0 }; let a = [hero().x, hero().y, hero().z], h = P().clone(), c = g.camera.position.clone();
+  if (first) { R.did = first(); const b = [hero().x, hero().y, hero().z], h2 = P().clone(); R.maxPos = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); R.maxHips = h2.distanceTo(h); a = b; h = h2; }
   for (; R.frames < maxF && !stop(); R.frames++) {
     step(1); const b = [hero().x, hero().y, hero().z], h2 = P().clone(), c2 = g.camera.position.clone();
     R.maxPos = Math.max(R.maxPos, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])); R.maxHips = Math.max(R.maxHips, h2.distanceTo(h)); R.maxCam = Math.max(R.maxCam, c2.distanceTo(c)); a = b; h = h2; c = c2;
@@ -23,16 +25,16 @@ if (CASE === 'nok') {
 if (CASE === 'rowboat') {
   azure(); const D = g.dws, out = {};
   g.teleport(250, 146, 0); step(5); const d0 = Math.hypot(hero().x - D.boat.S.x, hero().z - D.boat.S.z);
-  out.far = r2(d0); out.board = D.board(); out.on = watch(() => D.mode === 'out');
+  out.far = r2(d0); out.on = watch(() => D.mode === 'out', 60 * 40, () => D.board()); out.board = out.on.did;
   out.mode = D.mode; out.seatErr = r2(Math.hypot(hero().x - D.boat.S.x, hero().z - D.boat.S.z)); out.boatLeft = out.on.frames > 20;
-  D.rowBack(); out.back = watch(() => D.mode === 'none', 60 * 80); out.backMode = D.mode; out.ledge = r2(g.ground(hero().x, hero().z) - (-0.12)); out.at = [r2(hero().x), r2(hero().z)];
+  out.back = watch(() => D.mode === 'none', 60 * 80, () => D.rowBack()); out.backMode = D.mode; out.ledge = r2(g.ground(hero().x, hero().z) - (-0.12)); out.at = [r2(hero().x), r2(hero().z)];
   return out;
 }
 
 if (CASE === 'kayak') {
   azure(); const P_ = g.paddle, out = {}; g.teleport(248, 146.6, Math.PI); step(10);
-  out.near = P_.nearBoat() ? r2(P_.nearBoat().d) : null; out.board = P_.board(1); out.on = watch(() => P_.on && !P_.st.boarding, 60 * 10); out.state = { on: P_.on, boarding: !!P_.st.boarding };
-  step(90); out.canLand = P_.canLand(); out.land = P_.land(); out.off = watch(() => !P_.on, 60 * 10); out.landed = !P_.on; out.at = [r2(hero().x), r2(hero().z)];
+  out.near = P_.nearBoat() ? r2(P_.nearBoat().d) : null; out.on = watch(() => P_.on && !P_.st.boarding, 60 * 10, () => P_.board(1)); out.board = out.on.did; out.state = { on: P_.on, boarding: !!P_.st.boarding };
+  step(90); out.canLand = P_.canLand(); out.off = watch(() => !P_.on, 60 * 10, () => P_.land()); out.land = out.off.did; out.landed = !P_.on; out.at = [r2(hero().x), r2(hero().z)];
   return out;
 }
 

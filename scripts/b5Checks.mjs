@@ -63,7 +63,7 @@ for (const size of sizes) {
     ok(R.canLand && R.land && R.landed && R.off.maxPos <= STEP && R.off.maxHips <= STEP * 1.5, `${size} out of the kayak at the dock: most in one frame ${R.off.maxPos} m (hips ${R.off.maxHips} m), ${R.off.sec} s, on the dock at ${R.at}`);
   });
   T('look', R => ok(R.route === 'd3' && R.tag && R.pills >= 1 && R.mode === 'inspect' && R.swimming === 'swim' && R.moved0 < 0.3 && R.back === 'walk' && R.swimBack === 'swim' && R.moved < 0.5, `${size} Look on d3's buoy: label ${R.tag}, ${R.pills} Look button(s), L -> mode ${R.mode}, the swimmer waits (${R.moved0} m), L again -> ${R.back}, still swimming ${R.swimBack}, ${R.moved} m from where it was`));
-  T('tight', R => ok(R.tight.flag === true && R.tight.top <= 1 && R.tight.fail && R.open.flag === false && R.open.top >= 14, `${size} a tight rope (no slack): the hands stay on hold ${R.tight.top} (${R.tight.fail}); with slack given they reach hold ${R.open.top} (${R.open.stopped ? 'stopped at ' + R.open.stopped : R.open.fail})`));
+  T('tight', R => ok(R.tight.flag === true && R.tight.top <= 1 && R.tight.fail && R.open.flag === false && R.open.stopped === 14 && R.open.top >= 13, `${size} a tight rope (no slack): the hands stay on hold ${R.tight.top} (${R.tight.fail}); with slack given they reach hold ${R.open.top} (${R.open.stopped ? 'stopped at ' + R.open.stopped : R.open.fail})`));
 }
 server?.kill(); fs.rmSync(tmp, { recursive: true, force: true });
 console.log(fail ? `${fail} FAILED` : 'ALL OK');

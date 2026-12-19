@@ -407,7 +407,8 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
       if (st.mode === 'row' && st.rowWait) { cam.st.yaw += Math.atan2(Math.sin(st.camTo - cam.st.yaw), Math.cos(st.camTo - cam.st.yaw)) * damp(3.5, dt); if (!step.S.on) { st.rowWait = false; boat.row('spot'); } }
       if (st.mode === 'row' && boat.out) { st.mode = 'out'; cam.st.yaw = -Math.PI / 2; cam.st.pitch = 0.12; setBar(); say(tr('dwsOutHint'), 5); }   // (the camera looks at the cliffs)
       if (st.mode === 'back' && boat.moored) {   // B5: off the boat on foot (7 m to the shore), not a jump
-        const x = D.boat.moor[0] - 0.4, z = D.boat.moor[1] - 7.4; boat.seat(seat); landTo.x = x; landTo.z = z; landTo.y = groundHeight(x, z); st.mode = 'land';
+        boat.seat(seat); { const s = hero.s, keep = { x: s.x, y: s.y, z: s.z, yaw: s.yaw }; hero.teleport(D.boat.moor[0] - 0.4, D.boat.moor[1] - 7.4, Math.PI); landTo.x = s.x; landTo.z = s.z; landTo.y = groundHeight(s.x, s.z); Object.assign(s, keep); }   // (where the world puts you there: the walk ends on that spot)
+        st.mode = 'land';
         if (!step.start({ x: seat.x, y: seat.y, z: seat.z }, landTo, boat.yaw)) step.S.on = false; setBar();
       }
       if (st.mode === 'land') {

@@ -92,7 +92,7 @@ export function createPaddle({ scene, camera, cam, hero, isFree = () => true, ri
     st.on = true; st.k = b.i; st.v = 0; st.ph = 0; st.turning = false; st.boards++; b.dock = null; oar.visible = true;
     if (blocked(b.x, b.z, b.yaw)) { const e = escape(b); if (e) [b.x, b.z] = e; }
     const from = { x: hero.s.x, y: hero.s.y, z: hero.s.z }; hero.s.vx = hero.s.vz = 0; hero.s.speed = 0; place(0); seatTo.x = b.x; seatTo.z = b.z; seatTo.y = SEA - 0.25;
-    st.boarding = step.start(from, seatTo, hero.s.yaw); if (st.boarding) { hero.s.x = from.x; hero.s.z = from.z; hero.s.y = from.y; }   // B5: you walk to the seat (up to 11 m), then you paddle
+    st.boarding = step.start(from, seatTo, hero.s.yaw); if (st.boarding) { hero.s.x = from.x; hero.s.z = from.z; hero.s.y = from.y; step.pose(hero.pose); }   // B5: you walk to the seat (up to 11 m), then you paddle
     cam.st.yaw = b.yaw; cam.st.pitch = 0.08; cam.update(1, hero, st.t || 0);
     say('kayakHint', 5); return true;
   }
@@ -101,8 +101,9 @@ export function createPaddle({ scene, camera, cam, hero, isFree = () => true, ri
     const taken = boats.some(o => o !== b && o.dock === d.id && o.slot === 0), slot = taken ? 1 : 0, [bx, bz, by] = d.berth[slot];
     b.glide = { from: [b.x, b.z, b.yaw], to: [bx, bz, by], t: 0 }; b.dock = d.id; b.slot = slot;
     st.v = 0; st.lands++; st.lastLand = d.id; oar.visible = false; tip.show(false); st.hintT = 0;
-    const [x, z, yaw] = d.land; st.leave = { x, z, yaw, k: st.k }; seatTo.x = x; seatTo.z = z; seatTo.y = groundHeight(x, z); seatFrom(b);
-    if (!step.start({ x: hero.s.x, y: SEA + 0.1, z: hero.s.z }, seatTo, b.yaw)) finishLand();   // B5: on foot to the dock (up to 10 m), not a jump
+    const [x0, z0, yaw] = d.land, s = hero.s, keep = { x: s.x, y: s.y, z: s.z, yaw: s.yaw }; hero.teleport(x0, z0, yaw); const x = s.x, z = s.z; Object.assign(s, keep);   // (where the world puts you at the dock: the walk ends on that spot)
+    st.leave = { x, z, yaw, k: st.k }; seatTo.x = x; seatTo.z = z; seatTo.y = groundHeight(x, z); seatFrom(b);
+    if (!step.start({ x: hero.s.x, y: hero.s.y, z: hero.s.z }, seatTo, b.yaw)) finishLand();   // B5: on foot to the dock (up to 10 m), not a jump
     return true;
   }
   const seatFrom = b => { hero.s.x = b.x; hero.s.z = b.z; };
