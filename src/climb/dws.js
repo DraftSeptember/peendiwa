@@ -114,10 +114,11 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
   let soup = null;
   function triangles() {
     if (soup) return soup;
+    // B5: the far mesh is drawn tile by tile (an index of the tiles in view, world/islandBackdrop.js cull): the list is of all of it (its own raycast does the same), not of the tiles in view when it is first made
     soup = []; const meshes = new Set(), add = o => { if (o.isMesh && /^(islandBackdrop|cliffs-azure|rock-dws)$/.test(o.name)) meshes.add(o); }; scene.traverse(add); group.traverse(add);
     for (const o of meshes) {
       o.updateWorldMatrix(true, false);
-      const pos = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : pos.count, T = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], box = new THREE.Box3();
+      const pos = o.geometry.attributes.position, ix = o.name === 'islandBackdrop' ? null : o.geometry.index, n = ix ? ix.count : pos.count, T = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], box = new THREE.Box3();
       for (let i = 0; i + 2 < n; i += 3) {
         for (let k = 0; k < 3; k++) T[k].fromBufferAttribute(pos, ix ? ix.getX(i + k) : i + k).applyMatrix4(o.matrixWorld);
         box.setFromPoints(T); if (box.intersectsBox(AREA)) soup.push({ a: T[0].clone(), b: T[1].clone(), c: T[2].clone(), box: box.clone(), steep: Math.abs(look.subVectors(T[1], T[0]).cross(hitAt.subVectors(T[2], T[0])).normalize().y) < 0.7 });
