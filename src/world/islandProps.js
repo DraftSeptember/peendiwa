@@ -142,8 +142,8 @@ export const inZoneBox = (p, rect, m = PROP_MARGIN) => p.cx > rect[0] - m && p.c
 
 let mat = null;
 // A4: what a near prop is made of, for the free wood and cloth detail (render/toon.js clothPatch): 1 wood, 2 cloth, 0 as it was (stone, chalk, ropes, lights)
-const WOOD = /^(Cabin|Camp_(FireLogs|Firewood|LogSeat|NoticeBoard)|Canoe|CragDecks|Det_(Coast_Shack|Crags_Camp|Woods_Cabin)|FishingBoat|Gazebo|GearHut|Pier|Rowboat)/, CLOTHS = /^(Camp_Tent|Portaledges)/;
-export const propKind = name => (CLOTHS.test(name) ? 2 : WOOD.test(name) ? 1 : 0);
+const ROCKY = /^Det_Coast_RockLumps/, WOOD = /^(Cabin|Camp_(FireLogs|Firewood|LogSeat|NoticeBoard)|Canoe|CragDecks|Det_(Coast_Shack|Crags_Camp|Woods_Cabin)|FishingBoat|Gazebo|GearHut|Pier|Rowboat)/, CLOTHS = /^(Camp_Tent|Portaledges)/;
+export const propKind = name => (ROCKY.test(name) ? 3 : CLOTHS.test(name) ? 2 : WOOD.test(name) ? 1 : 0);   // 3: rock (the rock texture's three toon levels), 2: cloth, 1: wood
 // the props of a zone. skip(p) = true leaves one out (a moss boulder where a climbing boulder stands). -> { mesh | null, colliders, names }
 export function zoneProps(P, rect, skip = () => false) {
   const use = P.filter(p => inZoneBox(p, rect) && !skip(p)), colliders = [];
