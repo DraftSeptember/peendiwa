@@ -6,13 +6,13 @@ import { rng } from './noise.js';
 // at the cloud's base height, a depth bulge so puffs overlap as round forms), lit by the sun in three soft tones: lit top and sun side warm white, middle pale blue, underside and base blue-violet grey, a silver edge on the sun side.
 // Alpha to coverage rounds the edges on the 4x MSAA target. One mesh, one draw call; g.cull(camera) (P3) still leaves out the clouds wholly outside the view (a run of the index each).
 export function cloudsV1(g, SUN) {
-  const r = rng(11), P = [], runs = [], N = 17, box = new THREE.Box3(), col = h => new THREE.Color(h);
+  const r = rng(11), P = [], runs = [], N = 15, box = new THREE.Box3(), col = h => new THREE.Color(h);
   for (let i = 0; i < N; i++) {
-    const big = i < 13, a = (i / N + (r() - 0.5) * 0.04) * 6.2832, d = 560 + r() * 280, sc = big ? 85 + r() * 70 : 40 + r() * 30, cx = Math.cos(a) * d, cz = Math.sin(a) * d, cy = d * Math.tan(((big ? 10 : 24) + r() * (big ? 20 : 20)) * Math.PI / 180);
+    const big = i < 11, a = (i / N + (r() - 0.5) * 0.04) * 6.2832, d = 560 + r() * 280, sc = big ? 135 + r() * 105 : 55 + r() * 40, cx = Math.cos(a) * d, cz = Math.sin(a) * d, cy = d * Math.tan(((big ? 7 : 22) + r() * (big ? 17 : 18)) * Math.PI / 180);
     const tx = -Math.sin(a), tz = Math.cos(a), rx = Math.cos(a), rz = Math.sin(a), side = r() < 0.5 ? -1 : 1, first = P.length, H = sc * 1.7, add = (o, y, rr, dz) => P.push({ x: cx + tx * o + rx * dz, y: cy + y, z: cz + tz * o + rz * dz, s: rr, base: cy, h: Math.min(1, Math.max(0, y / H)), seed: r() * 6.283 });
     if (big) {
-      const nb = 4 + Math.floor(r() * 3); for (let j = 0; j < nb; j++) { const u = nb > 1 ? j / (nb - 1) - 0.5 : 0, rr = sc * (0.36 + 0.2 * r()) * (1 - Math.abs(u) * 0.5); add(u * sc * 2.3 + (r() - 0.5) * sc * 0.2, rr * 0.55, rr, (r() - 0.5) * sc * 0.4); }
-      const nm = 3 + Math.floor(r() * 2); for (let j = 0; j < nm; j++) { const rr = sc * (0.4 + 0.2 * r()); add((r() - 0.5) * sc * 1.5, sc * (0.34 + 0.2 * r()), rr, (r() - 0.5) * sc * 0.4); }
+      const nb = 4 + Math.floor(r() * 3); for (let j = 0; j < nb; j++) { const u = nb > 1 ? j / (nb - 1) - 0.5 : 0, rr = sc * (0.36 + 0.2 * r()) * (1 - Math.abs(u) * 0.5); add(u * sc * 2.3 + (r() - 0.5) * sc * 0.2, rr * 0.55, rr, (r() - 0.5) * sc * 0.9); }
+      const nm = 3 + Math.floor(r() * 2); for (let j = 0; j < nm; j++) { const rr = sc * (0.4 + 0.2 * r()); add((r() - 0.5) * sc * 1.5, sc * (0.34 + 0.2 * r()), rr, (r() - 0.5) * sc * 0.8); }
       const nt = 2 + Math.floor(r() * 2); for (let j = 0; j < nt; j++) { const rr = sc * (0.34 - j * 0.05 + 0.1 * r()); add(side * sc * (0.1 + 0.5 * r()), sc * (0.82 + j * 0.28 + 0.12 * r()), rr, (r() - 0.5) * sc * 0.3); }
       add(side * sc * 0.4, sc * 1.55, sc * 0.26, 0);
       for (const w of [-1, 1]) { const rr = sc * (0.16 + 0.1 * r()); add(w * sc * (1.45 + 0.3 * r()), rr * 0.55, rr, (r() - 0.5) * sc * 0.4); }

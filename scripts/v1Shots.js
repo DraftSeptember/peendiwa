@@ -1,5 +1,5 @@
 // V1 shots and per-spot numbers (docs/cards/shots-v1/): scripts/v1Checks.mjs runs this body once per picture through g7Shot.mjs (FREEZE=1), with `const SHOT = '<spot>';` put in front. The page URL carries ?v1=0 for the before pictures, ?ink=1 for the ink ones.
-// Spots: camp (the spawn of Basecamp), coast, cragswide (the Canopy Crags spawn, the cliffs behind), climb (c3, in the wall), woods, azure. Returns { shot, calls, tris, sky, ground } (calls / tris with shadows, the mean colour of the sky and ground patches as 0..255 rgb)
+// Spots: camp (the spawn of Basecamp), coast, cragswide (the Canopy Crags canyon from the floor, looking at the cliffs), climb (c3, in the wall), woods, azure. Returns { shot, calls, tris, sky, ground } (calls / tris with shadows, the mean colour of the sky and ground patches as 0..255 rgb)
 const step = n => g.step(n, 1 / 60), sleep = ms => new Promise(r => setTimeout(r, ms)), D = (await import('/src/data/island.json')).default;
 for (let i = 0; i < 100 && !g.detail.done && !/[?&]notex\b/.test(location.search); i++) await sleep(100);
 const ui = document.getElementById('ui'); if (ui) ui.style.display = 'none';
@@ -8,7 +8,7 @@ const out = { shot: SHOT };
 const sp = id => D.zones.find(q => q.id === id).spawn.pos, face = y => { g.cam.st.yaw = y; g.cam.st.pitch = 0.05; };
 if (SHOT === 'camp') { g.goto('camp'); step(30); const s = sp('camp'); g.teleport(s[0], s[1], g.hero.s.yaw); face(g.hero.s.yaw); step(60); }
 if (SHOT === 'coast') { g.goto('coast'); step(4); const s = g.hero.s; g.teleport(s.x, s.z, s.yaw); face(s.yaw); step(40); }
-if (SHOT === 'cragswide') { g.goto('crags'); step(30); const s = sp('crags'); g.teleport(s[0], s[1], g.hero.s.yaw); face(g.hero.s.yaw); step(60); }
+if (SHOT === 'cragswide') { g.goto('crags'); step(20); g.teleport(-150, 22, 0); const y = Math.atan2(-172 + 150, 30 - 22); g.teleport(-150, 22, y); g.cam.st.yaw = y; g.cam.st.pitch = 0.2; step(120); }   // the whole canyon from the floor (the same stand as R1's 'wide')
 if (SHOT === 'woods') { g.goto('woods'); step(4); face(g.hero.s.yaw); step(60); }
 if (SHOT === 'azure') { g.goto('azure'); step(30); face(g.hero.s.yaw); step(40); }
 if (SHOT === 'climb') {

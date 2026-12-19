@@ -64,7 +64,7 @@ const ROCK = ['#e9e2cf','#a9aca0','#8a6f55','#3f7a45','#5f9b4c'];
 const swapPal = (base, m) => ({ in: base, out: base.map(h => m[h] ?? h) });
 const DRIP = { '#a9aca0': '#8f93a8' }; // only the shade side of rock turns cool; limestone, stain, floor and foliage keep the base colours
 // A1: limestone in sun reads golden-cream, not white (the warm sun does most of it; the base colour moves a little towards ochre)
-const WARM = V1 ? { '#e9e2cf': '#ebd3a0', '#a9aca0': '#8e9ab2', '#8a6f55': '#a9805a' } : { '#e9e2cf': '#ebdfc2' };   // V1: warm cream-tan limestone in the sun, blue-grey crevices, a warmer stain (the goal picture's cliffs)
+const WARM = V1 ? { '#e9e2cf': '#ebd3a0', '#a9aca0': '#9c9ea8', '#8a6f55': '#a9805a' } : { '#e9e2cf': '#ebdfc2' };   // V1: warm cream-tan limestone in the sun, blue-grey crevices, a warmer stain (the goal picture's cliffs)
 const PALS = {
   rock: swapPal(ROCK, WARM),
   ground: swapPal(PALL, {}),
@@ -100,7 +100,7 @@ const RK = {
   strata: 1.45, warp: 0.0, tilt: 0.05, bedTone: 0.1, lip: 0.12, bedLine: 0.3,   // A4: warp 1.8 -> 0.3 (the warped bed lines closed into rings like wood grain), beds and lines calmer: the CC0 rock texture leads
   flute: 3.6, fluteDeep: 0.08, fluteLit: 0.03,   // A4: the flutes' phase noise made closed contour rings (wood grain): weaker, and nearly straight now
   crack: 0.6, crackW: 0.012, streakDark: 0.34, streakRust: 0.3, mottle: 0.4,
-  ink: V1 ? '#665a66' : '#3d3530', dark: V1 ? '#68708a' : '#5f625c', rust: V1 ? '#b07a4c' : '#a0683f', near: [28, 85], edge: [0.1, 0.32], edgeAmt: V1 ? 0.2 : 0.42, inkFar: [40, 110],   // V1: the dark lines are a soft plum-grey, not near-black
+  ink: V1 ? '#665a66' : '#3d3530', dark: V1 ? '#746f80' : '#5f625c', rust: V1 ? '#b07a4c' : '#a0683f', near: [28, 85], edge: [0.1, 0.32], edgeAmt: V1 ? 0.2 : 0.42, inkFar: [40, 110],   // V1: the dark lines are a soft plum-grey, not near-black
 };
 function rockSurface(N) {
   return `
