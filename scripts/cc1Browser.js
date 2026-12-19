@@ -19,6 +19,7 @@ out.start = { ...g.outfit.lk, skin: g.outfit.skin, hair: g.outfit.hair, top: g.o
 const tab = i => q(`[data-k="tab-${i}"]`).click();
 const press = (k, i, field) => {
   const b = q(`[data-k="${k}-${i}"]`); if (!b) { out.steps.push({ k, i, ok: false, why: 'no button' }); return; }
+  { const cur0 = g.outfit.lk; if (field === 'skin' ? g.outfit.skin === L.SKIN[i] : field === 'hair' ? g.outfit.hair === L.HAIR[i] : cur0[field] === i) return; }   // already the chosen one: nothing to change (the start is a random look)
   const was = sig(); b.click(); const now = sig(), lk = g.outfit.lk;
   const v = field === 'skin' ? g.outfit.skin === L.SKIN[i] : field === 'hair' ? g.outfit.hair === L.HAIR[i] : lk[field] === i;
   out.steps.push({ k, i, ok: v && saved().look?.[k.split('-')[0]] === i, changed: now !== was });

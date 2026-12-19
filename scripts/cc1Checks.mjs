@@ -43,7 +43,7 @@ for (const size of SIZES) {
     ok(R.first && R.cardFlag && R.showOn, `${size} a new player's first start shows the creator (panel up, camera round the figure)`);
     ok(R.tabs?.length === 4 && R.rotBtns && R.rndAll && R.done && !R.cancel, `${size} four steps ${JSON.stringify(R.tabs)}, turn buttons, Random all, Done; no Cancel the first time`);
     const bad = R.steps.filter(s => !s.ok || !s.changed);
-    ok(R.steps.length >= 35 && bad.length === 0, `${size} ${R.steps.length} choices (body, skin, hair, hair colour, eyes, brows, top, trousers, hat, three colours, Random): each changes the outfit, the save and the figure drawn${bad.length ? ' · BAD ' + JSON.stringify(bad.slice(0, 6)) : ''}`);
+    ok(R.steps.length >= 32 && bad.length === 0, `${size} ${R.steps.length} choices (body, skin, hair, hair colour, eyes, brows, top, trousers, hat, three colours, Random): each changes the outfit, the save and the figure drawn${bad.length ? ' · BAD ' + JSON.stringify(bad.slice(0, 6)) : ''}`);
     ok(R.stepRandom >= 3, `${size} the step's Random button changes the hairstyle (${R.stepRandom} of 6 presses)`);
     ok(R.nameSaved === 'Peach<b>'.slice(0, 16) || R.nameSaved === 'Peach<b>', `${size} the name is saved (${JSON.stringify(R.nameSaved)}; the page shows it with textContent only), max ${R.nameMax}`);
     ok(R.turned > 0.3, `${size} the turn arrow moves the camera round the figure (${R.turned} m)`);
