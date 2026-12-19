@@ -188,7 +188,7 @@ export async function runNet({ url, size, ok, shotDir, via = 'vite', tag = '', e
     const hung = await until(A, `window.__game.climb.phase === 'climb' && window.__game.climb.leadMode.L.hang`, 8000);
     await sleep(1500);
     const c1 = await B.ev(`({ ...window.__game.belay.B.count, step: window.__game.belay.B.step, run: window.__game.belay.B.run })`), h1 = await A.ev(`const h = window.__game.climb.S.last.hang; ({ ground: h.ground, soft: h.soft, drop: +h.drop.toFixed(2), minHips: +h.minHips.toFixed(2) })`);
-    ok(four !== null && fellAt > 0 && hung !== null && c1.soft + c1.hard === 1 && h1.ground === false && h1.minHips > 0.3, `${tagged} a fall after 4 clips: B catches it (${c1.soft ? 'soft' : 'hard'} on B's side, ${h1.soft ? 'soft' : 'hard'} for A), ${h1.drop} m, lowest ${h1.minHips} m over the ground`);
+    ok(four !== null && fellAt > 0 && hung !== null && c1.soft + c1.hard === 1 && h1.ground === false && h1.minHips > 0.3, `${tagged} a fall after 4 clips: B catches it (${c1.soft ? 'soft' : 'hard'} on B's side, ${h1.soft ? 'soft' : 'hard'} for A), ${h1.drop} m, lowest ${h1.minHips} m over the ground (clips ${four}, fell at ${fellAt}, hung ${hung}, catches soft ${c1.soft} hard ${c1.hard}, ground ${h1.ground})`);
     const info = await B.ev('window.__m1.catchInfo'), late = await A.ev('window.__game.net.late');
     ok(c1.soft + c1.hard === 1 && c1.soft === 1 && h1.soft === true, `${tagged} the soft catch B gives reaches A's rope (B: ${JSON.stringify(info)})`);
     {   const laNow = await A.ev('window.__m1.log');   // how much later than the rope coming tight A gets B's catch, and whether A's body steps at that moment (A's hips, frame to frame)
