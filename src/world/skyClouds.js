@@ -8,7 +8,7 @@ import { rng } from './noise.js';
 export function cloudsV1(g, SUN) {
   const r = rng(11), P = [], runs = [], N = 14, box = new THREE.Box3(), col = h => new THREE.Color(h);
   for (let i = 0; i < N; i++) {
-    const big = i < 11, a = (i / N + (r() - 0.5) * 0.04) * 6.2832, d = 560 + r() * 280, sc = big ? 110 + r() * 80 : 50 + r() * 35, cx = Math.cos(a) * d, cz = Math.sin(a) * d, cy = d * Math.tan(((big ? 5 : 20) + r() * (big ? 11 : 16)) * Math.PI / 180);
+    const big = i < 11, a = (i / N + (r() - 0.5) * 0.04) * 6.2832, d = 560 + r() * 280, sc = big ? 150 + r() * 100 : 60 + r() * 40, cx = Math.cos(a) * d, cz = Math.sin(a) * d, cy = d * Math.tan(((big ? 5 : 20) + r() * (big ? 11 : 16)) * Math.PI / 180);
     const tx = -Math.sin(a), tz = Math.cos(a), rx = Math.cos(a), rz = Math.sin(a), side = r() < 0.5 ? -1 : 1, first = P.length, H = sc * 1.7, add = (o, y, rr, dz) => P.push({ x: cx + tx * o + rx * dz, y: cy + y, z: cz + tz * o + rz * dz, s: rr, base: cy, h: Math.min(1, Math.max(0, y / H)), seed: r() * 6.283 });
     if (big) {   // a dome of round puffs: wide and low at the foot, small at the crown, leaning to one side; the lowest puffs are cut flat by the base plane
       const n = 13 + Math.floor(r() * 4), W = sc * 2.5, Hh = sc * 1.45;
