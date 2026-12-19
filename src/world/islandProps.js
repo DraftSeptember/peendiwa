@@ -2,7 +2,7 @@
 // Kenney moss boulders (CC0). Each has a footprint (centre, radius) and a base. Far: all of them in the backdrop, cut by the zone's ground box at their foot.
 // Near: the ones whose foot is in a zone's box (rectangle + 10 m), merged into one mesh (one draw call, shadows on), with colliders for the solid ones.
 import * as THREE from 'three';
-import { ramp } from '../render/toon.js';
+import { ramp, clothPatch } from '../render/toon.js';
 import { readProps } from './island.js';
 import { PART, walkGround } from './islandBackdrop.js';
 import { C } from '../config.js';
@@ -141,6 +141,9 @@ export function farPieces(all) {
 export const inZoneBox = (p, rect, m = PROP_MARGIN) => p.cx > rect[0] - m && p.cx < rect[2] + m && p.cz > rect[1] - m && p.cz < rect[3] + m;
 
 let mat = null;
+// A4: what a near prop is made of, for the free wood and cloth detail (render/toon.js clothPatch): 1 wood, 2 cloth, 0 as it was (stone, chalk, ropes, lights)
+const WOOD = /^(Cabin|Camp_(FireLogs|Firewood|LogSeat|NoticeBoard)|Canoe|CragDecks|Det_(Coast_Shack|Crags_Camp|Woods_Cabin)|FishingBoat|Gazebo|GearHut|Pier|Rowboat)/, CLOTHS = /^(Camp_Tent|Portaledges)/;
+export const propKind = name => (CLOTHS.test(name) ? 2 : WOOD.test(name) ? 1 : 0);
 // the props of a zone. skip(p) = true leaves one out (a moss boulder where a climbing boulder stands). -> { mesh | null, colliders, names }
 export function zoneProps(P, rect, skip = () => false) {
   const use = P.filter(p => inZoneBox(p, rect) && !skip(p)), colliders = [];
@@ -149,8 +152,9 @@ export function zoneProps(P, rect, skip = () => false) {
   if (!use.length) return { mesh: null, colliders, names: [] };
   const n = use.reduce((a, p) => a + p.block.pos.length, 0), pos = new Float32Array(n), col = new Float32Array(n); let o = 0;
   for (const p of use) { pos.set(p.block.pos, o); col.set(p.block.col, o); const off = propOff(p); if (off) for (let i = o + 1; i < o + p.block.pos.length; i += 3) pos[i] += off; o += p.block.pos.length; }   // O1: at sea level, as the backdrop draws them
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
-  mat ||= new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp() });
+  const kind = new Float32Array(n / 3); o = 0; for (const p of use) { kind.fill(propKind(p.name), o / 3, (o + p.block.pos.length) / 3); o += p.block.pos.length; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aKind', new THREE.BufferAttribute(kind, 1)); g.computeVertexNormals();
+  if (!mat) { mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp() }); mat.onBeforeCompile = sh => clothPatch(sh, 'attr'); mat.customProgramCacheKey = () => 'a4-props'; }
   const mesh = new THREE.Mesh(g, mat); mesh.name = 'props'; mesh.castShadow = true; mesh.receiveShadow = true;
   return { mesh, colliders, names: use.map(p => p.name), tris: n / 9 };
 }

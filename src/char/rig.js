@@ -24,8 +24,8 @@ export function ik2(a, t, l1, l2, pole, out = new THREE.Vector3()) {
 export function createRig(maxChars = 8, lo = false) {   // N12 lo: a far copy for background people (coarser spheres, no face details)
   // L1c: both spheres cast their shadow with a coarser one (a little wider, to the same outline)
   const ball = (w, h, lw, lh, m, n) => { const a = new THREE.SphereGeometry(1, w, h), b = new THREE.SphereGeometry(1, lw, lh).scale(1.08, 1.04, 1.08), im = new THREE.InstancedMesh(mergeGeometries([a, b]), m, n); shadowRange(im, a.index.count, b.index.count); return im; };
-  const mesh = lo ? ball(6, 4, 4, 2, toon('#ffffff'), maxChars * 32) : ball(8, 5, 6, 3, toon('#ffffff'), maxChars * 32);
-  mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(maxChars * 32 * 3), 3);
+  const mesh = lo ? ball(6, 4, 4, 2, toon('#ffffff', { cloth: 'hero' }), maxChars * 64) : ball(10, 6, 6, 3, toon('#ffffff', { cloth: 'hero' }), maxChars * 64);
+  mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(maxChars * 64 * 3), 3);
   mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true; mesh.count = 0;
   // heads: own finer sphere (12x9, the 8x5 sphere had a cone chin), child of the rig mesh
   const hmesh = lo ? ball(8, 6, 5, 3, mesh.material, maxChars) : ball(12, 9, 7, 5, mesh.material, maxChars);
@@ -43,6 +43,7 @@ export function createRig(maxChars = 8, lo = false) {   // N12 lo: a far copy fo
   }
   const _a2 = new THREE.Vector3(), _c2 = new THREE.Vector3(), hc = new THREE.Vector3(), _b = new THREE.Vector3(), mid = new THREE.Vector3(), ax = new THREE.Vector3();
   function seg(a, b, r, hex, side, rz = r) { mid.addVectors(a, b).multiplyScalar(0.5); ax.subVectors(b, a); const l = ax.length(); put(mid, ax, side, r, l / 2 * 1.12 + r * 0.45, rz, hex); }
+  const _shc = new Map(), shade = (hex, f) => { const k = hex + '|' + f; let c = _shc.get(k); if (!c) _shc.set(k, c = new THREE.Color(hex).multiplyScalar(f)); return c; };   // A4: a darker / lighter tone of a cloth colour for folds and trims
   const UP = new THREE.Vector3(0, 1, 0), fwd = new THREE.Vector3(), side = new THREE.Vector3(), fwdL = new THREE.Vector3(), hatA = new THREE.Vector3(), shAx = new THREE.Vector3(), shW = new THREE.Vector3();
   return {
     mesh,
@@ -57,6 +58,8 @@ export function createRig(maxChars = 8, lo = false) {   // N12 lo: a far copy fo
       seg(p.chest, p.hips, 0.17 * s, o.top, side, 0.11 * s);
       mid.lerpVectors(p.lSh, p.rSh, 0.5).addScaledVector(UP, -0.03); put(mid, shW.subVectors(p.lSh, p.rSh), UP, 0.085 * s, shW.length() / 2 + 0.05, 0.12 * s, o.top);   // yoke: one solid band from shoulder to shoulder
       put(p.hips, UP, side, 0.2 * s, 0.15 * s, 0.15 * s, o.pants);
+      mid.copy(p.hips).addScaledVector(UP, 0.085); put(mid, UP, side, 0.215 * s, 0.07 * s, 0.168 * s, o.top);                 // A4: the shirt's hem, flared over the hips (hides the belt, shows the waistband under it)
+      mid.copy(p.hips).addScaledVector(UP, 0.02); put(mid, UP, side, 0.205 * s, 0.012, 0.16 * s, shade(o.top, 0.72));       // its darker hem line
       seg(p.neck, p.head, 0.06, o.skin, side);
       tmp.subVectors(p.head, p.neck).normalize();
       mid.copy(p.neck).addScaledVector(tmp, 0.035); put(mid, tmp, side, 0.08, 0.12, 0.075, o.skin);   // neck: a thick short column that runs up into the head (no cone, no gap)
@@ -80,6 +83,10 @@ export function createRig(maxChars = 8, lo = false) {   // N12 lo: a far copy fo
       if (!lo) for (const sd of [-1, 1]) {
         mid.copy(hc).addScaledVector(face, 0.138).addScaledVector(side, sd * 0.058).addScaledVector(tmp, 0.012); put(mid, UP, side, 0.016, 0.021, 0.012, o.eye ?? "#2b2420");      // eyes
         mid.copy(hc).addScaledVector(face, 0.128).addScaledVector(side, sd * 0.1).addScaledVector(tmp, -0.05); put(mid, UP, side, 0.03, 0.022, 0.016, o.cheek ?? '#d98f6a');   // cheeks
+        // A4 (the camera comes close now): a bright catch-light in each eye, a brow over it, an ear at each side of the head
+        mid.copy(hc).addScaledVector(face, 0.1495).addScaledVector(side, sd * 0.0535).addScaledVector(tmp, 0.022); put(mid, UP, side, 0.0055, 0.0055, 0.004, '#fffaf0');
+        mid.copy(hc).addScaledVector(face, 0.131).addScaledVector(side, sd * 0.06).addScaledVector(tmp, 0.05); put(mid, UP, side, 0.027, 0.0065, 0.011, o.hair);
+        mid.copy(hc).addScaledVector(side, sd * 0.151).addScaledVector(tmp, -0.012).addScaledVector(face, -0.012); put(mid, UP, side, 0.02, 0.036, 0.03, o.skin);
       }
       mid.copy(hc).addScaledVector(face, 0.162).addScaledVector(tmp, -0.03); if (!lo) put(mid, UP, side, 0.021, 0.022, 0.024, o.nose ?? (o.skin === '#b9805a' ? '#a06d49' : o.skin));   // nose
       if (!o.beard && !lo) {   // small smile: flat bar with the corners lifted
@@ -87,11 +94,13 @@ export function createRig(maxChars = 8, lo = false) {   // N12 lo: a far copy fo
         for (const sd of [-1, 1]) { mid.copy(hc).addScaledVector(face, 0.141).addScaledVector(side, sd * 0.04).addScaledVector(tmp, -0.074); put(mid, UP, side, 0.014, 0.012, 0.012, '#6b2f26'); }
       }
       for (const k of ['l', 'r']) {
-        mid.copy(p[k + 'Sh']).lerp(p.chest, 0.12); put(mid, UP, side, 0.09, 0.09, 0.09, o.top);   // shoulder cap, sunk into the yoke
-        _b.copy(p[k + 'Sh']).lerp(p[k + 'El'], 0.55); seg(p[k + 'Sh'], _b, 0.072, o.top, side);   // sleeve: slightly thicker upper arm
-        _a2.copy(p[k + 'Sh']).lerp(p[k + 'El'], 0.9); seg(_b, _a2, 0.062, o.top, side);             // taper towards the elbow
-        _c2.copy(p[k + 'El']).lerp(p[k + 'Hand'], 0.45); seg(_a2, _c2, 0.056, o.skin, side);        // elbow into forearm
-        seg(_c2, p[k + 'Hand'], 0.042, o.skin, side);                                                 // forearm tapers to the wrist
+        // A4: one run from the neck to the hand, no round shoulder ball: a sloped trapezius from the neck's base out to the shoulder, then the arm in overlapping, slowly tapering pieces
+        ax.subVectors(p[k + 'Sh'], p.neck); mid.copy(p.neck).addScaledVector(ax, 0.5).addScaledVector(UP, -0.045); put(mid, ax, UP, 0.058, ax.length() * 0.5 * 1.15 + 0.03, 0.078, o.top);
+        _b.copy(p[k + 'Sh']).lerp(p[k + 'El'], 0.34); seg(p[k + 'Sh'], _b, 0.079, o.top, side);   // upper arm in three overlapping pieces, 7.9 -> 6.0 cm
+        _a2.copy(p[k + 'Sh']).lerp(p[k + 'El'], 0.68); seg(_b, _a2, 0.069, o.top, side);
+        _c2.copy(p[k + 'Sh']).lerp(p[k + 'El'], 0.94); seg(_a2, _c2, 0.06, o.top, side);
+        _a2.copy(p[k + 'El']).lerp(p[k + 'Hand'], 0.5); seg(p[k + 'El'], _a2, 0.054, o.skin, side);   // elbow into forearm
+        seg(_a2, p[k + 'Hand'], 0.04, o.skin, side);                                                  // forearm tapers to the wrist
         const hcol = o.chalkCol?.[k] ?? o.skin, hs = o.chalkCol?.[k] ? 1.18 : 1;   // N3: a chalked hand is drawn white, a little fuller (climb/climber.js fades it over 3 moves)
         put(p[k + 'Hand'], UP, side, 0.052 * hs, 0.058 * hs, 0.05 * hs, hcol);
         const fg = o.fingers?.[k];   // G13 feel pose: four fingers fanned out from the hand, along the given direction (up the wall)
@@ -100,13 +109,17 @@ export function createRig(maxChars = 8, lo = false) {   // N12 lo: a far copy fo
         const kn = p[k + 'Knee'], ft = p[k + 'Foot'], calf = _b.copy(kn).lerp(ft, 0.34);
         seg(hip, kn, 0.125 * s, o.pants, side); seg(kn, calf, 0.115 * s, o.pants, side);   // loose fisherman trousers end mid-calf
         seg(calf, ft, 0.05, o.skin, side);
+        // A4: folds in the cloth: a dark crease across the thigh and the knee (a wide flat ring along the leg), a lighter turned-up cuff at the calf
+        ax.subVectors(kn, hip); mid.copy(hip).addScaledVector(ax, 0.3); put(mid, ax, side, 0.131 * s, 0.014, 0.13 * s, shade(o.pants, 0.82));
+        put(kn, ax, side, 0.128 * s, 0.016, 0.127 * s, shade(o.pants, 0.78));
+        ax.subVectors(ft, kn); mid.copy(calf); put(mid, ax, side, 0.118 * s, 0.03, 0.118 * s, shade(o.pants, 1.12));
         if (shoeOn) { // climbing shoe: teal upper, toe longer and pointed down, dark rubber rand
           const q = C.shoes.climbScale; shAx.copy(fwd).addScaledVector(UP, -0.4);
           mid.copy(ft).addScaledVector(fwd, 0.1 * q).addScaledVector(UP, -0.03 * q); put(mid, shAx, side, 0.08 * q, 0.19 * q, 0.07 * q, C.shoes.upper);
           mid.addScaledVector(shAx, 0.1 * q).addScaledVector(UP, -0.025 * q); put(mid, shAx, side, 0.076 * q, 0.07 * q, 0.045 * q, C.shoes.rubber); mid.addScaledVector(shAx, -0.1 * q).addScaledVector(UP, -0.025 * q); put(mid, shAx, side, 0.07 * q, 0.17 * q, 0.03 * q, C.shoes.rubber);
         } else { mid.copy(ft).addScaledVector(fwd, 0.08).addScaledVector(UP, -0.03); put(mid, fwd, side, 0.065, 0.15, 0.05, o.skin); }
       }
-      mid.copy(p.hips).addScaledVector(UP, 0.12); put(mid, UP, side, 0.2 * s, 0.03, 0.155 * s, o.hat);               // rope belt
+      mid.copy(p.hips).addScaledVector(UP, -0.01); put(mid, UP, side, 0.205 * s, 0.026, 0.16 * s, o.hat);              // rope waistband, just under the hem
       mid.copy(p.tail).addScaledVector(UP, -0.04); put(mid, UP, side, 0.095, 0.12, 0.08, o.bag);                       // chalk bag on the back
       mid.copy(p.tail).addScaledVector(UP, 0.09); put(mid, UP, side, 0.055, 0.02, 0.055, o.hat);
       if (sh?.mode === 'belt') for (const sd of [-1, 1]) { // pair clipped at the back of the belt, beside the chalk bag

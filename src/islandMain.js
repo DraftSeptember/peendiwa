@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { C } from './config.js';
 import { createPost } from './render/post.js';
 import { toon, ramp, groundLook } from './render/toon.js';
+import { loadDetail, detailStats } from './render/detailTex.js';
 import { lens, screenToRay, worldToScreen, distort, undistort } from './render/lens.js';
 import { createCam } from './render/cam.js';
 import { makeBoulders, boulderColliders, coarseShadow } from './world/boulders.js';
@@ -456,7 +457,7 @@ if (C.debug) {
   // P2: only the three.js classes the check scripts use. Handing out the whole `THREE` namespace kept all of three.js in the start bundle (+41 KB gzip). Add a class here if a check needs it.
   const DBG_THREE = { Vector2: THREE.Vector2, Vector3: THREE.Vector3, Raycaster: THREE.Raycaster, Box3: THREE.Box3, Matrix4: THREE.Matrix4, Quaternion: THREE.Quaternion, Color: THREE.Color, Mesh: THREE.Mesh, MeshBasicMaterial: THREE.MeshBasicMaterial, SphereGeometry: THREE.SphereGeometry };   // C7: the projection check draws a ball
   window.__game = { walkways: { runs: walkRuns, top: walkTop, bed: bedAt, mesh: walkways.mesh }, camp: myCamp, active: spots, crag: routeSet, leads: allWalls.filter(b => b.lead), journal, post, spots, crags, routeSet, rappel, azWall, unlocked, get rappelLog() { return rappelLog; }, shoes: shoes.S, climb: climb.debug, npcs, belay: belay.debug, get net() { return net?.debug; }, get netApi() { return net; }, loadFriend, dws, get az() { return azure?.az; }, get azSet() { return azure?.set; }, loadAzure, inspect, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, colliders, lens, THREE: DBG_THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
-    audioInfo, sun, amb, sunDir, trip, island: null, zones, backdrop, loadMs, heroView, islandFiles: BIN, dataMs, get firstLoadMs() { return firstLoadMs; }, goto: id => goTo(id), get here() { return here.z.id; }, live, flushExtras, pending, XDEF, ROCKS, ground, rawGround, slopeAt, stream, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null, draw: () => draw(0),
+    audioInfo, detail: detailStats, sun, amb, sunDir, trip, island: null, zones, backdrop, loadMs, heroView, islandFiles: BIN, dataMs, get firstLoadMs() { return firstLoadMs; }, goto: id => goTo(id), get here() { return here.z.id; }, live, flushExtras, pending, XDEF, ROCKS, ground, rawGround, slopeAt, stream, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null, draw: () => draw(0),
     get gear() { return n9?.gear; }, get n9() { return n9; }, step: (k = 1, dt = 1 / 60) => { for (let i = 0; i < k; i++) { T0 += dt; logic(dt, T0); } } };
 }
 // ---- N7 (night run): wind, life and the look. render/toon.js (ramp, rim, height fog, rock and ground noise), world/wind.js, world/life.js: grass and trees sway and part round the hero, leaves blow along the
@@ -478,7 +479,8 @@ function prepIdle(dl) {
   const Z = prepQ()[0]; if (!Z?.ground.prep) return;
   Z.ground.prep(Math.max(2, Math.min(10, (dl?.timeRemaining?.() ?? 8) - 1))); idleSlice(prepIdle);
 }
-setTimeout(() => idleSlice(prepIdle), 2500);   // (after the first load has settled)
+setTimeout(() => idleSlice(prepIdle), 2500);
+if (!(C.debug && /[?&]notex\b/.test(location.search))) setTimeout(() => loadDetail(), C.debug ? 1500 : 2500);   // (?debug&notex: not at all, for the before shots)   // A4: the free surface textures (render/detailTex.js, public/island/tex_*.webp), after the first load has settled   // (after the first load has settled)
 if (window.__game) Object.defineProperty(window.__game, 'prepped', { get: () => [...zones.values()].filter(Z => Z.ground.ready?.()).map(Z => Z.z.id) });
 // ---- G-I3b3: the Monolith (world/islandPitch.js, a lazy chunk loaded when the wall base is first shown): three pitches on granite slabs in front of the backdrop's tiers, their tops the
 // belay ledges and the summit (the walk's ground and the walk rule ask the wall first), bringing Nok up (climb/belay.js bringUp), the summit's view and stamp, the rappels down with a photo
