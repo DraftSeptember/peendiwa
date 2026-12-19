@@ -104,7 +104,7 @@ export function createNpcs(camera, hero, opts = {}) {
   let stand = null; const gear = { ...OUTFITS.hero, look: new THREE.Vector3() };
   function standIn(q) {
     if (!q) { if (!stand) return; const h = stand.home; stand = null; put(h.x, h.z); nok.y = h.y; nok.yaw = h.yaw; nok.outfit = OUT.nok; nok.s = 0.92; return; }
-    if (nok.talking) close(nok); nok.bubble.show(false);
+    if (nok.talking) close(nok); nok.bubble.show(false); Object.assign(gear, OUTFITS.hero);   // CC1: you as you look now
     stand = { home: { x: nok.x, y: nok.y, z: nok.z, yaw: nok.yaw }, hop: 9, step: 9, lift: 0, liftT: 9, yaw: q.yaw }; path = []; speed = 0; put(q.x, q.z); nok.yaw = q.yaw; nok.outfit = gear; nok.s = 1;
   }
   // rise for `a` s, hold `b` s, back in `c` s: 0..1

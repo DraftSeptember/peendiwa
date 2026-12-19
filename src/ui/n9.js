@@ -29,7 +29,7 @@ function padScale(w, k) {
 }
 
 export function init({ D, zones, live, hero, camera, input, can, OUTFITS, makeBubble, groundHeight }) {
-  gear.init(OUTFITS); for (const z of D.zones) rocks[z.id] = z.rock;
+  gearApi.env = arguments[0]; gear.init(OUTFITS); for (const z of D.zones) rocks[z.id] = z.rock;
   hook.fx = gear.fx.bind(gear); hook.rock = rockOf; hook.pad = padScale;
   const N = {
     gear, stall: D.zones.find(z => z.id === 'camp').rest.shop, shop: null, busy: false,

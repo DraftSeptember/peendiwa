@@ -23,7 +23,8 @@ import { startLoop } from './core/loop.js';
 import { createGlide } from './render/glide.js';
 import { input, initInput } from './core/input.js';
 import { modes } from './core/modes.js';
-import { load, save, recordLook } from './core/save.js';
+import { load, save, recordLook, getLook, hasLook } from './core/save.js';
+import { applyLook } from './data/look.js';
 import { updateJoystick } from './ui/joystick.js';
 import { makeLabel } from './ui/bubble.js';
 import { createButtons, pebble, icon } from './ui/buttons.js';   // N14: pebble, icon (the camera pebble)
@@ -61,6 +62,7 @@ import { warp, WARP_ZONES } from './ui/warp.js';   // O5: fast travel from the m
 import { createMyCamp } from './world/myCamp.js';   // N6 (its ground style is set when this module loads, before the zones are built)
 import { initWalkways, walkTop, walkRuns, buildWalkways, nearWalkway, bedAt, setSlabs, walkBlocked } from './world/walkways.js';   // O4: the boardwalk to the Azure ledge, the ramps up to the Crags and the Monolith foot
 import { createLife } from './world/life.js'; import { FIELD } from './world/islandField.js';   // N7
+applyLook(OUTFITS.hero, getLook());   // CC1: the figure you made in the creator (skin, hair, body, face, clothes styles); its colours come from gear.dress() when the gear chunk loads
 
 // G-I4: the island's own data (blender/export_island.py -> public/island/): ground height, far mesh, trees, props. Fetched before anything is built.
 // N2: the problems on the Blender rocks (scripts/n2Gen.mjs -> public/island/boulders.json) are data beside the other island files, not JS
@@ -397,7 +399,9 @@ else (window.requestIdleCallback ? cb => requestIdleCallback(cb, { timeout: 3000
 input.on('key', c => { if (c === 'KeyJ') openBook(); });
 let sentId = null; addEventListener('climb:complete', e => { sentId = e.detail.id; }); modes.listeners.push(m => { if (m === 'walk' && sentId) { journal.showSent(sentId); sentId = null; } });
 // ---- N9 gear, the inventory and the camp shop: ui/n9.js, in the same lazy chunk as the journal (see ui/lazy.js, loadJournal above): the Gear pebble and I, the shop at the camp, the numbers behind climb/gearHook.js.
-const N9 = { D, zones, live, hero, camera, input, OUTFITS, makeBubble, groundHeight, get buttons() { return buttons; }, can: () => modes.mode === 'walk' && !modes.uiOpen && !dws.on && trip.phase === 'idle' && !hero.s.busy };
+const N9 = { D, zones, live, hero, camera, cam, input, OUTFITS, makeBubble, groundHeight, get buttons() { return buttons; }, can: () => modes.mode === 'walk' && !modes.uiOpen && !dws.on && trip.phase === 'idle' && !hero.s.busy };
+// CC1: the character creator (ui/creator.js, its own lazy chunk): at the first start and from the gear panel's "Change look" button (n9.js gives it N9)
+const openCreator = (opts = {}) => loadJournal().then(() => import('./ui/creator.js')).then(m => m.openCreator(N9, opts));
 function toggleMusic() { const o = toggleAudio(); const s = load(); s.music = o; save(s); buttons.setMusic(o); return o; }
 // ---- N6: My Camp, our own zone `home` south of Basecamp (world/myCamp.js): a tent to rest in, a fire to build, sit at and roast on, and things to decorate it with. Its fire, placer and buttons are a lazy chunk.
 const myCamp = createMyCamp({ group: zones.get('home').group, hero, cam, camera, modes, input, veil, colliders, journal, renderer, live: () => live.has(zones.get('home')), debug: C.debug });
@@ -458,7 +462,7 @@ if (C.debug) {
   const DBG_THREE = { Vector2: THREE.Vector2, Vector3: THREE.Vector3, Raycaster: THREE.Raycaster, Box3: THREE.Box3, Matrix4: THREE.Matrix4, Quaternion: THREE.Quaternion, Color: THREE.Color, Mesh: THREE.Mesh, MeshBasicMaterial: THREE.MeshBasicMaterial, SphereGeometry: THREE.SphereGeometry };   // C7: the projection check draws a ball
   window.__game = { walkways: { runs: walkRuns, top: walkTop, bed: bedAt, mesh: walkways.mesh }, camp: myCamp, active: spots, crag: routeSet, leads: allWalls.filter(b => b.lead), journal, post, spots, crags, routeSet, rappel, azWall, unlocked, get rappelLog() { return rappelLog; }, shoes: shoes.S, climb: climb.debug, npcs, belay: belay.debug, get net() { return net?.debug; }, get netApi() { return net; }, loadFriend, dws, get az() { return azure?.az; }, get azSet() { return azure?.set; }, loadAzure, inspect, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, colliders, lens, THREE: DBG_THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
     audioInfo, detail: detailStats, sun, amb, sunDir, trip, island: null, zones, backdrop, loadMs, heroView, islandFiles: BIN, dataMs, get firstLoadMs() { return firstLoadMs; }, goto: id => goTo(id), get here() { return here.z.id; }, live, flushExtras, pending, XDEF, ROCKS, ground, rawGround, slopeAt, stream, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null, draw: () => draw(0),
-    get gear() { return n9?.gear; }, get n9() { return n9; }, step: (k = 1, dt = 1 / 60) => { for (let i = 0; i < k; i++) { T0 += dt; logic(dt, T0); } } };
+    openCreator, get gear() { return n9?.gear; }, get n9() { return n9; }, step: (k = 1, dt = 1 / 60) => { for (let i = 0; i < k; i++) { T0 += dt; logic(dt, T0); } } };
 }
 // ---- N7 (night run): wind, life and the look. render/toon.js (ramp, rim, height fog, rock and ground noise), world/wind.js, world/life.js: grass and trees sway and part round the hero, leaves blow along the
 // trails, birds lift off, butterflies, fireflies, the shore's foam, drifting clouds. (O3, owner 2026-12-11: the guiding gust, hold G, is gone; the wind only sways the grass and trees.)
@@ -616,8 +620,8 @@ const loadScan = () => (scanLoad ||= import('./world/scanLazy.js').then(m => (sc
 if (!C.debug) (window.requestIdleCallback ? cb => requestIdleCallback(cb, { timeout: 5000 }) : cb => setTimeout(cb, 3000))(() => loadScan());
 const logicN17 = logic; logic = (dt, t) => { logicN17(dt, t); if (!photo?.on) scanRun?.frame(dt); };
 // ---- F4: a change of camera eases instead of cutting (render/glide.js). Outermost: it lays the picture over whichever camera the game has just run.
-const camWho = () => (photo?.on ? 'photo ' + photo.S.mode : hike?.poi?.S?.look ? 'look' : pitch?.debug?.st.view ? 'view' : rappel.active ? 'rappel' : dws.paddle?.on ? 'kayak' : dws.on ? 'rowboat' : belay.on ? 'belay' : modes.mode);
-const glide = createGlide(camera, camWho, new Set(['walk', 'look', 'view', 'rappel', 'kayak', 'rowboat', 'inspect', 'photo auto', 'photo pro']));   // (a climb, its fall and a belay swing from where the camera is by themselves)
+const camWho = () => (cam.st.show ? 'creator' : photo?.on ? 'photo ' + photo.S.mode : hike?.poi?.S?.look ? 'look' : pitch?.debug?.st.view ? 'view' : rappel.active ? 'rappel' : dws.paddle?.on ? 'kayak' : dws.on ? 'rowboat' : belay.on ? 'belay' : modes.mode);
+const glide = createGlide(camera, camWho, new Set(['walk', 'creator', 'look', 'view', 'rappel', 'kayak', 'rowboat', 'inspect', 'photo auto', 'photo pro']));   // (a climb, its fall and a belay swing from where the camera is by themselves)
 const logicF4 = logic; logic = (dt, t) => { glide.before(); logicF4(dt, t); glide.after(dt); };
 if (window.__game) Object.defineProperties(window.__game, { scan: { get: () => scanRun?.scan }, scanHud: { get: () => scanRun?.hud }, loadScan: { value: loadScan } });
 let firstLoadMs = 0;
@@ -633,6 +637,8 @@ function start() {
   startLoop((dt, t) => { T0 = t; logic(dt, t); draw(dt); });
   (window.requestIdleCallback ? requestIdleCallback : f => setTimeout(f, 300))(lateLedges, { timeout: 2000 });   // B5
   if (game) window.__game = game;
+  // CC1: nobody has made a figure yet: the creator opens as the game starts (with ?debug only when the page also has &creator, so the check suites start as they always did)
+  if (!hasLook() && (!C.debug || new URLSearchParams(location.search).has('creator'))) void openCreator({ first: true });
   if (import.meta.env.DEV && C.debug) import(/* @vite-ignore */ '/src/world/islandDebug.js').then(m => m.initIslandDebug(window.__game));
 }
 if (!firstFrame.length) start();

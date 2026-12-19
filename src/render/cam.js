@@ -52,7 +52,16 @@ export function createCam() {
     st.dist = a >= 1 ? C.cam.dist : C.cam.distPortrait;
   }
   // talk: {x, z, head} of the NPC you are speaking to, or null. The camera eases to a 3/4 view from behind-and-beside the hero so the NPC face and bubble stay clear of the hero.
+  // CC1: the creator's camera (ui/creator.js sets st.show = {ang, d, aimX, aimY}): round the standing hero at d metres, ang 0 = in front of her, the aim moved sideways / up so she sits clear of the panel
+  const right = new THREE.Vector3();
+  function showShot(hero, dt) {
+    const h = st.show, a = hero.s.yaw + h.ang; tgt.set(hero.s.x, hero.s.y + 1.0, hero.s.z);
+    p.set(tgt.x + Math.sin(a) * h.d, tgt.y + 0.2, tgt.z + Math.cos(a) * h.d); p.y = Math.max(p.y, groundHeight(p.x, p.z) + 0.5);
+    if (dt > 0.2 || camera.position.distanceTo(p) > 12) camera.position.copy(p); else camera.position.lerp(p, damp(12, dt));
+    right.set(Math.cos(a), 0, -Math.sin(a)); camera.lookAt(tgt.x + right.x * h.aimX, tgt.y + h.aimY, tgt.z + right.z * h.aimX); camera.updateMatrixWorld();
+  }
   function update(dt, hero, t, talk = null) {
+    if (st.show) { input.orbit.dx = input.orbit.dy = 0; showShot(hero, dt); return; }
     st.yaw -= input.orbit.dx * C.cam.orbitSpeed; st.pitch = clamp(st.pitch + input.orbit.dy * C.cam.orbitSpeed, -0.3 - pitch0, 0.9);
     input.orbit.dx = input.orbit.dy = 0;
     // auto-follow (yaw only) when moving and not dragging

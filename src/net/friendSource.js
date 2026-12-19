@@ -9,6 +9,7 @@ import { input } from '../core/input.js';
 
 const K = C.belay;
 export const FRIEND_LOOK = { skin: '#c99572', top: '#7a5cc7', pants: '#2f6f6a', hat: '#e2763a', bag: '#f4ecd8', hair: '#3a2a22' };
+const NOLOOK = { ...FRIEND_LOOK, climb: true };   // (until their look arrives)
 export const putPose = (flat, pose) => { for (let i = 0; i < JOINTS.length; i++) pose[JOINTS[i]].set(flat[i * 3], flat[i * 3 + 1], flat[i * 3 + 2]); };
 
 export function createFriendSource({ climb, rig, session, now }) {
@@ -36,7 +37,7 @@ export function createFriendSource({ climb, rig, session, now }) {
   }
 
   return {
-    kind: 'friend', record: false, pose, outfit: { ...FRIEND_LOOK, climb: true }, scale: 1, shape: null, get S() { return S; },
+    kind: 'friend', record: false, pose, get outfit() { return session.outfit?.() ?? NOLOOK; }, scale: 1, shape: null, get S() { return S; },
     start(route, b) {
       B = b; id = route; const c = on();
       seen = { fn: c?.fn ?? 0, ta: c?.ta ?? 0, la: c?.la ?? 0 }; soft = run = 0; lw = tk = sent = had = landed = left = false; F = null;

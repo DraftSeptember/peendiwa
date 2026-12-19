@@ -4,7 +4,7 @@
 // (No import of char/rig.js here: it pulls `three` out of the start chunk, +3 KB gzip. init(OUTFITS) is given the rig's colours by ui/n9.js.)
 // Brand names are made up (never real ones). Coins ("chalk coins") are earned only by sends; no real money.
 import { C } from '../config.js';
-import { load, save } from '../core/save.js';
+import { load, save, getLook, setLook } from '../core/save.js';
 import './stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 // the save (peendiwa.v1): gear {coins, own: [ids], worn: {slot: id}} and sends {problemId: n}; read cleaned below. (Here, not in core/save.js: this stays out of the start chunk.)
 const isObj = o => o && typeof o === 'object' && !Array.isArray(o), getGear = () => { const g = load().gear; return isObj(g) ? g : {}; };
@@ -31,6 +31,7 @@ export const rocks = {};   // zone id -> its rock (islandMain fills it from isla
 export const rockOf = b => rocks[b?.zone ?? b?.sector] ?? null;
 export const COIN = [5, 1];   // a problem's first send, every send after
 
+const COLK = { top: 'tc', pants: 'pc', hat: 'hk' };   // the look's free colour of each piece (data/look.js)
 let st = null, OUTFITS = null, BAG0 = null;   // (BAG0: the rig's own chalk-bag colour, worn with a chalk item that has none)
 function read() {   // whatever is saved, cleaned: coins a count, own = known ids (the free ones always), worn = an owned item of its own slot
   if (st) return st; const g = getGear(), own = new Set([...Object.values(DEF), ...(Array.isArray(g.own) ? g.own.filter(i => byId[i]) : [])]), worn = {};
@@ -50,9 +51,10 @@ export const gear = {
   earn(id) { const n = COIN[recordSend(id) ? 1 : 0]; read().coins += n; put(); return n; },
   buy(id) { const it = byId[id], s = read(); if (!it || s.own.includes(id) || s.coins < it.price) return false; s.coins -= it.price; s.own.push(id); put(); return true; },
   grant(id) { const it = byId[id], s = read(); if (!it || s.own.includes(id)) return false; s.own.push(id); put(); return true; },   // N13: an event's reward (no coins)
-  equip(id) { const it = byId[id], s = read(); if (!it || !s.own.includes(id)) return false; s.worn[it.slot] = id; this.dress(); put(); return true; },
+  // CC1: wearing an item of top, trousers or hat takes back the free colour the creator put on that piece (look.tc / pc / hk), so the item's colour shows
+  equip(id) { const it = byId[id], s = read(); if (!it || !s.own.includes(id)) return false; s.worn[it.slot] = id; const k = COLK[it.slot]; if (k && getLook()[k]) setLook({ ...getLook(), [k]: '' }); this.dress(); put(); return true; },
   // the colours on the rig: top, trousers, hat and the shoe upper (the NPCs were made before this and keep theirs)
-  dress() { if (!OUTFITS) return; const w = read().worn, o = OUTFITS.hero; o.top = byId[w.top].fx.col; o.pants = byId[w.pants].fx.col; o.hat = byId[w.hat].fx.col; BAG0 ??= o.bag; o.bag = byId[w.chalk].fx.col ?? BAG0; C.shoes.upper = byId[w.shoes].fx.col; },
+  dress() { if (!OUTFITS) return; const w = read().worn, o = OUTFITS.hero, l = getLook(); o.top = l.tc || byId[w.top].fx.col; o.pants = l.pc || byId[w.pants].fx.col; o.hat = l.hk || byId[w.hat].fx.col; BAG0 ??= o.bag; o.bag = byId[w.chalk].fx.col ?? BAG0; C.shoes.upper = byId[w.shoes].fx.col; },
   init(outfits) { OUTFITS = outfits; read(); this.dress(); addEventListener('climb:complete', e => { if (!e.detail.nok) this.earn(e.detail.id); }); },
   reset() { st = null; },
 };

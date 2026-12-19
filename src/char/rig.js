@@ -7,6 +7,11 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { shadowRange } from '../world/boulders.js';
 
 export const JOINTS = ['head', 'neck', 'chest', 'hips', 'tail', 'lSh', 'rSh', 'lEl', 'rEl', 'lHand', 'rHand', 'lKnee', 'rKnee', 'lFoot', 'rFoot'];
+// CC1 body shapes and face parts (data/look.js has the indices). BODY: yoke, torso, hips, thigh, depth multipliers (Body 1 is the hero as she always was; 2 has a slimmer waist and fuller hips; 3 is sturdier all round).
+// The joints are the same for all three (a body never changes how you climb), only the drawn thickness differs. EYES: [half width, half height, lift, catch-light size]; BROWS: [half width, thickness, depth, lift].
+const LK0 = { b: 0, hs: 1, ey: 0, br: 0, tp: 0, pn: 0, ht: 2 }, BODY = [[1, 1, 1, 1, 1], [0.9, 0.9, 1.1, 1.08, 1], [1.05, 1.1, 1.08, 1.1, 1.12]];
+const EYES = [[0.016, 0.021, 0, 0.0055], [0.017, 0.011, -0.004, 0], [0.02, 0.027, 0.003, 0.007], [0.021, 0.0075, 0.003, 0]], BROWS = [[0.027, 0.0065, 0.011, 0], [0.03, 0.011, 0.013, 0], [0.026, 0.0045, 0.009, 0], [0.025, 0.0055, 0.01, 0.014]];
+const _tc = new Map(), tint = (hex, f, k) => { const key = hex + f + k; let c = _tc.get(key); if (!c) _tc.set(key, c = new THREE.Color(hex).multiplyScalar(f).lerp(new THREE.Color('#c8604a'), k)); return c; };   // the cheeks: the skin a little darker and redder
 export const newPose = () => Object.fromEntries(JOINTS.map(j => [j, new THREE.Vector3()]));
 export const OUTFITS = {
   hero: { skin: '#b9805a', top: '#2fa3a0', pants: '#d9683c', hat: '#f2b441', bag: '#f4ecd8', hair: '#26312f' },
@@ -55,20 +60,37 @@ export function createRig(maxChars = 8, lo = false) {   // N12 lo: a far copy fo
       side.subVectors(p.lSh, p.rSh).normalize();
       fwd.set(side.z, 0, -side.x).normalize(); // body forward (side = left minus right)
       const face = o.look ? fwdL.copy(o.look) : fwd;   // climb: face direction (towards the moving hand or up); the body keeps fwd
-      seg(p.chest, p.hips, 0.17 * s, o.top, side, 0.11 * s);
-      mid.lerpVectors(p.lSh, p.rSh, 0.5).addScaledVector(UP, -0.03); put(mid, shW.subVectors(p.lSh, p.rSh), UP, 0.085 * s, shW.length() / 2 + 0.05, 0.12 * s, o.top);   // yoke: one solid band from shoulder to shoulder
-      put(p.hips, UP, side, 0.2 * s, 0.15 * s, 0.15 * s, o.pants);
-      mid.copy(p.hips).addScaledVector(UP, 0.085); put(mid, UP, side, 0.215 * s, 0.07 * s, 0.168 * s, o.top);                 // A4: the shirt's hem, flared over the hips (hides the belt, shows the waistband under it)
-      mid.copy(p.hips).addScaledVector(UP, 0.02); put(mid, UP, side, 0.205 * s, 0.012, 0.16 * s, shade(o.top, 0.72));       // its darker hem line
+      const L = o.lk ?? LK0, [ky, kt, kh, kl, kd] = BODY[L.b], tank = L.tp === 1, hood = L.tp === 2, shirt = L.tp === 3;   // CC1: body shape and clothes styles (data/look.js); an outfit without `lk` (the NPCs) draws as before
+      seg(p.chest, p.hips, 0.17 * kt * s, o.top, side, 0.11 * kd * s);
+      mid.lerpVectors(p.lSh, p.rSh, 0.5).addScaledVector(UP, -0.03); put(mid, shW.subVectors(p.lSh, p.rSh), UP, (tank ? 0.06 : 0.085) * ky * s, shW.length() / 2 + (tank ? -0.03 : 0.05), 0.12 * kd * s, o.top);   // yoke: one solid band from shoulder to shoulder (a tank's is shorter: the shoulders are bare)
+      put(p.hips, UP, side, 0.2 * kh * s, 0.15 * s, 0.15 * kd * s, o.pants);
+      mid.copy(p.hips).addScaledVector(UP, 0.085); put(mid, UP, side, (hood ? 0.23 : shirt ? 0.21 : 0.215) * kh * s, hood ? 0.09 : shirt ? 0.08 : 0.07, 0.168 * kd * s, o.top);                 // A4: the shirt's hem, flared over the hips (hides the belt, shows the waistband under it); a hoodie's is longer and wider
+      mid.copy(p.hips).addScaledVector(UP, 0.02); put(mid, UP, side, 0.205 * kh * s, 0.012, 0.16 * kd * s, shade(o.top, 0.72));       // its darker hem line
+      if (hood) { mid.copy(p.neck).addScaledVector(fwd, -0.085).addScaledVector(UP, 0.0); put(mid, UP, side, 0.13, 0.075, 0.1, shade(o.top, 0.9)); }   // the hood, bunched at the back of the neck
+      else if (shirt) { mid.copy(p.neck).addScaledVector(UP, -0.03); put(mid, UP, side, 0.1, 0.035, 0.092, shade(o.top, 1.2)); for (let i = 0; i < 3; i++) { mid.lerpVectors(p.chest, p.hips, 0.1 + i * 0.22).addScaledVector(fwd, 0.118 * kd).addScaledVector(UP, 0.03); put(mid, UP, side, 0.014, 0.014, 0.01, shade(o.top, 1.3)); } }   // a collar and three buttons
       seg(p.neck, p.head, 0.06, o.skin, side);
       tmp.subVectors(p.head, p.neck).normalize();
       mid.copy(p.neck).addScaledVector(tmp, 0.035); put(mid, tmp, side, 0.08, 0.12, 0.075, o.skin);   // neck: a thick short column that runs up into the head (no cone, no gap)
       mid.copy(p.head).addScaledVector(tmp, -0.02);                                                     // head sits 2 cm down on the neck
       Y.copy(tmp).normalize(); X.copy(side).addScaledVector(Y, -side.dot(Y)).normalize(); Z.crossVectors(X, Y);
       M.makeBasis(X.multiplyScalar(0.152), Y.multiplyScalar(0.165), Z.multiplyScalar(0.158)).setPosition(mid); hmesh.setMatrixAt(nh, M); hmesh.setColorAt(nh, col.set(o.skin)); nh++;   // round friendly head
-      if (o.noHat) { // headband + ponytail (NPC variant)
+      const cap = (rx, ry, rz, back, up) => { mid.copy(p.head).addScaledVector(face, -back).addScaledVector(tmp, up); put(mid, tmp, side, rx, ry, rz, o.hair); };   // CC1: a hair cap round the back and top of the head
+      if (o.lk) {
+        const hs = L.hs, ht = L.ht;   // hairstyles: 0 bald, 1 messy, 2 buzz, 3 long, 4 ponytail, 5 bun, 6 curly
+        if (hs === 1) cap(0.162, 0.15, 0.14, 0.045, 0.02); else if (hs === 2) cap(0.157, 0.128, 0.14, 0.02, 0.03);
+        else if (hs === 3) { cap(0.165, 0.15, 0.145, 0.05, 0.02); mid.copy(p.head).addScaledVector(face, -0.12).addScaledVector(tmp, -0.17); put(mid, tmp, side, 0.15, 0.19, 0.085, o.hair); for (const sd of [-1, 1]) { mid.copy(p.head).addScaledVector(side, sd * 0.135).addScaledVector(face, -0.03).addScaledVector(tmp, -0.1); put(mid, tmp, side, 0.045, 0.12, 0.07, o.hair); } }
+        else if (hs === 4) { cap(0.16, 0.14, 0.14, 0.05, 0.025); mid.copy(p.head).addScaledVector(face, -0.19).addScaledVector(UP, -0.1); put(mid, UP, side, 0.05, 0.14, 0.05, o.hair); }
+        else if (hs === 5) { cap(0.158, 0.14, 0.14, 0.04, 0.02); mid.copy(p.head).addScaledVector(face, -0.17).addScaledVector(tmp, 0.03); put(mid, tmp, side, 0.08, 0.08, 0.08, o.hair); }
+        else if (hs === 6) { cap(0.19, 0.165, 0.16, 0.05, 0.03); for (const sd of [-1, 1]) { mid.copy(p.head).addScaledVector(side, sd * 0.15).addScaledVector(face, -0.04).addScaledVector(tmp, 0.06); put(mid, tmp, side, 0.075, 0.075, 0.075, o.hair); } }
+        if (ht === 1) { mid.copy(p.head).addScaledVector(tmp, 0.125); put(mid, tmp, side, 0.168, 0.09, 0.166, o.hat); mid.copy(p.head).addScaledVector(tmp, 0.07); put(mid, tmp, side, 0.17, 0.03, 0.168, shade(o.hat, 0.8)); }   // beanie: a dome and a rolled band
+        else if (ht === 3) { mid.copy(p.head).addScaledVector(tmp, 0.11).addScaledVector(face, -0.01); put(mid, tmp, side, 0.162, 0.08, 0.16, o.hat); ax.copy(tmp).addScaledVector(face, o.climb ? -0.3 : 0.3).normalize(); mid.copy(p.head).addScaledVector(face, o.climb ? -0.14 : 0.14).addScaledVector(tmp, 0.085); put(mid, ax, side, 0.1, 0.012, 0.09, shade(o.hat, 0.85)); }   // cap: a dome and a peak (turned round while you climb: the hands stay in sight)
+        else if (ht === 2) { const hb = o.climb ? 0.72 : 1;
+          if (o.climb) { hatA.copy(tmp).multiplyScalar(0.8).addScaledVector(face, -0.6).normalize(); mid.copy(p.head).addScaledVector(tmp, 0.07).addScaledVector(face, -0.07); put(mid, hatA, side, 0.27 * hb, 0.032, 0.27 * hb, o.hat); mid.copy(p.head).addScaledVector(tmp, 0.1).addScaledVector(face, -0.075); put(mid, hatA, side, 0.172, 0.1, 0.172, o.hat); }
+          else { mid.copy(p.head).addScaledVector(tmp, 0.1); put(mid, tmp, side, 0.27 * hb, 0.032, 0.27 * hb, o.hat); mid.copy(p.head).addScaledVector(tmp, 0.15); put(mid, tmp, side, 0.172, 0.1, 0.172, o.hat); } }   // wide brim (the bucket hat the hero always had)
+      } else if (o.noHat) { // headband + ponytail (NPC variant)
         mid.copy(p.head).addScaledVector(tmp, 0.07); put(mid, tmp, side, 0.166, 0.03, 0.166, o.hat);
         mid.copy(p.head).addScaledVector(fwd, -0.17).addScaledVector(tmp, -0.06); put(mid, UP, side, 0.07, 0.17, 0.07, o.hair);
+        cap(0.162, 0.15, 0.14, 0.045, 0.02);
       } else {
         const hb = (o.brim ?? 1) * (o.climb ? 0.72 : 1);
         if (o.climb) { hatA.copy(tmp).multiplyScalar(0.8).addScaledVector(face, -0.6).normalize(); mid.copy(p.head).addScaledVector(tmp, 0.07).addScaledVector(face, -0.07); put(mid, hatA, side, 0.27 * hb, 0.032, 0.27 * hb, o.hat); mid.copy(p.head).addScaledVector(tmp, 0.1).addScaledVector(face, -0.075); put(mid, hatA, side, 0.172, 0.1, 0.172, o.hat); }   // climbing: hat pushed back, hands stay visible
@@ -76,19 +98,20 @@ export function createRig(maxChars = 8, lo = false) {   // N12 lo: a far copy fo
         mid.copy(p.head).addScaledVector(tmp, 0.1); put(mid, tmp, side, 0.27 * hb, 0.032, 0.27 * hb, o.hat); // bucket-hat brim
         mid.copy(p.head).addScaledVector(tmp, 0.15); put(mid, tmp, side, 0.172, 0.1, 0.172, o.hat); // crown
         }
+        cap(0.162, 0.15, 0.14, 0.045, 0.02);
       }
       if (o.beard) { mid.copy(p.head).addScaledVector(fwd, 0.1).addScaledVector(tmp, -0.12); put(mid, UP, side, 0.09, 0.07, 0.07, o.beard); }
-      mid.copy(p.head).addScaledVector(tmp, 0.0).addScaledVector(face, -0.045).addScaledVector(tmp, 0.02); put(mid, tmp, side, 0.162, 0.15, 0.14, o.hair);
       hc.copy(p.head).addScaledVector(tmp, -0.02);
+      const E = EYES[L.ey], W = BROWS[L.br], blush = o.cheek ?? (o.lk ? tint(o.skin, 0.88, 0.22) : '#d98f6a');
       if (!lo) for (const sd of [-1, 1]) {
-        mid.copy(hc).addScaledVector(face, 0.138).addScaledVector(side, sd * 0.058).addScaledVector(tmp, 0.012); put(mid, UP, side, 0.016, 0.021, 0.012, o.eye ?? "#2b2420");      // eyes
-        mid.copy(hc).addScaledVector(face, 0.128).addScaledVector(side, sd * 0.1).addScaledVector(tmp, -0.05); put(mid, UP, side, 0.03, 0.022, 0.016, o.cheek ?? '#d98f6a');   // cheeks
+        mid.copy(hc).addScaledVector(face, 0.138).addScaledVector(side, sd * 0.058).addScaledVector(tmp, 0.012 + E[2]); put(mid, UP, side, E[0], E[1], 0.012, o.eye ?? "#2b2420");      // eyes
+        mid.copy(hc).addScaledVector(face, 0.128).addScaledVector(side, sd * 0.1).addScaledVector(tmp, -0.05); put(mid, UP, side, 0.03, 0.022, 0.016, blush);   // cheeks
         // A4 (the camera comes close now): a bright catch-light in each eye, a brow over it, an ear at each side of the head
-        mid.copy(hc).addScaledVector(face, 0.1495).addScaledVector(side, sd * 0.0535).addScaledVector(tmp, 0.022); put(mid, UP, side, 0.0055, 0.0055, 0.004, '#fffaf0');
-        mid.copy(hc).addScaledVector(face, 0.131).addScaledVector(side, sd * 0.06).addScaledVector(tmp, 0.05); put(mid, UP, side, 0.027, 0.0065, 0.011, o.hair);
+        if (E[3]) { mid.copy(hc).addScaledVector(face, 0.1495).addScaledVector(side, sd * 0.0535).addScaledVector(tmp, 0.022 + E[2]); put(mid, UP, side, E[3], E[3], 0.004, '#fffaf0'); }
+        mid.copy(hc).addScaledVector(face, 0.131).addScaledVector(side, sd * 0.06).addScaledVector(tmp, 0.05 + W[3]); put(mid, UP, side, W[0], W[1], W[2], o.hair);
         mid.copy(hc).addScaledVector(side, sd * 0.151).addScaledVector(tmp, -0.012).addScaledVector(face, -0.012); put(mid, UP, side, 0.02, 0.036, 0.03, o.skin);
       }
-      mid.copy(hc).addScaledVector(face, 0.162).addScaledVector(tmp, -0.03); if (!lo) put(mid, UP, side, 0.021, 0.022, 0.024, o.nose ?? (o.skin === '#b9805a' ? '#a06d49' : o.skin));   // nose
+      mid.copy(hc).addScaledVector(face, 0.162).addScaledVector(tmp, -0.03); if (!lo) put(mid, UP, side, 0.021, 0.022, 0.024, o.nose ?? (o.lk ? shade(o.skin, 0.93) : o.skin === '#b9805a' ? '#a06d49' : o.skin));   // nose
       if (!o.beard && !lo) {   // small smile: flat bar with the corners lifted
         mid.copy(hc).addScaledVector(face, 0.143).addScaledVector(tmp, -0.085); put(mid, UP, side, 0.034, 0.011, 0.012, '#6b2f26');
         for (const sd of [-1, 1]) { mid.copy(hc).addScaledVector(face, 0.141).addScaledVector(side, sd * 0.04).addScaledVector(tmp, -0.074); put(mid, UP, side, 0.014, 0.012, 0.012, '#6b2f26'); }
@@ -106,13 +129,15 @@ export function createRig(maxChars = 8, lo = false) {   // N12 lo: a far copy fo
         const fg = o.fingers?.[k];   // G13 feel pose: four fingers fanned out from the hand, along the given direction (up the wall)
         if (fg) for (let i = 0; i < 4; i++) { const a = (i - 1.5) * 0.55; ax.copy(fg).multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a)).normalize(); mid.copy(p[k + 'Hand']).addScaledVector(ax, 0.125); put(mid, ax, side, 0.027, 0.072, 0.027, hcol); }
         const hip = tmp.copy(p.hips).addScaledVector(side, k === 'l' ? 0.1 : -0.1);
-        const kn = p[k + 'Knee'], ft = p[k + 'Foot'], calf = _b.copy(kn).lerp(ft, 0.34);
-        seg(hip, kn, 0.125 * s, o.pants, side); seg(kn, calf, 0.115 * s, o.pants, side);   // loose fisherman trousers end mid-calf
+        const kn = p[k + 'Knee'], ft = p[k + 'Foot'], q = L.pn, calf = _b.copy(kn).lerp(ft, q === 2 ? 0.93 : q === 1 ? 0.35 : 0.34), r1 = (q === 2 ? 0.108 : 0.125) * kl * s;
+        if (q === 1) { _a2.copy(hip).lerp(kn, 0.62); seg(hip, _a2, r1 * 1.03, o.pants, side); seg(_a2, kn, 0.1 * kl * s, o.skin, side); seg(kn, calf, 0.082, o.skin, side); }   // CC1 shorts: cloth over the top of the thigh, skin below
+        else { seg(hip, kn, r1, o.pants, side); seg(kn, calf, (q === 2 ? 0.084 : 0.115) * s, o.pants, side); }   // loose fisherman trousers end mid-calf; leggings are tight to the ankle
         seg(calf, ft, 0.05, o.skin, side);
-        // A4: folds in the cloth: a dark crease across the thigh and the knee (a wide flat ring along the leg), a lighter turned-up cuff at the calf
-        ax.subVectors(kn, hip); mid.copy(hip).addScaledVector(ax, 0.3); put(mid, ax, side, 0.131 * s, 0.014, 0.13 * s, shade(o.pants, 0.82));
-        put(kn, ax, side, 0.128 * s, 0.016, 0.127 * s, shade(o.pants, 0.78));
-        ax.subVectors(ft, kn); mid.copy(calf); put(mid, ax, side, 0.118 * s, 0.03, 0.118 * s, shade(o.pants, 1.12));
+        if (!q) {   // A4: folds in the cloth: a dark crease across the thigh and the knee (a wide flat ring along the leg), a lighter turned-up cuff at the calf
+          ax.subVectors(kn, hip); mid.copy(hip).addScaledVector(ax, 0.3); put(mid, ax, side, 0.131 * kl * s, 0.014, 0.13 * kl * s, shade(o.pants, 0.82));
+          put(kn, ax, side, 0.128 * kl * s, 0.016, 0.127 * kl * s, shade(o.pants, 0.78));
+          ax.subVectors(ft, kn); mid.copy(calf); put(mid, ax, side, 0.118 * s, 0.03, 0.118 * s, shade(o.pants, 1.12));
+        }
         if (shoeOn) { // climbing shoe: teal upper, toe longer and pointed down, dark rubber rand
           const q = C.shoes.climbScale; shAx.copy(fwd).addScaledVector(UP, -0.4);
           mid.copy(ft).addScaledVector(fwd, 0.1 * q).addScaledVector(UP, -0.03 * q); put(mid, shAx, side, 0.08 * q, 0.19 * q, 0.07 * q, C.shoes.upper);

@@ -1,4 +1,6 @@
 import { C } from '../config.js';
+import { cleanLook } from '../data/look.js';
+import { cleanName } from '../net/protocol.js';
 const KEY = 'peendiwa.v1';
 const isObj = o => o && typeof o === 'object' && !Array.isArray(o);
 // Always returns a plain object, whatever is (or is not) in localStorage.
@@ -163,3 +165,11 @@ export function getBoard() {
   return { plan, ev };
 }
 export function setBoard(f) { const s = load(), b = getBoard(); f(b); s.board = b; save(s); return b; }
+
+// CC1 the character: look {b, sk, hs, hc, ey, br, tp, pn, ht, tc, pc, hk} (data/look.js; read cleaned, a bad field is its default) and the name friends see (16 characters). hasLook(): the creator has been done once.
+export const hasLook = () => load().lookDone === true;   // the creator was finished once (Done); a figure half made when the page closed asks again
+export function setLookDone() { const s = load(); s.lookDone = true; save(s); }
+export const getLook = () => cleanLook(load().look);
+export function setLook(l) { const s = load(); s.look = cleanLook(l); save(s); return s.look; }
+export const getName = () => cleanName(load().playerName);
+export function setName(n) { const s = load(); s.playerName = cleanName(n); save(s); return s.playerName; }
