@@ -7,13 +7,13 @@ import { vnoise, smoothstep, lerp, hash } from './noise.js';
 const rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const P = Object.fromEntries(Object.entries({
   // the backdrop's own colours (islandBackdrop COL): the ground fades into them at the cut
-  sand: '#d9c79b', grass: '#829a5f', forest: '#6a8a4c',
-  // grass: soft patches, never one flat green
-  grassHi: '#9bb15f', grassYel: '#b3b868', grassLo: '#628a4a', moss: '#5f8a55', clover: '#8fb862', dry: '#a9a468',
+  sand: '#d9c79b', grass: '#86a255', forest: '#6c8f4a',
+  // grass: soft patches, never one flat green (V2: more yellow in the sun, deeper in the hollows, as the goal's meadow)
+  grassHi: '#a6bc57', grassYel: '#c2c260', grassLo: '#5a8745', moss: '#58835a', clover: '#8dbd5e', dry: '#b0a863',
   // sand
   sandHi: '#e6d6ab', sandLo: '#c9b583', wet: '#b4a174', duneGrass: '#a9a863', trod: '#c4aa78', trodWorn: '#b39a68',
   // dirt: warm ochre, worn centre darker, dusty edge lighter
-  dirt: '#aa8b5f', dirtWorn: '#957653', dirtEdge: '#bfa578', fleckLo: '#7e6a4e', fleckHi: '#dccfb2',
+  dirt: '#c39a5e', dirtWorn: '#a57c4c', dirtEdge: '#d6b680', fleckLo: '#85673f', fleckHi: '#ecdcb6',
   // stone
   stone: '#a8a38e', stoneHi: '#c4bda3', stoneLo: '#8d8a78',
 }).map(([k, v]) => [k, rgb(v)]));
@@ -23,11 +23,11 @@ export const FIELD = { height: null };
 
 // per zone: base ground, the colour the seam fades into, scatter counts, flowers on or off. tufts / flowers / pebbles are caps (the scatter fills what the field allows).
 export const STYLE = {
-  coast:    { base: 'sand',  edge: 'sand',   grass: 0.0,  drift: 0.0,  clover: 0.0,  stony: 0.0,  dune: 1, tufts: 900,  flowers: 0,    pebbles: 520, tuft: ['#b5b06a', '#a0a85f', '#c0b873'] },
-  camp:     { base: 'grass', edge: 'grass',  grass: 0.9,  drift: 0.35, clover: 0.6,  stony: 0.0,  dune: 0, tufts: 2600, flowers: 320,  pebbles: 380, tuft: ['#7da859', '#8fb35f', '#6f9a50'] },
-  woods:    { base: 'forest', edge: 'forest', grass: 1.0, drift: 1.0,  clover: 1.0,  stony: 0.0,  dune: 0, tufts: 1600, flowers: 320, pebbles: 300, tuft: ['#6f9d4f', '#85ad56', '#5e8e48', '#9bb85c'] },
-  crags:    { base: 'forest', edge: 'forest', grass: 0.8, drift: 0.25, clover: 0.2,  stony: 0.9,  dune: 0, tufts: 2800, flowers: 160,  pebbles: 900, tuft: ['#6c9450', '#7d9d58', '#8d9f5c'] },
-  wallbase: { base: 'forest', edge: 'grass',  grass: 0.7, drift: 0.12, clover: 0.1,  stony: 1.0,  dune: 0, tufts: 1700, flowers: 70,   pebbles: 800, tuft: ['#6c9450', '#7d9d58', '#8d9f5c'] },
+  coast:    { base: 'sand',  edge: 'sand',   grass: 0.0,  drift: 0.0,  clover: 0.0,  stony: 0.0,  dune: 1, tufts: 520,  flowers: 0,    pebbles: 520, bushes: 0, tuft: ['#b5b06a', '#a0a85f', '#c0b873'] },
+  camp:     { base: 'grass', edge: 'grass',  grass: 0.9,  drift: 0.35, clover: 0.6,  stony: 0.0,  dune: 0, tufts: 1250, flowers: 400,  pebbles: 380, bushes: 40, tuft: ['#7da859', '#8fb35f', '#6f9a50'] },
+  woods:    { base: 'forest', edge: 'forest', grass: 1.0, drift: 1.0,  clover: 1.0,  stony: 0.0,  dune: 0, tufts: 800, flowers: 380, pebbles: 300, bushes: 70, tuft: ['#6f9d4f', '#85ad56', '#5e8e48', '#9bb85c'] },
+  crags:    { base: 'forest', edge: 'forest', grass: 0.8, drift: 0.25, clover: 0.2,  stony: 0.9,  dune: 0, tufts: 1300, flowers: 220,  pebbles: 900, bushes: 50, tuft: ['#6c9450', '#7d9d58', '#8d9f5c'] },
+  wallbase: { base: 'forest', edge: 'grass',  grass: 0.7, drift: 0.12, clover: 0.1,  stony: 1.0,  dune: 0, tufts: 850, flowers: 90,   pebbles: 800, bushes: 30, tuft: ['#6c9450', '#7d9d58', '#8d9f5c'] },
   azure:    { base: 'sand',  edge: 'sand',   grass: 0.0,  drift: 0.0,  clover: 0.0,  stony: 0.0,  dune: 0, tufts: 0,    flowers: 0,    pebbles: 0,   tuft: [] },
 };
 export const FLOWER = ['#f4f1e6', '#f5d34a', '#e98fb0', '#a77bd1', '#fbfaf2', '#f3b23d'];   // white (twice), yellow, pink, a little purple, marigold
@@ -49,13 +49,13 @@ export function makeField(D, id) {
   for (const t of walkTrails(D)) for (let i = 1; i < t.points.length; i++) {
     const [ax, az] = t.points[i - 1], [bx, bz] = t.points[i];
     if (Math.max(ax, bx) < near[0] || Math.min(ax, bx) > near[2] || Math.max(az, bz) < near[1] || Math.min(az, bz) > near[3]) continue;
-    trail.push([ax, az, bx, bz, 1.0]);
+    trail.push([ax, az, bx, bz, 1.3]);
   }
   // gates: the trail link ends in this zone (two posts 2.8 m apart): a worn patch between them, and a narrower footpath from there to the spawn
   const gates = [], foot = [], spots = [], sp = z.spawn.pos;
   for (const L of D.links.filter(l => l.kind === 'trail')) for (const e of [L.a, L.b]) if (e.zone === id) {
     gates.push(e.pos); spots.push([e.pos[0], e.pos[1], 2.6]);
-    foot.push([e.pos[0], e.pos[1], sp[0], sp[1], 0.42]);
+    foot.push([e.pos[0], e.pos[1], sp[0], sp[1], 0.55]);
   }
   spots.push([sp[0], sp[1], 2.1]);
   const clearing = id === 'camp' && z.rest?.pos ? { x: z.rest.pos[0], z: z.rest.pos[1], r: 11 } : null;
@@ -151,10 +151,10 @@ export const walkTrails = D => (D.trails || []).filter(t => { const l = (D.links
 // every path shape on the island: trails (w 1.0), the footpath from each trail end to its zone's spawn, the worn spots at gates and spawn, Basecamp's clearing
 export function pathShapes(D, ids) {
   const trail = [], foot = [], spots = [], clear = [];
-  for (const t of walkTrails(D)) for (let i = 1; i < t.points.length; i++) trail.push([...t.points[i - 1], ...t.points[i], 1.0]);
+  for (const t of walkTrails(D)) for (let i = 1; i < t.points.length; i++) trail.push([...t.points[i - 1], ...t.points[i], 1.3]);
   for (const z of D.zones) {
     if (ids && !ids.includes(z.id)) continue; const sp = z.spawn?.pos; if (!sp) continue;
-    for (const L of (D.links || []).filter(l => l.kind === 'trail')) for (const e of [L.a, L.b]) if (e.zone === z.id) { spots.push([e.pos[0], e.pos[1], 2.6]); foot.push([e.pos[0], e.pos[1], sp[0], sp[1], 0.42]); }
+    for (const L of (D.links || []).filter(l => l.kind === 'trail')) for (const e of [L.a, L.b]) if (e.zone === z.id) { spots.push([e.pos[0], e.pos[1], 2.6]); foot.push([e.pos[0], e.pos[1], sp[0], sp[1], 0.55]); }
     spots.push([sp[0], sp[1], 2.1]);
     if (z.id === 'camp' && z.rest?.pos) clear.push([z.rest.pos[0], z.rest.pos[1], 11]);
   }
