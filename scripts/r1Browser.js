@@ -13,10 +13,12 @@ R.allBuiltAtLoad = K().faces.every(f => f.routes?.length > 0) && K().routes.leng
 const rg = g.crags.mesh.geometry, P = rg.attributes.position.array, I = rg.index.array, NT = I.length / 3;
 const tv = t => [0, 1, 2].map(k => [P[I[t * 3 + k] * 3], P[I[t * 3 + k] * 3 + 1], P[I[t * 3 + k] * 3 + 2]]);
 const bins = new Map(), cell = 2, key = (i, j) => i * 100003 + j;
-for (let t = 0; t < NT; t++) { const v = tv(t), xs = v.map(p => p[0]), zs = v.map(p => p[2]); for (let i = Math.floor(Math.min(...xs) / cell); i <= Math.floor(Math.max(...xs) / cell); i++) for (let j = Math.floor(Math.min(...zs) / cell); j <= Math.floor(Math.max(...zs) / cell); j++) { const k = key(i, j); if (!bins.has(k)) bins.set(k, []); bins.get(k).push(v); } }
+const solidT = new Uint8Array(NT); for (const [a0, b0] of g.crags.mesh.userData.solid || [[0, NT]]) for (let t = a0; t < b0; t++) solidT[t] = 1;
+const sbins = new Map();
+for (let t = 0; t < NT; t++) { const v = tv(t), xs = v.map(p => p[0]), zs = v.map(p => p[2]); for (let i = Math.floor(Math.min(...xs) / cell); i <= Math.floor(Math.max(...xs) / cell); i++) for (let j = Math.floor(Math.min(...zs) / cell); j <= Math.floor(Math.max(...zs) / cell); j++) { const k = key(i, j); if (!bins.has(k)) bins.set(k, []); bins.get(k).push(v); if (solidT[t]) { if (!sbins.has(k)) sbins.set(k, []); sbins.get(k).push(v); } } }
 const inside = (x, y, z) => {   // parity of the faces above the point (the cliffs are closed solids)
   x += 1.3e-4; z += 0.9e-4; let n = 0;
-  for (const [a, b, c] of bins.get(key(Math.floor(x / cell), Math.floor(z / cell))) || []) {
+  for (const [a, b, c] of sbins.get(key(Math.floor(x / cell), Math.floor(z / cell))) || []) {
     const d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]); if (Math.abs(d) < 1e-9) continue;
     const l1 = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d, l2 = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d, l3 = 1 - l1 - l2;
     if (l1 < 0 || l2 < 0 || l3 < 0) continue; if (l1 * a[1] + l2 * b[1] + l3 * c[1] > y) n++;

@@ -95,6 +95,11 @@ export function cragFace(o) {
     const l = blocks[j - 1] || blocks[j + 1], r = blocks[j + 1] || blocks[j - 1];
     if (l && r) { bl.H = (l.H + r.H) / 2; bl.f = (bl.H - yS) / (yTop - yS); }
   });
+  blocks.forEach((bl, j) => {   // a block under 6.5 m wide is never a small box on the crest: within 1.6 m of both neighbours (the big blocks carry the big steps)
+    if (bl.b - bl.a >= 6.5 || near(bl.a, bl.b)) return;
+    const hs = [blocks[j - 1], blocks[j + 1]].filter(Boolean).map(q => q.H); if (!hs.length) return;
+    const lo = Math.max(...hs) - 1.6, hi = Math.min(...hs) + 1.6; bl.H = lo <= hi ? clamp(bl.H, lo, hi) : (lo + hi) / 2; bl.f = (bl.H - yS) / (yTop - yS);
+  });
   const Hb = Math.min(...blocks.map(b => b.H)) - 0.3, fb = (Hb - yS) / (yTop - yS);
   // ao: how far the band above this one juts out over it (dark under it)
   const dipAt = (b, x) => dip * x, blockAt = x => { let j = 0; while (j < nBl - 1 && x > blocks[j].b) j++; return j; };
@@ -192,15 +197,18 @@ export function cragFace(o) {
   const chunks = [], nCh = Math.round(6 + 4 * rnd());
   for (let n = 0, tries = 0; n < nCh && tries < 80; tries++) {
     const lx = (rnd() * 2 - 1) * (hw + 1.8), front = rnd() < 0.8, lz = front ? Zf + 1.9 + 1.4 * rnd() : -D - 1 - rnd(), sz = 0.7 + 0.5 * rnd(), qx = wx(lx, lz), qz = wz(lx, lz);
-    const c = { x: qx, z: qz, s: sz, a: rnd() * Math.PI, h: 1.0 + 0.4 * rnd(), w: 0.7 + 0.5 * rnd(), k: [0, 1, 2, 3, 4, 5, 6, 7].map(() => 0.85 + 0.3 * rnd()), moss: rnd() < 0.4 };
-    if (corridors.some(([u, h]) => Math.abs(lx - u) < h + 1.5) || avoid(qx, qz, sz) || chunks.some(q => Math.hypot(q.x - qx, q.z - qz) < 1.6)) continue;
+    const c = { x: qx, z: qz, s: 0.8 + 0.3 * rnd(), a: rnd() * Math.PI, h: 0.85 + 0.25 * rnd(), w: 0.9 + 0.4 * rnd(), k: Array.from({ length: 12 }, () => 0.72 + 0.5 * rnd()), tx: (rnd() - 0.5) * 0.5, tz: (rnd() - 0.5) * 0.5, moss: rnd() < 0.4 };
+    if (corridors.some(([u, h]) => Math.abs(lx - u) < h + 1.5) || avoid(qx, qz, sz) || chunks.some(q => Math.hypot(q.x - qx, q.z - qz) < 2.2)) continue;
     chunks.push(c); n++;
   }
+  // each loose block: a twisted icosahedron (12 corners pushed in and out, wider than tall, tipped over, its foot in the ground), as the A4 rock lumps
+  const PHI = (1 + Math.sqrt(5)) / 2, IV = [[0, 1, PHI], [0, -1, PHI], [0, 1, -PHI], [0, -1, -PHI], [1, PHI, 0], [-1, PHI, 0], [1, -PHI, 0], [-1, -PHI, 0], [PHI, 0, 1], [-PHI, 0, 1], [PHI, 0, -1], [-PHI, 0, -1]].map(v => { const l = Math.hypot(...v); return v.map(q => q / l); });
+  const IF = [[0, 1, 8], [0, 8, 4], [0, 4, 5], [0, 5, 9], [0, 9, 1], [1, 6, 8], [8, 6, 10], [8, 10, 4], [4, 10, 2], [4, 2, 5], [5, 2, 11], [5, 11, 9], [9, 11, 7], [9, 7, 1], [1, 7, 6], [3, 6, 7], [3, 7, 11], [3, 11, 2], [3, 2, 10], [3, 10, 6]];
   for (const c of chunks) {
-    const gy = ground(c.x, c.z), ca = Math.cos(c.a), sa = Math.sin(c.a), pt = (sx, top, sz2, m) => { const sq = top ? 0.45 + 0.35 * c.k[(m + 3) % 8] : 1, ex = sx * c.w * c.k[m] * 0.5 * sq + (top ? (c.k[(m + 1) % 8] - 1) * 0.5 : 0), ez = sz2 * c.s * c.k[m] * 0.5 * sq + (top ? (c.k[(m + 5) % 8] - 1) * 0.5 : 0); return [c.x + ca * ex - sa * ez, gy - 0.2 + (top ? c.h * (0.7 + 0.45 * c.k[(m + 2) % 8]) : 0), c.z + sa * ex + ca * ez]; };
-    const V = [pt(-1, 0, -1, 0), pt(1, 0, -1, 1), pt(1, 0, 1, 2), pt(-1, 0, 1, 3), pt(-0.6, 1, -0.6, 4), pt(0.6, 1, -0.7, 5), pt(0.7, 1, 0.6, 6), pt(-0.7, 1, 0.7, 7)], mid = [c.x, gy + c.h * 0.4, c.z];
-    const paint = ny => (c.moss ? (ny > 0.5 ? MD : LI) : ny > 0.5 ? SH : LI);   // limestone; the mossy ones green only on top
-    for (const [a, b, c2, d] of [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 6, 7]]) { tri(V[a], V[b], V[c2], paint, mid); tri(V[a], V[c2], V[d], paint, mid); }
+    const gy = ground(c.x, c.z), ca = Math.cos(c.a), sa = Math.sin(c.a), cy = gy + 0.05;
+    const V = IV.map(([vx, vy, vz], m) => { const k = c.k[m], ex = vx * c.w * k, ez = vz * c.s * k; return [c.x + ca * ex - sa * ez, cy + vy * c.h * k * (vy > 0.8 ? 0.72 : 1) + c.tx * ex + c.tz * ez, c.z + sa * ex + ca * ez]; }), mid = [c.x, cy, c.z];
+    const mossy = new THREE.Color().copy(LI).lerp(MD, 0.45), paint = ny => (c.moss ? (ny > 0.6 ? mossy : LI) : ny > 0.5 ? SH : LI);   // limestone; the mossy ones are green only on their top, and only half
+    for (const [a, b, d] of IF) tri(V[a], V[b], V[d], paint, mid);
   }
   const solidTris = pos.length / 9;   // the closed rock (body and loose blocks) comes first: the fringe and the talus are open sheets laid on it
   // grass hangs over the edge of the crest: ragged teeth 0.3 - 1.5 m long (over every front edge that is not a step between two blocks), as the tops of the old pillars stayed green

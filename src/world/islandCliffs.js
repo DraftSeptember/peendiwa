@@ -57,6 +57,7 @@ function bulges(p, cores, ground) {
 export function planCliffs(D, zoneId, ground, cragFace) {
   const rock = cliffRock(D, zoneId, ground, cragFace), mesh = new THREE.Mesh(mergeGeometries(rock.map(p => p.g.clone())), toon('vc', { pal: 'rock' }));
   mesh.name = 'cliffs-' + zoneId; mesh.receiveShadow = true;
+  { let off = 0; mesh.userData.solid = rock.map(p => { const n = p.g.index ? p.g.index.count / 3 : p.g.attributes.position.count / 3, r = [off, off + (p.g.userData.bodyTris ?? n)]; off += n; return r; }); }   // R1: the closed rock of each cliff (triangle ranges): the grass fringe and the talus after it are open sheets (for the checks)
   const faces = [], routes = [], colliders = rock.flatMap(p => p.cores.map(c => ({ ...c, h: 99 })));
   rock.forEach(p => colliders.push(...bulges(p, p.cores, ground)));   // B3
   for (const r of (D.routes || [])) {
