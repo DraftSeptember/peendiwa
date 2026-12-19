@@ -8,7 +8,8 @@
 import * as THREE from 'three';
 import { input } from '../core/input.js';
 import { modes } from '../core/modes.js';
-import { ik2 } from '../char/rig.js';
+import { ik2, newPose, JOINTS } from '../char/rig.js';
+import { createStep } from '../climb/boardStep.js';   // B5: on and off the kayak on foot
 import { groundHeight } from './terrain.js';
 import { colliders } from './colliders.js';
 import { toon } from '../render/toon.js';
@@ -41,6 +42,7 @@ export function createPaddle({ scene, camera, cam, hero, isFree = () => true, ri
   const hullGeo = kayakGeo(), mat = toon('vc');
   const boats = [0, 1].map(i => { const m = new THREE.Mesh(hullGeo, mat); m.castShadow = m.receiveShadow = true; m.name = 'kayak'; scene.add(m); const [x, z, yaw] = DOCKS.find(d => d.home === i).berth[0]; return { i, m, x, z, yaw, dock: DOCKS.find(d => d.home === i).id, slot: 0, glide: null }; });
   const oar = new THREE.Mesh(paddleGeo(), mat); oar.castShadow = true; oar.visible = false; oar.name = 'kayak-paddle'; scene.add(oar);
+  const step = createStep(), seatedP = newPose(), seatTo = { x: 0, y: 0, z: 0 }, sstep = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
   const st = { on: false, k: -1, v: 0, ph: 0, bob: 0, turning: false, edgeTurns: 0, bumps: 0, unstuck: 0, boards: 0, lands: 0, dist: 0, near: null, dock: null, hintT: 0, maxEdge: 0, inLand: 0 };
 
   // ---------- the water: deep enough, and nothing standing in it
@@ -83,22 +85,40 @@ export function createPaddle({ scene, camera, cam, hero, isFree = () => true, ri
   const nearBoat = () => { let best = null, bd = PADDLE.boardRange; for (const b of boats) { if (b.glide) continue; const d = Math.hypot(hero.s.x - b.x, hero.s.z - b.z); if (d < bd) { bd = d; best = b; } } return best && { b: best, d: bd }; };
   const canBoard = () => !st.on && isFree() && modes.mode === 'walk' && !modes.uiOpen && !hero.s.busy && !!nearBoat() && groundHeight(hero.s.x, hero.s.z) > SEA - 0.3;
   function nearDock(x, z) { let best = null, bd = PADDLE.landRange; for (const d of DOCKS) { const e = Math.hypot(x - d.berth[0][0], z - d.berth[0][1]); if (e < bd) { bd = e; best = d; } } return best; }
-  const canLand = () => st.on && !modes.uiOpen && !!st.dock && Math.abs(st.v) < PADDLE.landSpeed;
+  const canLand = () => st.on && !st.leave && !modes.uiOpen && !!st.dock && Math.abs(st.v) < PADDLE.landSpeed && !st.boarding;
 
   function board(k) {
     if (!canBoard()) return false; loadBoxes(); const n = nearBoat(), b = k !== undefined ? boats[k] : n.b;
     st.on = true; st.k = b.i; st.v = 0; st.ph = 0; st.turning = false; st.boards++; b.dock = null; oar.visible = true;
     if (blocked(b.x, b.z, b.yaw)) { const e = escape(b); if (e) [b.x, b.z] = e; }
-    hero.s.vx = hero.s.vz = 0; hero.s.speed = 0; place(0); cam.st.yaw = b.yaw; cam.st.pitch = 0.08; cam.update(1, hero, st.t || 0);
+    const from = { x: hero.s.x, y: hero.s.y, z: hero.s.z }; hero.s.vx = hero.s.vz = 0; hero.s.speed = 0; place(0); seatTo.x = b.x; seatTo.z = b.z; seatTo.y = SEA - 0.25;
+    st.boarding = step.start(from, seatTo, hero.s.yaw); if (st.boarding) { hero.s.x = from.x; hero.s.z = from.z; hero.s.y = from.y; step.pose(hero.pose); }   // B5: you walk to the seat (up to 11 m), then you paddle
+    cam.st.yaw = b.yaw; cam.st.pitch = 0.08; cam.update(1, hero, st.t || 0);
     say('kayakHint', 5); return true;
   }
   function land() {
     if (!canLand()) return false; const d = st.dock, b = boats[st.k];
     const taken = boats.some(o => o !== b && o.dock === d.id && o.slot === 0), slot = taken ? 1 : 0, [bx, bz, by] = d.berth[slot];
     b.glide = { from: [b.x, b.z, b.yaw], to: [bx, bz, by], t: 0 }; b.dock = d.id; b.slot = slot;
-    st.on = false; st.k = -1; st.v = 0; st.lands++; st.lastLand = d.id; oar.visible = false;
-    const [x, z, yaw] = d.land; hero.teleport(x, z, yaw); hero.s.y = groundHeight(hero.s.x, hero.s.z); hero.s.speed = 0; cam.st.yaw = yaw; cam.st.pitch = 0;
-    hero.update?.(0, NOMOVE, cam.st.yaw); tip.show(false); st.hintT = 0; return true;
+    st.v = 0; st.lands++; st.lastLand = d.id; oar.visible = false; tip.show(false); st.hintT = 0;
+    const [x0, z0, yaw] = d.land, s = hero.s, keep = { x: s.x, y: s.y, z: s.z, yaw: s.yaw }; hero.teleport(x0, z0, yaw); const x = s.x, z = s.z; Object.assign(s, keep);   // (where the world puts you at the dock: the walk ends on that spot)
+    st.leave = { x, z, yaw, k: st.k }; seatTo.x = x; seatTo.z = z; seatTo.y = groundHeight(x, z); seatFrom(b);
+    if (!step.start({ x: hero.s.x, y: hero.s.y, z: hero.s.z }, seatTo, b.yaw)) finishLand();   // B5: on foot to the dock (up to 10 m), not a jump
+    return true;
+  }
+  const seatFrom = b => { hero.s.x = b.x; hero.s.z = b.z; };
+  function finishLand() {
+    const q = st.leave; st.leave = null; st.on = false; st.k = -1; st.v = 0;
+    hero.teleport(q.x, q.z, q.yaw); hero.s.y = groundHeight(hero.s.x, hero.s.z); hero.s.speed = 0; hero.update?.(0, NOMOVE, cam.st.yaw);
+  }
+  // B5: the walk to the seat or off it: the walking pose, easing into (or out of) the seated one over the last (first) part of the way
+  function stepFrame(dt, t) {
+    const out = !!st.leave, going = step.advance(dt, seatTo, t), k = Math.min(1, step.S.t / step.S.T);
+    place(dt); for (const j of JOINTS) seatedP[j].copy(hero.pose[j]);   // (place wrote the seated pose into the hero's: keep it, then lay the walking pose over it)
+    step.pose(hero.pose); const w = out ? 1 - sstep(k / 0.3) : sstep((k - 0.6) / 0.4);   // w: the share of the seated pose
+    for (const j of JOINTS) hero.pose[j].lerp(seatedP[j], w);
+    hero.s.x = step.sim.x; hero.s.z = step.sim.z; hero.s.y = step.sim.y; hero.s.yaw = step.sim.hd; hero.s.speed = step.sim.speed; hero.s.vx = hero.s.vz = 0;
+    cam.update(dt, hero, t); if (!going) { if (out) finishLand(); else st.boarding = false; }
   }
   input.on('key', c => {
     if (c !== 'KeyE') return;
@@ -184,7 +204,8 @@ export function createPaddle({ scene, camera, cam, hero, isFree = () => true, ri
       // a kayak left at someone else's dock goes home once you are far from it (so each dock has its own when you get there)
       if (!st.on || b.i !== st.k) { const H = DOCKS.find(d => d.home === b.i); if (b.dock !== H.id && Math.hypot(hero.s.x - b.x, hero.s.z - b.z) > PADDLE.homeAfter) { const busy = boats.some(o => o !== b && o.dock === H.id && o.slot === 0); b.slot = busy ? 1 : 0; [b.x, b.z, b.yaw] = H.berth[b.slot]; b.dock = H.id; b.glide = null; st.homed = (st.homed | 0) + 1; } }
     }
-    if (st.on) {
+    if (st.on && step.S.on) { stepFrame(dt, t); st.stroke = 0; }
+    else if (st.on) {
       const b = boats[st.k], driving = steer(dt); move(dt);
       st.stroke += ((driving || Math.abs(st.v) > 0.4 ? 1 : 0) - st.stroke) * damp(4, dt);
       st.ph += dt * (2.4 + Math.abs(st.v) * 0.35) * (driving ? 1 : 0.25) * Math.sign(st.v || 1);
@@ -193,12 +214,13 @@ export function createPaddle({ scene, camera, cam, hero, isFree = () => true, ri
     } else st.stroke = 0;
     for (const b of boats) drawBoat(b, t);
     // the pill: board, or get out at a dock
-    const show = st.on ? canLand() : canBoard() && nearBoat().d <= rival() + 0.01;
+    const show = st.on ? canLand() && !step.S.on : canBoard() && nearBoat().d <= rival() + 0.01;
     if (show) { setPill(st.on ? 'kayakOut' : 'kayak'); pill.show(true); const b = st.on ? boats[st.k] : nearBoat().b; V.set(b.x, SEA + (st.on ? 2.3 : 1.6), b.z); pill.place(V, camera); } else pill.show(false);
     if (st.hintT > 0) { st.hintT -= dt; if (!st.on) st.hintT = 0; if (!tip.visible && st.hintT > 0) tip.show(true); if (tip.visible) { V.set(hero.s.x, SEA + 2.9, hero.s.z); tip.place(V, camera); } if (st.hintT <= 0) tip.show(false); } else if (tip.visible) tip.show(false);
   }
   st.stroke = 0;
   function reset() {   // (debug, tests) off the water, every kayak at its home berth
+    step.S.on = false; st.leave = null; st.boarding = false;
     if (st.on) { st.on = false; st.k = -1; st.v = 0; oar.visible = false; tip.show(false); }
     for (const b of boats) { const H = DOCKS.find(d => d.home === b.i); [b.x, b.z, b.yaw] = H.berth[0]; b.dock = H.id; b.slot = 0; b.glide = null; }
   }

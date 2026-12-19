@@ -22,6 +22,9 @@ import { inkEl } from '../ui/ink.js';
 import { t as tr, onLang } from '../data/lang.js';
 import { load, save } from '../core/save.js';
 import { createBelayCam } from './belayCam.js';
+import { slipAt } from './nokPlan.js';
+import { damp } from '../core/ease.js';
+import { createStep } from './boardStep.js';   // B5: on and off the boat on foot
 import { createBoat } from '../world/islandBoat.js';
 import { createPaddle } from '../world/paddle.js';   // O5: the kayak you paddle yourself
 import { dock } from '../ui/theme.js';   // N8: the UI kit's corners
@@ -41,11 +44,12 @@ function ladderGeo(x, z) {
   return mergeGeometries(parts);
 }
 
-export function createDws({ scene, group, camera, cam, hero, climb, routes, gear, isLive, ladders = D.ladders.map(z => [D.ladderX, z]), onSwim = null, blocked = () => false }) {
+export function createDws({ scene, group, camera, cam, hero, climb, routes, gear, isLive, ladders = D.ladders.map(z => [D.ladderX, z]), onSwim = null, blocked = () => false, onLook = () => false }) {
   const nok = climb.nok, S = nok.S, ps = nok.pose, dbg = climb.debug;
   const boat = createBoat(); group.add(boat.group);
   const lad = new THREE.Mesh(mergeGeometries(ladders.map(([x, z]) => ladderGeo(x, z))), toon('vc')); lad.castShadow = true; group.add(lad);
   const st = { mode: 'none', splashed: false, sinkT: -1, depth: 0, out: 0, cheer: 0, reply: 0, fade: 0, lap: 0, hint: '', hintT: 0, near: false, swims: 0, outs: 0, lastLadder: -1, rows: 0, watched: 0, climbs: 0, route: null };
+  const step = createStep(), landTo = { x: 0, y: 0, z: 0 };   // B5: the walk to the seat and from it to the shore
   const boatPose = newPose(), seat = new THREE.Vector3(), V = new THREE.Vector3(), V2 = new THREE.Vector3(), sim = { x: 0, y: 0, z: 0, yaw: 0, phase: 0, speed: 0, t: 0 };
   const view = createBelayCam(camera);
   // O5: the kayaks (pier, Azure dock). Its pill and the rowboat's share E: the nearer one takes it. The rowboat is a rock to the kayak.
@@ -110,10 +114,11 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
   let soup = null;
   function triangles() {
     if (soup) return soup;
+    // B5: the far mesh is drawn tile by tile (an index of the tiles in view, world/islandBackdrop.js cull): the list is of all of it (its own raycast does the same), not of the tiles in view when it is first made
     soup = []; const meshes = new Set(), add = o => { if (o.isMesh && /^(islandBackdrop|cliffs-azure|rock-dws)$/.test(o.name)) meshes.add(o); }; scene.traverse(add); group.traverse(add);
     for (const o of meshes) {
       o.updateWorldMatrix(true, false);
-      const pos = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : pos.count, T = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], box = new THREE.Box3();
+      const pos = o.geometry.attributes.position, ix = o.name === 'islandBackdrop' ? null : o.geometry.index, n = ix ? ix.count : pos.count, T = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], box = new THREE.Box3();
       for (let i = 0; i + 2 < n; i += 3) {
         for (let k = 0; k < 3; k++) T[k].fromBufferAttribute(pos, ix ? ix.getX(i + k) : i + k).applyMatrix4(o.matrixWorld);
         box.setFromPoints(T); if (box.intersectsBox(AREA)) soup.push({ a: T[0].clone(), b: T[1].clone(), c: T[2].clone(), box: box.clone(), steep: Math.abs(look.subVectors(T[1], T[0]).cross(hitAt.subVectors(T[2], T[0])).normalize().y) < 0.7 });
@@ -201,7 +206,7 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
     if (modes.mode !== 'walk' || dbg.phase !== 'idle') return false;
     const id = ORDER[npc.laps % ORDER.length], w = climb.walls[id], r = routes.find(q => q.id === id); if (!w || !r) return false;
     const n = w.holds.length, gi = Math.max(0, r.gi ?? 0);
-    npc.B = { w, id, move: null, wait: KB.wait, second: null, topT: 0, willFall: Math.random() < D.npc.fall * (1 + gi / 4), fallAt: 3 + Math.floor(Math.random() * Math.max(1, n - 8)), fell: false, atTop: false };
+    npc.B = { w, id, move: null, wait: KB.wait, second: null, topT: 0, willFall: Math.random() < D.npc.fall * (1 + gi / 4), fallAt: slipAt(n, Math.random()), fell: false, atTop: false };
     npc.route = id; if (!nok.start(id, npc.ctl)) { npc.B = null; return false; }
     npc.state = 'climb'; npc.laps++; npc.log.push(id); return true;
   }
@@ -244,7 +249,12 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
   function placeHero(p, yaw) { hero.s.x = p.x; hero.s.y = p.y - B_DECK(); hero.s.z = p.z; hero.s.yaw = yaw; hero.s.vx = hero.s.vz = 0; hero.s.speed = 0; }
   const B_DECK = () => D.boat.deck + 0.04;
   function boatFigure(dt, t) {   // the player stands at the aft seat; a cheer raises an arm
-    boat.seat(seat); sim.x = seat.x; sim.y = seat.y; sim.z = seat.z; sim.yaw = boat.yaw; sim.phase = 0; sim.speed = 0; sim.t = t;
+    boat.seat(seat);
+    if (step.S.on) {   // B5: stepping in (the seat is the goal, the boat waits) or out (the shore is): a walk with a hop, never a jump
+      const land = st.mode === 'land'; step.advance(dt, land ? landTo : seat, t); const e = sstep(step.S.t / step.S.T);
+      placeHero(step.sim, step.sim.yaw); hero.s.y = step.sim.y - B_DECK() * (land ? 1 - e : e); hero.s.speed = step.sim.speed; step.pose(boatPose); return;
+    }
+    sim.x = seat.x; sim.y = seat.y; sim.z = seat.z; sim.yaw = boat.yaw; sim.phase = 0; sim.speed = 0; sim.t = t;
     placeHero(seat, boat.yaw); walkPose(sim, boatPose);
     // standing on the deck: the feet are where the deck is, not where the sea floor is
     for (const k of ['l', 'r']) { const sd = k === 'l' ? 1 : -1, fx = Math.sin(sim.yaw), fz = Math.cos(sim.yaw); const f = boatPose[k + 'Foot'].set(sim.x + (-fz) * sd * 0.14 + fx * 0.05, sim.y + 0.07, sim.z + fx * sd * 0.14 + fz * 0.05); V.copy(boatPose.hips).addScaledVector(V2.set(-fz, 0, fx), sd * 0.1); ik2(V, f, 0.46, 0.46, V2.set(fx, 0.15, fz), boatPose[k + 'Knee']); }
@@ -302,10 +312,12 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
     if (dbg.phase === 'idle') { st.mode = 'swim'; return false; }
     st.climbs++; st.shake = 0; return true;
   }
-  const tags = new Map(routes.map((r, i) => { const b = makeLabel(r, () => climbFrom(r.id), 61 + i, null, null); b.el.classList.add('dwstag'); return [r.id, b]; }));
+  // B5: the Look button of a route (the camera on the face, tap a hold for a tick) is back, on the buoy's label: from the water, as the route's marker is
+  const lookAt = id => st.mode === 'swim' && !modes.uiOpen && onLook(id);
+  const tags = new Map(routes.map((r, i) => { const b = makeLabel(r, () => climbFrom(r.id), 61 + i, () => lookAt(r.id), null); b.el.classList.add('dwstag'); return [r.id, b]; }));
   function routeTags() {
     let best = null, bd = D.grab;
-    if (st.mode === 'swim' && !modes.uiOpen) for (const r of routes) { const d = Math.hypot(hero.s.x - r.marker.x, hero.s.z - r.marker.z); if (d < bd) { bd = d; best = r; } }
+    if (st.mode === 'swim' && !modes.uiOpen && modes.mode === 'walk') for (const r of routes) { const d = Math.hypot(hero.s.x - r.marker.x, hero.s.z - r.marker.z); if (d < bd) { bd = d; best = r; } }
     st.route = best?.id ?? null;
     for (const [id, b] of tags) { const on = id === st.route; if (on && !b.visible) b.refresh(); b.show(on); if (on) b.place(V.set(best.marker.x, SEA + 1.6, best.marker.z), camera); }
   }
@@ -348,7 +360,12 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
   const emote = makeBubble('', { seed: 91 }), thanks = makeBubble('', { seed: 93 }), tip = makeBubble('', { seed: 95 });
   function say(text, sec = 3, tag = '') { st.hint = text; st.hintT = sec; st.hintTag = tag; tip.set(`<div style="font-size:16px;font-weight:700;line-height:1.35">${text}</div>`); }
   const canBoard = () => st.mode === 'none' && !paddle.on && isLive() && modes.mode === 'walk' && !modes.uiOpen && boat.moored && Math.hypot(hero.s.x - D.boat.moor[0], hero.s.z - D.boat.moor[1] + 8) < D.boatRange + 6 && hero.s.x > 232;
-  function board() { if (!canBoard()) return false; st.mode = 'row'; st.rows++; boat.row('spot'); boatFigure(0, 0); cam.st.yaw = Math.atan2(D.boat.spot[0] - hero.s.x, D.boat.spot[1] - hero.s.z); cam.st.pitch = 0.05; setBar(); return true; }
+  function board() {
+    if (!canBoard()) return false; st.mode = 'row'; st.rows++; boat.seat(seat);
+    st.rowWait = step.start({ x: hero.s.x, y: hero.s.y, z: hero.s.z }, seat, hero.s.yaw);   // B5: you walk to the seat first; the boat leaves when you are in it
+    if (!st.rowWait) boat.row('spot');
+    boatFigure(0, 0); st.camTo = Math.atan2(D.boat.spot[0] - hero.s.x, D.boat.spot[1] - hero.s.z); cam.st.pitch = 0.05; if (!st.rowWait) cam.st.yaw = st.camTo; setBar(); return true;
+  }
   function watchStart() { if (st.mode !== 'out') return; st.mode = 'watch'; st.zoomed = false; st.watched++; view.begin(); npc.state = 'wait'; npc.t = D.npc.start; setBar(); }
   function watchStop() { if (st.mode !== 'watch') return; npcStop(); view.end(); st.mode = 'out'; restoreHero(); copyPose(boatPose, hero.pose); setBar(); }
   function swimToWall() {
@@ -363,6 +380,7 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
   }
   input.on('key', c => {
     if (c === 'KeyE' && st.mode === 'swim' && st.route) climbFrom(st.route);
+    else if (c === 'KeyL' && st.mode === 'swim' && st.route && modes.mode === 'walk') lookAt(st.route);
     else if (c === 'KeyE' && st.mode === 'none' && canBoard() && !hero.s.busy && boatPill.visible && !(paddle.pill.visible && paddle.nearBoat() && paddle.nearBoat().d <= Math.hypot(hero.s.x - D.boat.moor[0], hero.s.z - D.boat.moor[1]))) board();
     else if (st.mode === 'out') { if (c === 'KeyW') watchStart(); else if (c === 'KeyS') swimToWall(); else if (c === 'KeyB') rowBack(); }
     else if (st.mode === 'watch') { if (c === 'KeyH') cheer(); else if (c === 'Escape') watchStop(); else if (c === 'KeyS') swimToWall(); }
@@ -383,12 +401,21 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
     // the sea is the floor of a fall: the splash, the sink
     if (falling() && mine()) { const h = hero.pose.hips; if (!st.splashed && h.y < SEA + 0.6) { st.splashed = true; st.sinkT = 0; impact(h.x, h.z); } if (st.splashed) st.sinkT += dt; } else { st.splashed = false; st.sinkT = -1; }
     if (st.after && !npcOn() && dbg.phase === 'idle') { const f = st.after; st.after = null; f(); }
-    if (st.mode === 'swim') swimUpdate(dt, t);
+    if (st.mode === 'swim' && modes.mode !== 'inspect') swimUpdate(dt, t);   // (B5: while you look at the face, the swimmer waits)
     routeTags();
-    if (st.mode === 'row' || st.mode === 'back' || st.mode === 'out' || st.mode === 'watch') {
+    if (st.mode === 'row' || st.mode === 'back' || st.mode === 'land' || st.mode === 'out' || st.mode === 'watch') {
       boatFigure(dt, t); if (!npcOn()) copyPose(boatPose, hero.pose);
+      if (st.mode === 'row' && st.rowWait) { cam.st.yaw += Math.atan2(Math.sin(st.camTo - cam.st.yaw), Math.cos(st.camTo - cam.st.yaw)) * damp(3.5, dt); if (!step.S.on) { st.rowWait = false; boat.row('spot'); } }
       if (st.mode === 'row' && boat.out) { st.mode = 'out'; cam.st.yaw = -Math.PI / 2; cam.st.pitch = 0.12; setBar(); say(tr('dwsOutHint'), 5); }   // (the camera looks at the cliffs)
-      if (st.mode === 'back' && boat.moored) { st.mode = 'none'; const x = D.boat.moor[0] - 0.4, z = D.boat.moor[1] - 7.4; hero.teleport(x, z, Math.PI); hero.s.y = groundHeight(hero.s.x, hero.s.z); cam.st.yaw = Math.PI; cam.st.pitch = 0; setBar(); }
+      if (st.mode === 'back' && boat.moored) {   // B5: off the boat on foot (7 m to the shore), not a jump
+        boat.seat(seat); { const s = hero.s, keep = { x: s.x, y: s.y, z: s.z, yaw: s.yaw }; hero.teleport(D.boat.moor[0] - 0.4, D.boat.moor[1] - 7.4, Math.PI); landTo.x = s.x; landTo.z = s.z; landTo.y = groundHeight(s.x, s.z); Object.assign(s, keep); }   // (where the world puts you there: the walk ends on that spot)
+        st.mode = 'land';
+        if (!step.start({ x: seat.x, y: seat.y, z: seat.z }, landTo, boat.yaw)) step.S.on = false; setBar();
+      }
+      if (st.mode === 'land') {
+        cam.st.yaw += Math.atan2(Math.sin(Math.PI - cam.st.yaw), Math.cos(Math.PI - cam.st.yaw)) * damp(3, dt); cam.st.pitch += (0 - cam.st.pitch) * damp(3, dt);
+        if (!step.S.on) { st.mode = 'none'; hero.teleport(landTo.x, landTo.z, Math.PI); hero.s.y = groundHeight(hero.s.x, hero.s.z); setBar(); }
+      }
       if (st.mode === 'watch') watchUpdate(dt, t); else if (st.mode !== 'none') cam.update(dt, hero, t);
     }
     // the NPC climber
@@ -417,7 +444,7 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
 
   const api = {
     get on() { return st.mode !== 'none' || paddle.on; }, paddle, get mode() { return st.mode; }, get npcOn() { return npcOn(); }, st, npc, boat, view, ladders, update, onEnd, board, canBoard, watchStart, watchStop, swimToWall, rowBack, cheer, splash, startSwim, climbOut, bar, P, boatPill, emote, thanks, tip,
-    npcStart, npcStop, boatPose, ladderAt, sink, climbFrom, tags, buoys, fallCam: fall, label: high, get falling() { return falling(); }, swimBlocked,
+    npcStart, npcStop, boatPose, step, ladderAt, sink, climbFrom, tags, buoys, fallCam: fall, label: high, get falling() { return falling(); }, swimBlocked,
     draw(rig, shoes) { if (heroOn() && st.mode !== 'swim' && npcOn()) rig.draw(boatPose, undefined, 1, shoes); },   // the player's figure in the boat while the body in `hero.pose` is Nok's
     onTop() { st.topped = true; setBar(); say(tr('dwsJump'), 12, 'top'); }, get hero() { return hero.s; },
   };
