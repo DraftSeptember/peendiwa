@@ -6,4 +6,4 @@ float ink(vec2 uv,float z0,vec2 st){   // the depth's second difference in 1/z (
   float e=max(abs(a+b-2.*c0)*uProj.x/st.x,abs(c+d-2.*c0)*uProj.y/st.y)*z0*.5;
   return smoothstep(uInk.y,uInk.y*1.8,e)*(1.-smoothstep(uInk.z,uInk.w,z0))*uInkC.a; }
 `;
-export const withInk = fs => fs.replace('//INKPARS', PARS).replace('//INKST', 'vec2 ist=abs(vec2(dFdx(uv).x,dFdy(uv).y))*uInk.x;   // one output pixel is some source texels over the lens: the line is uInk.x output pixels wide everywhere').replace('//INKUSE', 'col=mix(col,uInkC.rgb,ink(uv,z0,ist));');
+export const withInk = fs => fs.replace('//INKPARS', PARS).replace('//INKST', 'vec2 ist=max(floor(abs(vec2(dFdx(uv).x,dFdy(uv).y))*uInk.x/uPx+.5),1.)*uPx;   // one output pixel is some source texels over the lens: the line is uInk.x output pixels wide everywhere').replace('//INKUSE', 'col=mix(col,uInkC.rgb,ink(uv,z0,ist));');
