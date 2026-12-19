@@ -16,9 +16,9 @@ const q05 = v => Math.round(v * 20) / 20;
 // o: { x, z, y0, H, W, yaw, seed, ground(x, z), corridors: [[u, half width]] (route lines: kept smooth, no roofs, no talus), tilt (rad, + leans out over the foot), roofs (count), avoid(x, z, r) (rubble keeps clear) }
 // -> { g (BufferGeometry), cores: [{ x, z, r }] (circles inside the rock, for the walk collision), tris }
 export function cragFace(o) {
-  const { x: cx, z: cz, y0, H, W, yaw, ground, corridors = [], tilt = 0, roofs = 1, avoid = () => false } = o, rnd = stream(o.seed, 'cragFace');
+  const { x: cx, z: cz, y0, H, W, yaw, ground, corridors = [], tilt = 0, zpush = 0, roofs = 1, avoid = () => false } = o, rnd = stream(o.seed, 'cragFace');
   const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = fz, rz = -fx;
-  const R = W / 2, hw = R * 1.04, Zf = 0.92 * R, D = 0.55 * R, yTop = y0 + H, tk = Math.tan(tilt);
+  const R = W / 2, hw = R * 1.04, Zf = 0.92 * R + zpush, D = 0.55 * R, yTop = y0 + H, tk = Math.tan(tilt);
   const wx = (lx, lz) => cx + rx * lx + fx * lz, wz = (lx, lz) => cz + rz * lx + fz * lz;
   const near = (a, b) => corridors.some(([u, h]) => a < u + h && b > u - h);   // does [a, b] touch a route line
 
@@ -226,8 +226,8 @@ export function cragFace(o) {
 
   // ---- the talus: a slope of fallen blocks from the wall down to the ground (1.4 - 2.1 m out, up to 1 m high at the wall), where there is no route line, path or pad
   let talusTris = 0; const talusFrom = pos.length / 9;
-  { const lanes = corridors.map(([u, h]) => [u - h - 0.7, u + h + 0.7]).sort((p, q) => p[0] - q[0]), free = []; let xc = -hw - 0.5;
-    for (const [a, b] of lanes) { if (a - xc > 1.8) free.push([xc, a]); xc = Math.max(xc, b); } if (hw + 0.5 - xc > 1.8) free.push([xc, hw + 0.5]);
+  { const lanes = corridors.map(([u, h]) => [u - Math.max(h + 0.7, 3.8), u + Math.max(h + 0.7, 3.8)]).sort((p, q) => p[0] - q[0]), free = []; let xc = -hw - 0.5;
+    for (const [a, b] of lanes) { if (a - xc > 1.6) free.push([xc, a]); xc = Math.max(xc, b); } if (hw + 0.5 - xc > 1.6) free.push([xc, hw + 0.5]);
     for (const [a, b] of free) {
       if (rnd() < 0.1) continue; const len = Math.min(b - a, 4 + 3.5 * rnd()), s0 = a + (b - a - len) * rnd(), n = Math.max(3, Math.ceil(len)), N = [];
       for (let k = 0; k <= n; k++) {

@@ -31,7 +31,7 @@ export function cliffRock(D, zoneId, ground, cragFace) {   // cragFace: world/cr
     const [x, z] = c.pos, R = c.w / 2, y0 = ground(x, z) - BURY, H = c.h + BURY + CAP, seed = (hashStr(c.seed || c.id) % 1000) / 37;
     if (c.shape === 'pillar' || !cragFace) return { deg: c.id, x, z, rad: R, top: y0 + H, g: pillar(x, z, y0, R, H, seed, true, 20, 16, 1), cores: [{ x, z, r: R * 0.75 }], cliff: c };
     const corridors = (D.routes || []).filter(r => r.cliff === c.id).map(r => [r.u || 0, C.climb.lead.face.width / 2 + 0.4]);
-    const f = cragFace({ x, z, y0, H, W: c.w, yaw: c.yaw * RAD, seed: c.seed || c.id, ground, corridors, tilt: LEAN[c.id] ?? 0, roofs: c.h > 20 ? 2 : 1, avoid });
+    const f = cragFace({ x, z, y0, H, W: c.w, yaw: c.yaw * RAD, seed: c.seed || c.id, ground, corridors, tilt: LEAN[c.id] ?? 0, zpush: c.push || 0, roofs: c.h > 20 ? 2 : 1, avoid });
     return { deg: c.id, x, z, rad: R, top: y0 + H, g: f.g, cores: f.cores, cliff: c };
   });
 }
