@@ -4,17 +4,18 @@
 // keep-clear ring (rocks, pads) or the zone's worn patches; everything shrinks to nothing towards the zone's edge so the backdrop seam stays clean.
 import * as THREE from 'three';
 import { rng, smoothstep, vnoise } from './noise.js';
-import { fieldNew, FLOWER } from './islandField.js';
+import { fieldNew, FLOWER, TUFT_K } from './islandField.js';
 import { walkTop } from './walkways.js';   // B3
 import { windPatch } from './wind.js';   // N7: the wind (direction, gusts, the hero parting the grass) is world/wind.js now; life.js advances it
+const KIT = await import('./treeKit.js');   // V2: the bush clump's model (the same small chunk as the trees')
 
 // ---- geometry (all coordinates local, base on y = 0, normals up so the blades light like the ground under them)
-function tuftGeo() {
-  const pos = [], col = [], nor = [], BL = [[0.0, 0.36, 0.14], [1.15, 0.44, 0.18], [2.2, 0.3, 0.12], [3.3, 0.4, 0.2], [4.4, 0.33, 0.13], [5.5, 0.26, 0.1]];
-  for (const [a, h, lean] of BL) {
-    const dx = Math.cos(a), dz = Math.sin(a), px = -dz * 0.05, pz = dx * 0.05, r0 = 0.035;
-    pos.push(dx * r0 + px, 0, dz * r0 + pz, dx * r0 - px, 0, dz * r0 - pz, dx * (r0 + lean), h, dz * (r0 + lean));
-    col.push(0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1.12, 1.12, 1.12); nor.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+function tuftGeo() {   // V2: a tall tuft: five blades fanned out and bent over, dark at the foot, light and a little yellow at the tips (3 triangles a blade)
+  const pos = [], col = [], nor = [], BL = [[0.0, 0.64, 0.3, 1], [1.26, 0.54, 0.34, 0.8], [2.5, 0.74, 0.26, 1.15], [3.8, 0.5, 0.36, 0.9], [5.05, 0.68, 0.3, 1.1]];
+  for (const [a, h, lean, tone] of BL) {
+    const dx = Math.cos(a), dz = Math.sin(a), px = -dz, pz = dx, r0 = 0.03, w = 0.065;
+    const at = (d, y, k) => [dx * d + px * k, y, dz * d + pz * k], P = [at(r0, 0, -w), at(r0, 0, w), at(r0 + lean * 0.5, h * 0.58, -w * 0.62), at(r0 + lean * 0.5, h * 0.58, w * 0.62), at(r0 + lean, h, 0)], C = [0.42, 0.42, 0.8, 0.8, 1.2].map(v => v * tone);
+    for (const [i, j, k] of [[0, 1, 2], [1, 3, 2], [2, 3, 4]]) for (const q of [i, j, k]) { pos.push(...P[q]); col.push(C[q], C[q], C[q] * (q === 4 ? 0.86 : 1)); nor.push(0, 1, 0); }
   }
   return geo(pos, col, nor);
 }
@@ -37,6 +38,7 @@ function geo(pos, col, nor) {
   return g;
 }
 const pebbleGeo = () => new THREE.OctahedronGeometry(1, 0).translate(0, 0.25, 0);
+const bushGeo = () => { const m = KIT.bushModel(), g = geo(m.pos, m.col, m.nor); return g; };   // V2: three clumps of leaves (60 triangles), smooth normals
 
 // ---- materials: the same soft-ramp toon as the ground, instance colours, wind and a far shrink in the vertex shader
 let mats = null, gradient = null;
@@ -56,20 +58,21 @@ export function scatterMaterials(ramp) {
     m.customProgramCacheKey = () => 'a3-' + key; return m;
   };
   mats = {
-    tuft: patch(base({ vertexColors: true }), 'tuft', { wind: { amp: 0.2, h0: 0.42, push: 1, far: [55, 85] } }),
+    tuft: patch(base({ vertexColors: true }), 'tuft', { wind: { amp: 0.24, h0: 0.55, push: 1, far: [55, 85] } }),
+    bush: patch(base({ vertexColors: true, side: THREE.FrontSide }), 'bush', { wind: { amp: 0.1, h0: 0.25, push: 0.9, far: [48, 70] } }),
     flower: patch(base({ vertexColors: true }), 'flower', { wind: { amp: 0.1, h0: 0.27, push: 0.8, far: [42, 62] }, stem: true }),
     pebble: patch(base({ side: THREE.FrontSide }), 'pebble', { far: [38, 58] }),
   };
   return mats;
 }
 let geos = null;
-const geometries = () => geos || (geos = { tuft: tuftGeo(), flower: flowerGeo(), pebble: pebbleGeo() });
+const geometries = () => geos || (geos = { tuft: tuftGeo(), flower: flowerGeo(), pebble: pebbleGeo(), bush: bushGeo() });
 
 // ---- one zone: empty meshes now (capacity = the style's caps), filled on first draw by fill()
 export function makeScatter(field, ramp) {
   const S = field.style, M = scatterMaterials(ramp), G = geometries(), group = new THREE.Group(); group.name = 'scatter-' + field.id;
   const kinds = {};
-  for (const [kind, cap] of [['tuft', S.tufts], ['flower', S.flowers], ['pebble', S.pebbles]]) {
+  for (const [kind, cap] of [['tuft', Math.round(S.tufts * TUFT_K)], ['flower', S.flowers], ['pebble', S.pebbles], ['bush', S.bushes]]) {
     if (!cap) continue;
     const m = new THREE.InstancedMesh(G[kind], M[kind], cap); m.count = 0; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; m.name = kind + '-' + field.id;
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);    group.add(m); kinds[kind] = m; SCAT.push(m);
@@ -87,15 +90,33 @@ export function makeScatter(field, ramp) {
       const deck = walkTop(x, q); if (deck > -Infinity && deck > ctx.height(x, q) - 0.1) return false;   // B3: no grass or pebbles on the planks (pier, ramps, decks)
       return true;
     };
-    const nearRock = (x, q) => { let k = 0; for (const c of ctx.colliders) { if (c.h > 12) continue; const d = Math.hypot(x - c.x, q - c.z) - c.r; if (d < 7) k = Math.max(k, 1 - smoothstep(2.5, 7, d)); } return k; };
+    // V2: how close a rock (a prop or a boulder: h < 12) and a tree trunk (h >= 12 and thin) stand, 0..1 each: the tall grass, the flowers and the bushes crowd round both (the goal's rock feet and tree feet)
+    const NR = { rock: 0, trunk: 0 };
+    const near = (x, q) => {
+      let k = 0, t = 0;
+      for (const c of ctx.colliders) {
+        const d = Math.hypot(x - c.x, q - c.z) - c.r;
+        if (c.h < 12) { if (d < 7) k = Math.max(k, 1 - smoothstep(2.5, 7, d)); } else if (c.r < 3.5 && d < 4) t = Math.max(t, 1 - smoothstep(0.7, 4, d));
+      }
+      NR.rock = k; NR.trunk = t; return NR;
+    };
+    const nearRock = (x, q) => near(x, q).rock;
     const place = (mesh, x, q, y, yaw, sx, sy, color) => {
       const i = mesh.count++; dummy.position.set(x, y, q); dummy.rotation.set(0, yaw, 0); dummy.scale.set(sx, sy, sx); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); mesh.setColorAt(i, color);
     };
-    const run = (kind, accept) => {
+    // V2: a point just beside a trail (1.0-2.1 m from its middle line), for the grass and flowers that show the path in a forest where the open ground is thin
+    const segs = field.trail.filter(([ax, az, bx, bz]) => Math.max(ax, bx) > x0 - PAD && Math.min(ax, bx) < x1 + PAD && Math.max(az, bz) > z0 - PAD && Math.min(az, bz) < z1 + PAD), segLen = segs.map(([ax, az, bx, bz]) => Math.hypot(bx - ax, bz - az)), segSum = segLen.reduce((a, b) => a + b, 0);
+    const edgePt = o => {   // V2: a point 1.0-2.1 m beside a trail's middle line: the grass and flowers that show the path in a forest, where the open ground is thin
+      let u = r() * segSum, k = 0; while (k < segs.length - 1 && u > segLen[k]) u -= segLen[k++];
+      const [ax, az, bx, bz] = segs[k], L = segLen[k] || 1, t = u / L, s = (r() < 0.5 ? -1 : 1) * (1 + r() * 1.1);
+      o[0] = ax + (bx - ax) * t - s * (bz - az) / L; o[1] = az + (bz - az) * t + s * (bx - ax) / L;
+    };
+    const run = (kind, accept, tries = 14, edgeFrac = 0) => {
       const mesh = kinds[kind]; if (!mesh) return;
-      const cap = mesh.instanceMatrix.count;
-      for (let tries = 0; tries < cap * 14 && mesh.count < cap; tries++) {
-        const x = x0 - PAD + r() * W, q = z0 - PAD + r() * Hh, rd = field.rectDist(x, q), fade = 1 - smoothstep(0, PAD, rd);
+      const cap = mesh.instanceMatrix.count, ep = [0, 0];
+      for (let n = 0; n < cap * tries && mesh.count < cap; n++) {
+        let x, q; if (edgeFrac && segSum > 0 && r() < edgeFrac) { edgePt(ep); x = ep[0]; q = ep[1]; } else { x = x0 - PAD + r() * W; q = z0 - PAD + r() * Hh; }
+        const rd = field.rectDist(x, q), fade = 1 - smoothstep(0, PAD, rd);
         if (fade <= 0.02 || !keep(x, q)) continue;
         const y = ctx.height(x, q);
         field.sample(x, q, y - ctx.sea, F);
@@ -105,17 +126,29 @@ export function makeScatter(field, ramp) {
       const n = mesh.count; mesh.userData.all = { mat: mesh.instanceMatrix.array.slice(0, n * 16), col: mesh.instanceColor.array.slice(0, n * 3), n, kind };   // P3: the full set (cullScatter draws the part in view)
     };
     run('tuft', (x, q, y, fade, f, mesh) => {
-      const edge = smoothstep(0.02, 0.2, f.path) * (1 - smoothstep(0.5, 0.95, f.path)), p = f.grass * (1 - f.path) * (0.42 + 1.3 * edge + 0.9 * nearRock(x, q)) * (0.7 + 0.6 * vnoise(x * 0.35, q * 0.35));
+      const edge = smoothstep(0.02, 0.2, f.path) * (1 - smoothstep(0.5, 0.95, f.path)), nr = near(x, q), p = (1 - f.path) * (f.grass * (0.18 + 1.1 * nr.rock + 1.1 * nr.trunk) + 3.2 * edge * (0.45 + 0.8 * f.grass)) * (0.55 + 0.9 * vnoise(x * 0.35, q * 0.35));   // the path's edge shows even in the forest (its grass is thin)
       if (r() > p) return;
-      col.copy(tc[Math.floor(r() * tc.length)]); col.offsetHSL(0, 0, (f.hi - f.lo) * 0.07 + (r() - 0.5) * 0.06);
-      const s = (0.75 + r() * 0.8) * fade; place(mesh, x, q, y - 0.03, r() * 6.2832, s, s * (0.8 + r() * 0.5), col);
-    });
-    run('flower', (x, q, y, fade, f, mesh) => {
-      if (f.path > 0.02 || r() > f.drift * 0.95 * (0.5 + 0.7 * vnoise(x * 0.5 + 9, q * 0.5))) return;
+      col.copy(tc[Math.floor(r() * tc.length)]); col.offsetHSL((r() - 0.5) * 0.03, 0, (f.hi - f.lo) * 0.07 + (r() - 0.5) * 0.08);
+      const s = (0.8 + r() * 0.7) * fade; place(mesh, x, q, y - 0.03, r() * 6.2832, s, s * (0.8 + r() * 0.5), col);
+    }, 14, 0.3);
+    run('flower', (x, q, y, fade, f, mesh) => {   // V2: in drifts, and a few more where the grass crowds a path's edge, a rock's foot and a tree's
+      const edge = smoothstep(0.02, 0.2, f.path) * (1 - smoothstep(0.5, 0.95, f.path)), nr = near(x, q), p = f.drift * 0.95 * (0.5 + 0.7 * vnoise(x * 0.5 + 9, q * 0.5)) + (f.grass * 0.2 * (nr.rock + nr.trunk) + 0.5 * edge) * vnoise(x * 0.9 + 4, q * 0.9);
+      if (f.path > 0.35 || r() > p) return;
       const idx = r() < 0.7 ? Math.floor(vnoise(x * 0.13 + 3, q * 0.13 + 8) * fc.length * 0.999) % fc.length : Math.floor(r() * fc.length);
       col.copy(fc[idx]); col.offsetHSL(0, 0, (r() - 0.5) * 0.05);
       const s = (0.8 + r() * 0.6) * fade; place(mesh, x, q, y - 0.02, r() * 6.2832, s, s * (0.8 + r() * 0.5), col);
-    });
+    }, 14, 0.25);
+    const bushAt = [];   // V2: the bushes: round the feet of trees and rocks and along the zone's edge, never on a path, never within 2 m of one another
+    run('bush', (x, q, y, fade, f, mesh) => {
+      if (f.path > 0.01 || f.grass < 0.3 || f.slope > 0.6) return;
+      for (const [sx, sz, sr] of field.spots) if (Math.hypot(x - sx, q - sz) < sr + 2.2) return;
+      for (const c of ctx.colliders) if (Math.hypot(x - c.x, q - c.z) < c.r + (c.h < 12 ? 1.6 : 0.9)) return;
+      if (bushAt.some(b => Math.hypot(b[0] - x, b[1] - q) < 2.6)) return;
+      const nr = near(x, q);
+      if (r() > f.grass * (0.03 + 0.75 * nr.trunk + 0.5 * nr.rock) * (0.5 + vnoise(x * 0.2 + 3, q * 0.2 + 1))) return;
+      bushAt.push([x, q]); col.setRGB(0.9 + r() * 0.25, 1, 0.9);
+      const s = (5.2 + r() * 3.4) * fade; place(mesh, x, q, y - 0.08, r() * 6.2832, s, s * (0.8 + r() * 0.5), col);
+    }, 80);
     run('pebble', (x, q, y, fade, f, mesh) => {
       const p = 0.07 + f.path * 0.55 * (1 - f.path * 0.4) + f.stony * 0.9 + nearRock(x, q) * 0.5 + (field.style.base === 'sand' ? 0.3 : 0);
       if (r() > p) return;
@@ -131,7 +164,7 @@ export function makeScatter(field, ramp) {
 // islandMain calls this from scene.onBeforeRender, before three uploads the buffers, for every render with its own camera (the game, photos, the hero view).
 // The arrays are refilled when the camera has moved 0.5 m or turned 2 degrees; the margin (0.5 m + 5% of the distance) covers that lag.
 // The full set stays in mesh.userData.all (the butterflies pick their flowers from it).
-const SCAT = [], FAR = { tuft: 85, flower: 62, pebble: 58 }, RAD = { tuft: 1.3, flower: 0.9, pebble: 0.6 }, COS2 = Math.cos(2 * Math.PI / 180);
+const SCAT = [], FAR = { tuft: 85, flower: 62, pebble: 58, bush: 70 }, RAD = { tuft: 1.3, flower: 0.9, pebble: 0.6, bush: 1.8 }, COS2 = Math.cos(2 * Math.PI / 180);
 const _pv = new THREE.Matrix4(), _fr = new THREE.Frustum(), _sp = new THREE.Sphere(), _dir = new THREE.Vector3();
 const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
 export function cullScatter(camera) {

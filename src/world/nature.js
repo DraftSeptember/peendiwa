@@ -8,6 +8,7 @@
 //             crabs on the coast's wet sand scuttle off sideways and come back to their spot when you have gone
 //   details   leaves fall from the near trees' crowns (not the palms); now and then a gust front runs downwind over the grass (it bends and catches the light: WIND.front),
 //             and the guiding gust (G) sends one towards its target; fireflies at My Camp and in the woods in the evening (the W1 clock's slot 2)
+//   vines     V2: vines hanging from the cliffs' top edges and small bushes on their ledges (world/vines.js, its own chunk; one mesh a zone with cliffs, no shadow), built a few strands a frame
 //   low       ?low=1, localStorage 'peendiwa.low' = '1' or prefers-reduced-motion: no falling leaves, no gust front, no wake, the bushes back on the plain material,
 //             fewer drops and rings, one crab. setLow(v) switches it at any time.
 import * as THREE from 'three';
@@ -224,7 +225,7 @@ export function createNature(ctx) {
     n = nv; const id = ctx.here();
     L7.flock.scare = scareOf(); updateNight(); updateTrail(dt, t); updateFront(dt, t);
     if (id !== crownZone) findCrowns(id);
-    updateButterflies(t); updateCrabs(dt, t); updateWater(dt); updateFalls(dt);
+    updateButterflies(t); updateCrabs(dt, t); updateWater(dt); updateFalls(dt); vines?.update();
     drawWater(); drawFalls(); drawCrabs();
     return n;
   });
@@ -233,7 +234,9 @@ export function createNature(ctx) {
     if (low) { WIND.trail.value.w = 0; FR.w = 0; front.on = false; for (const f of falls) f.on = false; const c = cap(); rings.forEach((q, i) => { if (i >= c.rings) q.on = false; }); drops.forEach((d, i) => { if (i >= c.drops) d.on = false; }); }
   }
   setLow(lowAtStart());
+  let vines = null; import('./vines.js').then(m => { vines = m.createVines({ zones, groundHeight }); }).catch(e => console.error('vines', e));   // V2
   return {
+    get vines() { return vines; },
     get low() { return low; }, setLow, stats, seg, rings, drops, falls, crowns, crabs, front, burst, gust: () => gust(), patched, cap, scare: () => L7.flock.scare,
     get wet() { return W.wet; }, get depth() { return W.depth; }, refresh: () => setBushes(!low),
   };
