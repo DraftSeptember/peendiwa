@@ -91,7 +91,7 @@ export function openGear() {
   return F.show(body => {
     head(body, T('gearT'));
     const lk = document.createElement('div'); lk.className = 'n9o'; lk.style.margin = '0 0 12px'; body.append(lk);
-    btn(lk, T('lookBtn'), '#f2b441', 77, () => { F.close(); import('./creator.js').then(m => m.openCreator(gearApi.env)); }, 'look');   // CC1
+    btn(lk, T('lookBtn'), '#f2b441', 77, () => { F.close(); import('./creator.js').then(m => m.openCreator(gearApi.env)); }, 'chlook');   // CC1
     for (const s of SLOTS) {
       const w = gear.worn(s), row = document.createElement('div'); row.className = 'n9s'; row.dataset.slot = s;
       row.innerHTML = '<b></b><small></small><div class="n9o"></div>'; row.children[0].textContent = slotName(s); row.children[1].textContent = `${itemName(w.id)}: ${effectLine(w)}`;

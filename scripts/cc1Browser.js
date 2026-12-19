@@ -8,7 +8,7 @@ for (let i = 0; i < 150 && !card(); i++) await sleep(100);
 out.first = !!card(); out.cardFlag = ui.classList.contains('card'); out.showOn = !!g.cam.st.show;
 const saved = () => JSON.parse(localStorage.getItem('peendiwa.v1') || '{}');
 // a fingerprint of everything the rig drew for the hero (matrices and colours of its instances): a change in any part changes it
-const sig = () => { step(2); g.draw(); const m = g.rigMesh, n = m.count, a = m.instanceMatrix.array, c = m.instanceColor.array; let h = 0; for (let i = 0; i < n * 16; i++) h = (h * 31 + Math.round(a[i] * 1000)) | 0; for (let i = 0; i < n * 3; i++) h = (h * 31 + Math.round(c[i] * 255)) | 0; return `${n}:${h}`; };
+const sig = () => { g.step(1, 0); g.draw(); const m = g.rigMesh, n = m.count, a = m.instanceMatrix.array, c = m.instanceColor.array; let h = 0; for (let i = 0; i < n * 16; i++) h = (h * 31 + Math.round(a[i] * 1000)) | 0; for (let i = 0; i < n * 3; i++) h = (h * 31 + Math.round(c[i] * 255)) | 0; return `${n}:${h}`; };
 const heroBox = () => { const p = g.hero.pose, xs = [], ys = []; for (const k of ['head', 'lFoot', 'rFoot', 'lHand', 'rHand', 'hips']) { const s = g.worldToScreen(p[k], g.camera); xs.push(s.x); ys.push(s.y); } return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; };
 out.sig0 = sig(); out.box0 = heroBox(); out.panel = card()?.getBoundingClientRect().toJSON();
 out.tabs = [...document.querySelectorAll('.cc-tabs button')].map(b => b.textContent);
@@ -28,7 +28,7 @@ tab(0); press('b', other('b', 3), 'b'); press('b', 2, 'b'); press('b', 1, 'b'); 
 tab(1); for (const [key, n] of [['hs', 7], ['ey', 4], ['br', 4]]) for (let i = 0; i < n; i++) if (g.outfit.lk[key] !== i) press(`${key}`, i, key);
 press('hc', 4, 'hair'); press('hc', 6, 'hair');
 tab(2); for (const [key, n] of [['tp', 4], ['pn', 3], ['ht', 4]]) for (let i = 0; i < n; i++) if (g.outfit.lk[key] !== i) press(`${key}`, i, key);
-for (const [key, col, field] of [['tc', 3, 'top'], ['pc', 5, 'pants'], ['hk', 7, 'hat']]) { const was = sig(); q(`[data-k="${key}-${col}"]`).click(); const now = sig(); out.steps.push({ k: key, i: col, ok: g.outfit[field] === L.CLOTH[col] && saved().look?.[key] === L.CLOTH[col], changed: now !== was }); }
+for (const [key, col0, field] of [['tc', 3, 'top'], ['pc', 5, 'pants'], ['hk', 7, 'hat']]) { const col = g.outfit[field] === L.CLOTH[col0] ? col0 + 1 : col0, was = sig(); q(`[data-k="${key}-${col}"]`).click(); const now = sig(); out.steps.push({ k: key, i: col, ok: g.outfit[field] === L.CLOTH[col] && saved().look?.[key] === L.CLOTH[col], changed: now !== was }); }
 // the random buttons
 { const was = sig(); q('[data-k="rnd-all"]').click(); const now = sig(); out.steps.push({ k: 'rnd-all', ok: true, changed: now !== was }); }
 { tab(1); const l0 = JSON.stringify(g.outfit.lk); let n = 0; for (let i = 0; i < 6; i++) { q('[data-k="rnd-hs"]')?.click(); if (JSON.stringify(g.outfit.lk) !== l0) n++; } out.stepRandom = n; }
@@ -38,10 +38,10 @@ tab(3); { const inp = q('[data-k="name"]'); inp.value = 'Peach<b>'; inp.dispatch
 { const c0 = g.camera.position.clone(); q('[data-k="rot-r"]').click(); step(30); out.turned = +g.camera.position.distanceTo(c0).toFixed(2); }
 out.look = { ...saved().look }; out.lookDoneBefore = saved().lookDone === true;
 // Done: closes, saves, the game goes on
-q('[data-k="done"]').click(); step(30); out.afterDone = { card: !!card(), cardFlag: ui.classList.contains('card'), show: !!g.cam.st.show, done: saved().lookDone === true, drawn: saved().look?.b === g.outfit.lk.b };
+q('[data-k="done"]').click(); step(240); out.afterDone = { card: !!card(), cardFlag: ui.classList.contains('card'), show: !!g.cam.st.show, done: saved().lookDone === true, drawn: saved().look?.b === g.outfit.lk.b };
 out.box1 = heroBox();
 // the gear panel: "Change look" opens it again; Cancel puts the old look back
-{ const before = JSON.stringify(g.outfit.lk) + g.outfit.skin; g.n9.toggle(); await sleep(300); const b = q('[data-k="look"]'); out.gearBtn = !!b; if (b) { b.click(); for (let i = 0; i < 80 && !card(); i++) await sleep(100); out.reopened = !!card(); out.noCancelFirst = !!q('[data-k="cancel"]'); if (card()) { tab(2); q(`[data-k="tp-${(g.outfit.lk.tp + 1) % 4}"]`).click(); q('[data-k="sk-1"]').click(); out.changedBeforeCancel = JSON.stringify(g.outfit.lk) + g.outfit.skin !== before; q('[data-k="cancel"]').click(); step(5); out.cancelRestored = JSON.stringify(g.outfit.lk) + g.outfit.skin === before && !card(); } } }
+{ const before = JSON.stringify(g.outfit.lk) + g.outfit.skin; g.n9.toggle(); await sleep(300); const b = q('[data-k="chlook"]'); out.gearBtn = !!b; if (b) { b.click(); for (let i = 0; i < 80 && !card(); i++) await sleep(100); out.reopened = !!card(); out.noCancelFirst = !!q('[data-k="cancel"]'); if (card()) { tab(2); q(`[data-k="tp-${(g.outfit.lk.tp + 1) % 4}"]`).click(); tab(0); q('[data-k="sk-1"]').click(); out.changedBeforeCancel = JSON.stringify(g.outfit.lk) + g.outfit.skin !== before; q('[data-k="cancel"]').click(); step(5); out.cancelRestored = JSON.stringify(g.outfit.lk) + g.outfit.skin === before && !card(); } } }
 // the shop still works: an owned colour is a swatch in the creator, wearing it from the gear panel takes the free colour back
 { g.gear.grant('t3'); await sleep(50); await g.openCreator(); await sleep(300); tab(2); const sw = q('[data-k="tc-t3"]'); out.ownedSwatch = !!sw; sw?.click(); step(2); out.shopTop = g.outfit.top; out.shopTopOk = g.outfit.top === '#4a73c4'; out.look2 = { ...saved().look }; q('[data-k="done"]')?.click(); step(5); }
 // a friend: the other player's look goes through protocol clean() on its way in (the full line is in the m1 / m1b suites)

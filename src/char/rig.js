@@ -9,7 +9,7 @@ import { shadowRange } from '../world/boulders.js';
 export const JOINTS = ['head', 'neck', 'chest', 'hips', 'tail', 'lSh', 'rSh', 'lEl', 'rEl', 'lHand', 'rHand', 'lKnee', 'rKnee', 'lFoot', 'rFoot'];
 // CC1 body shapes and face parts (data/look.js has the indices). BODY: yoke, torso, hips, thigh, depth multipliers (Body 1 is the hero as she always was; 2 has a slimmer waist and fuller hips; 3 is sturdier all round).
 // The joints are the same for all three (a body never changes how you climb), only the drawn thickness differs. EYES: [half width, half height, lift, catch-light size]; BROWS: [half width, thickness, depth, lift].
-const LK0 = { b: 0, hs: 1, ey: 0, br: 0, tp: 0, pn: 0, ht: 2 }, BODY = [[1, 1, 1, 1, 1], [0.9, 0.9, 1.1, 1.08, 1], [1.05, 1.1, 1.08, 1.1, 1.12]];
+const LK0 = { b: 0, hs: 1, ey: 0, br: 0, tp: 0, pn: 0, ht: 2 }, BODY = [[1, 1, 1, 1, 1], [0.84, 0.86, 1.2, 1.16, 1.02], [1.16, 1.24, 1.08, 1.14, 1.2]];
 const EYES = [[0.016, 0.021, 0, 0.0055], [0.017, 0.011, -0.004, 0], [0.02, 0.027, 0.003, 0.007], [0.021, 0.0075, 0.003, 0]], BROWS = [[0.027, 0.0065, 0.011, 0], [0.03, 0.011, 0.013, 0], [0.026, 0.0045, 0.009, 0], [0.025, 0.0055, 0.01, 0.014]];
 const _tc = new Map(), tint = (hex, f, k) => { const key = hex + f + k; let c = _tc.get(key); if (!c) _tc.set(key, c = new THREE.Color(hex).multiplyScalar(f).lerp(new THREE.Color('#c8604a'), k)); return c; };   // the cheeks: the skin a little darker and redder
 export const newPose = () => Object.fromEntries(JOINTS.map(j => [j, new THREE.Vector3()]));
@@ -65,7 +65,7 @@ export function createRig(maxChars = 8, lo = false) {   // N12 lo: a far copy fo
       side.subVectors(p.lSh, p.rSh).normalize();
       fwd.set(side.z, 0, -side.x).normalize(); // body forward (side = left minus right)
       const face = o.look ? fwdL.copy(o.look) : fwd;   // climb: face direction (towards the moving hand or up); the body keeps fwd
-      const L = o.lk ?? LK0, [ky, kt, kh, kl, kd] = BODY[L.b], tank = L.tp === 1, hood = L.tp === 2, shirt = L.tp === 3;   // CC1: body shape and clothes styles (data/look.js); an outfit without `lk` (the NPCs) draws as before
+      const L = o.lk ?? LK0, [ky, kt, kh, kl, kd] = BODY[L.b], ka = 1 + (ky - 1) * 0.7, tank = L.tp === 1, hood = L.tp === 2, shirt = L.tp === 3;   // CC1: body shape and clothes styles (data/look.js); an outfit without `lk` (the NPCs) draws as before
       seg(p.chest, p.hips, 0.17 * kt * s, o.top, side, 0.11 * kd * s);
       mid.lerpVectors(p.lSh, p.rSh, 0.5).addScaledVector(UP, -0.03); put(mid, shW.subVectors(p.lSh, p.rSh), UP, (tank ? 0.06 : 0.085) * ky * s, shW.length() / 2 + (tank ? -0.03 : 0.05), 0.12 * kd * s, o.top);   // yoke: one solid band from shoulder to shoulder (a tank's is shorter: the shoulders are bare)
       put(p.hips, UP, side, 0.2 * kh * s, 0.15 * s, 0.15 * kd * s, o.pants);
@@ -127,9 +127,9 @@ export function createRig(maxChars = 8, lo = false) {   // N12 lo: a far copy fo
         // A4 (3rd pass, the arm read as inflatable rings): each limb is a run of long, heavily overlapping pieces whose radius falls in small steps, so the outline is one smooth taper
         // (the ripple between two pieces is under 8%); the sleeve ends before the elbow, a skin elbow bump sits on the joint, the forearm narrows to a slim wrist and the fist is bigger than it
         // (4th pass: several overlapping pieces still showed a crease at every joint, so each segment is ONE long ellipsoid whose centre sits towards the thick end: it tapers by itself)
-        _lb.subVectors(p[k + 'El'], p[k + 'Sh']); mid.copy(p[k + 'Sh']).addScaledVector(_lb, 0.42); put(mid, _lb, side, 0.074, _lb.length() * 0.64, 0.074, tank ? o.skin : o.top);   // upper arm (sleeve; a tank has none): broad at the shoulder, narrow at the elbow
-        mid.copy(p[k + 'El']); put(mid, UP, side, 0.058, 0.062, 0.058, hood ? o.top : o.skin);        // the elbow (a hoodie's sleeve covers it)
-        _lb.subVectors(p[k + 'Hand'], p[k + 'El']); mid.copy(p[k + 'El']).addScaledVector(_lb, 0.38); put(mid, _lb, side, 0.054, _lb.length() * 0.66, 0.054, hood ? o.top : o.skin);   // forearm: thick near the elbow, slim at the wrist
+        _lb.subVectors(p[k + 'El'], p[k + 'Sh']); mid.copy(p[k + 'Sh']).addScaledVector(_lb, 0.42); put(mid, _lb, side, 0.074 * ka, _lb.length() * 0.64, 0.074 * ka, tank ? o.skin : o.top);   // upper arm (sleeve; a tank has none): broad at the shoulder, narrow at the elbow
+        mid.copy(p[k + 'El']); put(mid, UP, side, 0.058 * ka, 0.062, 0.058 * ka, hood ? o.top : o.skin);        // the elbow (a hoodie's sleeve covers it)
+        _lb.subVectors(p[k + 'Hand'], p[k + 'El']); mid.copy(p[k + 'El']).addScaledVector(_lb, 0.38); put(mid, _lb, side, 0.054 * ka, _lb.length() * 0.66, 0.054 * ka, hood ? o.top : o.skin);   // forearm: thick near the elbow, slim at the wrist
         if (hood) { mid.copy(p[k + 'El']).addScaledVector(_lb, 0.84); put(mid, _lb, side, 0.047, 0.03, 0.047, shade(o.top, 0.78)); }   // CC1: a hoodie's long sleeve ends in a darker cuff
         else if (shirt) { mid.copy(p[k + 'El']).addScaledVector(_lb, 0.2); put(mid, _lb, side, 0.062, 0.034, 0.062, shade(o.top, 1.12)); }   // CC1: a shirt's sleeve is rolled up round the forearm
         const hcol = o.chalkCol?.[k] ?? o.skin, hs = o.chalkCol?.[k] ? 1.18 : 1;   // N3: a chalked hand is drawn white, a little fuller (climb/climber.js fades it over 3 moves)

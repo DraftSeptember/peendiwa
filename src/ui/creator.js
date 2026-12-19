@@ -29,7 +29,7 @@ const CSS = `.ccd{position:fixed;inset:0;z-index:51;touch-action:none;cursor:gra
 .cc-tabs button[aria-selected=true]{background:#f2b441}
 .cc-body{flex:1;overflow-y:auto;overscroll-behavior:contain;margin:0 -4px;padding:0 4px;-webkit-user-select:none;user-select:none}
 .cc-row{margin:0 0 10px}.cc-row>b{display:flex;align-items:center;justify-content:space-between;font-size:14px;margin:0 0 4px}
-.cc-row>b button.cc-rnd{min-height:32px;font-size:13px;padding:2px 10px}
+.cc-row>b button.cc-rnd{min-height:44px;font-size:13px;padding:2px 12px}
 .cc-o{display:flex;flex-wrap:wrap;gap:6px}
 .cc button{font:inherit;font-weight:800;color:#26312f;cursor:pointer}
 .cc-chip{min-height:44px;min-width:44px;padding:4px 12px;font-size:15px;border:2.5px solid #26312f;border-radius:11px 9px 12px 8px;background:#e9e2cf}
@@ -65,7 +65,7 @@ export function openCreator(env, opts = {}) {
   tabs.setAttribute('role', 'tablist');
 
   const show = () => {   // where the camera looks: the figure to the left of the panel on a wide screen, above the sheet on a phone
-    const n = narrow(); cam.st.show = { ang, d: n ? 3.5 : 3.0, aimX: n ? 0 : 0.62, aimY: n ? -0.42 : 0.02 };
+    const n = narrow(); cam.st.show = { ang, d: n ? 2.7 : 1.75, aimX: n ? 0 : 0.4, aimY: n ? -1.15 : 0.02 };
   };
   function apply(save = true) {
     if (save) setLook(look); applyLook(OUTFITS.hero, look); gear.dress(); dispatchEvent(new CustomEvent('look:change'));
@@ -128,8 +128,8 @@ export function openCreator(env, opts = {}) {
     body.scrollTop = keep;
     foot.replaceChildren();
     const mk = (cls, text, fn, k) => { const b = el('button', cls, foot, text); b.type = 'button'; b.dataset.k = k; b.addEventListener('click', fn); return b; };
-    mk('rot', '◀', () => { ang -= 0.6; idleAt = performance.now(); }, 'rot-l').setAttribute('aria-label', tr('left'));
-    mk('rot', '▶', () => { ang += 0.6; idleAt = performance.now(); }, 'rot-r').setAttribute('aria-label', tr('right'));
+    mk('rot', '◀', () => { ang -= 0.6; idleAt = performance.now(); show(); }, 'rot-l').setAttribute('aria-label', tr('left'));
+    mk('rot', '▶', () => { ang += 0.6; idleAt = performance.now(); show(); }, 'rot-r').setAttribute('aria-label', tr('right'));
     mk('', tr('randomAll'), () => { look = randomLook(); apply(); paint(); }, 'rnd-all');
     if (!first) mk('', tr('cancel'), () => finish(false), 'cancel');
     mk('go', tr('done'), () => finish(true), 'done');
