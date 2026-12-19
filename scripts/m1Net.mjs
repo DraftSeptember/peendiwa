@@ -177,6 +177,8 @@ export async function runNet({ url, size, ok, shotDir, via = 'vite', tag = '', e
     for (const t of [A, B]) await t.ev(`Object.assign(window.__game.net.sim, ${JSON.stringify(BAD_LINE)}); 1`);
     await A.ev(hipsOf + ' window.__m1.bot = window.__m1.climber(); 1');
     await B.ev(`window.__m1.log = []; window.__m1.rec = () => { const g = window.__game; if (g.belay.on && g.net.there) { const h = g.hero.pose.hips; window.__m1.log.push([g.net.shown, h.x, h.y, h.z, window.__m1.wall()]); } }; window.__m1.bot = window.__m1.belayer(); 1`);
+    // B5: on B's screen the friend's name must not sit on their speech bubble ("Clipping!"): each frame, if both are shown, their boxes may not meet
+    await B.ev(`window.__b5 = { bubbles: 0, both: 0, overlap: 0, worst: 0 }; (function f() { const b = document.getElementById('nokbubble'), n = document.querySelector('.fr-name'); if (b && n && b.style.display !== 'none') { window.__b5.bubbles++; if (n.style.display !== 'none') { window.__b5.both++; const p = b.getBoundingClientRect(), q = n.getBoundingClientRect(), w = Math.min(p.right, q.right) - Math.max(p.left, q.left), h = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top); if (w > 2 && h > 2) { window.__b5.overlap++; window.__b5.worst = Math.max(window.__b5.worst, Math.round(w * h)); } } } requestAnimationFrame(f); })(); 1`);
     const four = await until(A, `window.__game.climb.leadMode.L?.clipped.length >= 4`, 90000);
     await sideBySide('two-belay', A, B);
     await until(A, `!window.__game.climb.leadMode.L.clip`, 8000, 30);
@@ -197,6 +199,7 @@ export async function runNet({ url, size, ok, shotDir, via = 'vite', tag = '', e
     const top = await until(A, `window.__game.climb.leadMode.L?.sent`, 120000, 250);
     const bolts = await A.ev(`({ n: window.__game.climb.leadMode.L?.bolts.length, c: window.__game.climb.leadMode.L?.clipped.length })`);
     ok(top !== null && bolts.c === bolts.n, `${tagged} A climbs on to the anchor with B on the rope: ${bolts.c} of ${bolts.n} clipped, A waits there to be lowered`);
+    { const nb = await B.ev('window.__b5'); ok(nb.bubbles > 0 && nb.both > 0 && nb.overlap === 0, `${tagged} on B's screen the friend's name never covers their bubble: ${nb.bubbles} frames with a bubble, ${nb.both} with the name too, ${nb.overlap} overlapping (B5)`); }
     const lowering = await until(B, `window.__game.belay.B?.step === 'lower'`, 30000);
     await sleep(1500);
     await sideBySide('two-lower', A, B);

@@ -186,9 +186,11 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
   // is measured in that plane (so a jug 0.15 proud and a pocket 0.07 deep are picked by where they APPEAR, also at wide angles)
   const cp = new THREE.Plane(), ch = V(), c0 = new THREE.Vector2();
   function candidate(h) {
-    const w = S.wall; let best = null, bd = 9;
+    const w = S.wall; let best = null, bd = 9, cap = Infinity;
+    if (lead.ropeTight) { cap = -1; for (const k of SIDES) if (isG(S.hands[k]) && S.hands[k].hold) cap = Math.max(cap, S.hands[k].hold.y); cap = cap < 0 ? Infinity : cap + 0.08; }   // B5: a tight rope holds the hands down
     worldToScreen(h.aim, camera, c0); const ray = screenToRay(c0.x, c0.y, camera);
     for (const hold of w.holds) for (let s = 0; s < hold.slots.length; s++) {
+      if (hold.y > cap) continue;
       const use = taken(h, hold, s) && hold.slots.length > 1 ? 1 - s : s;   // N3 match: the other hand is on this half: this hand drops onto the free half of the same hold
       if (!free(h, hold, use)) continue;
       w.gripPos(hold, s, tmp); cp.setFromNormalAndCoplanarPoint(hold.n, tmp); const d = ray.intersectPlane(cp, ch) ? ch.distanceTo(tmp) : 9;

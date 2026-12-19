@@ -6,7 +6,7 @@ import { buildSeaCliffs } from './dwsCliffs.js';
 import { createCliff } from '../climb/cliff.js';
 import { createDws } from '../climb/dws.js';
 
-export async function createAzure({ D, scene, group, camera, cam, hero, climb, isLive, pause }) {
+export async function createAzure({ D, scene, group, camera, cam, hero, climb, isLive, pause, look }) {
   const az = await buildSeaCliffs(D, pause); az.faces = az.buttresses;
   await pause();
   const walls = await climb.addWallsEased(az.routes, pause);
@@ -17,7 +17,7 @@ export async function createAzure({ D, scene, group, camera, cam, hero, climb, i
   for (const r of az.routes) cliff.add(climb.walls[r.id], r.mesh, 'dws');
   cliff.finish();
   await pause();
-  const dws = createDws({ scene, group, camera, cam, hero, climb, routes: az.routes, isLive, blocked: az.blocked });
+  const dws = createDws({ scene, group, camera, cam, hero, climb, routes: az.routes, isLive, blocked: az.blocked, onLook: look });
   const set = { routes: az.routes, faces: az.faces };
   // seen from another zone (the Woods trail, 200 m off, keeps this one shown) the cliffs are the coarse loft alone: the trail stays under its triangle budget
   const box = new THREE.Box3().setFromObject(az.body), near = [az.body, az.band, az.water.mesh], small = group.children.filter(o => /^(rock-dws|karst-dws|dws-buoys)$/.test(o.name));

@@ -384,7 +384,7 @@ C.karstWalls.splice(0, C.karstWalls.length, ...routeSet.faces.flatMap(f => f.rou
 // pause: a frame between the pieces while you play (B4's way, as the Monolith's walls); behind the loading card there is nothing to keep smooth
 const nextFrame = () => new Promise(r => { let done = false; const go = () => { if (!done) { done = true; setTimeout(r, 0); } }; requestAnimationFrame(go); setTimeout(go, 50); });
 const loadAzure = (pause = nextFrame) => (azLoad ||= import('./world/azure.js').then(async m => {
-  azure = await m.createAzure({ D, scene, group: AZ.group, camera, cam, hero, climb, isLive: () => live.has(AZ), pause });
+  azure = await m.createAzure({ D, scene, group: AZ.group, camera, cam, hero, climb, isLive: () => live.has(AZ), pause, look: id => { if (!inspect.enter(id)) return false; recordLook(id); return true; } });
   AZ.colliders.push(...azure.colliders); colliders.push(...azure.colliders); C.karstWalls.push(...azure.routes);
   const real = azure.dws, draw = real.draw; Object.defineProperties(dws, Object.getOwnPropertyDescriptors(real)); dws.draw = (r, shoe) => { draw(r, shoe); boards?.draw(r); };
   return azure;
@@ -415,7 +415,7 @@ function logic(dt, t) {
   n9?.tick();   // N9
   net?.update(dt);   // M1: the other player: their messages, their body, both sides of the rope (before the belay and the climb)
   dws.update(dt, t);   // G-I3b2: the boat, the swim, Nok's laps; while it holds the hero (boat, sea) the walk update below does not run
-  if (dws.on) { if (modes.mode !== 'walk') climb.update(dt, t); } else if (modes.mode === 'walk') { hero.update(dt, modes.uiOpen ? NOMOVE : input.move(), cam.st.yaw); cam.update(dt, hero, t); } else if (modes.mode === 'inspect') inspect.update(dt); else if (modes.mode === 'rappel') rappel.update(dt); else if (belay.on) belay.update(dt, t); else climb.update(dt, t);   // N5: belay.update runs the climb itself
+  if (dws.on && modes.mode !== 'inspect') { if (modes.mode !== 'walk') climb.update(dt, t); } else if (modes.mode === 'walk') { hero.update(dt, modes.uiOpen ? NOMOVE : input.move(), cam.st.yaw); cam.update(dt, hero, t); } else if (modes.mode === 'inspect') inspect.update(dt); else if (modes.mode === 'rappel') rappel.update(dt); else if (belay.on) belay.update(dt, t); else climb.update(dt, t);   // N5: belay.update runs the climb itself
   myCamp.update(dt, t);   // N6
   stream(); if (modes.mode === 'walk') flushExtras(); gates(dt); ropeSign(); updatePlaceCard(); if (live.has(CZ)) routeSet.update(hero.s, modes.mode === 'walk' && !modes.uiOpen, t); if (live.has(AZ)) azure?.update(t);   // G-I3b2
   const nokHere = live.has(CZ); if (nokHere) { npcs.update(dt, t); if (!belay.on && !net?.mate) callNok(modes.mode !== 'walk' ? modes.lastProblem : null); }   // N5
