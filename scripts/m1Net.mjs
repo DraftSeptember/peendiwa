@@ -177,6 +177,8 @@ export async function runNet({ url, size, ok, shotDir, via = 'vite', tag = '', e
     for (const t of [A, B]) await t.ev(`Object.assign(window.__game.net.sim, ${JSON.stringify(BAD_LINE)}); 1`);
     await A.ev(hipsOf + ' window.__m1.bot = window.__m1.climber(); 1');
     await B.ev(`window.__m1.log = []; window.__m1.rec = () => { const g = window.__game; if (g.belay.on && g.net.there) { const h = g.hero.pose.hips; window.__m1.log.push([g.net.shown, h.x, h.y, h.z, window.__m1.wall()]); } }; window.__m1.bot = window.__m1.belayer(); 1`);
+    // B5: on B's screen the friend's name must not sit on their speech bubble ("Clipping!"): each frame, if both are shown, their boxes may not meet
+    await B.ev(`window.__b5 = { bubbles: 0, both: 0, overlap: 0, worst: 0 }; (function f() { const b = document.getElementById('nokbubble'), n = document.querySelector('.fr-name'); if (b && n && b.style.display !== 'none') { window.__b5.bubbles++; if (n.style.display !== 'none') { window.__b5.both++; const p = b.getBoundingClientRect(), q = n.getBoundingClientRect(), w = Math.min(p.right, q.right) - Math.max(p.left, q.left), h = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top); if (w > 2 && h > 2) { window.__b5.overlap++; window.__b5.worst = Math.max(window.__b5.worst, Math.round(w * h)); } } } requestAnimationFrame(f); })(); 1`);
     const four = await until(A, `window.__game.climb.leadMode.L?.clipped.length >= 4`, 90000);
     await sideBySide('two-belay', A, B);
     await until(A, `!window.__game.climb.leadMode.L.clip`, 8000, 30);
@@ -186,7 +188,7 @@ export async function runNet({ url, size, ok, shotDir, via = 'vite', tag = '', e
     const hung = await until(A, `window.__game.climb.phase === 'climb' && window.__game.climb.leadMode.L.hang`, 8000);
     await sleep(1500);
     const c1 = await B.ev(`({ ...window.__game.belay.B.count, step: window.__game.belay.B.step, run: window.__game.belay.B.run })`), h1 = await A.ev(`const h = window.__game.climb.S.last.hang; ({ ground: h.ground, soft: h.soft, drop: +h.drop.toFixed(2), minHips: +h.minHips.toFixed(2) })`);
-    ok(four !== null && fellAt > 0 && hung !== null && c1.soft + c1.hard === 1 && h1.ground === false && h1.minHips > 0.3, `${tagged} a fall after 4 clips: B catches it (${c1.soft ? 'soft' : 'hard'} on B's side, ${h1.soft ? 'soft' : 'hard'} for A), ${h1.drop} m, lowest ${h1.minHips} m over the ground`);
+    ok(four !== null && fellAt > 0 && hung !== null && c1.soft + c1.hard === 1 && h1.ground === false && h1.minHips > 0.3, `${tagged} a fall after 4 clips: B catches it (${c1.soft ? 'soft' : 'hard'} on B's side, ${h1.soft ? 'soft' : 'hard'} for A), ${h1.drop} m, lowest ${h1.minHips} m over the ground (clips ${four}, fell at ${fellAt}, hung ${hung}, catches soft ${c1.soft} hard ${c1.hard}, ground ${h1.ground})`);
     const info = await B.ev('window.__m1.catchInfo'), late = await A.ev('window.__game.net.late');
     ok(c1.soft + c1.hard === 1 && c1.soft === 1 && h1.soft === true, `${tagged} the soft catch B gives reaches A's rope (B: ${JSON.stringify(info)})`);
     {   const laNow = await A.ev('window.__m1.log');   // how much later than the rope coming tight A gets B's catch, and whether A's body steps at that moment (A's hips, frame to frame)
@@ -197,6 +199,7 @@ export async function runNet({ url, size, ok, shotDir, via = 'vite', tag = '', e
     const top = await until(A, `window.__game.climb.leadMode.L?.sent`, 120000, 250);
     const bolts = await A.ev(`({ n: window.__game.climb.leadMode.L?.bolts.length, c: window.__game.climb.leadMode.L?.clipped.length })`);
     ok(top !== null && bolts.c === bolts.n, `${tagged} A climbs on to the anchor with B on the rope: ${bolts.c} of ${bolts.n} clipped, A waits there to be lowered`);
+    { const nb = await B.ev('window.__b5'); ok(nb.bubbles > 0 && nb.both > 0 && nb.overlap === 0, `${tagged} on B's screen the friend's name never covers their bubble: ${nb.bubbles} frames with a bubble, ${nb.both} with the name too, ${nb.overlap} overlapping (B5)`); }
     const lowering = await until(B, `window.__game.belay.B?.step === 'lower'`, 30000);
     await sleep(1500);
     await sideBySide('two-lower', A, B);

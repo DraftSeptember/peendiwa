@@ -398,6 +398,8 @@ export function createLeadMode(c) {
     frame() { const n = this.next(), out = [pose.head, pose.hips, pose.lHand, pose.rHand]; if (n) out.push(n); return out; },
     startAt, stand, onLedge, ropeUsed, clippable, startClip, release, catchFall, softCatch, runOut, tightIn, forceClip: i => { L.clip = null; clipped(i); }, take, lower, askTake, askLower, lowerStep, handTarget, sit, gauges, draw,
     cancel(h) { if (L?.clip && L.clip.k === h.k) L.clip = null; h.rope = false; },
+    // B5: your friend's rope is tight (the slack they give is under the good band): no hand may go higher than the hold it is on, until they give rope
+    get ropeTight() { return !!(L && L.mate && S.phase === 'climb' && !L.hang && !L.stand && L.mate.slack < C.belay.good[0]); },
     fallUpdate(dt) { fallStep(dt); S.rd.update(dt, pose); if (L.fall.air) upright(); if (L.fall.t >= (L.fall.air ? AIR.catchT : K.catchT)) toHang(); },
     // HUD: height of the hips above the foot of the wall, clips made / draws on the route
     get info() { if (!L) return null; const q = clippable(); return { height: Math.max(0, pose.hips.y - L.wall.floor(pose.hips.x, pose.hips.z)), clips: L.clipped.length, total: L.bolts.length, can: q, mode: getClipMode(), hang: (L.hang || !!L.stand) && S.phase === 'climb' && !grips().length, stand: !!L.stand, view: !!L.view, taking: L.taking, lowering: S.phase === 'lower', line: L.line, clip: L.clip, clipped: L.clipped, bolts: L.bolts, falls: L.falls, sent: L.sent, style: L.style }; },

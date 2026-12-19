@@ -21,7 +21,7 @@ const T = {
   en: { title: 'Play with a friend', name: 'Your name (they see it)', create: 'Create a room', code: 'Room code', join: 'Join', leave: 'Leave the room', close: 'Close', friend: 'Friend',
     off: 'Not connected. Both of you open the game from the same address.', wait: c => `Room ${c}: give your friend this code. Waiting…`, linking: 'Connecting…', joined: c => `In room ${c}.`, with: n => `With ${n}.`,
     nocode: 'No room has that code.', full: 'That room has two already.', lost: 'Connection lost.', here: n => `${n} is here.`, gone: n => `${n} has left.`,
-    onBelay: n => `${n} has your rope.`, takeover: n => `${n} is gone: Nok has your rope now.`, waitFor: n => `Waiting for ${n} to start that line…`, stopped: n => `${n} stopped climbing.`, askTake: 'You: "Take!"', askLower: 'You: "Lower me!"',
+    onBelay: n => `${n} has your rope.`, takeover: n => `${n} is gone: Nok has your rope now.`, waitFor: n => `Waiting for ${n} to start that line…`, stopped: n => `${n} stopped climbing.`, ropeTight: 'The rope is tight: wait for your friend to give some.', ropeTight: 'เชือกตึง รอเพื่อนปล่อยเชือกให้ก่อน', askTake: 'You: "Take!"', askLower: 'You: "Lower me!"',
     modeNear: 'Your friend is on the same Wi-Fi', modeFar: 'Your friend is somewhere else', offFar: 'Make an invite and send it to your friend in any chat, or paste the invite you got.', makeInvite: 'Make an invite', pasteInvite: 'Or paste the invite you got:',
     making: 'Making the code…', invite: 'Send this invite to your friend in a chat. When they send a reply back, paste it below.', outInvite: 'Your invite', outReply: 'Your reply', reply: 'Send this reply back to your friend. Waiting for them…', pasteReply: 'Their reply', connect: 'Connect', joinInvite: 'Join', copy: 'Copy', copied: 'Copied',
     connecting: 'Connecting…', badcode: 'That code does not look right. Copy all of it and try again.',
@@ -181,11 +181,13 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
     },
     ask(what) { if (what === 'take') ta++; else la++; toast(tr(what === 'take' ? 'askTake' : 'askLower')); },
   };
+  let tightWas = false;
   function climberSide() {
     const L = lead.L, on = climbing() && fresh() && peer.m === 'belay' && peer.r === S.id && !!peer.b && peer.b.st !== 'untie' && peer.b.st !== 'done';
     if (on) {
       if (L.mate !== mate) { L.mate = mate; mateRoute = S.id; softDone = runDone = -1; lowered = false; npcs.belayAt(null); toast(tr('onBelay', peerName || tr('friend'))); }
       const b = peer.b, ph = S.phase;
+      if (lead.ropeTight !== tightWas) { tightWas = lead.ropeTight; if (tightWas) toast(tr('ropeTight')); }   // B5: why the hands stop
       if (ph === 'climb' && L.hang && b.tk !== L.taking) lead.take();
       if (ph === 'climb' && b.lw && !lowered && (L.sent || L.hang)) lowered = lead.lower();
       if (ph === 'catch' && L.fall) {
@@ -251,7 +253,12 @@ export function createFriend(env) {   // env: {climb, npcs, hero, camera, belay,
       if (who) {
         const head = belay.friend ? hero.pose.head : friendPose.head; view.copy(head).addScaledVector(up, 0.38); worldToScreen(view, camera, screen);
         camera.updateMatrixWorld(); const front = view.applyMatrix4(camera.matrixWorldInverse).z < -0.1;
-        if (front && screen.x > 0 && screen.y > 0 && screen.x < innerWidth && screen.y < innerHeight) { if (tag.textContent !== peerName) tag.textContent = peerName; tag.style.left = screen.x + 'px'; tag.style.top = screen.y + 'px'; tag.style.display = 'block'; return; }
+        if (front && screen.x > 0 && screen.y > 0 && screen.x < innerWidth && screen.y < innerHeight) {
+          if (tag.textContent !== peerName) tag.textContent = peerName;
+          let x = screen.x, y = screen.y; const sb = belay.friend ? document.getElementById('nokbubble') : null;   // B5: their "Clipping!" bubble stands where the name is: the name goes above it (below it when there is no room)
+          if (sb && sb.style.display !== 'none') { const r = sb.getBoundingClientRect(); if (r.width > 0) { x = r.left + r.width / 2; y = r.top - 6; if (y < 28) y = r.bottom + 28; } }
+          tag.style.left = x + 'px'; tag.style.top = y + 'px'; tag.style.display = 'block'; return;
+        }
       }
       tag.style.display = 'none';
     },
