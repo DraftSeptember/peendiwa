@@ -26,13 +26,9 @@ if (V1) {
   v1d = smoothstep(${g(H.from)}, ${g(H.to)}, dot(normal, directionalLights[0].direction));
  #endif
   outgoingLight += diffuseColor.rgb * vec3(${g(sc.r * H.k)}, ${g(sc.g * H.k)}, ${g(sc.b * H.k)}) * (1.0 - min(v1Sh, v1d));
-  // leaves and grass (what is green): sunlit tops go yellow-green and bright, a thin warm edge on the sun side; the shade goes deep blue-green
   float gr = smoothstep(0.0, 0.06, diffuseColor.g - max(diffuseColor.r, diffuseColor.b) * 1.04);
  #ifdef V1ROCKM
   gr *= 0.2;
- #endif
- #ifdef V1LEAF
-  gr = 1.0;
  #endif
   float sl = min(v1Sh, v1d), up = clamp(dot(normal, vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1])) * 0.6 + 0.5, 0.0, 1.0);
   outgoingLight *= mix(vec3(1.0), vec3(1.03, 1.08, 0.92), gr * sl * up * ${g(H.leafLit)});
@@ -151,7 +147,7 @@ function rockSurface(N) {
    c = mix(c, ${lin(RK.dark)} * (0.85 + n.b * 0.3), ${RK.streakDark.toFixed(2)} * sd * fd);
    c = mix(c, ${lin(RK.rust)} * (0.85 + m.b * 0.3), ${RK.streakRust.toFixed(2)} * sr * fd);
    c = mix(c, ${lin(N.rock.lichenCol)} * (0.9 + m.b * 0.3), li * fd * ${N.rock.lichenAmt.toFixed(2)} * 0.8);
-   ${V1 ? `float tp = smoothstep(${N.rock.top[0].toFixed(2)}, ${N.rock.top[1].toFixed(2)}, Nw.y + (n.g - 0.5) * 0.34 + (m.a - 0.5) * 0.22);   // V1: what faces the sky grows green (moss, grass), ragged by the noise
+   ${V1 ? `float tp = smoothstep(${N.rock.top[0].toFixed(2)}, ${N.rock.top[1].toFixed(2)}, Nw.y + (n.g - 0.5) * 0.34 + (m.a - 0.5) * 0.22);
    c = mix(c, ${lin(N.rock.topCol)} * (0.86 + m.b * 0.28), tp * ${N.rock.topAmt.toFixed(2)});` : ''}
    c = mix(c, ${lin(RK.ink)}, max(bl * ${RK.bedLine.toFixed(2)}, ck * ${RK.crack.toFixed(2)}) * fn);
    diffuseColor.rgb = c; }`;
@@ -220,7 +216,7 @@ export function lookPatch(sh, f) {
  ${V1 ? `${mk} {
 #if NUM_DIR_LIGHTS > 0
    float rs = 1.0 - min(v1Sh, smoothstep(${C.light.shade.from.toFixed(3)}, ${C.light.shade.to.toFixed(3)}, dot(normal, directionalLights[0].direction))), rl = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
-   outgoingLight = mix(outgoingLight, vec3(0.92, 0.97, 1.06) * rl, rs * ${C.light.shade.rock.toFixed(3)});   // V1: the shade on rock is a pale blue-grey over the rock's own colour (not a coloured wash)
+   outgoingLight = mix(outgoingLight, vec3(0.92, 0.97, 1.06) * rl, rs * ${C.light.shade.rock.toFixed(3)});
 #endif
  }` : ''}
  ${mk} { float nv = abs(dot(normalize(normal), normalize(vViewPosition))), near = 1.0 - smoothstep(${RK.inkFar[0].toFixed(1)}, ${RK.inkFar[1].toFixed(1)}, length(vViewPosition));
@@ -243,8 +239,5 @@ export function toon(color = '#ffffff', opts = {}) {
   m.customProgramCacheKey = () => (vc ? 'snap-' + pal + (sway ? '-sway' : '') : 'plain') + '-n7-' + rim + (rock ? 'r' : '') + (cloth ? '-a4' + cloth : '');
   cache.set(key, m); return m;
 }
-// V1 -> V2: leafLook(material) marks a material as foliage (all of it, whatever its colours): sunlit tops yellow-green, shade blue-green, a warm edge on the sun side. Without it the same look is found by colour
-// (green-dominant surfaces, which already includes vertex and instance colours); it keeps the material's own onBeforeCompile and program key.
-export function leafLook(m) { const prev = m.onBeforeCompile, key = m.customProgramCacheKey; m.onBeforeCompile = (sh, r) => { if (prev) prev.call(m, sh, r); sh.fragmentShader = '#define V1LEAF\n' + sh.fragmentShader; }; m.customProgramCacheKey = () => (key ? key.call(m) : '') + '-leaf'; return m; }
 // the ground's material is made in islandGround.js: islandMain hands it here once (grain and broad colour drift from the noise texture, in world space)
 export function groundLook(m) { m.onBeforeCompile = sh => lookPatch(sh, { ground: true }); m.customProgramCacheKey = () => 'n7-ground'; return m; }

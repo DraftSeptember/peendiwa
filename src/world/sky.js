@@ -10,7 +10,7 @@ export function makeSky(sunDir = new THREE.Vector3(-0.5, 0.28, 0.6)) {
     vertexShader: 'varying vec3 vP; void main(){ vP=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: `varying vec3 vP; uniform vec3 top,hor,sun;
 void main(){ vec3 d=normalize(vP); float e=clamp(d.y,0.,1.), s=dot(d,sun), tw=smoothstep(-.3,1.,s);
-  ${V1 ? 'vec3 c=mix(hor,top,smoothstep(0.,.9,pow(e,.6))); c*=1.-.15*smoothstep(.45,1.,e);   // V1: a deep blue overhead, paler and warmer towards the horizon' : 'vec3 c=mix(hor,top,smoothstep(0.,1.,pow(e,.5)));'}
+  ${V1 ? 'vec3 c=mix(hor,top,smoothstep(0.,.9,pow(e,.6))); c*=1.-.15*smoothstep(.45,1.,e);' : 'vec3 c=mix(hor,top,smoothstep(0.,1.,pow(e,.5)));'}
   c=mix(c,c*vec3(1.06,.97,.86)+vec3(.07,.035,0.),tw*(1.-e)*.75); c=mix(c,c*vec3(.9,.95,1.04),(1.-tw)*e*.55);
   float sp=max(s,0.); c+=vec3(1.,.8,.48)*(pow(sp,10.)*${C.n7.sun.halo.toFixed(3)}+pow(sp,90.)*${C.n7.sun.glow.toFixed(3)}*.7+pow(sp,900.)*.5);
   c=mix(c,vec3(1.,.95,.78),smoothstep(${C.n7.sun.disc[0].toFixed(4)},${C.n7.sun.disc[1].toFixed(4)},s));

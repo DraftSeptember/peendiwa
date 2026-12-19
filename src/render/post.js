@@ -42,11 +42,7 @@ void main(){
   // grade (A1): warmer and a little more saturated, lifted toe so shade stays soft, faint vignette
   float g=dot(col,vec3(.299,.587,.114)); col=mix(vec3(g),col,${C.grade.sat.toFixed(3)})*vec3(${C.grade.tint.map(v => v.toFixed(3)).join(',')});
   col=col*(1.-${C.grade.lift.toFixed(3)})+${C.grade.lift.toFixed(3)}*vec3(.6,.68,.82)*(1.-smoothstep(.05,.45,g));
-  #ifdef V1
-  { vec3 g=sqrt(clamp(col,0.,1.)); g=mix(g,g*g*(3.-2.*g),${C.grade.contrast?.toFixed(3) ?? '0.0'}); col=mix(g*g,col,step(1.,col));   // soft S curve (in the sqrt of the light, so the shade is not pushed down)
-    float lm=dot(col,vec3(.299,.587,.114)); col*=mix(vec3(1.),vec3(.93,.99,1.1),(1.-smoothstep(.12,.55,lm))*${C.grade.split?.toFixed(3) ?? '0.0'}); col*=mix(vec3(1.),vec3(1.05,1.,.92),smoothstep(.5,1.,lm)*${C.grade.split?.toFixed(3) ?? '0.0'});
-    float zn=vz(uv); col=mix(vec3(lm),col,1.+(1.-smoothstep(14.,90.,zn))*step(zn,uNF.y*.5)*${C.grade.near?.toFixed(3) ?? '0.0'}); }   // what is near the lens is a little more saturated
-  #endif
+  //GRADE1
   vec2 q=vUv*2.-1.; col*=1.-0.07*dot(q,q)*.5;
 //PHFILT
   gl_FragColor=vec4(col,1.);
@@ -55,7 +51,7 @@ void main(){
   });
   let photoLoaded = false;   // N14 photo mode (depth of field, filters): its shader code comes from its own chunk (photoGlsl.js) the first time the photo is on, so the start bundle does not carry it
   if (!V1) import('./edgeOld.js').then(m => { mat.fragmentShader = mat.fragmentShader.replace('//EDGE', m.EDGE); mat.needsUpdate = true; });   // V1 off (?v1=0): the N7 soft luminance edge, from its own chunk (V1 draws no outline unless ?ink=1)
-  if (V1 && C.light.ao.k > 0) import('./aoGlsl.js').then(m => { mat.fragmentShader = m.withAO(mat.fragmentShader); mat.needsUpdate = true; });   // V1 contact darkening: the GLSL comes from its own chunk (the first frames draw without it)
+  if (V1) import('./aoGlsl.js').then(m => { mat.fragmentShader = m.withAO(mat.fragmentShader); mat.needsUpdate = true; });   // V1 contact darkening: the GLSL comes from its own chunk (the first frames draw without it)
   if (V1 && C.ink.on) import('./ink.js').then(m => { mat.fragmentShader = m.withInk(mat.fragmentShader); mat.needsUpdate = true; });   // V1 ink (?ink=1): the line code comes from its own chunk, only when asked for
   const quad = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1,-1,0, 3,-1,0, -1,3,0], 3)).setAttribute('uv', new THREE.Float32BufferAttribute([0,0, 2,0, 0,2], 2)), mat);
   quad.frustumCulled = false;
