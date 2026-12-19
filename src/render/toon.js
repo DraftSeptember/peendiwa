@@ -25,7 +25,12 @@ if (V1) {
  #if NUM_DIR_LIGHTS > 0
   v1d = smoothstep(${g(H.from)}, ${g(H.to)}, dot(normal, directionalLights[0].direction));
  #endif
-  outgoingLight += diffuseColor.rgb * vec3(${g(sc.r * H.k)}, ${g(sc.g * H.k)}, ${g(sc.b * H.k)}) * (1.0 - min(v1Sh, v1d)); }
+  outgoingLight += diffuseColor.rgb * vec3(${g(sc.r * H.k)}, ${g(sc.g * H.k)}, ${g(sc.b * H.k)}) * (1.0 - min(v1Sh, v1d));
+  // leaves and grass (what is green): sunlit tops go yellow-green and bright, a thin warm edge on the sun side; the shade goes deep blue-green
+  float gr = smoothstep(0.0, 0.1, diffuseColor.g - max(diffuseColor.r, diffuseColor.b) * 1.04), sl = min(v1Sh, v1d), up = clamp(dot(normal, vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1])) * 0.6 + 0.5, 0.0, 1.0);
+  outgoingLight *= mix(vec3(1.0), vec3(1.2, 1.1, 0.62), gr * sl * up * ${g(H.leafLit)});
+  outgoingLight *= mix(vec3(1.0), vec3(0.62, 0.86, 1.14), gr * (1.0 - sl) * ${g(H.leafShade)});
+  outgoingLight += vec3(1.0, 0.78, 0.38) * gr * sl * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0) * ${g(H.leafRim)}; }
 #endif
 gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
 }
@@ -64,7 +69,7 @@ const ROCK = ['#e9e2cf','#a9aca0','#8a6f55','#3f7a45','#5f9b4c'];
 const swapPal = (base, m) => ({ in: base, out: base.map(h => m[h] ?? h) });
 const DRIP = { '#a9aca0': '#8f93a8' }; // only the shade side of rock turns cool; limestone, stain, floor and foliage keep the base colours
 // A1: limestone in sun reads golden-cream, not white (the warm sun does most of it; the base colour moves a little towards ochre)
-const WARM = V1 ? { '#e9e2cf': '#ebd3a0', '#a9aca0': '#9c9ea8', '#8a6f55': '#a9805a' } : { '#e9e2cf': '#ebdfc2' };   // V1: warm cream-tan limestone in the sun, blue-grey crevices, a warmer stain (the goal picture's cliffs)
+const WARM = V1 ? { '#e9e2cf': '#e8d6ae', '#a9aca0': '#9c9ea8', '#8a6f55': '#a9805a' } : { '#e9e2cf': '#ebdfc2' };   // V1: warm cream-tan limestone in the sun, blue-grey crevices, a warmer stain (the goal picture's cliffs)
 const PALS = {
   rock: swapPal(ROCK, WARM),
   ground: swapPal(PALL, {}),
@@ -205,6 +210,12 @@ export function lookPatch(sh, f) {
   if (add) sh.fragmentShader = 'varying vec3 vWP; varying vec3 vWN; uniform sampler2D uN;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', add + '\n#include <emissivemap_fragment>');
   // O2: the rock's ink: a soft dark-warm line where the surface turns away from the eye (its silhouette and every fold), near only
   if (f.rock) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
+ ${V1 ? `${mk} {
+#if NUM_DIR_LIGHTS > 0
+   float rs = 1.0 - min(v1Sh, smoothstep(${C.light.shade.from.toFixed(3)}, ${C.light.shade.to.toFixed(3)}, dot(normal, directionalLights[0].direction))), rl = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
+   outgoingLight = mix(outgoingLight, vec3(0.92, 0.97, 1.06) * rl, rs * ${C.light.shade.rock.toFixed(3)});   // V1: the shade on rock is a pale blue-grey over the rock's own colour (not a coloured wash)
+#endif
+ }` : ''}
  ${mk} { float nv = abs(dot(normalize(normal), normalize(vViewPosition))), near = 1.0 - smoothstep(${RK.inkFar[0].toFixed(1)}, ${RK.inkFar[1].toFixed(1)}, length(vViewPosition));
    outgoingLight = mix(outgoingLight, ${lin(RK.ink)}, (1.0 - smoothstep(${RK.edge[0].toFixed(2)}, ${RK.edge[1].toFixed(2)}, nv)) * ${RK.edgeAmt.toFixed(2)} * near); }
 #include <opaque_fragment>`);

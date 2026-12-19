@@ -50,7 +50,8 @@ void main(){
   col=col*(1.-${C.grade.lift.toFixed(3)})+${C.grade.lift.toFixed(3)}*vec3(.6,.68,.82)*(1.-smoothstep(.05,.45,g));
   #ifdef V1
   { vec3 g=sqrt(clamp(col,0.,1.)); g=mix(g,g*g*(3.-2.*g),${C.grade.contrast?.toFixed(3) ?? '0.0'}); col=mix(g*g,col,step(1.,col));   // soft S curve (in the sqrt of the light, so the shade is not pushed down)
-    float lm=dot(col,vec3(.299,.587,.114)); col*=mix(vec3(1.),vec3(.93,.99,1.1),(1.-smoothstep(.12,.55,lm))*${C.grade.split?.toFixed(3) ?? '0.0'}); col*=mix(vec3(1.),vec3(1.05,1.,.92),smoothstep(.5,1.,lm)*${C.grade.split?.toFixed(3) ?? '0.0'}); }
+    float lm=dot(col,vec3(.299,.587,.114)); col*=mix(vec3(1.),vec3(.93,.99,1.1),(1.-smoothstep(.12,.55,lm))*${C.grade.split?.toFixed(3) ?? '0.0'}); col*=mix(vec3(1.),vec3(1.05,1.,.92),smoothstep(.5,1.,lm)*${C.grade.split?.toFixed(3) ?? '0.0'});
+    float zn=vz(uv); col=mix(vec3(lm),col,1.+(1.-smoothstep(14.,90.,zn))*step(zn,uNF.y*.5)*${C.grade.near?.toFixed(3) ?? '0.0'}); }   // what is near the lens is a little more saturated
   #endif
   vec2 q=vUv*2.-1.; col*=1.-0.07*dot(q,q)*.5;
 //PHFILT
