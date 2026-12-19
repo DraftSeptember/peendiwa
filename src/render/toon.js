@@ -27,7 +27,11 @@ if (V1) {
  #endif
   outgoingLight += diffuseColor.rgb * vec3(${g(sc.r * H.k)}, ${g(sc.g * H.k)}, ${g(sc.b * H.k)}) * (1.0 - min(v1Sh, v1d));
   // leaves and grass (what is green): sunlit tops go yellow-green and bright, a thin warm edge on the sun side; the shade goes deep blue-green
-  float gr = smoothstep(0.0, 0.1, diffuseColor.g - max(diffuseColor.r, diffuseColor.b) * 1.04), sl = min(v1Sh, v1d), up = clamp(dot(normal, vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1])) * 0.6 + 0.5, 0.0, 1.0);
+  float gr = smoothstep(0.0, 0.06, diffuseColor.g - max(diffuseColor.r, diffuseColor.b) * 1.04);
+ #ifdef V1LEAF
+  gr = 1.0;
+ #endif
+  float sl = min(v1Sh, v1d), up = clamp(dot(normal, vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1])) * 0.6 + 0.5, 0.0, 1.0);
   outgoingLight *= mix(vec3(1.0), vec3(1.2, 1.1, 0.62), gr * sl * up * ${g(H.leafLit)});
   outgoingLight *= mix(vec3(1.0), vec3(0.62, 0.86, 1.14), gr * (1.0 - sl) * ${g(H.leafShade)});
   outgoingLight += vec3(1.0, 0.78, 0.38) * gr * sl * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0) * ${g(H.leafRim)}; }
@@ -236,5 +240,8 @@ export function toon(color = '#ffffff', opts = {}) {
   m.customProgramCacheKey = () => (vc ? 'snap-' + pal + (sway ? '-sway' : '') : 'plain') + '-n7-' + rim + (rock ? 'r' : '') + (cloth ? '-a4' + cloth : '');
   cache.set(key, m); return m;
 }
+// V1 -> V2: leafLook(material) marks a material as foliage (all of it, whatever its colours): sunlit tops yellow-green, shade blue-green, a warm edge on the sun side. Without it the same look is found by colour
+// (green-dominant surfaces, which already includes vertex and instance colours); it keeps the material's own onBeforeCompile and program key.
+export function leafLook(m) { const prev = m.onBeforeCompile, key = m.customProgramCacheKey; m.onBeforeCompile = (sh, r) => { if (prev) prev.call(m, sh, r); sh.fragmentShader = '#define V1LEAF\n' + sh.fragmentShader; }; m.customProgramCacheKey = () => (key ? key.call(m) : '') + '-leaf'; return m; }
 // the ground's material is made in islandGround.js: islandMain hands it here once (grain and broad colour drift from the noise texture, in world space)
 export function groundLook(m) { m.onBeforeCompile = sh => lookPatch(sh, { ground: true }); m.customProgramCacheKey = () => 'n7-ground'; return m; }
