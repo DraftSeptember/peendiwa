@@ -3,7 +3,8 @@
 // islandTrees.js fetches it as its own small chunk at the start (the start bundle stays where it was). restyle(kits) replaces the kits' models in place, keeping what the game reads:
 // the foot (y = -0.05), the trunk radius (kit.trunk: the colliders and the keep-clear rings are unchanged), the name, bush and the triangle counts of the order of the old models.
 // A model is { pos, col (linear rgb), nor, tris }: three corners a triangle, normals smooth (a clump reads as a ball), colours light on top, dark under the crown.
-import { rng } from './noise.js';
+// no imports at all: this chunk is loaded with a top-level await by the start chunk, and an import back into the start chunk (noise.js lives there) would wait for itself in the built game
+const rng = seed => { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); };   // the same as noise.js rng
 
 const srgb = h => [1, 3, 5].map(i => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];

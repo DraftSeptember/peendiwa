@@ -49,6 +49,9 @@ if (!noBuild) {
   ok(r.status === 0 && kb <= 318.89, `JS at start ${kb.toFixed(2)} KB gzip (limit 318.89 = main 318.49 + 0.4; the game limit is 320)${r.status ? '\n' + r.stderr : ''}`);
   const lazy = js.filter(f => /^(treeKit|vines|nature)-/.test(f) && !startJs.has(f)).map(f => `${f.split('-')[0]} ${gz(f).toFixed(1)} KB`);
   ok(lazy.length >= 3 && js.filter(f => /^(treeKit|vines)-/.test(f)).every(f => !startJs.has(f)), `the trees' and the vines' code are chunks of their own, not in the start files: ${lazy.join(', ')}`);
+  // the start chunk waits (top-level await) for the treeKit chunk: if that chunk imported anything from the start chunk the built game would wait for itself and never leave the loading screen (the dev server does not show it)
+  const kit = js.filter(f => /^treeKit-/.test(f)).map(f => fs.readFileSync(path.join(dir, f), 'utf8')).find(t => !/^export\{/.test(t));
+  ok(!!kit && !/^import\s*\{[^}]*\}\s*from\s*"\.\/start-/.test(kit) && ![...kit.matchAll(/(?:^|[;}])import\{[^}]*\}from"\.\/([a-zA-Z]+)-/g)].some(m => startJs.has(js.find(f => f.startsWith(m[1] + '-')) || '')), 'the treeKit chunk imports nothing from the start chunk (no wait-for-itself in the built game)');
   fs.rmSync(out, { recursive: true, force: true });
 }
 

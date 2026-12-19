@@ -58,7 +58,8 @@ export function createVines({ zones, groundHeight, hero, avoid = [] }) {
       stats.cliffs++; stats.rim += rim.length;
       // seeded shuffle, then keep the ones that are high enough, clear of the routes and the others
       for (let i = rim.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [rim[i], rim[j]] = [rim[j], rim[i]]; }
-      jobs.push({ Z, mesh: o, rim, G, r, i: 0, vines: [], bushes: [], geo: { pos: [], col: [], nor: [] }, built: false });
+      const out = new THREE.Mesh(new THREE.BufferGeometry(), mat); out.name = 'vines-' + Z.z.id; out.castShadow = false; out.receiveShadow = true; Z.group.add(out); meshes.push(out);   // the mesh is there from the start (empty until the strands are made), so the zone's mesh count does not change while they are
+      jobs.push({ Z, mesh: o, out, rim, G, r, i: 0, vines: [], bushes: [], geo: { pos: [], col: [], nor: [] }, built: false });
     });
   };
   const ok = (j, p, hang) => {
@@ -115,8 +116,8 @@ export function createVines({ zones, groundHeight, hero, avoid = [] }) {
   }
   function finish(j) {
     j.built = true; if (!j.geo.pos.length) return;
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(j.geo.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(j.geo.nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(j.geo.col, 3)); g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, mat); m.name = 'vines-' + j.Z.z.id; m.castShadow = false; m.receiveShadow = true; m.frustumCulled = true; j.Z.group.add(m); meshes.push(m); stats.tris += j.geo.pos.length / 9;
+    const g = j.out.geometry; g.setAttribute('position', new THREE.Float32BufferAttribute(j.geo.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(j.geo.nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(j.geo.col, 3)); g.computeBoundingSphere();
+    stats.tris += j.geo.pos.length / 9;
   }
   let tick = 0;
   function update() {
