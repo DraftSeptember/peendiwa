@@ -39,7 +39,7 @@
     { "id": "m3", "pitch": "pitch3", "front": -100, "back": -142, "lean": 1.4, "gi": 5, "crux": 20 }
   ],
   "cliffs": [
-    { "id": "crags-w", "zone": "crags", "rock": "limestone", "pos": [-178, 31], "yaw": 0, "w": 18, "h": 25, "seed": "crags-w" },
+    { "id": "crags-w", "zone": "crags", "rock": "limestone", "pos": [-178, 31], "yaw": 0, "w": 18, "h": 25, "push": 0.4, "seed": "crags-w" },
     { "id": "crags-sw", "zone": "crags", "rock": "limestone", "pos": [-161, 37.5], "yaw": 0, "w": 14, "h": 16, "seed": "crags-sw" },
     { "id": "crags-nw", "zone": "crags", "rock": "limestone", "pos": [-148, 54], "yaw": -90, "w": 16, "h": 22, "seed": "crags-nw" },
     { "id": "crags-n", "zone": "crags", "rock": "limestone", "pos": [-169, 11.5], "yaw": -90, "w": 16, "h": 18, "seed": "crags-n" },
@@ -49,7 +49,7 @@
     { "id": "azure-d", "zone": "azure", "rock": "limestone", "shape": "sea", "pos": [240, 122], "yaw": 90, "w": 11.4, "h": 22, "reach": 8.6, "seed": "azure-d" }
   ],
   "routes": [
-    { "id": "c1", "cliff": "crags-sw", "kind": "lead", "u": 0, "gi": 0, "bolts": 7, "crux": 11, "height": 15 },
+    { "id": "c1", "cliff": "crags-sw", "kind": "lead", "u": -1.5, "gi": 0, "bolts": 7, "crux": 11, "height": 15 },
     { "id": "c2", "cliff": "crags-n", "kind": "lead", "u": -1, "gi": 2, "bolts": 8, "crux": 12, "height": 17 },
     { "id": "c3", "cliff": "crags-nw", "kind": "lead", "u": 0, "gi": 3, "bolts": 10, "ledge": 5, "crux": 15, "height": 20 },
     { "id": "c4", "cliff": "crags-w", "kind": "lead", "u": 4.5, "gi": 5, "bolts": 12, "crux": 17, "height": 23 },
