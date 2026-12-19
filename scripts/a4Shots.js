@@ -15,7 +15,7 @@ if (SHOT === 'campclose') {
 } else {
   const rocks = SHOT === 'coastrock' ? g.ROCKS.filter(r => r.key === 'foot27') : g.ROCKS.filter(r => Math.hypot(r.cx - sp[0], r.cz - sp[1]) > 3).sort((a, b) => Math.hypot(a.cx - sp[0], a.cz - sp[1]) - Math.hypot(b.cx - sp[0], b.cz - sp[1])), r = rocks[0];
   // a zone with no Blender rock near its spawn (Canopy Crags: its cliffs are built in code; the old 'crags' shot jumped 130 m to a Coast boulder): the hero stands at the spawn, camera as the game puts it
-  if (!r || Math.hypot(r.cx - sp[0], r.cz - sp[1]) > 45) { g.teleport(sp[0], sp[1], 0); step(40); g.draw(); out.rock = null; out.stats = { ...g.stats }; return out; }
+  if (!r || (SHOT !== 'coastrock' && Math.hypot(r.cx - sp[0], r.cz - sp[1]) > 45)) { g.teleport(sp[0], sp[1], 0); step(40); g.draw(); out.rock = null; out.stats = { ...g.stats }; return out; }
   const dx = r.cx - sp[0], dz = r.cz - sp[1], d = Math.hypot(dx, dz), ux = dx / d, uz = dz / d, hx = r.cx - ux * (r.r + 2.2), hz = r.cz - uz * (r.r + 2.2);
   g.teleport(hx, hz, Math.atan2(ux, uz)); step(20);
   const cx = hx - ux * 3.2 - uz * 0.8, cz = hz - uz * 3.2 + ux * 0.8; look(cx, gh(cx, cz) + 1.6, cz, r.cx, gh(r.cx, r.cz) + 1.6, r.cz); g.draw();

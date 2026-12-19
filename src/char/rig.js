@@ -103,9 +103,10 @@ export function createRig(maxChars = 8, lo = false) {   // N12 lo: a far copy fo
         ax.subVectors(p[k + 'Sh'], p.neck); mid.copy(p.neck).addScaledVector(ax, 0.5).addScaledVector(UP, -0.045); put(mid, ax, UP, 0.058, ax.length() * 0.5 * 1.15 + 0.03, 0.078, o.top);
         // A4 (3rd pass, the arm read as inflatable rings): each limb is a run of long, heavily overlapping pieces whose radius falls in small steps, so the outline is one smooth taper
         // (the ripple between two pieces is under 8%); the sleeve ends before the elbow, a skin elbow bump sits on the joint, the forearm narrows to a slim wrist and the fist is bigger than it
-        limb(p[k + 'Sh'], p[k + 'El'], 0.079, 0.059, 5, 0.8, o.top, o.skin, side);   // upper arm: 4 sleeve pieces, the 5th is skin
+        // (4th pass: several overlapping pieces still showed a crease at every joint, so each segment is ONE long ellipsoid whose centre sits towards the thick end: it tapers by itself)
+        _lb.subVectors(p[k + 'El'], p[k + 'Sh']); mid.copy(p[k + 'Sh']).addScaledVector(_lb, 0.42); put(mid, _lb, side, 0.074, _lb.length() * 0.64, 0.074, o.top);   // upper arm (sleeve): broad at the shoulder, narrow at the elbow
         mid.copy(p[k + 'El']); put(mid, UP, side, 0.058, 0.062, 0.058, o.skin);        // the elbow
-        limb(p[k + 'El'], p[k + 'Hand'], 0.056, 0.031, 4, 2, o.skin, o.skin, side);    // forearm to the wrist
+        _lb.subVectors(p[k + 'Hand'], p[k + 'El']); mid.copy(p[k + 'El']).addScaledVector(_lb, 0.38); put(mid, _lb, side, 0.054, _lb.length() * 0.66, 0.054, o.skin);   // forearm: thick near the elbow, slim at the wrist
         const hcol = o.chalkCol?.[k] ?? o.skin, hs = o.chalkCol?.[k] ? 1.18 : 1;   // N3: a chalked hand is drawn white, a little fuller (climb/climber.js fades it over 3 moves)
         put(p[k + 'Hand'], UP, side, 0.052 * hs, 0.058 * hs, 0.05 * hs, hcol);
         const fg = o.fingers?.[k];   // G13 feel pose: four fingers fanned out from the hand, along the given direction (up the wall)
