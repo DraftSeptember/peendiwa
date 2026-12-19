@@ -130,7 +130,7 @@ export function detailPars(sh) { Object.assign(sh.uniforms, DET); if (!sh.fragme
 // A4: cloth and wood from the free textures (Poly Haven weathered_planks, rough_linen, denim_fabric), in the TOON look: a soft grey grain over the colour, near only (the weave fades by 14-45 m).
 // mode 'attr': the mesh has a per-vertex `aKind` (1 wood, 2 cloth: world space, islandProps.js); 'wood' / 'cloth': one kind for the whole mesh; 'hero': the instanced body parts, in each
 // part's own metres (so the weave moves with the body), the denim weave, and the skin tones left alone.
-const CLOTH = { plank: 0.7, linen: 2.1, denim: 3.1, wood: 1.3, cloth: 1.4, hero: 1.1 };
+const CLOTH = { plank: 0.45, linen: 0.85, denim: 1.15, wood: 1.9, cloth: 2.4, hero: 1.9, cap: 0.32 };   // A4 (2nd pass): coarser repeats so the weave survives the mip levels at 3 m, and a stronger swing, clamped to +-cap so it stays a soft toon pattern
 export function clothPatch(sh, mode) {
   detailPars(sh); const attr = mode === 'attr', hero = mode === 'hero';
   sh.vertexShader = (attr ? 'attribute float aKind; varying float vKind;\n' : '') + 'varying vec3 vCP; varying vec3 vCN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -145,10 +145,10 @@ export function clothPatch(sh, mode) {
  { vec3 Nc = normalize(vCN), wc = pow(abs(Nc), vec3(4.0)); wc /= wc.x + wc.y + wc.z; float fdc = uDet * (1.0 - smoothstep(14.0, 45.0, length(vViewPosition)));
  ${hero ? `vec3 q = diffuseColor.rgb; float sk = step(q.g, q.r) * step(q.b, q.g) * step(0.2, (q.g - q.b) / max(q.r - q.b, 1e-3)) * (1.0 - step(0.45, (q.g - q.b) / max(q.r - q.b, 1e-3))) * step(0.1, q.r - q.b);
  float d = texture2D(uTK, vCP.zy * ${CLOTH.denim}).b * wc.x + texture2D(uTK, vCP.xz * ${CLOTH.denim}).b * wc.y + texture2D(uTK, vCP.xy * ${CLOTH.denim}).b * wc.z;
- diffuseColor.rgb *= 1.0 + (d - 0.5) * ${CLOTH.hero} * fdc * (1.0 - sk);` : `float k = ${kind};
+ diffuseColor.rgb *= 1.0 + clamp((d - 0.5) * ${CLOTH.hero}, -${CLOTH.cap}, ${CLOTH.cap}) * fdc * (1.0 - sk);` : `float k = ${kind};
  float dw = texture2D(uTK, vCP.zy * ${CLOTH.plank}).r * wc.x + texture2D(uTK, vCP.xz * ${CLOTH.plank}).r * wc.y + texture2D(uTK, vCP.xy * ${CLOTH.plank}).r * wc.z,
    dc = texture2D(uTK, vCP.zy * ${CLOTH.linen}).g * wc.x + texture2D(uTK, vCP.xz * ${CLOTH.linen}).g * wc.y + texture2D(uTK, vCP.xy * ${CLOTH.linen}).g * wc.z;
- diffuseColor.rgb *= 1.0 + (k > 1.5 ? (dc - 0.5) * ${CLOTH.cloth} : k > 0.5 ? (dw - 0.5) * ${CLOTH.wood} : 0.0) * fdc;`} }
+ diffuseColor.rgb *= 1.0 + clamp(k > 1.5 ? (dc - 0.5) * ${CLOTH.cloth} : k > 0.5 ? (dw - 0.66) * ${CLOTH.wood} : 0.0, -${CLOTH.cap}, ${CLOTH.cap}) * fdc;`} }
 #include <emissivemap_fragment>`);
 }
 // A4: the rock's photo detail (Poly Haven rock_boulder_dry on the round faces, cliff_side on the steep ones), three projections in world space: its grey detail goes to rkL (the colour pass

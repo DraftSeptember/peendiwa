@@ -20,3 +20,5 @@ The script is `scripts/a4PackTextures.py` (inputs in a scratch folder, not in th
 | `tex_cloth.webp` | R wood planks, G linen weave, B denim weave | Weathered Planks (`weathered_planks`), Rough Linen (`rough_linen`), Denim Fabric (`denim_fabric`) | https://polyhaven.com/a/weathered_planks · https://polyhaven.com/a/rough_linen · https://polyhaven.com/a/denim_fabric | CC0 |
 
 Poly Haven asks for no credit under CC0; it is listed anyway. The .blend itself is not shipped in the game and was not changed for these.
+
+A4 second pass (2026-12-19): `blender/a4_props_edit.py` adds a few hand-made parts to the Kenney camp tents and canoe (tent pegs and a rug, canoe seats and a paddle; our own geometry, no new asset). The edited copy is `blender/island_world_a4.blend`; only `public/island/props.bin` was re-exported from it.
