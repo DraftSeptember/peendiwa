@@ -19,7 +19,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); i
 
 const BODY = `
 const { C } = await import('/src/config.js'), D = (await import('/src/data/island.json')).default, THREE = g.THREE;
-const { walkBlocked, deckSlabList, walkTop } = await import('/src/world/walkways.js'), PM = await import('/src/world/islandProps.js'), { cliffRock } = await import('/src/world/islandCliffs.js');
+const { walkBlocked, deckSlabList, walkTop } = await import('/src/world/walkways.js'), PM = await import('/src/world/islandProps.js'), { cliffRock } = await import('/src/world/islandCliffs.js'), { cragFace } = await import('/src/world/cragRock.js');
 for (const f of ['loadTrain', 'loadBoards', 'loadSocial', 'loadHike', 'loadPitch']) try { await g[f]?.(); } catch (e) {}
 try { await g.camp?.ready?.(); } catch (e) {}
 for (const id of g.zones.keys()) { g.goto(id); g.step(5); g.flushExtras(true); }
@@ -88,7 +88,7 @@ const solid = (x, z, m = HR) => near(x, z).some(c => Math.hypot(x - c.x, z - c.z
   });
   let pts = 0; const open = [];
   for (const id of [...g.zones.keys()]) {
-    for (const p of cliffRock(D, id, gh)) { const a = p.g.attributes.position; for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); const h = v.y - gh(v.x, v.z); if (h < 0.5 || h > 1.6) continue; pts++; if (!solid(v.x, v.z)) open.push([+v.x.toFixed(1), +v.z.toFixed(1), +h.toFixed(2)]); } }
+    for (const p of cliffRock(D, id, gh, id === 'crags' ? cragFace : undefined)) { /* R1: the Crags cliffs are crag faces (cragRock.js), as in the game */ const a = p.g.attributes.position; for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); const h = v.y - gh(v.x, v.z); if (h < 0.5 || h > 1.6) continue; pts++; if (!solid(v.x, v.z)) open.push([+v.x.toFixed(1), +v.z.toFixed(1), +h.toFixed(2)]); } }
   }
   // D1: the Azure cliffs are no longer pillars but sea cliffs (world/dwsCliffs.js): their rock at the same height over the ground or the water. Where one can walk or wade it has
   // to be solid for a walker; over deep water (no walker gets there) solid or closed to a swimmer

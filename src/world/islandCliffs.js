@@ -5,24 +5,39 @@ import * as THREE from 'three';
 import { pillar } from './karst.js';
 import { layOn } from './gen/leadFaces.js';
 import { frontZ } from './gen/raster.js';
-import { hashStr } from './gen/rng.js';
-import { vnoise } from './noise.js';
+import { hashStr, stream } from './gen/rng.js';
+import { vnoise, hash } from './noise.js';
 import { toon } from '../render/toon.js';
 import { C } from '../config.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const RAD = Math.PI / 180, CAP = 3, BURY = 4;   // a pillar stands CAP m over the top of its tallest route and BURY m in the ground
 
-// the limestone pillars of a zone's cliffs: [{ deg: id, x, z, rad, top, g, cliff }] (deg: the id leadFaces.js finds the pillar by)
-export function cliffRock(D, zoneId, ground) {
+// R1: the Crags cliffs are crag faces (world/cragRock.js: flat broad slabs with strata ledges, blocks, roofs, joints, rockfall); the lean (rad, + out over the foot) of each is
+// about what its pillar had under the route, so the grades and heights stay. A cliff `shape: 'pillar'` in island.json keeps the old round pillar.
+const LEAN = { 'crags-sw': -0.05, 'crags-n': 0.07, 'crags-nw': 0.17, 'crags-w': 0.03 };
+const clearOf = (D, zoneId) => {   // the places rockfall keeps off: trails, the ramp, the zone's spawn and the gates
+  const Z = D.zones.find(z => z.id === zoneId), segs = [];
+  for (const t of D.trails || []) for (let i = 1; i < t.points.length; i++) segs.push([t.points[i - 1], t.points[i], 2.6]);
+  for (let i = 1; i < RAMP.pts.length; i++) segs.push([RAMP.pts[i - 1], RAMP.pts[i], RAMP.hw + 1.6]);
+  const pts = [[...Z.spawn.pos, 6], ...(D.links || []).flatMap(l => [l.a, l.b]).filter(e => e.zone === zoneId).map(e => [...e.pos, 5])];
+  return (x, z, r) => pts.some(([px, pz, pr]) => Math.hypot(x - px, z - pz) < pr + r) || segs.some(([[ax, az], [bx, bz], w]) => { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0; return Math.hypot(x - ax - dx * t, z - az - dz * t) < w + r; });
+};
+
+// the limestone cliffs of a zone: [{ deg: id, x, z, rad, top, g, cores: [{ x, z, r }], cliff }] (deg: the id leadFaces.js finds the cliff by)
+export function cliffRock(D, zoneId, ground, cragFace) {   // cragFace: world/cragRock.js, a lazy chunk the caller loads (the start JS has no room); without it a cliff is a pillar
+  const avoid = clearOf(D, zoneId);
   return (D.cliffs || []).filter(c => c.zone === zoneId && c.shape !== 'sea').map(c => {   // (D1: the sea cliffs are built by world/dwsCliffs.js)
-    const [x, z] = c.pos, R = c.w / 2, y0 = ground(x, z) - BURY, seed = (hashStr(c.seed || c.id) % 1000) / 37;
-    return { deg: c.id, x, z, rad: R, top: y0 + c.h + BURY + CAP, g: pillar(x, z, y0, R, c.h + BURY + CAP, seed, true, 20, 16, 1), cliff: c };
+    const [x, z] = c.pos, R = c.w / 2, y0 = ground(x, z) - BURY, H = c.h + BURY + CAP, seed = (hashStr(c.seed || c.id) % 1000) / 37;
+    if (c.shape === 'pillar' || !cragFace) return { deg: c.id, x, z, rad: R, top: y0 + H, g: pillar(x, z, y0, R, H, seed, true, 20, 16, 1), cores: [{ x, z, r: R * 0.75 }], cliff: c };
+    const corridors = (D.routes || []).filter(r => r.cliff === c.id).map(r => [r.u || 0, C.climb.lead.face.width / 2 + 0.4]);
+    const f = cragFace({ deps: { C, hash, stream }, x, z, y0, H, W: c.w, yaw: c.yaw * RAD, seed: c.seed || c.id, ground, corridors, tilt: LEAN[c.id] ?? 0, zpush: c.push || 0, roofs: c.h > 20 ? 2 : 1, avoid });
+    return { deg: c.id, x, z, rad: R, top: y0 + H, g: f.g, cores: f.cores, cliff: c };
   });
 }
 
-// B3: a pillar is knobbly: where its rock stands 0.5 .. 1.6 m over the ground outside its one circle you walked into it. Those 0.6 m cells get small circles.
-function bulges(p, core, ground) {
+// B3: a cliff is knobbly: where its rock stands 0.5 .. 1.6 m over the ground outside its circles (`cores`) you walked into it. Those 0.6 m cells get small circles.
+function bulges(p, cores, ground) {
   const a = p.g.attributes.position, ix = p.g.index, n = ix ? ix.count : a.count, S = 0.6, cells = new Map(), V = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], q = new THREE.Vector3();
   for (let t = 0; t + 2 < n; t += 3) {
     V.forEach((v, k) => v.fromBufferAttribute(a, ix ? ix.getX(t + k) : t + k));
@@ -31,19 +46,20 @@ function bulges(p, core, ground) {
     const m = Math.max(1, Math.ceil(Math.max(V[0].distanceTo(V[1]), V[0].distanceTo(V[2])) / (S / 2)));
     for (let u = 0; u <= m; u++) for (let v = 0; u + v <= m; v++) {
       q.set(0, 0, 0).addScaledVector(V[0], (m - u - v) / m).addScaledVector(V[1], u / m).addScaledVector(V[2], v / m);
-      const i = Math.round(q.x / S), j = Math.round(q.z / S), k = i + ',' + j; if (cells.has(k) || Math.hypot(q.x - core.x, q.z - core.z) < core.r) continue;
-      const h = q.y - ground(q.x, q.z); if (h > 0.5 && h < 1.6) cells.set(k, { x: i * S, z: j * S, r: 0.3, h: 99 });
+      const i = Math.round(q.x / S), j = Math.round(q.z / S), k = i + ',' + j; if (cells.has(k) || cores.some(c => Math.hypot(q.x - c.x, q.z - c.z) < c.r)) continue;
+      const h = q.y - ground(q.x, q.z); if (h > 0.5 && h < 1.6) cells.set(k, { x: q.x, z: q.z, r: 0.4, h: 99 });   // R1: at the sample itself (not the cell's centre), a bit wider: the hero cannot be put 0.45 m inside the face and stay there
     }
   }
   return [...cells.values()];
 }
 
 // the routes of a zone: faces laid on the pillars. -> { rock, mesh (all the pillars, one mesh), faces, routes, colliders: [{x, z, r, h}] }
-export function planCliffs(D, zoneId, ground) {
-  const rock = cliffRock(D, zoneId, ground), mesh = new THREE.Mesh(mergeGeometries(rock.map(p => p.g.clone())), toon('vc', { pal: 'rock' }));
+export function planCliffs(D, zoneId, ground, cragFace) {
+  const rock = cliffRock(D, zoneId, ground, cragFace), mesh = new THREE.Mesh(mergeGeometries(rock.map(p => p.g.clone())), toon('vc', { pal: 'rock' }));
   mesh.name = 'cliffs-' + zoneId; mesh.receiveShadow = true;
-  const faces = [], routes = [], colliders = rock.map(p => ({ x: p.x, z: p.z, r: p.rad * 0.75, h: 99 }));
-  rock.forEach((p, i) => colliders.push(...bulges(p, colliders[i], ground)));   // B3
+  { let off = 0; mesh.userData.solid = rock.map(p => { const n = p.g.index ? p.g.index.count / 3 : p.g.attributes.position.count / 3, r = [off, off + (p.g.userData.bodyTris ?? n)]; off += n; return r; }); }   // R1: the closed rock of each cliff (triangle ranges): the grass fringe and the talus after it are open sheets (for the checks)
+  const faces = [], routes = [], colliders = rock.flatMap(p => p.cores.map(c => ({ ...c, h: 99 })));
+  rock.forEach(p => colliders.push(...bulges(p, p.cores, ground)));   // B3
   for (const r of (D.routes || [])) {
     const cl = D.cliffs.find(c => c.id === r.cliff); if (!cl || cl.zone !== zoneId) continue;
     const p = rock.find(q => q.deg === cl.id), tall = true;
