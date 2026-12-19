@@ -62,7 +62,7 @@ const servers = []; const startServer = async (cwd, port) => {
 let url = process.env.G7URL; if (!url) url = await startServer(root, 5262);
 const env = { ...process.env, G7URL: url, G7TIMEOUT: '900', FREEZE: '1' }, body = path.join(root, 'scripts', 'v2Browser.js');
 const MAX = { calls: 100, tris: 120000 };
-for (const size of ['1180x820', '1920x1080']) {
+for (const size of process.argv.includes('--no-checks') ? [] : ['1180x820', '1920x1080']) {
   const r = run(['scripts/g7Shot.mjs', size, '-', body], { env }), lines = r.stdout.trim().split('\n'); let R = null; try { R = JSON.parse(lines.find(l => l.startsWith('{'))); } catch { /* shown below */ }
   ok(!!R, `${size}: browser body ran${R ? '' : ': ' + r.stdout.slice(0, 600)}`); if (!R) continue;
   ok(lines.some(l => l.trim() === 'errors: none'), `${size}: 0 page errors (${(lines.find(l => l.startsWith('errors:')) || 'no report').slice(0, 300)})`);
@@ -82,8 +82,8 @@ if (shots) {
   const dir = path.join(root, 'docs', 'cards', 'shots-v2'); fs.mkdirSync(dir, { recursive: true });
   let before = process.env.BEFOREURL; if (!before) { const main = path.resolve(root, '..', '..', '..'); if (fs.existsSync(path.join(main, 'src', 'islandMain.js')) && main !== root) before = await startServer(main, 5263); }
   const sb = fs.readFileSync(path.join(root, 'scripts', 'v2Shots.js'), 'utf8'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'v2-shots-'));
-  const scenes = ['camp', 'woods', 'coast', 'crags', 'home', 'cragswide', 'vineclose', 'treeclose', 'pathclose'];
-  for (const size of ['1180x820', '1920x1080']) for (const name of scenes) for (const phase of ['before', 'after']) {
+  const scenes = (process.env.V2SCENES || 'camp,woods,coast,crags,home,cragswide,vineclose,treeclose,pathclose').split(',');
+  for (const size of (process.env.V2SIZES || '1180x820,1920x1080').split(',')) for (const name of scenes) for (const phase of ['before', 'after']) {
     if (phase === 'before' && !before) continue;
     const f = path.join(tmp, `${name}.js`), png = path.join(dir, `${name}-${phase}-${size}.png`); fs.writeFileSync(f, `const SHOT = '${name}';\n` + sb);
     const r = run(['scripts/g7Shot.mjs', size, png, f], { env: { ...env, G7URL: phase === 'before' ? before : url } }), lines = r.stdout.trim().split('\n');

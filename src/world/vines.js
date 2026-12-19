@@ -12,7 +12,7 @@ import { ramp } from '../render/toon.js';
 import { rng } from './noise.js';
 import { bushModel } from './treeKit.js';
 
-const K = { clear: 1.2, hang: [2, 6], gap: 2, bushGap: 3.5, perFrame: 3, maxVines: 56, maxBush: 16, minHigh: 3 };
+const K = { clear: 1.8, hang: [2, 6], gap: 2, bushGap: 3.5, perFrame: 3, maxVines: 56, maxBush: 16, minHigh: 3 };
 const srgb = h => new THREE.Color(h);
 const STEM = srgb('#3f6a38'), LEAF = ['#5d9440', '#74a742', '#8fba49', '#a9c755'].map(srgb), UP = new THREE.Vector3(0, 1, 0);
 let mat = null;
@@ -40,10 +40,12 @@ function routeGuards(walls) {
   for (const r of walls) {
     if (!r.front || !r.pos || !r.holds) continue;
     let u = 0.6; for (const h of r.holds) u = Math.max(u, Math.abs(h.u ?? 0)); for (const b of r.bolts || []) u = Math.max(u, Math.abs(b.u ?? b[0] ?? 0));
-    out.push({ x: r.pos[0], z: r.pos[1], fx: r.front.x, fz: r.front.z, u: u + K.clear + 0.2, y0: (r.base ?? 0) - K.clear, y1: (r.base ?? 0) + (r.h ?? 30) + K.clear });
+    out.push({ x: r.pos[0], z: r.pos[1], fx: r.front.x, fz: r.front.z, u: u + K.clear + 0.2, y0: (r.base ?? 0) - K.clear, y1: (r.base ?? 0) + (r.h ?? 30) + K.clear, base: r.base ?? 0, pts: [...r.holds.map(h => [h.u ?? 0, h.y ?? 0]), ...(r.bolts || []).map(b => [b.u ?? b[0] ?? 0, b.y ?? b[1] ?? 0])] });
   }
   return out;
 }
+// is the point (x, y, z) within d of a hold or a bolt of a route, measured as the face sees it (across, up)
+const nearHold = (G, x, y, z, d) => G.some(g => { const dx = x - g.x, dz = z - g.z, along = dx * g.fx + dz * g.fz; if (along < -3 || along > 34) return false; const side = dx * g.fz - dz * g.fx; return g.pts.some(([u, yy]) => Math.hypot(side - u, y - (g.base + yy)) < d); });
 const guarded = (G, x, z, yLo, yHi) => G.some(g => { const dx = x - g.x, dz = z - g.z, along = dx * g.fx + dz * g.fz, side = dx * g.fz - dz * g.fx; return along > -3 && along < 34 && Math.abs(side) < g.u && yLo <= g.y1 && yHi >= g.y0; });
 
 export function createVines({ zones, groundHeight, hero, avoid = [] }) {
@@ -78,17 +80,18 @@ export function createVines({ zones, groundHeight, hero, avoid = [] }) {
       let q, nn; if (h && h.face) { nn = h.face.normal.clone().transformDirection(j.mesh.matrixWorld); q = h.point.clone().addScaledVector(nn, 0.07); } else if (pts.length) { q = pts[pts.length - 1].clone(); q.y = y; nn = nors[nors.length - 1]; } else { q = new THREE.Vector3(p.p.x + p.w.x * 0.1, y, p.p.z + p.w.z * 0.1); nn = p.w; }
       pts.push(q); nors.push(nn);
     }
-    while (pts.length > 2 && pts[pts.length - 1].y < groundHeight(pts[pts.length - 1].x, pts[pts.length - 1].z) + 0.12) { pts.pop(); nors.pop(); }   // a talus slope can bring the wall's face down to the ground earlier than the plan says
+    if (pts.some(q => nearHold(j.G, q.x, q.y, q.z, 1.7))) return false;
+    while (pts.length > 2 && pts[pts.length - 1].y < groundHeight(pts[pts.length - 1].x, pts[pts.length - 1].z) + 0.3) { pts.pop(); nors.pop(); }   // a talus slope can bring the wall's face down to the ground earlier than the plan says
     segs = pts.length - 1; const real = len * segs / Math.max(1, Math.ceil(len / 0.8)); if (real < 1.6) return false;
     stats.len.push(+real.toFixed(2));
-    const geo = j.geo, W = [0.1, 0.045];
+    const geo = j.geo, W = [0.17, 0.08];
     for (let i = 0; i < segs; i++) {
       const a = pts[i], b = pts[i + 1], t0 = i / segs, t1 = (i + 1) / segs, w0 = W[0] + (W[1] - W[0]) * t0, w1 = W[0] + (W[1] - W[0]) * t1, c0 = STEM, c1 = STEM;
       const L0 = a.clone().addScaledVector(T, -w0), R0 = a.clone().addScaledVector(T, w0), L1 = b.clone().addScaledVector(T, -w1), R1 = b.clone().addScaledVector(T, w1);
       for (const [q, nn, c] of [[L0, nors[i], c0], [R0, nors[i], c0], [L1, nors[i + 1], c1], [R0, nors[i], c0], [R1, nors[i + 1], c1], [L1, nors[i + 1], c1]]) add(geo, q, nn, c);
     }
     for (let i = 1; i <= segs; i++) for (let k = 0; k < 2; k++) {   // leaves: little diamonds along both sides
-      if (r() < 0.25) continue; const side = k ? 1 : -1, sz = 0.11 + r() * 0.1, c = LEAF[Math.floor(r() * LEAF.length)], ang = (r() - 0.5) * 1.2, ca = Math.cos(ang), sa = Math.sin(ang);
+      if (r() < 0.08) continue; const side = k ? 1 : -1, sz = 0.17 + r() * 0.15, c = LEAF[Math.floor(r() * LEAF.length)], ang = (r() - 0.5) * 1.2, ca = Math.cos(ang), sa = Math.sin(ang);
       const mid = pts[i].clone().addScaledVector(T, side * (0.07 + sz * 0.6)).addScaledVector(nors[i], 0.03 + r() * 0.03);
       const au = new THREE.Vector3(0, ca, 0).addScaledVector(T, sa * side).multiplyScalar(sz * 1.15), av = T.clone().multiplyScalar(sz * 0.62 * side).addScaledVector(UP, -sa * sz * 0.3);
       const A = mid.clone().add(au), Bq = mid.clone().add(av), Cq = mid.clone().sub(au), Dq = mid.clone().sub(av), hi = c.clone().multiplyScalar(1.12), lo = c.clone().multiplyScalar(0.8);
@@ -98,10 +101,12 @@ export function createVines({ zones, groundHeight, hero, avoid = [] }) {
   }
   function ledgeBush(j, p) {
     const { r } = j, s = 2.6 + r() * 2.4, yaw = r() * 6.2832, cs = Math.cos(yaw), sn = Math.sin(yaw), geo = j.geo, c = new THREE.Vector3(p.p.x - p.w.x * (0.5 + r() * 0.4), p.p.y - 0.12, p.p.z - p.w.z * (0.5 + r() * 0.4)), tint = 0.9 + r() * 0.25;
+    if (nearHold(j.G, c.x, c.y, c.z, 1.3 + s * 1.4)) return false;
     for (let i = 0; i < bush.pos.length; i += 3) {
       const x = bush.pos[i] * s, y = bush.pos[i + 1] * s, z = bush.pos[i + 2] * s, nx = bush.nor[i], nz = bush.nor[i + 2];
       geo.pos.push(c.x + x * cs + z * sn, c.y + y, c.z - x * sn + z * cs); geo.nor.push(nx * cs + nz * sn, bush.nor[i + 1], -nx * sn + nz * cs); geo.col.push(bush.col[i] * tint, bush.col[i + 1], bush.col[i + 2] * (2 - tint));
     }
+    return true;
   }
   function finish(j) {
     j.built = true; if (!j.geo.pos.length) return;
@@ -116,7 +121,7 @@ export function createVines({ zones, groundHeight, hero, avoid = [] }) {
       for (let n = 0; n < K.perFrame && j.i < j.rim.length; n++, j.i++) {
         const p = j.rim[j.i];
         if (j.vines.length < K.maxVines && !j.vines.some(q => Math.hypot(q.p.x - p.p.x, q.p.z - p.p.z, (q.p.y - p.p.y) * 0.5) < K.gap) && ok(j, p, K.hang[1]) && p.p.y - groundHeight(p.p.x, p.p.z) > K.minHigh + 2 && j.r() < 0.7 && vine(j, p)) { j.vines.push(p); stats.vines++; continue; }
-        if (j.bushes.length < K.maxBush && !j.bushes.some(q => Math.hypot(q.p.x - p.p.x, q.p.z - p.p.z, q.p.y - p.p.y) < K.bushGap) && ok(j, p, 0.5) && j.r() < 0.5) { ledgeBush(j, p); j.bushes.push(p); stats.bushes++; continue; }
+        if (j.bushes.length < K.maxBush && !j.bushes.some(q => Math.hypot(q.p.x - p.p.x, q.p.z - p.p.z, q.p.y - p.p.y) < K.bushGap) && ok(j, p, 0.5) && j.r() < 0.5 && ledgeBush(j, p)) { j.bushes.push(p); stats.bushes++; continue; }
         stats.skipped++;
       }
       if (j.i >= j.rim.length) finish(j);
