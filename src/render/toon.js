@@ -130,7 +130,7 @@ export function detailPars(sh) { Object.assign(sh.uniforms, DET); if (!sh.fragme
 // A4: cloth and wood from the free textures (Poly Haven weathered_planks, rough_linen, denim_fabric), in the TOON look: a soft grey grain over the colour, near only (the weave fades by 14-45 m).
 // mode 'attr': the mesh has a per-vertex `aKind` (1 wood, 2 cloth: world space, islandProps.js); 'wood' / 'cloth': one kind for the whole mesh; 'hero': the instanced body parts, in each
 // part's own metres (so the weave moves with the body), the denim weave, and the skin tones left alone.
-const CLOTH = { plank: 0.9, linen: 3.4, denim: 5.5, wood: 0.5, cloth: 0.42, hero: 0.34 };
+const CLOTH = { plank: 0.7, linen: 2.1, denim: 3.1, wood: 1.3, cloth: 1.4, hero: 1.1 };
 export function clothPatch(sh, mode) {
   detailPars(sh); const attr = mode === 'attr', hero = mode === 'hero';
   sh.vertexShader = (attr ? 'attribute float aKind; varying float vKind;\n' : '') + 'varying vec3 vCP; varying vec3 vCN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
