@@ -34,6 +34,12 @@ const run = (args, opt = {}) => spawnSync(process.execPath, args, { cwd: root, e
   const top = k => { let m = -1e9; for (let i = 1; i < k.near.pos.length; i += 3) m = Math.max(m, k.near.pos[i]); return m; };
   ok(broad.every(k => { const o = old[kits.indexOf(k)]; return top(k) > top(o) * 0.85 && top(k) < top(o) * 1.12; }), 'heights within -15%/+12% of the old trees');
 }
+// 1b data (no browser): clearance of the scatter and the vines against markers, spawns, posts, props, rocks, pads, trunks, trails, holds and bolts; triangles; vines in node (scripts/v2Data.mjs)
+{
+  const r = run(['--import', './scripts/v2Json.mjs', 'scripts/v2Data.mjs']), rows = r.stdout.split('\n').filter(l => l.startsWith('{')).map(l => JSON.parse(l));
+  for (const x of rows) ok(x.ok, x.msg);
+  ok(rows.length >= 12 && r.status === 0, `v2Data.mjs ran to the end (${rows.length} lines)${r.status ? '\n' + (r.stderr || '').slice(-600) : ''}`);
+}
 // 2 bundle
 if (!noBuild) {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'v2-build-')), r = run([vite, 'build', '--outDir', out, '--emptyOutDir', '--logLevel', 'warn']);

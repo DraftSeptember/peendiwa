@@ -98,7 +98,7 @@ function bush(name, seed) {
   }
   return b.done();
 }
-export const bushModel = () => bush('plant_bushLarge', 4242);   // the scatter's bush (islandScatter.js): four small clumps
+export const bushModel = () => bush('plant_bush', 4242);   // the scatter's bush (islandScatter.js): three small clumps, 60 triangles
 // a pine or a palm of the kit: keep its shape, give its leaf colours the same light-on-top look. A leaf corner is the one where green beats red.
 function recolour(kit, key) {
   const m = kit.near, p = m.pos, c = m.col, pal = G[key]; let top = 0, y0 = 1e9;

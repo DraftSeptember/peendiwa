@@ -4,7 +4,7 @@
 // keep-clear ring (rocks, pads) or the zone's worn patches; everything shrinks to nothing towards the zone's edge so the backdrop seam stays clean.
 import * as THREE from 'three';
 import { rng, smoothstep, vnoise } from './noise.js';
-import { fieldNew, FLOWER } from './islandField.js';
+import { fieldNew, FLOWER, TUFT_K } from './islandField.js';
 import { walkTop } from './walkways.js';   // B3
 import { windPatch } from './wind.js';   // N7: the wind (direction, gusts, the hero parting the grass) is world/wind.js now; life.js advances it
 const KIT = await import('./treeKit.js');   // V2: the bush clump's model (the same small chunk as the trees')
@@ -72,7 +72,7 @@ const geometries = () => geos || (geos = { tuft: tuftGeo(), flower: flowerGeo(),
 export function makeScatter(field, ramp) {
   const S = field.style, M = scatterMaterials(ramp), G = geometries(), group = new THREE.Group(); group.name = 'scatter-' + field.id;
   const kinds = {};
-  for (const [kind, cap] of [['tuft', S.tufts], ['flower', S.flowers], ['pebble', S.pebbles], ['bush', S.bushes]]) {
+  for (const [kind, cap] of [['tuft', Math.round(S.tufts * TUFT_K)], ['flower', S.flowers], ['pebble', S.pebbles], ['bush', S.bushes]]) {
     if (!cap) continue;
     const m = new THREE.InstancedMesh(G[kind], M[kind], cap); m.count = 0; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; m.name = kind + '-' + field.id;
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);    group.add(m); kinds[kind] = m; SCAT.push(m);
@@ -104,10 +104,10 @@ export function makeScatter(field, ramp) {
     const place = (mesh, x, q, y, yaw, sx, sy, color) => {
       const i = mesh.count++; dummy.position.set(x, y, q); dummy.rotation.set(0, yaw, 0); dummy.scale.set(sx, sy, sx); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); mesh.setColorAt(i, color);
     };
-    const run = (kind, accept) => {
+    const run = (kind, accept, tries = 14) => {
       const mesh = kinds[kind]; if (!mesh) return;
       const cap = mesh.instanceMatrix.count;
-      for (let tries = 0; tries < cap * 14 && mesh.count < cap; tries++) {
+      for (let n = 0; n < cap * tries && mesh.count < cap; n++) {
         const x = x0 - PAD + r() * W, q = z0 - PAD + r() * Hh, rd = field.rectDist(x, q), fade = 1 - smoothstep(0, PAD, rd);
         if (fade <= 0.02 || !keep(x, q)) continue;
         const y = ctx.height(x, q);
@@ -140,7 +140,7 @@ export function makeScatter(field, ramp) {
       if (r() > p) return;
       bushAt.push([x, q]); const k = r(); col.setRGB(0.88 + k * 0.28, 1.0, 0.82 + (1 - k) * 0.2);
       const s = (5.2 + r() * 3.4) * fade; place(mesh, x, q, y - 0.08, r() * 6.2832, s, s * (0.8 + r() * 0.5), col);
-    });
+    }, 80);
     run('pebble', (x, q, y, fade, f, mesh) => {
       const p = 0.07 + f.path * 0.55 * (1 - f.path * 0.4) + f.stony * 0.9 + nearRock(x, q) * 0.5 + (field.style.base === 'sand' ? 0.3 : 0);
       if (r() > p) return;
