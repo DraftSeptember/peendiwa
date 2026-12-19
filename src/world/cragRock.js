@@ -52,7 +52,7 @@ export function cragFace(o) {
   const joints = []; {
     const xs = []; for (const [u, h] of corridors) for (const e of [u - h, u + h]) if (e > -hw + 1.2 && e < hw - 1.2) xs.push(e);
     for (let n = 0, x = -hw + 2.4 + 2.2 * rnd(); x < hw - 2.4 && n < 30; n++, x += 3.2 + 2.8 * rnd()) if (!corridors.some(([u, h]) => x > u - h - 1.6 && x < u + h + 1.6)) xs.push(x);
-    xs.sort((a, b) => a - b).forEach(x => { if (!joints.length || x - joints[joints.length - 1].bx > 1.5) joints.push({ bx: x }); });
+    xs.sort((a, b) => a - b).forEach(x => { if (!joints.length || x - joints[joints.length - 1].bx > 2.6) joints.push({ bx: x }); });
     let best = null, bd = 2.2;   // the tufa: the spot off the lines that is furthest from every joint and every line
     for (let x = -hw + 1.8; x <= hw - 1.8; x += 0.25) { if (corridors.some(([u, h]) => Math.abs(x - u) < h + 1)) continue; const d = Math.min(...joints.map(j => Math.abs(j.bx - x)), ...corridors.flatMap(([u, h]) => [Math.abs(x - u) - h])); if (d > bd) { bd = d; best = x; } }
     if (best !== null) { joints.push({ bx: best, tufa: true }); joints.sort((a, b) => a.bx - b.bx); }
@@ -89,6 +89,11 @@ export function cragFace(o) {
     let d = near(bl.a, bl.b) ? 0.1 + rnd() * 1.0 : rnd() < 0.5 ? 0.2 + rnd() * 1.0 : 2.0 + rnd() * 2.2;
     if (!near(bl.a, bl.b) && Math.abs(d - prevD) < 1) d = clamp(prevD < 2 ? prevD + 1.3 + rnd() : prevD - 1.3 - rnd(), 0, 4.2);
     bl.H = yTop - 0.4 - d; bl.f = (bl.H - yS) / (yTop - yS); bl.ins = 0.4 + 0.8 * rnd(); prevD = d;
+  });
+  blocks.forEach((bl, j) => {   // a narrow block never stands out of the crest (nor falls in it as a slot): it takes the height between its neighbours
+    if (bl.b - bl.a >= 3.4 || near(bl.a, bl.b)) return;
+    const l = blocks[j - 1] || blocks[j + 1], r = blocks[j + 1] || blocks[j - 1];
+    if (l && r) { bl.H = (l.H + r.H) / 2; bl.f = (bl.H - yS) / (yTop - yS); }
   });
   const Hb = Math.min(...blocks.map(b => b.H)) - 0.3, fb = (Hb - yS) / (yTop - yS);
   // ao: how far the band above this one juts out over it (dark under it)
@@ -146,15 +151,16 @@ export function cragFace(o) {
   const skin = (ny, cy, gx, gz, b, i, r, under) => {   // the colour of a face of the stack: grey cream, darker under a ledge and a roof, water stains in vertical stripes
     const B = bands[b], h = hash(i * 1.7 + r * 3.1, 0.37), bl = i < nF ? blocks[blkOf[i]] : null;
     cc.copy(LI).lerp(SH, 0.55 + 0.2 * B.tone);
-    if (ny < -0.3) cc.copy(SH).lerp(ST, 0.12 + 0.1 * h).multiplyScalar(0.72);
+    if (ny < -0.3) cc.copy(UND).lerp(SH, 0.15 * h);
     else if (ny > 0.55) cc.lerp(h > 0.6 ? ML : MD, h > 0.6 ? 0.5 : 0.3);   // grass or moss on some ledges
     else if (hash(i * 5.3, o.seed.length * 0.7) > 0.8 && r > 2) cc.lerp(ST, 0.35);   // a water streak: the same stripe up the whole face
-    if (under) cc.multiplyScalar(0.8);
+    if (under) cc.multiplyScalar(0.85);
     if (bl) cc.multiplyScalar(1 - 0.5 * bl.ao[b]);
     if (tufa.has(i) && r > 2) cc.lerp(WH, 0.4);
     const gh = ground(gx, gz); if (cy < gh + 0.8) cc.lerp(MD, 0.5 * (1 - clamp((cy - gh) / 0.8, 0, 1)));   // moss at the foot
     return cc;
   };
+  const TOP = new THREE.Color(C.pal.leaf).lerp(SH, 0.2), UND = new THREE.Color('#858c96');
   const world = (row, n) => [wx(row.P[n][0], row.P[n][1]), row.Y[n], wz(row.P[n][0], row.P[n][1])];
   for (let r = 0; r + 1 < rows.length; r++) {
     const A = rows[r], Bw = rows[r + 1];
@@ -173,12 +179,12 @@ export function cragFace(o) {
     const hbk = Math.min(...T.Y) - 0.3, front = [wx(0, 0) + fx * 40, 1e3, wz(0, 0) + fz * 40], mid = [wx(0, -D * 0.4), hbk, wz(0, -D * 0.4)], up = [mid[0], hbk - 12, mid[2]];
     for (let i = 0; i + 1 < nF; i++) {
       const a = world(T, i), b = world(T, i + 1), a2 = at(i, T.Y[i]), b2 = at(i + 1, T.Y[i + 1]);
-      tri(a, b, b2, () => ML, up); tri(a, b2, a2, () => ML, up);   // the flat top
+      tri(a, b, b2, () => TOP, up); tri(a, b2, a2, () => TOP, up);   // the flat top
       const a3 = at(i, hbk), b3 = at(i + 1, hbk), pt = [(a2[0] + b2[0]) / 2 + fx * 5, (a2[1] + b2[1]) / 2, (a2[2] + b2[2]) / 2 + fz * 5];   // the drop behind it (faces back: away from the front)
       tri(a2, b2, b3, () => LI, pt); tri(a2, b3, a3, () => SH, pt);
     }
     const poly = [world(T, 0), ...Array.from({ length: nF }, (_, i) => at(i, hbk)), world(T, nF - 1), ...Array.from({ length: nP - nF }, (_, k) => world(T, nF + k))];
-    for (let i = 0; i < poly.length; i++) tri(mid, poly[i], poly[(i + 1) % poly.length], () => ML, up); }
+    for (let i = 0; i < poly.length; i++) tri(mid, poly[i], poly[(i + 1) % poly.length], () => TOP, up); }
   // and a floor under it (where the ground falls away from the foot, as at the west end of crags-w, you see it from below)
   { const B0 = rows[0], mx = B0.P.reduce((s, p) => s + p[0], 0) / nP, mz = B0.P.reduce((s, p) => s + p[1], 0) / nP, mid = [wx(mx, mz), B0.Y[0], wz(mx, mz)], dn = [mid[0], B0.Y[0] + 10, mid[2]];
     for (let i = 0; i < nP; i++) tri(mid, world(B0, i), world(B0, (i + 1) % nP), () => MD, dn); }
@@ -203,7 +209,7 @@ export function cragFace(o) {
       const a = world(T, i), b = world(T, i + 1); if (Math.abs(a[1] - b[1]) > 0.5) continue;
       const ua = world(U, i), ub = world(U, i + 1), out = [wx(0, 0), a[1] - 1, wz(0, 0)], len = Math.hypot(b[0] - a[0], b[2] - a[2]), K = Math.max(1, Math.round(len / 1.1));
       for (let k = 0; k < K; k++) {
-        const t0 = k / K, t1 = (k + 1) / K, tm = (t0 + t1) / 2, h = hash(i * 7.1 + k * 3.3, o.seed.length * 1.3), drop = (0.25 + 0.9 * h * h) / Math.max(0.5, a[1] - ua[1]);
+        const t0 = k / K, t1 = (k + 1) / K, tm = (t0 + t1) / 2, h = hash(i * 7.1 + k * 3.3, o.seed.length * 1.3), drop = (0.18 + 0.32 * h) / Math.max(0.5, a[1] - ua[1]);
         const up = q => [q[0] + fx * 0.14, q[1] + 0.18, q[2] + fz * 0.14], A = up(lerp3(a, b, t0)), B = up(lerp3(a, b, t1)), tip = lerp3(up(lerp3(a, b, tm)), lerp3(ua, ub, tm), Math.min(1, drop));
         tip[0] += fx * 0.1; tip[2] += fz * 0.1;
         tri(A, B, tip, () => (h > 0.55 ? ML : MD), out);
