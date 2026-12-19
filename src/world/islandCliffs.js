@@ -47,7 +47,7 @@ function bulges(p, cores, ground) {
     for (let u = 0; u <= m; u++) for (let v = 0; u + v <= m; v++) {
       q.set(0, 0, 0).addScaledVector(V[0], (m - u - v) / m).addScaledVector(V[1], u / m).addScaledVector(V[2], v / m);
       const i = Math.round(q.x / S), j = Math.round(q.z / S), k = i + ',' + j; if (cells.has(k) || cores.some(c => Math.hypot(q.x - c.x, q.z - c.z) < c.r)) continue;
-      const h = q.y - ground(q.x, q.z); if (h > 0.5 && h < 1.6) cells.set(k, { x: i * S, z: j * S, r: 0.3, h: 99 });
+      const h = q.y - ground(q.x, q.z); if (h > 0.5 && h < 1.6) cells.set(k, { x: q.x, z: q.z, r: 0.4, h: 99 });   // R1: at the sample itself (not the cell's centre), a bit wider: the hero cannot be put 0.45 m inside the face and stay there
     }
   }
   return [...cells.values()];
