@@ -28,18 +28,20 @@ export function cloudsV1(g, SUN) {
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aC', new THREE.BufferAttribute(cr, 2)); geo.setAttribute('aP', new THREE.BufferAttribute(ap, 4)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
   const mat = new THREE.ShaderMaterial({
     fog: false, side: THREE.DoubleSide, alphaToCoverage: true,
-    uniforms: { sun: { value: SUN }, cLit: { value: col('#fffaf0') }, cMid: { value: col('#dde8f4') }, cSh: { value: col('#8a9cc0') }, cRim: { value: col('#fff1d2') }, cHaze: { value: col(C.pal.skyHor) } },
+    uniforms: { sun: { value: SUN }, cLit: { value: col('#fffcf2') }, cMid: { value: col('#e6eef6') }, cSh: { value: col('#a9b9d2') }, cRim: { value: col('#fff4dc') }, cEdge: { value: col('#d9e8f2') }, cHaze: { value: col(C.pal.skyHor) } },
     vertexShader: `attribute vec2 aC; attribute vec4 aP; varying vec2 vC; varying vec4 vQ; varying vec3 vR, vF; varying float vWy, vZ, vA, vB, vHz;
 void main(){ vec3 wc=(modelMatrix*vec4(position,1.)).xyz; vec3 f=cameraPosition-wc; f=normalize(vec3(f.x,0.,f.z)); vec3 r=vec3(f.z,0.,-f.x); vec3 w=wc+(r*aC.x+vec3(0.,1.,0.)*aC.y)*aP.x;
   vec4 v=viewMatrix*vec4(w,1.); gl_Position=projectionMatrix*v; vC=aC; vQ=aP; vR=r; vF=f; vWy=w.y; vZ=v.z; vA=projectionMatrix[2][2]; vB=projectionMatrix[3][2]; vHz=1.-smoothstep(0.,.32,normalize(wc-cameraPosition).y); }`,
-    fragmentShader: `varying vec2 vC; varying vec4 vQ; varying vec3 vR, vF; varying float vWy, vZ, vA, vB, vHz; uniform vec3 sun, cLit, cMid, cSh, cRim, cHaze;
-void main(){ vec2 p=vC*1.2; float an=atan(p.y,p.x), rad=1.+.09*sin(an*5.+vQ.z*6.)+.06*sin(an*9.+vQ.z*11.+1.)+.035*sin(an*17.+vQ.z*3.), rr=length(p)/rad, below=vWy-vQ.y;
-  float a=min(1.-smoothstep(.93,1.,rr),smoothstep(0.,vQ.x*.03,below)); if (a<.004) discard;
+    fragmentShader: `varying vec2 vC; varying vec4 vQ; varying vec3 vR, vF; varying float vWy, vZ, vA, vB, vHz; uniform vec3 sun, cLit, cMid, cSh, cRim, cEdge, cHaze;
+void main(){ vec2 p=vC*1.2; float an=atan(p.y,p.x), rad=1.+.08*sin(an*4.+vQ.z*6.)+.05*sin(an*7.+vQ.z*11.+1.)+.025*sin(an*11.+vQ.z*3.), rr=length(p)/rad, below=vWy-vQ.y;
+  // VG1: the body is drawn opaque with its own depth (a puff's front over its neighbour's, so nothing sorts or ghosts as the camera turns); alpha to coverage rounds the rim, and the rim itself fades to a pale sky tone,
+  // so the outline is soft (gouache) but the lump stays clear: three flat-ish tones (cream in the sun, pale blue-grey between, grey-blue in the shade) with short blends between them
+  float a=min(1.-smoothstep(.88,1.,rr),smoothstep(0.,vQ.x*.1,below)); if (a<.004) discard;
   float zz=sqrt(max(1.-rr*rr,0.)); vec2 q=p/rad; vec3 n=normalize(vR*q.x+vec3(0.,1.,0.)*q.y+vF*zz);
-  float l=dot(n,sun), t=l*.55+n.y*.3+(vQ.w-.45)*.65+.3;
-  vec3 c=mix(cSh,cMid,smoothstep(.12,.32,t)); c=mix(c,cLit,smoothstep(.44,.64,t));
-  c=mix(c,cSh*vec3(.9,.93,1.),(1.-smoothstep(0.,vQ.x*.4,below))*.65);
-  c+=cRim*smoothstep(.6,1.,rr)*smoothstep(.15,.75,l)*.45; c=mix(c,cHaze,vHz*.4);
+  float l=dot(n,sun), t=l*.55+n.y*.28+(vQ.w-.45)*.65+.3;
+  vec3 c=mix(cSh,cMid,smoothstep(.16,.34,t)); c=mix(c,cLit,smoothstep(.44,.6,t));
+  c=mix(c,cSh*vec3(.95,.97,1.),(1.-smoothstep(0.,vQ.x*.4,below))*.5);
+  c+=cRim*smoothstep(.6,1.,rr)*smoothstep(.15,.75,l)*.3; c=mix(c,cEdge,smoothstep(.62,1.,rr)*.5*(.4+.6*smoothstep(.2,.7,t))); c=mix(c,cHaze,vHz*.4);
   gl_FragColor=vec4(c,a);
   float zv=vZ+zz*vQ.x*.55; gl_FragDepth=((vA*zv+vB)/(-zv))*.5+.5;
   #include <colorspace_fragment>

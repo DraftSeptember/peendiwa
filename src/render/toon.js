@@ -31,7 +31,7 @@ if (V1) {
   gr *= 0.2;
  #endif
   float sl = min(v1Sh, v1d), up = clamp(dot(normal, vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1])) * 0.6 + 0.5, 0.0, 1.0);
-  outgoingLight *= mix(vec3(1.0), vec3(1.03, 1.08, 0.92), gr * sl * up * ${g(H.leafLit)});
+  outgoingLight *= mix(vec3(1.0), vec3(1.02, 1.05, 0.95), gr * sl * up * ${g(H.leafLit)});
   outgoingLight *= mix(vec3(1.0), vec3(0.62, 0.86, 1.14), gr * (1.0 - sl) * ${g(H.leafShade)});
   outgoingLight += vec3(1.0, 0.78, 0.38) * gr * sl * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0) * ${g(H.leafRim)}; }
 #endif
@@ -72,7 +72,7 @@ const ROCK = ['#e9e2cf','#a9aca0','#8a6f55','#3f7a45','#5f9b4c'];
 const swapPal = (base, m) => ({ in: base, out: base.map(h => m[h] ?? h) });
 const DRIP = { '#a9aca0': '#8f93a8' }; // only the shade side of rock turns cool; limestone, stain, floor and foliage keep the base colours
 // A1: limestone in sun reads golden-cream, not white (the warm sun does most of it; the base colour moves a little towards ochre)
-const WARM = V1 ? { '#e9e2cf': '#e8d6ae', '#a9aca0': '#9c9ea8', '#8a6f55': '#b59a74' } : { '#e9e2cf': '#ebdfc2' };   // V1: warm cream-tan limestone in the sun, blue-grey crevices, a warmer stain (the goal picture's cliffs)
+const WARM = V1 ? { '#e9e2cf': '#d9c7a0', '#a9aca0': '#a29f98', '#8a6f55': '#a88e6c', '#3f7a45': '#4a7a42', '#5f9b4c': '#7a9a46' } : { '#e9e2cf': '#ebdfc2' };   // V1: warm cream-tan limestone in the sun, blue-grey crevices, a warmer stain (the goal picture's cliffs); VG2 2026-12-20: duller cream, warm grey, softer stain, olive moss and top (the goal's rock mean is 162,151,114)
 const PALS = {
   rock: swapPal(ROCK, WARM),
   ground: swapPal(PALL, {}),

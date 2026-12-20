@@ -7,13 +7,13 @@ import { vnoise, smoothstep, lerp, hash } from './noise.js';
 const rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 const P = Object.fromEntries(Object.entries({
   // the backdrop's own colours (islandBackdrop COL): the ground fades into them at the cut
-  sand: '#d9c79b', grass: '#86a255', forest: '#6c8f4a',
+  sand: '#d9c79b', grass: '#6d8a47', forest: '#5a7e41',
   // grass: soft patches, never one flat green (V2: more yellow in the sun, deeper in the hollows, as the goal's meadow)
-  grassHi: '#a6bc57', grassYel: '#c2c260', grassLo: '#5a8745', moss: '#58835a', clover: '#8dbd5e', dry: '#b0a863',
+  grassHi: '#84994e', grassYel: '#9fa056', grassLo: '#46763a', moss: '#4f7752', clover: '#7fa855', dry: '#9d9a5c',
   // sand
   sandHi: '#e6d6ab', sandLo: '#c9b583', wet: '#b4a174', duneGrass: '#a9a863', trod: '#c4aa78', trodWorn: '#b39a68',
   // dirt: warm ochre, worn centre darker, dusty edge lighter
-  dirt: '#c39a5e', dirtWorn: '#a57c4c', dirtEdge: '#d6b680', fleckLo: '#85673f', fleckHi: '#ecdcb6',
+  dirt: '#d6b97f', dirtWorn: '#c4a56e', dirtEdge: '#dfc99a', fleckLo: '#8f7146', fleckHi: '#efe2bd',
   // stone
   stone: '#a8a38e', stoneHi: '#c4bda3', stoneLo: '#8d8a78',
 }).map(([k, v]) => [k, rgb(v)]));
@@ -24,7 +24,7 @@ export const FIELD = { height: null };
 // per zone: base ground, the colour the seam fades into, scatter counts, flowers on or off. tufts / flowers / pebbles are caps (the scatter fills what the field allows).
 export const STYLE = {
   coast:    { base: 'sand',  edge: 'sand',   grass: 0.0,  drift: 0.0,  clover: 0.0,  stony: 0.0,  dune: 1, tufts: 900,  flowers: 0,    pebbles: 520, bushes: 0, tuft: ['#b5b06a', '#a0a85f', '#c0b873'] },
-  camp:     { base: 'grass', edge: 'grass',  grass: 0.9,  drift: 0.35, clover: 0.6,  stony: 0.0,  dune: 0, tufts: 1700, flowers: 400,  pebbles: 380, bushes: 20, tuft: ['#7da859', '#8fb35f', '#6f9a50'] },
+  camp:     { base: 'grass', edge: 'grass',  grass: 0.9,  drift: 0.6,  clover: 0.6,  stony: 0.0,  dune: 0, tufts: 1700, flowers: 520,  pebbles: 380, bushes: 20, tuft: ['#789f56', '#88a95a', '#6d9150'] },
   woods:    { base: 'forest', edge: 'forest', grass: 1.0, drift: 1.0,  clover: 1.0,  stony: 0.0,  dune: 0, tufts: 1000, flowers: 380, pebbles: 300, bushes: 50, tuft: ['#6f9d4f', '#85ad56', '#5e8e48', '#9bb85c'] },
   crags:    { base: 'forest', edge: 'forest', grass: 0.8, drift: 0.25, clover: 0.2,  stony: 0.9,  dune: 0, tufts: 1700, flowers: 220,  pebbles: 900, bushes: 30, tuft: ['#6c9450', '#7d9d58', '#8d9f5c'] },
   wallbase: { base: 'forest', edge: 'grass',  grass: 0.7, drift: 0.12, clover: 0.1,  stony: 1.0,  dune: 0, tufts: 1700, flowers: 90,   pebbles: 800, bushes: 30, tuft: ['#6c9450', '#7d9d58', '#8d9f5c'] },
@@ -32,7 +32,8 @@ export const STYLE = {
 };
 // V2: a tuft is a tall fan of 18 triangles (was 6): the scatter draws TUFT_K of a style's `tufts` (the caps below are the old counts, home's too: world/myCamp.js sets it)
 export const TUFT_K = 0.47;
-export const FLOWER = ['#f4f1e6', '#f5d34a', '#e98fb0', '#a77bd1', '#fbfaf2', '#f3b23d'];   // white (twice), yellow, pink, a little purple, marigold
+const PLAZA = 6.5;   // VG1: radius (m) of Basecamp's dirt plaza round its spawn
+export const FLOWER = ['#f4f1e6', '#f5d34a', '#ee9bbd', '#a77bd1', '#fbfaf2', '#f6dc5a', '#f0a3c2'];   // VG1: white (twice), yellow (twice), pink (twice), a little purple: the goal's meadow clusters
 
 const rectDist = (x, z, r) => Math.hypot(Math.max(r[0] - x, 0, x - r[2]), Math.max(r[1] - z, 0, z - r[3]));
 function segDist(x, z, ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz, t = L2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)) : 0; return Math.hypot(x - ax - dx * t, z - az - dz * t); }
@@ -60,7 +61,7 @@ export function makeField(D, id) {
     foot.push([e.pos[0], e.pos[1], sp[0], sp[1], 0.55]);
   }
   spots.push([sp[0], sp[1], 2.1]);
-  const clearing = id === 'camp' && z.rest?.pos ? { x: z.rest.pos[0], z: z.rest.pos[1], r: 11 } : null;
+  const clearing = [...(id === 'camp' && z.rest?.pos ? [{ x: z.rest.pos[0], z: z.rest.pos[1], r: 11 }] : []), ...(id === 'camp' ? [{ x: sp[0], z: sp[1], r: PLAZA }] : [])];   // VG1: Basecamp's wide sandy plaza round the spawn (the goal's camp), on top of the clearing at the rest spot
   const posts = [];   // link posts, as in islandMain.js: two at gate.pos +- 1.4 across the inward direction
   for (const g of gates) { const l = Math.hypot(c[0] - g[0], c[1] - g[1]) || 1, ix = (c[0] - g[0]) / l, iz = (c[1] - g[1]) / l; for (const s of [-1.4, 1.4]) posts.push([g[0] - iz * s, g[1] + ix * s]); }
   // the slow noise (patches, drifts, clover) lives on a coarse lattice (0.6 m) and is interpolated: the texture paint and the scatter both sample it thousands of times
@@ -89,7 +90,7 @@ export function makeField(D, id) {
     for (const [ax, az, bx, bz, w] of trail) { if (x < Math.min(ax, bx) - 3 || x > Math.max(ax, bx) + 3 || q < Math.min(az, bz) - 3 || q > Math.max(az, bz) + 3) continue; const d = segDist(x, q, ax, az, bx, bz) - (w + rag * 0.7 * w); path = Math.max(path, 1 - smoothstep(-0.3, 0.3, d)); core = Math.max(core, 1 - smoothstep(-w, -0.1, d)); }
     for (const [ax, az, bx, bz, w] of foot) { if (x < Math.min(ax, bx) - 3 || x > Math.max(ax, bx) + 3 || q < Math.min(az, bz) - 3 || q > Math.max(az, bz) + 3) continue; const d = segDist(x, q, ax, az, bx, bz) - (w + rag * 0.8 * w); path = Math.max(path, (1 - smoothstep(-0.2, 0.25, d)) * 0.8); core = Math.max(core, (1 - smoothstep(-w, 0, d)) * 0.6); }
     for (const [sx, sz, r] of spots) { if (Math.abs(x - sx) > r + 4 || Math.abs(q - sz) > r + 4) continue; const d = Math.hypot(x - sx, q - sz) - (r + rag * 1.3); path = Math.max(path, 1 - smoothstep(-0.5, 0.4, d)); core = Math.max(core, 1 - smoothstep(-r, -0.2, d)); }
-    if (clearing && Math.abs(x - clearing.x) < clearing.r + 14 && Math.abs(q - clearing.z) < clearing.r + 14) { const d = Math.hypot(x - clearing.x, q - clearing.z) - (clearing.r + rag * 5 + (L[1] - 0.5) * 3); path = Math.max(path, (1 - smoothstep(-2.5, 0.6, d)) * 0.92); core = Math.max(core, 1 - smoothstep(-clearing.r, -3, d)); }
+    for (const cl of clearing) if (Math.abs(x - cl.x) < cl.r + 14 && Math.abs(q - cl.z) < cl.r + 14) { const d = Math.hypot(x - cl.x, q - cl.z) - (cl.r + rag * 5 + (L[1] - 0.5) * 3); path = Math.max(path, (1 - smoothstep(-2.5, 0.6, d)) * 0.92); core = Math.max(core, 1 - smoothstep(-cl.r, -3, d)); }
     // O1: the trails run on past the edge (the backdrop's ground draws the same paths now: groundLook.js)
     const free = 1 - path;
     out.path = path; out.wear = core * path;
@@ -158,7 +159,7 @@ export function pathShapes(D, ids) {
     if (ids && !ids.includes(z.id)) continue; const sp = z.spawn?.pos; if (!sp) continue;
     for (const L of (D.links || []).filter(l => l.kind === 'trail')) for (const e of [L.a, L.b]) if (e.zone === z.id) { spots.push([e.pos[0], e.pos[1], 2.6]); foot.push([e.pos[0], e.pos[1], sp[0], sp[1], 0.55]); }
     spots.push([sp[0], sp[1], 2.1]);
-    if (z.id === 'camp' && z.rest?.pos) clear.push([z.rest.pos[0], z.rest.pos[1], 11]);
+    if (z.id === 'camp') { if (z.rest?.pos) clear.push([z.rest.pos[0], z.rest.pos[1], 11]); clear.push([sp[0], sp[1], PLAZA]); }
   }
   return { trail, foot, spots, clear };
 }
