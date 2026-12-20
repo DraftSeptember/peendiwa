@@ -134,6 +134,7 @@ export function cragFace(o) {
   const push = (yy, b, top, crest = false) => {
     const P = ring(b, top), F = P.front, mx = P.reduce((s, p) => s + p[0], 0) / P.length, mz = P.reduce((s, p) => s + p[1], 0) / P.length, Y = [];
     const Q = P.map(([lx, lz, dy, f], i) => { const ins = crest ? (i < F ? blocks[P.blk[i]].ins : 0.6) : 0, d = Math.hypot(lx - mx, lz - mz) || 1; Y.push((yy > yS ? yS + (yy - yS) * f : yy) + dy); return [lx - (lx - mx) / d * ins, lz - (lz - mz) / d * ins + trend(yy)]; });
+    if (!rows.length) Q.forEach(([lx, lz], i) => { Y[i] = Math.min(Y[i], ground(wx(lx, lz), wz(lx, lz)) - 1.2); });   // VL1: the buried foot follows the ground (1.2 m under it at every corner): where the hill falls away below the foot's middle, the floor under the rock showed as a green slab
     rows.push({ y: yy, b, P: Q, Y, blk: P.blk, F, mx: wx(mx, mz + trend(yy)), mz: wz(mx, mz + trend(yy)) });
   };
   push(y0, 0, false); bands.forEach((B, b) => { push(B.yb, b, false); push(B.yt, b, true); });
@@ -189,7 +190,7 @@ export function cragFace(o) {
     const poly = [world(T, 0), ...Array.from({ length: nF }, (_, i) => at(i, hbk)), world(T, nF - 1), ...Array.from({ length: nP - nF }, (_, k) => world(T, nF + k))];
     for (let i = 0; i < poly.length; i++) tri(mid, poly[i], poly[(i + 1) % poly.length], () => TOP, up); }
   // and a floor under it (where the ground falls away from the foot, as at the west end of crags-w, you see it from below)
-  { const B0 = rows[0], mx = B0.P.reduce((s, p) => s + p[0], 0) / nP, mz = B0.P.reduce((s, p) => s + p[1], 0) / nP, mid = [wx(mx, mz), B0.Y[0], wz(mx, mz)], dn = [mid[0], B0.Y[0] + 10, mid[2]];
+  { const B0 = rows[0], mx = B0.P.reduce((s, p) => s + p[0], 0) / nP, mz = B0.P.reduce((s, p) => s + p[1], 0) / nP, yMin = Math.min(...B0.Y) - 0.5, mid = [wx(mx, mz), yMin, wz(mx, mz)], dn = [mid[0], yMin + 10, mid[2]];
     for (let i = 0; i < nP; i++) tri(mid, world(B0, i), world(B0, (i + 1) % nP), () => MD, dn); }
   // ---- loose blocks at the foot (and a few at the back), off the route lines and whatever else `avoid` keeps clear
   const chunks = [], nCh = Math.round(6 + 4 * rnd());

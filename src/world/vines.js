@@ -7,12 +7,14 @@
 //   clear   nothing within 1.2 m of a route's holds and bolts (the strip of the face the route is on, from the foot to the top, 1.2 m wider than its holds each side), within 3 m of the zone's
 //           start or a marker; the strands are 2 m apart at least, the bushes 3.5 m
 // update() builds a few strands a frame, so no frame is long.
+// VL1: the strands sway in the island's wind (world/wind.js, handed in as `wind` so this lazy chunk imports nothing from the start chunk): each vertex has aSw, 0 at the top edge (fixed to the rock) to 1 at the
+// tip; the sway is the wind's own windOff, weighted by aSw squared, at most K.sway metres at the tip, never into the wall (the part of it along the wall's normal that points in is dropped).
 import * as THREE from 'three';
 import { ramp } from '../render/toon.js';
 import { rng } from './noise.js';
 import { bushModel } from './treeKit.js';
 
-const K = { clear: 1.8, hang: [2, 6], gap: 3.6, bushGap: 3.5, perFrame: 3, maxVines: 15, maxBush: 16, minHigh: 3 };
+const K = { clear: 1.8, hang: [2, 6], gap: 3.6, bushGap: 3.5, perFrame: 3, maxVines: 15, maxBush: 16, minHigh: 3, sway: 0.1, swayAmp: 0.075 };
 const srgb = h => new THREE.Color(h);
 const STEM = srgb('#3f6a38'), LEAF = ['#5d9440', '#74a742', '#8fba49', '#a9c755'].map(srgb), UP = new THREE.Vector3(0, 1, 0);
 let mat = null;
@@ -48,8 +50,20 @@ function routeGuards(walls) {
 const nearHold = (G, x, y, z, d) => G.some(g => { const dx = x - g.x, dz = z - g.z, along = dx * g.fx + dz * g.fz; if (along < -3 || along > 34) return false; const side = dx * g.fz - dz * g.fx; return g.pts.some(([u, yy]) => Math.hypot(side - u, y - (g.base + yy)) < d); });
 const guarded = (G, x, z, yLo, yHi) => G.some(g => { const dx = x - g.x, dz = z - g.z, along = dx * g.fx + dz * g.fz, side = dx * g.fz - dz * g.fx; return along > -3 && along < 34 && Math.abs(side) < g.u && yLo <= g.y1 && yHi >= g.y0; });
 
-export function createVines({ zones, groundHeight, hero, avoid = [] }) {
-  mat ||= new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp(), side: THREE.DoubleSide });
+export function createVines({ zones, groundHeight, hero, avoid = [], wind = null }) {
+  if (!mat) {
+    mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp(), side: THREE.DoubleSide });
+    if (wind) {
+      mat.onBeforeCompile = sh => {
+        wind.windUniforms(sh);
+        sh.vertexShader = 'attribute float aSw;\n' + wind.WIND_GLSL + '\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+ { vec2 wp = (modelMatrix * vec4(transformed, 1.0)).xz; vec2 o = windOff(wp, aSw * aSw * ${K.swayAmp.toFixed(3)}); vec3 o3 = vec3(o.x, 0.0, o.y);
+   float dn = dot(o3, objectNormal); if (dn < 0.0) o3 -= objectNormal * dn;
+   transformed += o3 * min(1.0, ${K.sway.toFixed(3)} / max(length(o3), 1e-4)); }`);
+      };
+      mat.customProgramCacheKey = () => 'vl1-vine-wind';
+    }
+  }
   const jobs = [], done = new Set(), stats = { cliffs: 0, vines: 0, strands: 0, bushes: 0, tris: 0, rim: 0, skipped: 0, len: [] }, meshes = [], ray = new THREE.Raycaster(), bush = bushModel();
   const scan = () => {   // find cliffs not seen yet
     for (const Z of zones.values()) Z.group.traverse(o => {
@@ -59,7 +73,7 @@ export function createVines({ zones, groundHeight, hero, avoid = [] }) {
       // seeded shuffle, then keep the ones that are high enough, clear of the routes and the others
       for (let i = rim.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [rim[i], rim[j]] = [rim[j], rim[i]]; }
       const out = new THREE.Mesh(new THREE.BufferGeometry(), mat); out.name = 'vines-' + Z.z.id; out.castShadow = false; out.receiveShadow = true; Z.group.add(out); meshes.push(out);   // the mesh is there from the start (empty until the strands are made), so the zone's mesh count does not change while they are
-      jobs.push({ Z, mesh: o, out, rim, G, r, i: 0, vines: [], bushes: [], geo: { pos: [], col: [], nor: [] }, built: false });
+      jobs.push({ Z, mesh: o, out, rim, G, r, i: 0, vines: [], bushes: [], geo: { pos: [], col: [], nor: [], sw: [] }, built: false });
     });
   };
   const ok = (j, p, hang) => {
@@ -69,7 +83,7 @@ export function createVines({ zones, groundHeight, hero, avoid = [] }) {
     for (const b of j.Z.walls || []) { const m = b.marker; if (m && Math.hypot(p.p.x - m.x, p.p.z - m.z) < 3) return false; }
     return true;
   };
-  const add = (geo, P, N, c) => { geo.pos.push(P.x, P.y, P.z); geo.nor.push(N.x, N.y, N.z); geo.col.push(c.r, c.g, c.b); };
+  const add = (geo, P, N, c, sw = 0) => { geo.pos.push(P.x, P.y, P.z); geo.nor.push(N.x, N.y, N.z); geo.col.push(c.r, c.g, c.b); geo.sw.push(sw); };
   // a curtain: 3-6 strands side by side from one rim point, each a band 0.4-0.8 m wide at the top that thins to the tip, thick with leaves at the top, several greens
   function vine(j, p) {
     const { r } = j, g = groundHeight(p.p.x, p.p.z), room = p.p.y - g - 0.3, T = new THREE.Vector3().crossVectors(UP, p.w).normalize(), n = 3 + Math.floor(r() * 4), gap = 0.45 + r() * 0.35;
@@ -92,7 +106,7 @@ export function createVines({ zones, groundHeight, hero, avoid = [] }) {
         const a = pts[q], b = pts[q + 1], t0 = q / m, t1 = (q + 1) / m, w0q = w0 * (1 - t0 * 0.85) * 0.5, w1q = w0 * (1 - t1 * 0.85) * 0.5;
         const c0 = STEM.clone().multiplyScalar(0.8 + 0.5 * t0), c1 = STEM.clone().multiplyScalar(0.8 + 0.5 * t1);
         const L0 = a.clone().addScaledVector(T, -w0q), R0 = a.clone().addScaledVector(T, w0q), L1 = b.clone().addScaledVector(T, -w1q), R1 = b.clone().addScaledVector(T, w1q);
-        for (const [c, nn, cc] of [[L0, nors[q], c0], [R0, nors[q], c0], [L1, nors[q + 1], c1], [R0, nors[q], c0], [R1, nors[q + 1], c1], [L1, nors[q + 1], c1]]) add(geo, c, nn, cc);
+        for (const [c, nn, cc, sw] of [[L0, nors[q], c0, t0], [R0, nors[q], c0, t0], [L1, nors[q + 1], c1, t1], [R0, nors[q], c0, t0], [R1, nors[q + 1], c1, t1], [L1, nors[q + 1], c1, t1]]) add(geo, c, nn, cc, sw);
       }
       for (let q = 0; q <= m; q++) for (let k = 0; k < 2; k++) {   // leaves: little diamonds along both edges, thick near the top, none near the very tip
         const t = q / m; if (t > 0.92 || r() > 0.95 - t * 0.55) continue;
@@ -100,7 +114,7 @@ export function createVines({ zones, groundHeight, hero, avoid = [] }) {
         const mid = pts[q].clone().addScaledVector(T, side * (edge * 0.7 + sz * 0.3)).addScaledVector(nors[q], 0.03 + r() * 0.04);
         const au = new THREE.Vector3(0, ca, 0).addScaledVector(T, sa * side).multiplyScalar(sz * 1.15), av = T.clone().multiplyScalar(sz * 0.62 * side).addScaledVector(UP, -sa * sz * 0.3);
         const A = mid.clone().add(au), Bq = mid.clone().add(av), Cq = mid.clone().sub(au), Dq = mid.clone().sub(av), hi = c.clone().multiplyScalar(1.12), lo = c.clone().multiplyScalar(0.8);
-        for (const [c2, cc] of [[A, hi], [Bq, c], [Cq, lo], [A, hi], [Cq, lo], [Dq, c]]) add(geo, c2, nors[q], cc);
+        for (const [c2, cc] of [[A, hi], [Bq, c], [Cq, lo], [A, hi], [Cq, lo], [Dq, c]]) add(geo, c2, nors[q], cc, t);
       }
     }
     stats.strands += made; return made > 0;
@@ -110,13 +124,13 @@ export function createVines({ zones, groundHeight, hero, avoid = [] }) {
     if (nearHold(j.G, c.x, c.y, c.z, 1.3 + s * 1.4)) return false;
     for (let i = 0; i < bush.pos.length; i += 3) {
       const x = bush.pos[i] * s, y = bush.pos[i + 1] * s, z = bush.pos[i + 2] * s, nx = bush.nor[i], nz = bush.nor[i + 2];
-      geo.pos.push(c.x + x * cs + z * sn, c.y + y, c.z - x * sn + z * cs); geo.nor.push(nx * cs + nz * sn, bush.nor[i + 1], -nx * sn + nz * cs); geo.col.push(bush.col[i] * tint, bush.col[i + 1], bush.col[i + 2] * (2 - tint));
+      geo.pos.push(c.x + x * cs + z * sn, c.y + y, c.z - x * sn + z * cs); geo.nor.push(nx * cs + nz * sn, bush.nor[i + 1], -nx * sn + nz * cs); geo.col.push(bush.col[i] * tint, bush.col[i + 1], bush.col[i + 2] * (2 - tint)); geo.sw.push(0);
     }
     return true;
   }
   function finish(j) {
     j.built = true; if (!j.geo.pos.length) return;
-    const g = j.out.geometry; g.setAttribute('position', new THREE.Float32BufferAttribute(j.geo.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(j.geo.nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(j.geo.col, 3)); g.computeBoundingSphere();
+    const g = j.out.geometry; g.setAttribute('position', new THREE.Float32BufferAttribute(j.geo.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(j.geo.nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(j.geo.col, 3)); g.setAttribute('aSw', new THREE.Float32BufferAttribute(j.geo.sw, 1)); g.computeBoundingSphere();
     stats.tris += j.geo.pos.length / 9;
   }
   let tick = 0;
