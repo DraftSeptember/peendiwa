@@ -42,3 +42,75 @@
 - f4 วัดเวลา ต้องรันตอนเครื่องว่างเท่านั้น: รันชุดในเบราว์เซอร์ได้เมื่อหัวหน้าบอก "machine is yours" เท่านั้น จบแล้วแจ้ง "machine free"
 - ระหว่างรอเครื่อง อ่านโค้ดและวางแผนได้
 - ห้ามลบไฟล์ ห้าม push ห้ามลบ worktree ที่มี junction · `npm install` ไม่ได้ (ยกเว้น three/vite) · เสียงปิดไว้
+
+---
+
+# รายงาน VL2 (dev VL2, 2026-12-20) · กิ่ง `claude/vl2-climb-smooth-88abd6`
+
+**สรุป:** f4 `lead` และ `mono` ที่ 1920x1080 ผ่านแล้วสองรอบติด (p99 17.2–17.3 ms, ไม่มีเฟรมเกิน 33) · JS ตอนเปิด 319.85 → **319.50 KB** · ภาพไม่เปลี่ยน
+
+## 1. สาเหตุ (วัดก่อนแก้)
+เครื่องมือ: `scripts/vl2Profile.mjs` (ใหม่) เล่นฉาก f4 บนเกมที่ build แล้ว พร้อมโพรบ: เวลา CPU ของ rAF callback, เวลา submit ของ `post.render`, **เวลา GPU จริงด้วย timer query** (`EXT_disjoint_timer_query_webgl2`) แยก scene / post, จำนวน shader link ระหว่างวัด, และตัวเลือกปิดทีละส่วน (`nosh`, `dpr75`, `dpr50`, `noao2`, `notexR`, `notexN`, `order`) กับโหมด `draws` ที่จับเวลา GPU ทีละ draw call
+
+ตัวเลขก่อนแก้ (main 7105229, lead 1920x1080, วัดซ้ำหลายรอบ):
+
+| ตัวชี้วัด | ค่า |
+|---|---|
+| CPU ใน rAF callback (logic + render) | เฉลี่ย 6.3–6.9 ms, p99 ~10, max ~17 |
+| submit ของ post.render | เฉลี่ย ~3 ms |
+| shader link ระหว่างวัด | **0** (ไม่ใช่ compile กลางฉาก) |
+| GPU เฉลี่ย | **13.5–14.8 ms** (scene 9.4 + post 4.1), p99 16.2–22 |
+| ผล | เฟรมที่ GPU เกิน 16.7 ms โดน vsync ปัดเป็น 33.4 ms (เกิน 33: 6–47 เฟรม ต่อ 1,300) |
+
+สรุป: **GPU fill ที่ใกล้เพดาน 16.7 ms** ไม่ใช่ CPU (เชือก/GC/compile) CPU ว่างกว่าครึ่ง
+
+ทดลองปิดทีละส่วน (GPU ms เฉลี่ย, lead): ปิดเงา −0.3..−2 ms (แต่ห้ามปิด) · AO off ไม่ต่างชัด · ตัด texture fetch ของหิน/noise ไม่ต่าง (8.9 vs 9.4 ms) → ไม่ใช่ fetch · pixel ratio 0.5: scene 3.45 ms (ไล่ตามจำนวนพิกเซล = fill-bound) แต่ลดความคมไม่ได้
+
+จับเวลาต่อ draw (lead, ms ต่อเฟรม, ค่าสูงกว่าจริงเล็กน้อยเพราะ query ทุก draw):
+- `ground-crags` (5,184 tris, shader พื้นหนัก): **2.5–3.3**
+- `cliffs-crags` (หน้าผาหลัก): 2.6–3.3
+- post pass: 1.5–1.9 (+ MSAA resolve)
+- **sky dome 0.74–0.83**
+- rock-back 0.9–1.1 ฯลฯ
+
+ต้นเหตุจริง: three.js เรียง opaque ตาม `renderOrder` → **material id** → ลึก (ไม่ใช่ลึกก่อน) พื้น `ground-*` (materialสร้างก่อน) และโดมฟ้า (renderOrder −2) จึงถูกวาด **ก่อน** หน้าผา แล้วหน้าผาวาดทับ: fragment shader หนักของพื้นและฟ้าทำงานเปล่าบนพิกเซลที่ถูกบัง (early-z ช่วยไม่ได้เพราะวาดก่อน) เมื่อ R1 เพิ่มหน้าผา Crags ใหญ่ พื้นที่ซ้อนทับยิ่งมาก จึงแย่ลงหลัง R1
+
+## 2. สิ่งที่แก้ (3 ไฟล์ใน src/render/ ทั้งหมดอยู่ใน touch list)
+1. `src/render/post.js` — `renderer.setOpaqueSort(...)` เรียงเหมือน three เดิมทุกอย่าง ยกเว้น: mesh ชื่อ `ground-*` ไปหลังหิน (rank +1) และโดมฟ้า (renderOrder −2) ไปท้ายสุดของ opaque (rank +100) ก่อน transparent. ผลคือ depth test ตัดพิกเซลที่ถูกบัง ภาพผลลัพธ์เดิม (ทุกอย่างเป็นของทึบที่ test ความลึก; เมฆ alphaToCoverage เขียน gl_FragDepth ถูกต้อง จึงยังอยู่หน้าโดม)
+2. `src/render/aoGlsl.js` (lazy chunk) — AO คืน 0 ทันทีเมื่อ `z0 ≥ 130` หรือรัศมี kernel ≤ 1.2 px ซึ่งสองเงื่อนไขนี้ทำให้ผลสุดท้ายเป็น 0 อยู่แล้ว (`smoothstep`) → ผลเท่าเดิม แต่ข้าม 13 depth read ในพิกเซลไกล
+3. `src/render/toon.js` — ลบคอมเมนต์ GLSL ใน template string ของ `rockSurface` (8 บรรทัด) เพื่อชดเชยไบต์ที่ post.js เพิ่ม (ไม่เปลี่ยน shader)
+
+JS ตอนเปิด (gzip ระดับปกติ รวมทุก script ที่ index.html โหลด): **319.849 → 319.498 KB** (post.js เพิ่ม +0.106 แล้วลด 0.45 จากคอมเมนต์) · ไม่มี lazy chunk ใหม่ ไม่มี import กลับ
+
+## 3. ผลหลังแก้ (1920x1080, โพรบ GPU)
+| | ก่อน | หลัง |
+|---|---|---|
+| lead GPU เฉลี่ย | 13.5–14.8 ms | **10.5 ms** (p99 11.7) |
+| lead per-draw: ground / sky | 2.55 / 0.74 ms | 0.56 / 0.04 ms |
+| mono per-draw: ground / sky | 2.13 / 0.41 | 1.13 / 0.05 |
+| lead rAF CPU เฉลี่ย | 6.5 ms | 3.4–4.3 ms |
+
+## 4. f4 (ผลเป็นทางการ, `scripts/f4Checks.mjs`)
+ก่อน (main, จากการ์ด): lead 1920 p99 33.4 (เกิน 33: 38) · mono 1920 p99 33.3 (13)
+หลัง (2 รอบติด, `F4_ONLY=frames F4_CPU=0`):
+
+| ฉาก 1920x1080 | รอบ 1 p50/p99/max (เกิน33/เกิน50) | รอบ 2 |
+|---|---|---|
+| lead | 16.7 / 17.3 / 17.5 (0/0) | 16.7 / 17.2 / 17.5 (0/0) |
+| mono | 16.7 / 17.3 / 17.5 (0/0) | 16.7 / 17.3 / 17.5 (0/0) |
+
+ฉากอื่นทั้ง 6 ฉาก ทั้ง 1180x820 และ 1920x1080 ผ่านหมดทั้งสองรอบ (p99 17.2–17.4, ไม่มีเฟรมเกิน 33) · งบ: lead 50 calls / 88.0k tris, mono 43 / 83.2k, boulder 74 / 84.2k (≤100 / ≤120k) · f4 motion + dt: ALL OK (รันแยก 1 รอบ)
+หมายเหตุ: รอบ 4x CPU (รายงานอย่างเดียว ไม่ตัดสิน) ข้าม (`F4_CPU=0`) เพื่อประหยัดเวลาเครื่อง
+
+**ข้อควรรู้เรื่องความนิ่งของ mono:** ในโพรบรอบวัดอื่น ๆ ระหว่างที่เครื่องยังมีงานอื่น mono เคยได้ p99 33.2 (4 ใน 9 รอบ) โดย GPU เฉลี่ย 11.3–11.5 ms และ post pass เด้งเป็น ~10 ms เป็นช่วง ๆ (ฉากที่ calls/tris ต่างออกไป 37 / 51.9–70.9k ก็เกิดเป็นบางรอบ) ส่วนใหญ่น่าจะเป็นโหลด GPU/เครื่องจากภายนอก ไม่ใช่โค้ดเกม รอบทางการ f4 ทั้งสองผ่านสะอาด แต่ถ้า mono ตกในเครื่องที่ไม่ว่าง ให้ดูที่ post pass (MSAA resolve + composite ~4 ms) เป็นขั้นต่อไป ไม่พบ draw ใหญ่แบบ ground-crags เหลืออยู่ใน mono: เหลือ ground ของ wallbase 1.1 ms (พื้นที่มองเห็นจริง) กับหินหลัก 2.1 ms
+
+## 5. ภาพเทียบ `docs/cards/shots-vl2/` (ก่อน/หลัง 1920x1080)
+`lead-*` (ปีน c3) และ `mono-*` (pitch 1 หลัง join) · เกมวิ่งต่อระหว่างถ่าย เมฆ/หญ้า/เชือกจึงขยับเล็กน้อย (`scripts/vl2Shots.mjs` วัดเป็นสัดส่วนพิกเซล):
+- lead c3: พิกเซลที่ต่างเกิน 12/255 = **0.013 %** (266 px) · mean diff 0.014
+- mono pitch 1: 1.32 % (ใบหญ้าไหวกับเชือก), mean diff 0.85 · ดูด้วยตา สองภาพเหมือนกัน
+
+## 6. ชุดเดิม (กิ่งนี้ c293a3f, รันตอนเครื่องว่าง)
+`runAll --only a4,gi4,b3,n3,n16,cc1`: gi4 30/0 · n3 88/0 · n16 220/0 · b3 15/0 · a4 65/0 · cc1 153/0 (ผ่าน/ตก) ทั้งหมด ALL OK · `v1Checks` ALL OK (73 PASS) · `s1Checks` ALL OK · f4 motion+dt ALL OK · ไม่มีข้อที่ตกบน main อยู่แล้ว (ไม่มีตก) · shots ที่ชุดตรวจเขียนทับ (shots-v1 ฯลฯ) restore ด้วย git checkout แล้ว
+
+## 7. ไฟล์
+แก้: `src/render/post.js`, `src/render/aoGlsl.js`, `src/render/toon.js` · ใหม่: `scripts/vl2Profile.mjs` (โพรบ GPU/ต่อ draw/ตัวเลือกปิดทีละส่วน), `scripts/vl2Shots.mjs` (ภาพเทียบ+diff), `docs/cards/shots-vl2/` · ไม่แตะไฟล์ VL1 · ไม่ push
