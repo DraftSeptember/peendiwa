@@ -23,13 +23,10 @@ function flowerGeo() {
   const pos = [], col = [], nor = [], stem = [], H = 0.27, R = 0.07;
   const tri = (a, b, c, color, st) => { pos.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) { col.push(...color); nor.push(0, 1, 0); stem.push(st); } };
   const G = [0.32, 0.55, 0.2], Y = [0.95, 0.76, 0.2], W = [1, 1, 1];
-  for (const a of [0, Math.PI / 2]) {   // stem: two crossed slivers
-    const dx = Math.cos(a) * 0.01, dz = Math.sin(a) * 0.01;
-    tri([-dx, 0, -dz], [dx, 0, dz], [dx, H, dz], G, 1); tri([-dx, 0, -dz], [dx, H, dz], [-dx, H, -dz], G, 1);
-  }
-  for (let k = 0; k < 6; k++) { const a = k / 6 * 6.2832, b = (k + 1) / 6 * 6.2832; tri([0, H + 0.015, 0], [Math.cos(a) * R, H, Math.sin(a) * R], [Math.cos(b) * R, H, Math.sin(b) * R], W, 0); }   // the flat head
+  { const dx = 0.01; tri([-dx, 0, 0], [dx, 0, 0], [dx, H, 0], G, 1); tri([-dx, 0, 0], [dx, H, 0], [-dx, H, 0], G, 1); }   // stem: one sliver (VG1: the crossed second one cost 2 tris of 17 on 500 flowers)
+  for (let k = 0; k < 5; k++) { const a = k / 5 * 6.2832, b = (k + 1) / 5 * 6.2832; tri([0, H + 0.015, 0], [Math.cos(a) * R, H, Math.sin(a) * R], [Math.cos(b) * R, H, Math.sin(b) * R], W, 0); }   // the flat head
   for (const a of [0, Math.PI / 2]) { const dx = Math.cos(a) * R, dz = Math.sin(a) * R; tri([-dx, H, -dz], [dx, H, dz], [0, H + R * 0.85, 0], W, 0); tri([-dx, H, -dz], [0, H - R * 0.85, 0], [dx, H, dz], W, 0); }   // crossed rhombi, seen from the side
-  for (let k = 0; k < 3; k++) { const a = k / 3 * 6.2832, b = (k + 1) / 3 * 6.2832; tri([0, H + 0.03, 0], [Math.cos(a) * 0.026, H + 0.018, Math.sin(a) * 0.026], [Math.cos(b) * 0.026, H + 0.018, Math.sin(b) * 0.026], Y, 1); }   // the yellow eye
+  tri([0, H + 0.03, 0], [0.03, H + 0.018, -0.017], [-0.03, H + 0.018, -0.017], Y, 1);   // the yellow eye
   const g = geo(pos, col, nor); g.setAttribute('aStem', new THREE.Float32BufferAttribute(stem, 1)); return g;
 }
 function geo(pos, col, nor) {
@@ -58,9 +55,9 @@ export function scatterMaterials(ramp) {
     m.customProgramCacheKey = () => 'a3-' + key; return m;
   };
   mats = {
-    tuft: patch(base({ vertexColors: true }), 'tuft', { wind: { amp: 0.24, h0: 0.55, push: 1, far: [55, 85] } }),
+    tuft: patch(base({ vertexColors: true }), 'tuft', { wind: { amp: 0.24, h0: 0.55, push: 1, far: [44, 66] } }),
     bush: patch(base({ vertexColors: true, side: THREE.FrontSide }), 'bush', { wind: { amp: 0.1, h0: 0.25, push: 0.9, far: [48, 70] } }),
-    flower: patch(base({ vertexColors: true }), 'flower', { wind: { amp: 0.1, h0: 0.27, push: 0.8, far: [42, 62] }, stem: true }),
+    flower: patch(base({ vertexColors: true }), 'flower', { wind: { amp: 0.1, h0: 0.27, push: 0.8, far: [32, 48] }, stem: true }),
     pebble: patch(base({ side: THREE.FrontSide }), 'pebble', { far: [38, 58] }),
   };
   return mats;
@@ -164,7 +161,7 @@ export function makeScatter(field, ramp) {
 // islandMain calls this from scene.onBeforeRender, before three uploads the buffers, for every render with its own camera (the game, photos, the hero view).
 // The arrays are refilled when the camera has moved 0.5 m or turned 2 degrees; the margin (0.5 m + 5% of the distance) covers that lag.
 // The full set stays in mesh.userData.all (the butterflies pick their flowers from it).
-const SCAT = [], FAR = { tuft: 85, flower: 62, pebble: 58, bush: 70 }, RAD = { tuft: 1.3, flower: 0.9, pebble: 0.6, bush: 1.8 }, COS2 = Math.cos(2 * Math.PI / 180);
+const SCAT = [], FAR = { tuft: 66, flower: 48, pebble: 58, bush: 70 }, RAD = { tuft: 1.3, flower: 0.9, pebble: 0.6, bush: 1.8 }, COS2 = Math.cos(2 * Math.PI / 180);
 const _pv = new THREE.Matrix4(), _fr = new THREE.Frustum(), _sp = new THREE.Sphere(), _dir = new THREE.Vector3();
 const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
 export function cullScatter(camera) {
