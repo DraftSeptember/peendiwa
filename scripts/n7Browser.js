@@ -32,8 +32,10 @@ if (CASE.name === 'birds') {   // a flock sits on the ground; the hero comes wit
 
 if (CASE.name === 'grass') {   // the grass bends away from the hero: the same frame drawn with the hero's uniform far away and on top of a tuft; the pixels in a box round the tuft differ
   g.goto('woods'); sim(2.5); await settle(); const U = L.WIND.hero.value, tuft = g.zones.get('woods').ground.getObjectByName('tuft-woods'), arr = tuft.instanceMatrix.array, cv = g.renderer.domElement, V = new g.THREE.Vector3(), P = new g.THREE.Vector2();
-  // the tuft 3-9 m from the camera that is nearest to the middle of the picture
-  let best = -1, bd = 1e9; for (let i = 0; i < tuft.count; i += 3) { V.set(arr[i * 16 + 12], arr[i * 16 + 13], arr[i * 16 + 14]); const d3 = V.distanceTo(g.camera.position); if (d3 < 3 || d3 > 9) continue; V.project(g.camera); if (V.z > 1 || Math.abs(V.x) > 0.5 || V.y > 0.1 || V.y < -0.6) continue; const d = Math.hypot(V.x, V.y + 0.25); if (d < bd) { bd = d; best = i; } }
+  // the tuft 3-9 m from the camera that is nearest to the middle of the picture. VL1: V2 thinned the tufts near the spawn (clumps), and at 1920x1080 (the wide lens) the old window (every third tuft, |x| < 0.5,
+  // y -0.6 .. 0.1) held none, so the case found no tuft (0 of 0 pixels) though the grass does bend. Every tuft is looked at now, the window widens in steps (still on the screen, 3 - 9 m away). The bend itself is
+  // measured as before, and the 40 px bar is the same.
+  let best = -1, bd = 1e9; for (const [wx, wy0, wy1] of [[0.5, 0.1, -0.6], [0.8, 0.3, -0.8], [0.95, 0.6, -0.95]]) { if (best >= 0) break; for (let i = 0; i < tuft.count; i++) { V.set(arr[i * 16 + 12], arr[i * 16 + 13], arr[i * 16 + 14]); const d3 = V.distanceTo(g.camera.position); if (d3 < 3 || d3 > 9) continue; V.project(g.camera); if (V.z > 1 || Math.abs(V.x) > wx || V.y > wy0 || V.y < wy1) continue; const d = Math.hypot(V.x, V.y + 0.25); if (d < bd) { bd = d; best = i; } } }
   const tx = arr[best * 16 + 12], ty = arr[best * 16 + 13], tz = arr[best * 16 + 14];
   const take = () => { g.draw(); const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const x = c.getContext('2d'); x.drawImage(cv, 0, 0); return x.getImageData(0, 0, c.width, c.height); };
   g.worldToScreen(V.set(tx, ty + 0.2, tz), g.camera, P); const px = P.x * (cv.width / innerWidth), py = P.y * (cv.height / innerHeight), W = 60;

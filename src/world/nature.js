@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { C } from '../config.js';
 import { groundHeight } from './terrain.js';
 import { colliders } from './colliders.js';
-import { WIND, windPatch } from './wind.js';
+import { WIND, windPatch, windUniforms, WIND_GLSL } from './wind.js';
 import { clock } from './conditions.js';
 import { rng, smoothstep } from './noise.js';
 
@@ -234,7 +234,7 @@ export function createNature(ctx) {
     if (low) { WIND.trail.value.w = 0; FR.w = 0; front.on = false; for (const f of falls) f.on = false; const c = cap(); rings.forEach((q, i) => { if (i >= c.rings) q.on = false; }); drops.forEach((d, i) => { if (i >= c.drops) d.on = false; }); }
   }
   setLow(lowAtStart());
-  let vines = null; import('./vines.js').then(m => { vines = m.createVines({ zones, groundHeight }); }).catch(e => console.error('vines', e));   // V2
+  let vines = null; import('./vines.js').then(m => { vines = m.createVines({ zones, groundHeight, wind: { windUniforms, WIND_GLSL } }); }).catch(e => console.error('vines', e));   // V2
   return {
     get vines() { return vines; },
     get low() { return low; }, setLow, stats, seg, rings, drops, falls, crowns, crabs, front, burst, gust: () => gust(), patched, cap, scare: () => L7.flock.scare,
