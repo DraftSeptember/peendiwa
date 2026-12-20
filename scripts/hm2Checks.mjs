@@ -86,7 +86,7 @@ function runCase(name, size, shot) {
   return { R, clean: lines.some(l => l.trim() === 'errors: none'), out: R ? '' : b.stdout.slice(0, 600) + b.stderr.slice(0, 300) };
 }
 const CASES = [
-  ['creator', null, R => { ok(R.gearOpen && !R.lookBtn && !R.panel && !R.show, `the gear panel opens (${R.gearOpen}) without "Change look" (${R.lookBtn}); creator panel ${R.panel}, turntable ${R.show}`); }],
+  ['creator', 'gear-panel', R => { ok(R.gearOpen && !R.lookBtn && !R.panel && !R.show, `the gear panel opens (${R.gearOpen}) without "Change look" (${R.lookBtn}); creator panel ${R.panel}, turntable ${R.show}`); ok(R.swatches === 0 && R.rows.join() === 'chalk,shoes,rope,belay,pad', `HM2b: the gear panel has no colour swatches (${R.swatches}) and no shirt / trousers / hat rows (rows: ${R.rows})`); }],
   ['walk', 'walk', R => ok(R.walk.every((p, i) => sane(p, 'walk ' + i)), `walking: ${R.walk.length} probes, the model at the player, 0 ellipsoid player figures`)],
   ['v1', 'climb-v1', R => ok(R.started && R.climb.every((p, i) => sane(p, 'v1 ' + i)), `${R.wall} bouldering (${R.moves} moves, ${R.phase}): the model on the holds, 0 ellipsoid`)],
   ['lead', 'climb-c3', R => ok(R.started && R.climb.every((p, i) => sane(p, 'lead ' + i)), `${R.wall} lead (${R.moves} moves, ${R.phase}): the model on the holds, 0 ellipsoid`)],

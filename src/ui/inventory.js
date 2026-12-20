@@ -83,6 +83,7 @@ export const btn = (host, text, fill, seed, fn, k, dis = false) => {
 // the coin line and the colours you wear (top, trousers, hat, shoes): a small look at the rig while the hero stands behind the panel
 export function head(body, title) {
   const h = document.createElement('div'); h.className = 'n9t'; h.innerHTML = '<span></span><span class="co" data-k="coins"></span>'; h.children[0].textContent = title; h.children[1].textContent = T('coins', gear.coins); body.append(h);
+  if (!C.creator) return;   // HM2b: the colours only dressed the old figure (the model has its own): no swatches while C.creator is off
   const sw = document.createElement('div'); sw.className = 'n9sw'; sw.dataset.k = 'rig';
   for (const s of ['top', 'pants', 'hat', 'shoes']) { const i = document.createElement('i'); i.style.background = gear.worn(s).fx.col; i.title = slotName(s); sw.append(i); } body.append(sw);
 }
@@ -94,9 +95,10 @@ export function openGear() {
     const lk = document.createElement('div'); lk.className = 'n9o'; lk.style.margin = '0 0 12px'; if (C.creator) body.append(lk);   // HM2: no "Change look" row while C.creator is off
     if (C.creator) btn(lk, T('lookBtn'), '#f2b441', 77, () => { F.close(); import('./creator.js').then(m => m.openCreator(gearApi.env)); }, 'chlook');   // CC1
     for (const s of SLOTS) {
+      if (!C.creator && (s === 'top' || s === 'pants' || s === 'hat')) continue;   // HM2b: clothes are colour only: nothing to choose while the model wears its own (gear and its effects are untouched; C.creator = true brings the rows back)
       const w = gear.worn(s), row = document.createElement('div'); row.className = 'n9s'; row.dataset.slot = s;
       row.innerHTML = '<b></b><small></small><div class="n9o"></div>'; row.children[0].textContent = slotName(s); row.children[1].textContent = `${itemName(w.id)}: ${effectLine(w)}`;
-      for (const it of ITEMS) if (it.slot === s && gear.owns(it.id)) btn(row.children[2], itemName(it.id) + (it.id === w.id ? ' ✓' : ''), it.id === w.id ? '#f2b441' : '#e9e2cf', 40 + ITEMS.indexOf(it), () => { gear.equip(it.id); F.render(); body.querySelector(`[data-k="eq-${it.id}"]`)?.focus(); }, 'eq-' + it.id);
+      for (const it of ITEMS) if (it.slot === s && gear.owns(it.id) && (C.creator || !(it.fx.col && Object.keys(it.fx).length === 1 && (it.price || it.ev)))) btn(row.children[2], itemName(it.id) + (it.id === w.id ? ' ✓' : ''), it.id === w.id ? '#f2b441' : '#e9e2cf', 40 + ITEMS.indexOf(it), () => { gear.equip(it.id); F.render(); body.querySelector(`[data-k="eq-${it.id}"]`)?.focus(); }, 'eq-' + it.id);
       body.append(row);
     }
   });

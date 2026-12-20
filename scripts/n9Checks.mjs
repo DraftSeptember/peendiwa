@@ -64,7 +64,7 @@ for (const size of SIZES) {
     ok(H.open && H.uiOpen && /^\d+ chalk coins$/.test(H.coinsLine ?? ''), `${size} E opens the shop (${H.title}; ${H.coinsLine})`);
     ok(R.coinsBefore >= 26 && Object.values(H.price).every(p => p.has && !p.dis), `${size} buy buttons: ${JSON.stringify(H.price)} (coins before ${R.coinsBefore})`);
     ok(H.bought.owns && H.bought.spent === 14 && H.bought.gone && H.tooPoor.dis && H.tooPoor.same && !H.tooPoor.owns && H.second && H.saved && H.closed, `${size} buying: Dune Dust cost ${H.bought.spent} chalk coins, a too-dear one cannot be bought, saved, Esc closes it`);
-    const I = R.inv; ok(I.open && I.rows === 8 && I.eq && I.uiOpen && I.pebble && I.byPebble, `${size} I opens the gear panel (${I.rows} slots), the Gear pebble too`);
+    const I = R.inv; ok(I.open && I.rows === I.rowsWant && I.eq && I.uiOpen && I.pebble && I.byPebble, `${size} I opens the gear panel (${I.rows} slots), the Gear pebble too`);
     ok(I.afterDune.worn === 'dune' && I.afterDune.fric === 0.05 && /Friction \+5%/.test(I.afterDune.line) && I.afterDune.saved === 'dune' && I.back === 'ch0' && I.closed, `${size} equip: Dune Dust worn, "${I.afterDune.line}", saved; back to plain chalk; Esc closes it`);
     ok(R.rig.length === 4 && R.rig.every(r => r.changed) && R.rig[0].top === R.rig[0].col && R.rig[1].pants === R.rig[1].col && R.rig[2].hat === R.rig[2].col && R.rig[3].shoes === R.rig[3].col, `${size} the rig: ${R.rig.map(r => `${r.id} ${r.col} (picture changed ${r.changed})`).join(', ')}`);
     ok(R.climbOut.top === R.rig[0].col && R.climbOut.pants === R.rig[1].col && R.climbOut.hat === R.rig[2].col, `${size} the climbing body wears them too: ${JSON.stringify(R.climbOut)}`);

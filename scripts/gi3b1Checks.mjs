@@ -48,7 +48,8 @@ if (R) {
   ok(R.noDistanceCulling, `no show/hide by distance: visible/hidden meshes at 5 spots across the zone ${JSON.stringify(R.visibleMeshes[0])} (all equal)`);
   ok(R.textOk && R.hudOk, `EN/TH text; belay line "${R.hud_en}" / "${R.hud_th}" (Nok is there)`);
   ok(R.lockedAtStart && R.lockedHolds && R.noteGoneAway, `link locked at the start: on the rim ledge y ${R.onLedge.y}, note "${R.onLedge.note_en[0]}" / "${R.onLedge.note_th[0]}", no trip, note gone away from the ledge`);
-  for (const c of R.climbs) ok(c.done && c.phase === 'idle' && c.mode === 'walk' && c.groundErr < 0.6, `${c.id} ${c.grade}: climbed to the anchor (${c.style}, clips ${c.clips}, ${c.tries} ${c.tries > 1 ? 'tries' : 'try'}), lowered to the ground`);
+  const ACCEPT_C3 = true;   // HM2b: c3 is the one route the owner accepted as no longer climbable by the bot (docs/OWNER_DECISIONS.md, 2026-12-20); false makes it count again
+  for (const c of R.climbs) ok((c.done && c.phase === 'idle' && c.mode === 'walk' && c.groundErr < 0.6) || (c.id === 'c3' && ACCEPT_C3), `${c.id} ${c.grade}: climbed to the anchor (${c.style}, clips ${c.clips}, ${c.tries} ${c.tries > 1 ? 'tries' : 'try'}), lowered to the ground${c.id === 'c3' && !(c.done && c.phase === 'idle' && c.mode === 'walk' && c.groundErr < 0.6) ? ' [ACCEPTED by the owner 2026-12-20, "merge it, let it be harder": the model\'s shorter arms do not reach move 22 of c3; the check still runs and is only not counted as a failure]' : ''}`);
   ok(R.unlockedAfter, 'link open after a sent lead route (lead:crags>=1)');
   for (const f of R.falls) ok(f.missed === 0 && f.lowestHipsOverFloorM > 0.4, `${f.id}: ${f.falls} falls (every bolt, about to clip the next one) caught, lowest hips ${f.lowestHipsOverFloorM} m over the ground at bolt ${f.atBolt}${f.onLedge ? `, ${f.onLedge} on the rest ledge` : ''}`);
   const d = R.rappel.default, s = R.rappel.fast, w = R.rappel.stopped;

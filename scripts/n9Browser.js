@@ -26,7 +26,7 @@ R.rig0 = { top: OUTFITS.hero.top, pants: OUTFITS.hero.pants, hat: OUTFITS.hero.h
 { const c0 = gear.coins; send('x-a'); const c1 = gear.coins; send('x-a'); const c2 = gear.coins; send('x-a', true); const c3 = gear.coins; send('x-b'); const c4 = gear.coins;
   R.coins = { first: c1 - c0, again: c2 - c1, nok: c3 - c2, other: c4 - c3, saved: st().gear.coins === c4, sends: st().sends };
   // a real send: the driver tops a boulder in the woods; the coins come from the game's own climb:complete
-  const c5 = gear.coins; const o = await drv.run('woods-b3', { preset: 'fast' }); step(30); R.real = { done: !!o?.done, gave: gear.coins - c5, sends: st().sends?.['woods-b3'] }; leave(); if (g.journal.sent) g.journal.hideSent(); step(20); }
+  const c5 = gear.coins; const o = await drv.run('woods-b3', { preset: 'practised' })   /* HM2: the model's arms are shorter and woods-b3's last move is at the edge of the reach: the quick pace missed it */; step(30); R.real = { done: !!o?.done, gave: gear.coins - c5, sends: st().sends?.['woods-b3'] }; leave(); if (g.journal.sent) g.journal.hideSent(); step(20); }
 
 // ---- 3 the shop at the camp: the stall, the pill, E, the panel, buying (coins only), texts
 { const topUp = n => { for (let i = 0; i < 300 && gear.coins < n; i++) send('top-' + i + '-' + gear.coins); }; topUp(30); R.coinsBefore = gear.coins;
@@ -46,7 +46,7 @@ R.rig0 = { top: OUTFITS.hero.top, pants: OUTFITS.hero.pants, hat: OUTFITS.hero.h
 }
 
 // ---- 4 the inventory: I opens it, eight slots, equip changes what you wear and the numbers
-{ step(10); key('KeyI'); for (let i = 0; i < 40 && !panelOn(); i++) { await sleep(50); step(1); } R.inv = { open: panelOn(), rows: document.querySelectorAll('.n9b .n9s').length, uiOpen: g.modes.uiOpen };
+{ step(10); key('KeyI'); for (let i = 0; i < 40 && !panelOn(); i++) { await sleep(50); step(1); } R.inv = { open: panelOn(), rowsWant: CFG.creator ? 8 : 5 /* HM2b: no shirt / trousers / hat rows while the model wears its own */, rows: document.querySelectorAll('.n9b .n9s').length, uiOpen: g.modes.uiOpen };
   R.inv.chalkLine = document.querySelector('.n9b [data-slot="chalk"] small')?.textContent; R.inv.eq = ['dune', 'haul'].every(id => !!q('eq-' + id));
   q('eq-dune').click(); step(2); R.inv.afterDune = { worn: gear.worn('chalk').id, fric: fxNow().fric, line: document.querySelector('.n9b [data-slot="chalk"] small')?.textContent, saved: st().gear.worn.chalk };
   q('eq-ch0').click(); step(2); R.inv.back = gear.worn('chalk').id; key('Escape'); step(5); R.inv.closed = !panelOn() && !g.modes.uiOpen;
