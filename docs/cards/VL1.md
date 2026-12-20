@@ -80,7 +80,7 @@ commit โค้ด `9b963f2` (แก้ + ภาพ) · commit รายงา�
 | crags | 49 | 87.0k |
 | azure | 45 | 78.9k |
 | wallbase | 38 | 67.4k |
-- ทุกโซน ≤100 calls, ≤120k tris · Crags ใน r1 (เดินตามเส้น) 99.6k (เกณฑ์ 110k) ใน n7 พินัยกรรม 66 จุด สูงสุด 89 calls / 107.9k
+- ทุกโซน ≤100 calls, ≤120k tris · Crags ใน r1 (เดินตามเส้น) 99.6k (เกณฑ์ 110k) ใน n7 (เดินตรวจ 66 จุด) สูงสุด 89 calls / 107.9k
 - **start JS 319.851 KB gzip** (ระดับ zlib ปกติ) main 319.849 → **+0.002 KB** (เพดาน +0.05 / 320) · cragRock, vines, nature เป็น chunk ของตัวเอง · chunk cragRock import แค่ `three` · `vines` import จาก start เท่าเดิมกับ main (rng/ramp เดิมของ V2 ไม่ได้เพิ่ม)
 
 ## ผลชุดตรวจ (รันเมื่อได้ "machine is yours", dev server ของตัวเองที่พอร์ต 5231)
