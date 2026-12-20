@@ -6,7 +6,6 @@ import * as THREE from 'three';
 import { rng, smoothstep, vnoise } from './noise.js';
 import { fieldNew, FLOWER, TUFT_K } from './islandField.js';
 import { walkTop } from './walkways.js';   // B3
-import { colliders as ALLC } from './colliders.js';   // VG1: the island's colliders, for the flowers' late clean-up
 import { windPatch } from './wind.js';   // N7: the wind (direction, gusts, the hero parting the grass) is world/wind.js now; life.js advances it
 const KIT = await import('./treeKit.js');   // V2: the bush clump's model (the same small chunk as the trees')
 
@@ -131,7 +130,7 @@ export function makeScatter(field, ramp) {
     }, 14, 0.3);
     run('flower', (x, q, y, fade, f, mesh) => {   // V2: in drifts, and a few more where the grass crowds a path's edge, a rock's foot and a tree's
       const edge = smoothstep(0.02, 0.2, f.path) * (1 - smoothstep(0.5, 0.95, f.path)), nr = near(x, q), p = f.drift * 0.95 * (0.5 + 0.7 * vnoise(x * 0.5 + 9, q * 0.5)) + (f.grass * 0.2 * (nr.rock + nr.trunk) + 0.5 * edge) * vnoise(x * 0.9 + 4, q * 0.9);
-      if (f.path > 0.35 || r() > p || Math.hypot(x - field.spawn[0], q - field.spawn[1]) < 2.4) return;   // VG1: none on the spawn (the late colliders: pruneFlowers)
+      if (f.path > 0.35 || r() > p) return;
       const idx = r() < 0.7 ? Math.floor(vnoise(x * 0.13 + 3, q * 0.13 + 8) * fc.length * 0.999) % fc.length : Math.floor(r() * fc.length);
       col.copy(fc[idx]); col.offsetHSL(0, 0, (r() - 0.5) * 0.05);
       const s = (1.3 + r() * 0.9) * fade; place(mesh, x, q, y - 0.02, r() * 6.2832, s, s * (0.8 + r() * 0.5), col);
@@ -165,14 +164,10 @@ export function makeScatter(field, ramp) {
 const SCAT = [], FAR = { tuft: 66, flower: 48, pebble: 58, bush: 70 }, RAD = { tuft: 1.3, flower: 0.9, pebble: 0.6, bush: 1.8 }, COS2 = Math.cos(2 * Math.PI / 180);
 const _pv = new THREE.Matrix4(), _fr = new THREE.Frustum(), _sp = new THREE.Sphere(), _dir = new THREE.Vector3();
 const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
-// VG1: a flower keeps 2.6 m clear of every rock, prop and pad that stands when the zone is drawn. The zone's fill sees the colliders that exist at its first draw; the ones added after
-// (the camp's tent and fire, ledges, pitch boulders, a pad you put down) are met here: when the list has grown, the flowers within 2.6 m of a new low collider are dropped (a few per zone).
-let prune = null; import('./scatterPrune.js').then(q => prune = q.pruneFlowers);   // the clean-up is a chunk of its own (scatterPrune.js: it imports nothing, the start chunk is at its limit); until it has loaded nothing is pruned
 export function cullScatter(camera) {
   let ready = false; const e = camera.matrixWorld.elements, cx = e[12], cy = e[13], cz = e[14], pe = camera.projectionMatrix.elements;
   for (const m of SCAT) {
     const A = m.userData.all; if (!A || !shown(m)) continue;
-    if (prune && A.kind === 'flower' && A.pl !== ALLC.length) { A.pl = ALLC.length; prune(A, ALLC); }
     if (!ready) { camera.getWorldDirection(_dir); _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _fr.setFromProjectionMatrix(_pv); ready = true; }
     const c = m.userData.cam || (m.userData.cam = {});
     if (c.cam === camera && c.n === A.n && Math.hypot(cx - c.x, cy - c.y, cz - c.z) < 0.5 && _dir.x * c.dx + _dir.y * c.dy + _dir.z * c.dz > COS2 && c.p0 === pe[0] && c.p5 === pe[5]) continue;
