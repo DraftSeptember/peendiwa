@@ -117,27 +117,27 @@ function rockSurface(N) {
    vec4 m = texture2D(uN, vWP.zy * 0.31) * w.x + texture2D(uN, vWP.xz * 0.31) * w.y + texture2D(uN, vWP.xy * 0.31) * w.z;
    float dist = length(vViewPosition), fd = 1.0 - smoothstep(110.0, 320.0, dist), fn = 1.0 - smoothstep(${RK.near[0].toFixed(1)}, ${RK.near[1].toFixed(1)}, dist);
    float steep = smoothstep(0.25, 0.75, 1.0 - abs(Nw.y)), wx = w.x / max(w.x + w.z, 1e-4), wz = 1.0 - wx;
-   // strata: bed number and the place inside the bed (0 foot .. 1 top); beds of uneven thickness; a line only where a bed boundary is marked (about half of them)
+
    float yy = vWP.y + (n.r - 0.5) * ${RK.warp.toFixed(2)} + (vWP.x * 0.7 + vWP.z) * ${RK.tilt.toFixed(3)};
    float bed = (yy + 0.32 * sin(yy * 0.61 + 1.7)) * ${RK.strata.toFixed(2)}, lay = fract(bed), bid = floor(bed);
    float hb = fract(sin(bid * 12.9898 + 4.1) * 43758.5453), hu = fract(sin((bid + 1.0) * 12.9898 + 4.1) * 43758.5453), aw = fwidth(bed);
-   float mk = step(0.45, lay < 0.5 ? hb : hu);   // the boundary nearest to this point is marked
+   float mk = step(0.45, lay < 0.5 ? hb : hu);
    float bl = (1.0 - smoothstep(0.0, aw * 1.1 + 0.028, min(lay, 1.0 - lay))) * smoothstep(0.35, 0.5, m.g * 0.6 + n.b * 0.4) * steep * mk;
-   float ledge = mk * steep * (smoothstep(0.78, 0.97, lay) - 0.8 * (1.0 - smoothstep(0.02, 0.16, lay)));   // a marked bed's top lip catches the light, the foot of the bed above it sits in shade
-   // flutes: grooves (-1) and ridges (+1) down the fall line, read across it in each side projection
+   float ledge = mk * steep * (smoothstep(0.78, 0.97, lay) - 0.8 * (1.0 - smoothstep(0.02, 0.16, lay)));
+
    float gr = sin(vWP.z * ${RK.flute.toFixed(2)} * (0.8 + 0.4 * n.r) + (n.g - 0.5) * 1.6 + m.g * 0.6) * wx + sin(vWP.x * ${RK.flute.toFixed(2)} * (0.8 + 0.4 * n.r) + (n.g - 0.5) * 1.6 + m.g * 0.6) * wz;
    float fl = steep * smoothstep(0.48, 0.68, n.a * 0.6 + m.r * 0.4) * fd;
-   // joints: where a stretched noise crosses its middle; in patches, on the steep faces
+
    float cv = mix(texture2D(uN, vec2(vWP.x * 0.05, vWP.y * 0.0055)).g, texture2D(uN, vec2(vWP.z * 0.05, vWP.y * 0.0055)).g, wx) - 0.5;
    float ck = (1.0 - smoothstep(0.0, fwidth(cv) * 1.3 + ${RK.crackW.toFixed(3)}, abs(cv))) * smoothstep(0.45, 0.62, n.a) * steep;
-   // water streaks: long runs down the steep faces, darker just under a bed's lip
+
    float sv = mix(texture2D(uN, vec2(vWP.x * 0.16, vWP.y * 0.009 + 0.3)).r, texture2D(uN, vec2(vWP.z * 0.16, vWP.y * 0.009 + 0.3)).r, wx);
    float su = mix(texture2D(uN, vec2(vWP.x * 0.11 + 0.5, vWP.y * 0.007)).b, texture2D(uN, vec2(vWP.z * 0.11 + 0.5, vWP.y * 0.007)).b, wx);
    float sd = smoothstep(0.56, 0.74, sv) * steep * (0.75 + 0.25 * lay), sr = smoothstep(0.66, 0.8, su) * steep * (1.0 - sd);
    float li = smoothstep(${N.rock.lichen[0].toFixed(2)}, ${N.rock.lichen[1].toFixed(2)}, m.a * 0.6 + n.g * 0.4) * (0.2 + 0.8 * smoothstep(0.15, 0.7, Nw.y + 0.2));
    vec3 c = diffuseColor.rgb;
    c *= 1.0 + fd * ((n.g - 0.5) * ${RK.mottle.toFixed(2)} + (hb - 0.5) * ${RK.bedTone.toFixed(2)} + ledge * ${RK.lip.toFixed(2)} + (m.b - 0.5) * 0.08);
-   // A4: the photo rock's grey detail in 3 toon levels (dark / mid / light with soft steps), its darkest bits as cracks, and a lit chisel line where two faces meet
+
    float rq = smoothstep(0.30, 0.36, rkL) * 0.5 + smoothstep(0.62, 0.68, rkL) * 0.5, rcr = 1.0 - smoothstep(0.05, 0.15, rkL);
    c *= 1.0 + ((rq - 0.5) * ${ROCK_TEX.band.toFixed(2)} + (rkL - 0.5) * ${ROCK_TEX.lum.toFixed(2)}) * uDet;
    c = mix(c, ${lin(RK.ink)}, rcr * ${ROCK_TEX.crack.toFixed(2)} * uDet * fn);
@@ -181,7 +181,7 @@ export function clothPatch(sh, mode) {
    dc = texture2D(uTK, vCP.zy * ${CLOTH.linen}).g * wc.x + texture2D(uTK, vCP.xz * ${CLOTH.linen}).g * wc.y + texture2D(uTK, vCP.xy * ${CLOTH.linen}).g * wc.z;
  float dr = texture2D(uTR, vCP.zy * 0.3).r * wc.x + texture2D(uTR, vCP.xz * 0.3).r * wc.y + texture2D(uTR, vCP.xy * 0.3).r * wc.z;
  float rq = smoothstep(0.30, 0.36, dr) * 0.5 + smoothstep(0.62, 0.68, dr) * 0.5, rcr = 1.0 - smoothstep(0.05, 0.15, dr);
- float rockT = (rq - 0.5) * ${ROCK_TEX.band.toFixed(2)} + (dr - 0.5) * ${ROCK_TEX.lum.toFixed(2)} - rcr * 0.3;   // A4: the lumps added to the beach boulders (kind 3) read like the boulders
+ float rockT = (rq - 0.5) * ${ROCK_TEX.band.toFixed(2)} + (dr - 0.5) * ${ROCK_TEX.lum.toFixed(2)} - rcr * 0.3;
  diffuseColor.rgb *= 1.0 + (k > 2.5 ? clamp(rockT, -0.4, 0.4) : clamp(k > 1.5 ? (dc - 0.5) * ${CLOTH.cloth} : k > 0.5 ? (dw - 0.66) * ${CLOTH.wood} : 0.0, -${CLOTH.cap}, ${CLOTH.cap})) * fdc;`} }
 #include <emissivemap_fragment>`);
 }

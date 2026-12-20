@@ -9,6 +9,10 @@ import { lens, lensGLSL, setLensSize } from './lens.js';
 
 export function createPost(renderer) {
   let rt = null;
+  // VL2: three draws the opaque list by renderOrder, then by material, and only then by depth, so the sky dome (-2) and a zone's ground (a heavy shader over a wide area) were drawn BEFORE the cliffs and then painted over:
+  // at 1920x1080 that was ~2.5 ms of ground and 0.8 ms of sky wasted a frame, which put the Crags climbs at the edge of 16.7 ms. The ground now goes after the rock and the dome last, so the depth test throws out what is hidden. Same picture.
+  const rk = i => { const u = i.object.userData; return u.vlR ?? (u.vlR = i.object.name.startsWith('ground-') ? 1 : i.renderOrder === -2 ? 100 : 0); };
+  renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder + rk(a) - b.renderOrder - rk(b) || a.material.id - b.material.id || a.z - b.z || a.id - b.id);
   // A1 (owner 2026-12-09, the goal picture): no black ink. The depth-edge and crease outline pass is gone; shapes read by light vs shade and colour.
   const mat = new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false, defines: V1 ? { V1: 1 } : {},
