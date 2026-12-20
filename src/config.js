@@ -2,7 +2,7 @@
 // V1 (owner 2026-12-19, graphics overhaul toward docs/art/GOAL_camp.webp): the painterly light, colour and sky are on; ?v1=0 draws the look main had before (the numbers marked "V1 old" at the end of this file), for the before shots and checks
 export const V1 = !(typeof location !== 'undefined' && /[?&]v1=0\b/.test(location.search));
 export const C = {
-  pal: { skyTop:'#2a62bd', skyHor:'#b3d2ee', sea:'#2f9c9a', seaFar:'#6cc3b4', sand:'#f0dfb8', lime:'#e9e2cf', limeShade:'#a9aca0', stain:'#8a6f55',
+  pal: { skyTop:'#5199d0', skyHor:'#e0eef2', sea:'#2f9c9a', seaFar:'#6cc3b4', sand:'#f0dfb8', lime:'#e9e2cf', limeShade:'#a9aca0', stain:'#8a6f55',
     leaf:'#5f9b4c', leafDark:'#3f7a45', terracotta:'#d9683c', marigold:'#f2b441', ink:'#26312f', skin:'#b9805a', teal:'#2fa3a0', dirt:'#c9a56e' },
   creator: false,   // HM2 (owner 2026-12-20): the character creator (ui/creator.js, CC1) is OFF while the player is the owner's rigged model (it only dressed the old figure): it does not open at the first start and the gear panel has no "Change look". true brings it back (files and the saved look stay). HM2b: the same flag hides the colour swatches and the shirt / trousers / hat rows of the gear panel (colour-only, they dressed the old figure); gear effects (gearFx) and the saved gear are untouched.
   sound: false,   // owner 2026-12-09: sound out for now. true brings back the music button, the journal row and all sound
@@ -19,8 +19,8 @@ export const C = {
   // blue air haze by distance (exp2: near things keep full colour, far cliffs and the backdrop go lighter and bluer)
   // V1: the key is a warmer gold, the sky fill a deeper blue; shade = the key's shadow side AND a cast shadow: its own cool lift (col x k of the colour, so it is never black and never grey), cast = the shadow map's coloured shade;
   // ao = contact darkening in the post pass from the depth buffer (r m round a point, k strength 0..1, tint of the dark)
-  light: { sun: '#ffe0b4', sunI: 2.2, dir: [-30, 34, 18], sky: '#a6c2f0', bounce: '#cdb89a', hemiI: 2.3, haze: '#b0d0ee', hazeDensity: 0.0024, shade: { col: '#6a80b4', k: 0.5, from: -0.05, to: 0.32, rock: 0.4, leafLit: 0.5, leafShade: 0.75, leafRim: 0.32 }, ao: { r: 0.85, k: 0.75, tint: '#6a6f98' } },
-  grade: { sat: 1.24, tint: [1.05, 1.0, 0.95], lift: 0.06, contrast: 0.14, split: 0.5, near: 0.06 },   // post.js: saturation, warm tint, cool lift of the darkest tones (V1: contrast = a soft S curve, split = blue shadows / warm lights)
+  light: { sun: '#ffe5bf', sunI: 1.95, dir: [-30, 34, 18], sky: '#a6c2f0', bounce: '#cdb89a', hemiI: 2.0, haze: '#b0d0ee', hazeDensity: 0.0015, shade: { col: '#6a80b4', k: 0.5, from: -0.05, to: 0.32, rock: 0.4, leafLit: 0.5, leafShade: 0.75, leafRim: 0.32 }, ao: { r: 0.85, k: 0.75, tint: '#6a6f98' } },
+  grade: { sat: 1.08, tint: [1.035, 1.0, 0.955], lift: 0.03, contrast: 0.2, split: 0.5, near: 0.06 },   // post.js: saturation, warm tint, cool lift of the darkest tones (V1: contrast = a soft S curve, split = blue shadows / warm lights)
   // N7 (night run 2026-12-09, owner: "lifeless: texture, shader, lighting, ambient, nature that moves and answers"). Look: ramp = colour of the toon bands (shade cool, key warm); rim = warm edge light on the
   // sun side of the hero / rock / the rest (render/toon.js); fog = the A1 haze x (lo + hi x e^(-height / h)): denser low over the sea; rock = strata (per metre, warped), mottle / band strengths, lichen spots
   // (threshold range, colour, share); ground = grain / mid / broad colour drift of the zone ground; edge = soft ink-free edge in the post pass (k strength, px width at 820 px high; 0 = off); sun = the sun disc
@@ -28,7 +28,7 @@ export const C = {
   // Life (world/life.js): counts; the guiding gust sends guide.n leaves, guide.speed m/s for guide.life s; birds rise when the hero is within birds.scare m, stay away birds.away s, come back when the hero is
   // farther than birds.back m; fireflies glow in these zones (night 0..1 = how dark the evening is there).
   n7: {
-    ramp: V1 ? { shade: [0.82, 0.94, 1.26], key: [1.05, 1.0, 0.92] } : { shade: [0.72, 0.92, 1.5], key: [1.07, 1.0, 0.86] }, rim: { col: '#ffd9a0', pow: 2.6, hero: 0.55, rock: 0.3, other: 0.18 }, fog: { lo: 0.55, hi: 1.1, h: 55 },
+    ramp: V1 ? { shade: [0.82, 0.94, 1.26], key: [1.04, 1.0, 0.95] } : { shade: [0.72, 0.92, 1.5], key: [1.07, 1.0, 0.86] }, rim: { col: '#ffd9a0', pow: 2.6, hero: 0.55, rock: 0.3, other: 0.18 }, fog: { lo: 0.55, hi: 1.1, h: 55 },
     rock: { strata: 2.4, mottle: 0.55, band: 0.3, lichen: [0.57, 0.7], lichenCol: '#7d8f4c', lichenAmt: 0.7, top: [0.42, 0.9], topCol: '#6f8a4a', topAmt: 0.7 }, ground: { grain: 0.3, mid: 0.22, broad: 0.2 },
     edge: { k: 0.3, px: 1.0, col: '#2c3a36' }, sun: { disc: [0.9985, 0.9992], glow: 0.45, halo: 0.22 },
     pushR: 2.6, wind: { dir: 0.55, base: 0.8, gust: 0.45, guide: 1.8 }, clouds: 0.0016,
@@ -217,6 +217,6 @@ export const C = {
 // V1 old: what main drew before V1 (?v1=0): the colours and numbers V1 changed
 if (!V1) {
   Object.assign(C.pal, { skyTop: '#3f86cf', skyHor: '#cfe2ea' });
-  C.light = { sun: '#ffe0b6', sunI: 2.1, dir: [-30, 34, 18], sky: '#bad2f2', bounce: '#c0bab2', hemiI: 2.45, haze: '#c6dce8', hazeDensity: 0.0016 };
+  C.light = { sun: '#ffe0b6', sunI: 1.95, dir: [-30, 34, 18], sky: '#bad2f2', bounce: '#c0bab2', hemiI: 2.45, haze: '#c6dce8', hazeDensity: 0.0016 };
   C.grade = { sat: 1.2, tint: [1.04, 1.0, 0.95], lift: 0.05 };
 }

@@ -136,7 +136,7 @@ export function makeScatter(field, ramp) {
       if (f.path > 0.35 || r() > p) return;
       const idx = r() < 0.7 ? Math.floor(vnoise(x * 0.13 + 3, q * 0.13 + 8) * fc.length * 0.999) % fc.length : Math.floor(r() * fc.length);
       col.copy(fc[idx]); col.offsetHSL(0, 0, (r() - 0.5) * 0.05);
-      const s = (0.8 + r() * 0.6) * fade; place(mesh, x, q, y - 0.02, r() * 6.2832, s, s * (0.8 + r() * 0.5), col);
+      const s = (1.3 + r() * 0.9) * fade; place(mesh, x, q, y - 0.02, r() * 6.2832, s, s * (0.8 + r() * 0.5), col);
     }, 14, 0.25);
     const bushAt = [];   // V2: the bushes: round the feet of trees and rocks and along the zone's edge, never on a path, never within 2 m of one another
     run('bush', (x, q, y, fade, f, mesh) => {

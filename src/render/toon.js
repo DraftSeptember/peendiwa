@@ -31,7 +31,7 @@ if (V1) {
   gr *= 0.2;
  #endif
   float sl = min(v1Sh, v1d), up = clamp(dot(normal, vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1])) * 0.6 + 0.5, 0.0, 1.0);
-  outgoingLight *= mix(vec3(1.0), vec3(1.03, 1.08, 0.92), gr * sl * up * ${g(H.leafLit)});
+  outgoingLight *= mix(vec3(1.0), vec3(1.02, 1.05, 0.95), gr * sl * up * ${g(H.leafLit)});
   outgoingLight *= mix(vec3(1.0), vec3(0.62, 0.86, 1.14), gr * (1.0 - sl) * ${g(H.leafShade)});
   outgoingLight += vec3(1.0, 0.78, 0.38) * gr * sl * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0) * ${g(H.leafRim)}; }
 #endif
