@@ -3,7 +3,8 @@
 // straight onto them (its head on one joint, its length along the next: a limb stretches to the game's arm and leg lengths, its thickness is the model's x HM.scale).
 // Skinned here on the CPU (5k vertices, 4 bones each) into a plain Mesh: GLTFLoader + SkinnedMesh pulled ~9 KB gzip of three into the start chunk (JS budget 320 KB).
 // Each bone's transform is written straight from the pose (no parents), so a stretched thigh does not shear the shin.
-// Lazy: islandMain imports this module after the start; until the file is in, and with ?hero=old, the ellipsoid figure is drawn as before.
+// HM2 (owner 2026-12-20): this is the ONLY figure of the player (the ellipsoid figure of rig.js stays for the NPCs, the friend and the plaza only; ?hero=old is gone). islandMain imports this
+// module at once and holds the loading card until `loaded` is true (the file retried twice); if it never comes the player is simply not drawn and a short message says so.
 import * as THREE from 'three';
 import { toon } from '../render/toon.js';
 
@@ -40,12 +41,17 @@ function readGlb(buf) {
     names: skin.joints.map(i => j.nodes[i].name), ibm: acc(skin.inverseBindMatrices), image: new Blob([view(img.bufferView)], { type: img.mimeType }) };
 }
 
+function sorry() {
+  if (typeof document === 'undefined') return;
+  const d = document.createElement('div'); d.textContent = 'Your climber did not load. Reload the page. · ตัวละครโหลดไม่สำเร็จ ลองโหลดหน้าใหม่';
+  Object.assign(d.style, { position: 'fixed', left: '50%', top: '14px', transform: 'translateX(-50%)', zIndex: 60, padding: '8px 14px', borderRadius: '10px', background: '#f8f0da', color: '#26312f', font: '600 14px system-ui, sans-serif', boxShadow: '0 2px 8px #0004' });
+  document.body.append(d); setTimeout(() => d.remove(), 9000);
+}
+
 export function createHeroModel(scene) {
-  const off = typeof location !== 'undefined' && new URLSearchParams(location.search).get('hero') === 'old';
-  const api = { ready: false, mesh: null, draw: () => false, hide() {} };
-  if (off) return api;
+  const api = { ready: false, mesh: null, loaded: null, draw: () => false, hide() {} };
   let G = null;   // the file: rest positions / normals, joints, weights
-  (async () => {
+  const build = async () => {
     const f = readGlb(await fetchGlb()), bmp = await createImageBitmap(f.image);
     const map = new THREE.Texture(bmp); map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.needsUpdate = true;
     // the game's toon look on the model's colour texture (the file's PBR material would need the shader programs vite.config.js cuts)
@@ -56,7 +62,7 @@ export function createHeroModel(scene) {
     geo.setAttribute('normal', new THREE.BufferAttribute(f.nrm.slice(), 3).setUsage(THREE.DynamicDrawUsage));
     geo.setAttribute('uv', new THREE.BufferAttribute(f.uv, 2)); geo.setIndex(new THREE.BufferAttribute(f.idx, 1));
     const mesh = new THREE.Mesh(geo, m);
-    mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true; mesh.visible = false;
+    mesh.name = 'hero-model'; mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true; mesh.visible = false;
     const B = {}, list = f.names.map((name, i) => {
       const rest = new THREE.Matrix4().fromArray(f.ibm, i * 16).invert();
       return (B[name] = { name, head: new THREE.Vector3().setFromMatrixPosition(rest), W: new THREE.Matrix4(), Nm: new THREE.Matrix3() });
@@ -64,7 +70,10 @@ export function createHeroModel(scene) {
     for (const k in B) { const e = B[k]; e.tail = NEXT[k] ? B[NEXT[k]].head.clone() : TAIL[k] ? new THREE.Vector3(...TAIL[k]) : null; e.len = e.tail ? e.tail.distanceTo(e.head) : 0; }
     G = { f, list }; finish(B);
     scene.add(mesh); api.mesh = mesh; api.ready = true;
-  })().catch(e => console.warn(e));
+  };
+  // HM2: a failed fetch / decode is tried again (twice, a little later each time); then one short message and no figure (never the old one)
+  const tried = async n => { try { await build(); return true; } catch (e) { console.warn('hero model', n, e); if (n >= 2) return false; await new Promise(r => setTimeout(r, 600 * (n + 1))); return tried(n + 1); } };
+  api.loaded = tried(0).then(ok => { if (!ok) sorry(); return ok; });
 
   // CPU skinning: every vertex = sum of weight x (its bone's W) x rest; normals by each bone's normal matrix (a stretched limb is scaled along itself only)
   function skin() {

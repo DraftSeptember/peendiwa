@@ -445,7 +445,7 @@ export function createDws({ scene, group, camera, cam, hero, climb, routes, gear
   const api = {
     get on() { return st.mode !== 'none' || paddle.on; }, paddle, get mode() { return st.mode; }, get npcOn() { return npcOn(); }, st, npc, boat, view, ladders, update, onEnd, board, canBoard, watchStart, watchStop, swimToWall, rowBack, cheer, splash, startSwim, climbOut, bar, P, boatPill, emote, thanks, tip,
     npcStart, npcStop, boatPose, step, ladderAt, sink, climbFrom, tags, buoys, fallCam: fall, label: high, get falling() { return falling(); }, swimBlocked,
-    draw(rig, shoes) { if (heroOn() && st.mode !== 'swim' && npcOn()) rig.draw(boatPose, undefined, 1, shoes); },   // the player's figure in the boat while the body in `hero.pose` is Nok's
+    draw(rig, mine) { if (heroOn() && st.mode !== 'swim' && npcOn()) mine(boatPose); },   // HM2: `mine` = the rigged model   // the player's figure in the boat while the body in `hero.pose` is Nok's
     onTop() { st.topped = true; setBar(); say(tr('dwsJump'), 12, 'top'); }, get hero() { return hero.s; },
   };
   return api;
