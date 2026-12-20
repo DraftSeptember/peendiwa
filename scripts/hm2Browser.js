@@ -38,7 +38,7 @@ const R = { name: CASE.name };
 if (CASE.name === 'creator') {   // the creator is off: no panel, the camera is not its turntable, the gear panel has no "Change look"
   g.n9.toggle(); await sleep(600); step(10);
   R.gearOpen = !!document.querySelector('.n9s, [data-slot]'); R.lookBtn = !!document.querySelector('[data-k="chlook"]'); R.panel = !!document.getElementById('cccss'); R.show = !!g.cam.st.show;
-  g.n9.toggle(); step(5);
+  R.rows = [...document.querySelectorAll('.n9b .n9s')].map(e => e.dataset.slot); R.swatches = document.querySelectorAll('.n9b .n9sw').length; await sleep(300);   // (the panel stays open for the shot)
 }
 if (CASE.name === 'walk') {
   await stand('camp', -10, 172, 1); stick(1, 1); R.walk = probeN('walk', 4, 40); free(); step(5); g.draw();

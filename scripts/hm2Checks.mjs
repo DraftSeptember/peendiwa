@@ -1,6 +1,6 @@
 // HM2 (owner 2026-12-20, card docs/cards/HM2.md): the player is the owner's rigged model in EVERY mode, never the ellipsoid figure; the character creator is off.   node scripts/hm2Checks.mjs
 // Env: G7URL=http://localhost:<port>/?debug to use a dev server that is already running; otherwise a fresh one is started on port 5262 (and stopped again).
-//      HM2_SIZES=1180x820,1920x1080 (default) · HM2_ONLY=walk,lead (a list of case names) · HM2_LOAD=1 also times the first load against a baseline build: HM2_BASE=<dist of main> HM2_NEW=<dist of this branch>
+//      HM2_SIZES=1180x820,1920x1080 (default) · HM2_ONLY=walk,lead (a list of case names)
 // Browser cases: scripts/hm2Browser.js (one case per headless Edge run through scripts/g7Shot.mjs, FREEZE=1). Shots go to docs/cards/shots-hm2/<name>-1920x1080.png (the other size: a temp folder).
 // Per case: 0 ellipsoid figures that are the player's (rig.draw is wrapped and the poses compared), the rigged model visible at the player's hips, as tall as a person, no NaN, no stretch past the joints,
 // <= 100 calls and <= 120k tris, 0 page errors. Plus: the first start (new save, no ?debug) has no creator; the gear panel has no "Change look"; the first frame already has the model.
@@ -86,7 +86,7 @@ function runCase(name, size, shot) {
   return { R, clean: lines.some(l => l.trim() === 'errors: none'), out: R ? '' : b.stdout.slice(0, 600) + b.stderr.slice(0, 300) };
 }
 const CASES = [
-  ['creator', null, R => { ok(R.gearOpen && !R.lookBtn && !R.panel && !R.show, `the gear panel opens (${R.gearOpen}) without "Change look" (${R.lookBtn}); creator panel ${R.panel}, turntable ${R.show}`); }],
+  ['creator', 'gear-panel', R => { ok(R.gearOpen && !R.lookBtn && !R.panel && !R.show, `the gear panel opens (${R.gearOpen}) without "Change look" (${R.lookBtn}); creator panel ${R.panel}, turntable ${R.show}`); ok(R.swatches === 0 && R.rows.join() === 'chalk,shoes,rope,belay,pad', `HM2b: the gear panel has no colour swatches (${R.swatches}) and no shirt / trousers / hat rows (rows: ${R.rows})`); }],
   ['walk', 'walk', R => ok(R.walk.every((p, i) => sane(p, 'walk ' + i)), `walking: ${R.walk.length} probes, the model at the player, 0 ellipsoid player figures`)],
   ['v1', 'climb-v1', R => ok(R.started && R.climb.every((p, i) => sane(p, 'v1 ' + i)), `${R.wall} bouldering (${R.moves} moves, ${R.phase}): the model on the holds, 0 ellipsoid`)],
   ['lead', 'climb-c3', R => ok(R.started && R.climb.every((p, i) => sane(p, 'lead ' + i)), `${R.wall} lead (${R.moves} moves, ${R.phase}): the model on the holds, 0 ellipsoid`)],
@@ -105,16 +105,6 @@ for (const size of sizes) for (const [name, shot, f] of CASES) {
   const r = runCase(name, size, shot); ok(!!r.R, `${size} ${name}: browser run${r.R ? '' : ': ' + r.out}`); ok(r.clean, `${size} ${name}: 0 page errors`); if (r.R) { try { f(r.R); } catch (e) { ok(false, `${size} ${name}: ${e.message}`); } }
 }
 
-// ---- the first load is not slower by more than 0.2 s than main (two builds served by vite preview, 5 loads each, the median)
-if (process.env.HM2_LOAD) {
-  const ports = [5263, 5264], dists = [process.env.HM2_BASE, process.env.HM2_NEW], t = [[], []], servers = [];
-  for (let k = 0; k < 2; k++) { await guardPort(ports[k]); servers.push(spawn(process.execPath, [vite, 'preview', '--outDir', path.resolve(dists[k]), '--port', String(ports[k]), '--strictPort'], { cwd: root, stdio: 'ignore' })); }
-  for (let i = 0; i < 100; i++) { try { await fetch(`http://localhost:${ports[0]}/`); await fetch(`http://localhost:${ports[1]}/`); break; } catch { await sleep(100); } }
-  for (let i = 0; i < 5; i++) for (let k = 0; k < 2; k++) { const r = await page(`http://localhost:${ports[k]}/?debug`, '1920x1080', `return window.__loaded`, { early: true }); t[k].push(r.res); if (!r.res) console.log("   load probe failed:", r.errs.slice(0, 2)); }
-  for (const s of servers) s.kill();
-  const med = a => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
-  console.log('load (ms, navigation -> loading card gone): base ' + t[0].map(Math.round) + ' · new ' + t[1].map(Math.round));
-  ok(med(t[1]) - med(t[0]) <= 200, `first load: median ${Math.round(med(t[1]))} ms vs main ${Math.round(med(t[0]))} ms (limit +200 ms)`);
-}
+// (the first-load comparison against main was removed: it was unreliable on a busy machine; gi4's first-load check and v1Checks' +0.2 s limit cover it)
 server?.kill();
 console.log(fail ? `\nFAILED ${fail}` : '\nALL OK'); process.exit(fail ? 1 : 0);
