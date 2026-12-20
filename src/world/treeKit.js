@@ -10,12 +10,14 @@ const srgb = h => [1, 3, 5].map(i => { const c = parseInt(h.slice(i, i + 2), 16)
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // leaf greens: [shade, mid, light] per tree kind (sRGB), the bark: [foot, top]
+// VG2: nearer the goal picture's greens: less saturated, the light side a warm soft olive-lime, the shade side a dark blue-green (the goal's crowns turn teal in their own shadow)
 const GREEN = {
-  round: ['#355f38', '#628f3a', '#a3bd49'], detailed: ['#33603d', '#5c8c41', '#98b753'], tall: ['#2e5638', '#558a40', '#91b552'], fat: ['#3d6736', '#74993c', '#b0bf4e'],
-  oak: ['#305637', '#527f37', '#88a946'], plateau: ['#3c6236', '#6e9640', '#a8bb55'], bush: ['#386838', '#659a3f', '#a6c455'],
-  pine: ['#234d37', '#3a7241', '#76a04a'], palm: ['#4a8236', '#74ac40', '#b9cf55'],
-}, BARK = ['#4a3427', '#8a6a4a'];
-const G = Object.fromEntries(Object.entries(GREEN).map(([k, v]) => [k, v.map(srgb)])), B = BARK.map(srgb);
+  round: ['#2f5a45', '#668a42', '#a8b95a'], detailed: ['#2d5a47', '#608740', '#9fb55c'], tall: ['#2a5444', '#5a8545', '#98b25c'], fat: ['#34603f', '#6f9042', '#b0bb58'],
+  oak: ['#2b5243', '#58803f', '#92aa50'], plateau: ['#335d45', '#6c8f44', '#aab95e'], bush: ['#31604a', '#628c45', '#a5ba5c'],
+  pine: ['#1f4a3a', '#37694a', '#6f9a55'], palm: ['#487c42', '#6c9c48', '#adc45f'],
+}, BARK = ['#55412f', '#8f7456'];   // VG2: bark a lighter, greyer brown (the goal's trunks are slim and warm, not chocolate)
+const mute = c => { const l = c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722; return c.map(v => (v + (l - v) * 0.14) * 0.96); };   // VG2: the goal's crowns are olive, not lime: a seventh of the colour out, a little darker
+const G = Object.fromEntries(Object.entries(GREEN).map(([k, v]) => [k, v.map(h => mute(srgb(h)))])), B = BARK.map(srgb);
 const leaf = (p, g) => (g < 0.5 ? mix(p[0], p[1], sst(0, 0.5, g)) : mix(p[1], p[2], sst(0.5, 1, g)));
 
 // icosahedron (12 points, 20 faces): a clump is one, squashed and pushed about a little
@@ -69,7 +71,8 @@ const TREE = {
   tree_plateau: { kind: 'plateau', top: 1.3, R: 0.52, c0: 0.46, n: 7, flat: 0.55, br: 2, lean: 0.04 },
 };
 function broadleaf(name, trunk0, seed) {
-  const trunk = trunk0 * 0.88, S = TREE[name], r = rng(seed), b = builder(), pal = G[S.kind], { top, R, c0, n, flat, br, lean } = S, y0 = c0 - 0.1, y1 = top, rt = Math.max(0.05, trunk);
+  const trunk = trunk0 * 0.66,   // VG2: slimmer visible trunk (kit.trunk, the collider, is unchanged)
+    S = TREE[name], r = rng(seed), b = builder(), pal = G[S.kind], { top, R, c0, n, flat, br, lean } = S, y0 = c0 - 0.1, y1 = top, rt = Math.max(0.05, trunk);
   const clumps = [];   // [x, y, z, radius]
   const ang0 = r() * 6.2832;
   if (S.kind === 'tall') {   // a stack up the stem, leaning left and right
@@ -94,7 +97,7 @@ function broadleaf(name, trunk0, seed) {
     const c = out[i], hy = c0 * (0.7 + 0.12 * i), s = [tx(hy), hy, tz(hy)], k = 0.85, e = [c[0] * k, c[1] - c[3] * flat * 0.5, c[2] * k], m = [(s[0] + e[0]) / 2, (s[1] + e[1]) / 2 + 0.05, (s[2] + e[2]) / 2];
     b.tube([s, m, e], [rt * 0.5, rt * 0.36, rt * 0.2], 4, B[0], B[1]);
   }
-  for (const c of clumps) b.clump(r, c[0] + tx(Math.min(c[1], c0 + 0.3)) * 0.3, c[1], c[2], c[3], c[3] * flat, c[3], pal, y0, y1, 0.13);
+  for (const c of clumps) b.clump(r, c[0] + tx(Math.min(c[1], c0 + 0.3)) * 0.3, c[1], c[2], c[3], c[3] * flat, c[3], pal, y0, y1, 0.22);   // VG2: lumpier clumps: the crown's edge is a ragged run of leaf tufts, not a smooth ball
   return b.done();
 }
 // a bush: a heap of 3-5 small clumps on the ground
@@ -103,7 +106,7 @@ function bush(name, seed) {
   const [n, R, H] = BUSH[name], r = rng(seed), b = builder(), pal = G.bush, a0 = r() * 6.2832;
   for (let i = 0; i < n; i++) {
     const top = i === n - 1 && n > 3, a = a0 + i / (n - 1 || 1) * 6.2832 * 0.9, d = top ? 0.02 : R * (0.75 + r() * 0.3), y = top ? H - R * 0.55 : 0.02 + R * 0.55 + r() * 0.02;
-    b.clump(r, Math.cos(a) * d, y, Math.sin(a) * d, R * (top ? 0.95 : 0.8 + r() * 0.25), R * (top ? 0.85 : 0.72), R * (top ? 0.95 : 0.8 + r() * 0.25), pal, -0.05, H, 0.14, top ? 0.1 : 0);
+    b.clump(r, Math.cos(a) * d, y, Math.sin(a) * d, R * (top ? 0.95 : 0.8 + r() * 0.25), R * (top ? 0.85 : 0.72), R * (top ? 0.95 : 0.8 + r() * 0.25), pal, -0.05, H, 0.21, top ? 0.1 : 0);
   }
   return b.done();
 }

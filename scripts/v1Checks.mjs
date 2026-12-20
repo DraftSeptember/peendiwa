@@ -4,7 +4,7 @@
 // 2 probe (scripts/v1Probe.js, 1180x820 and 1920x1080, before = ?v1=0): a pale ball over pale ground, read from the drawn picture: the shade side (ball) and the cast shadow (ground) are BRIGHTER than before and
 //   not black, COOLER than the lit side (bluer), and the lit side is not darker than before
 // 3 budget (scripts/v1Budget.js): every zone <= 100 draw calls and <= 120k triangles with shadows; first load (best of 2) <= +0.2 s over ?v1=0; 0 page errors
-// 4 six spots (scripts/v1Shots.js): camp, coast, Crags wide, in the wall (c3), woods, azure, before (?v1=0) and after, at both sizes: budgets again, the sky is bluer and deeper than before, 0 page errors, the shots in docs/cards/shots-v1/
+// 4 six spots (scripts/v1Shots.js): camp, coast, Crags wide, in the wall (c3), woods, azure, before (?v1=0) and after, at both sizes: budgets again, the sky is closer to the goal picture's than before (VG1; was: bluer and deeper), 0 page errors, the shots in docs/cards/shots-v1/
 //   plus two ?ink=1 pictures (camp, Crags wide at 1920x1080): the line is drawn (the picture differs from the one without) and there are no page errors
 import { guardPort, guardAlive } from './viteGuard.mjs';
 import { spawn, spawnSync } from 'node:child_process';
@@ -79,7 +79,9 @@ if (shots) {
     const b = shot(name, size, 'before', U0), a = shot(name, size, 'after', url);
     if (a && b) {
       ok(a.calls <= 100 && a.tris <= 120000, `${name} ${size}: ${a.calls} draw calls / ${(a.tris / 1000).toFixed(1)}k triangles (before ${b.calls} / ${(b.tris / 1000).toFixed(1)}k)`);
-      ok(a.sky[2] - a.sky[0] > b.sky[2] - b.sky[0] || a.sky[2] < b.sky[2] || name === 'climb', `${name} ${size}: the sky patch is deeper blue than before (rgb ${a.sky} vs ${b.sky})`);
+      // VG1 (owner 2026-12-20, "closer to the goal picture"): the goal's sky is a lighter, teal-leaning blue (108,173,203), so V1's "deeper blue than before" no longer holds; the check now asks the sky patch to be closer to the goal's than the ?v1=0 sky was (Crags wide has the sun in the patch, the wall fills climb: skipped)
+      const gd = c => Math.hypot(c[0] - 108, c[1] - 173, c[2] - 203);
+      ok(gd(a.sky) < gd(b.sky) || name === 'climb' || name === 'cragswide', `${name} ${size}: the sky patch is closer to the goal's sky (108,173,203) than before (rgb ${a.sky} vs ${b.sky})`);
     }
   }
   for (const name of ['camp', 'cragswide']) { const a = got[`${name}-after-1920x1080`]; const i = shot(name, '1920x1080', 'ink', url + '&ink=1'); const pa = path.join(dir, `${name}-after-1920x1080.png`), pi = path.join(dir, `${name}-ink-1920x1080.png`); ok(!!i && fs.existsSync(pi) && fs.existsSync(pa) && !fs.readFileSync(pa).equals(fs.readFileSync(pi)), `ink picture ${name} drawn and different from the one without the line`); if (a && i) ok(a.calls === i.calls || Math.abs(a.calls - i.calls) <= 2, `${name} ink: draw calls unchanged (no new pass: ${a.calls} vs ${i.calls})`); }

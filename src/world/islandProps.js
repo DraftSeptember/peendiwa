@@ -122,7 +122,18 @@ export function dropItems(P, list = DROP) {
   }
   return n;
 }
-export const loadProps = buf => { const P = readProps(buf); dropItems(P); settled = settleProps(P, walkGround(D, SEA).ground); seatOnDecks(P, deckSlabs(P)); return P; };
+// VG2: the camp tents' cloth in the goal picture's colours: props.bin has them pink (#f19398 light side, #b07a4c and #e27f84 the shaded cloth); even numbers go brick orange, odd ones mustard.
+// The colours are matched in the block (no new draw call, the tents stay in the props mesh); the groundsheet and the cream stripe keep theirs.
+const lin = h => [1, 3, 5].map(i => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+const TENT_OLD = ['#f19398', '#b07a4c', '#e27f84'].map(lin), TENT_NEW = [['#b4552a', '#9a4521', '#86391b'], ['#dba92f', '#c49028', '#a67a22']].map(l => l.map(lin));
+export function tentColours(P) {
+  for (const p of P) {
+    const m = /^Camp_Tent_(\d+)/.exec(p.name); if (!m) continue;
+    const to = TENT_NEW[m[1] % 2], c = p.block.col;
+    for (let i = 0; i < c.length; i += 3) for (let k = 0; k < 3; k++) if (Math.abs(c[i] - TENT_OLD[k][0]) + Math.abs(c[i + 1] - TENT_OLD[k][1]) + Math.abs(c[i + 2] - TENT_OLD[k][2]) < 0.01) { c[i] = to[k][0]; c[i + 1] = to[k][1]; c[i + 2] = to[k][2]; break; }
+  }
+}
+export const loadProps = buf => { const P = readProps(buf); dropItems(P); tentColours(P); settled = settleProps(P, walkGround(D, SEA).ground); seatOnDecks(P, deckSlabs(P)); return P; };
 // walk-through or out of reach: no collider (decks and ropes hang over the terraces, the pier and boats stand in the water, the portaledges hang on the Monolith)
 const OPEN = /^(Pier|CragDecks|Rope|Canoe|Portaledge|FishingBoat|Rowboat|Camp_FireLogs|Det_)/;   // Det_*: small details (pads, lights, chalk, holds): walk through them
 export const PROP_MARGIN = 10;
