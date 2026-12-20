@@ -11,7 +11,7 @@ const log = [], rd = g.rig.draw; g.rig.draw = function (p, o, sc, sh) { log.push
 const hm = () => g.scene.getObjectByName('hero-model');
 const JN = ['hips', 'chest', 'neck', 'head', 'lSh', 'rSh', 'lEl', 'rEl', 'lHand', 'rHand', 'lKnee', 'rKnee', 'lFoot', 'rFoot'];
 // the pose that is the player's: [pose, ...] (belay: the stand-in at the belay spot (npcs' Nok object, or the monolith's `me`); the boat with Nok climbing: the boat figure)
-const mine = () => (g.belay.on ? [g.npcs.byId.nok.pose, g.pitch?.debug?.G?.me?.pose].filter(Boolean) : g.dws.npcOn ? [g.dws.boatPose] : [g.hero.pose]);
+const mine = () => (g.belay.on ? [g.pitch?.debug?.G?.me?.mode && g.pitch.debug.G.me.mode !== 'hidden' ? g.pitch.debug.G.me.pose : null, g.npcs.byId.nok.pose].filter(Boolean) : g.dws.npcOn ? [g.dws.boatPose] : [g.hero.pose]);
 const budget = () => { g.draw(); return { calls: g.stats.calls, tris: g.stats.tris }; };
 function probe(label) {
   log.length = 0; step(1);
@@ -55,8 +55,8 @@ if (CASE.name === 'lead' || CASE.name === 'hang') {   // c3: lead climbing; 'han
   const res = await D.run(b.id, { preset: 'practised', stop: 6, before: () => clipNow() }); R.moves = res.moves; R.phase = C.phase;
   if (CASE.name === 'lead') { R.climb = probeN('lead', 3, 20); g.draw(); }
   else {
-    clipNow(); R.pre = probe('before the fall'); key('Escape'); R.fall = []; let sawFall = false, sawCatch = false;
-    for (let f = 0; f < 600; f++) { step(1); if (C.phase === 'fall') { sawFall = true; if (f % 12 === 0) R.fall.push(probe('fall')); } if (C.phase === 'catch') { sawCatch = true; break; } }
+    clipNow(); R.pre = probe('before the fall'); key('Escape'); R.fall = []; let sawFall = false, sawCatch = false, caught = 0;
+    for (let f = 0; f < 600; f++) { step(1); if (C.phase === 'fall' || C.phase === 'catch') { sawFall = true; if (f % 6 === 0) R.fall.push(probe('fall ' + C.phase)); } if (C.phase === 'catch' && ++caught > 40) { sawCatch = true; break; } }
     R.sawFall = sawFall; R.sawCatch = sawCatch; R.phaseAfter = C.phase;
     if (sawCatch) { step(120); R.hang = probeN('hang', 3, 20); g.draw(); } else { R.hang = probeN('after the fall', 2, 20); g.draw(); }
   }

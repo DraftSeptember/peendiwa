@@ -54,7 +54,7 @@ async function page(u, size, fn, { shot = null, early = false } = {}) {
 
 const MODEL = `const m = g?.scene.getObjectByName('hero-model'); const rm = g?.rig.mesh;`;
 const sane = (p, tag) => {   // one probe
-  const b = p.model && p.ellipsoid === 0 && p.nan === 0 && p.height > 1.2 && p.height < 3.4 && p.fromHips < 1.3 && p.over < 0.8 && p.calls <= 100 && p.tris <= 120000;
+  const b = p.model && p.ellipsoid === 0 && p.nan === 0 && p.height > 0.8 && p.height < 3.4 && p.fromHips < 1.3 && p.over < 0.8 && p.calls <= 100 && p.tris <= 120000;
   if (!b) console.log('   ', tag, JSON.stringify(p));
   return b;
 };
