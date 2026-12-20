@@ -210,7 +210,7 @@ export function createNpcs(camera, hero, opts = {}) {
       head.copy(n.pose.head).addScaledVector(UP, HEAD_UP); n.bubble.place(head, camera);
     }
   }
-  function draw(rig, shoes = null) { for (const n of list) if (here(n)) rig.draw(n.pose, n.outfit, n.s, n === nok && stand ? shoes : null); }
+  function draw(rig, mine = null) { for (const n of list) if (here(n)) { if (n === nok && stand && mine) mine(n.pose); else rig.draw(n.pose, n.outfit, n.s, null); } }   // HM2: while you belay, the figure at the belay spot is the player: `mine` draws it as the rigged model
   function hide() { for (const n of list) { if (n.talking) close(n); n.cool = 0; n.dist = 99; n.bubble.show(false); } } // the player left the hub
   // the rope's far end: her upper hand, then down to the belay device at her hip
   function ropeEnd(out) { const p = byId.nok.pose; out[0].copy(p.lHand); out[1].copy(p.hips).addScaledVector(UP, 0.05).addScaledVector(t.set(Math.sin(byId.nok.yaw), 0, Math.cos(byId.nok.yaw)), 0.14); return 2; }

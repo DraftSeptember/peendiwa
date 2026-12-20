@@ -52,6 +52,7 @@ const el = (tag, cls, parent, text) => { const e = document.createElement(tag); 
 let ui = null;   // the open creator, or null
 // env: {hero, cam, OUTFITS}; opts.first: nothing to go back to (Done only)
 export function openCreator(env, opts = {}) {
+  if (opts.auto && (hasLook() || (q => q.has('debug') && !q.has('creator'))(new URLSearchParams(location.search)))) return;   // HM2: the first start of a new player only (with ?debug only when the page also has &creator, so the check suites start as they always did)
   if (ui || modes.uiOpen && !opts.force) return false;
   const { hero, cam, OUTFITS } = env, uiRoot = document.getElementById('ui') || document.body;
   if (!document.getElementById('cccss')) { const s = el('style', '', document.head, CSS); s.id = 'cccss'; }

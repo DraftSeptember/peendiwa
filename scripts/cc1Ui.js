@@ -1,7 +1,7 @@
 // CC1 browser case: the creator screen for a shot (scripts/cc1Checks.mjs, through g7Shot.mjs, FREEZE=1). Page parameters (in G7URL): tab=0..3, pick=b-1,hs-3,... (buttons to press first).
 // Returns where the panel and the figure are on screen, so the checks can judge that the figure is in view and not under the panel, and that every button is big enough for a thumb.
 const sleep = ms => new Promise(r => setTimeout(r, ms)), P = new URLSearchParams(location.search), q = s => document.querySelector(s);
-for (let i = 0; i < 150 && !q('.cc'); i++) await sleep(100);
+if (!q('.cc')) await g.openCreator({ first: true }); for (let i = 0; i < 150 && !q('.cc'); i++) await sleep(100);
 g.step(40, 1 / 60);   // the camera glides in (render/glide.js)
 for (const k of (P.get('pick') || '').split(',').filter(Boolean)) q(`[data-k="${k}"]`)?.click();
 q(`[data-k="tab-${P.get('tab') || 0}"]`)?.click();

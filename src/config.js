@@ -4,6 +4,7 @@ export const V1 = !(typeof location !== 'undefined' && /[?&]v1=0\b/.test(locatio
 export const C = {
   pal: { skyTop:'#2a62bd', skyHor:'#b3d2ee', sea:'#2f9c9a', seaFar:'#6cc3b4', sand:'#f0dfb8', lime:'#e9e2cf', limeShade:'#a9aca0', stain:'#8a6f55',
     leaf:'#5f9b4c', leafDark:'#3f7a45', terracotta:'#d9683c', marigold:'#f2b441', ink:'#26312f', skin:'#b9805a', teal:'#2fa3a0', dirt:'#c9a56e' },
+  creator: false,   // HM2 (owner 2026-12-20): the character creator (ui/creator.js, CC1) is OFF while the player is the owner's rigged model (it only dressed the old figure): it does not open at the first start and the gear panel has no "Change look". true brings it back (files and the saved look stay).
   sound: false,   // owner 2026-12-09: sound out for now. true brings back the music button, the journal row and all sound
   render: { dpr: 2, dprTouch: 1.5 },   // PERF1: picture pixels a screen pixel, at most; touch screens get dprTouch unless the journal's picture setting asks for sharp
   // C7 (owner 2026-12-19, replaces N20): the play camera like the reference video's technique: close low follow, a very wide curved lens. k 1.0 (barrel; centre zoom 1 + k, the corners stay put: no black corner), fov 116 at the corners.

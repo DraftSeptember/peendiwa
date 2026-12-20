@@ -16,14 +16,14 @@ import { setGround, groundHeight } from './world/terrain.js';
 import { colliders, setColliders, setBounds, setWalkable } from './world/colliders.js';
 import { smoothstep, lerp } from './world/noise.js';   // N1
 import { makeSky, makeSea } from './world/sky.js';
-import { createRig, OUTFITS } from './char/rig.js';
-import { createShoes } from './char/shoes.js';
+import { createRig, OUTFITS, ik2 } from './char/rig.js';
+import { HERO } from './char/body.js';
 import { createHero } from './char/hero.js';
 import { startLoop } from './core/loop.js';
 import { createGlide } from './render/glide.js';
 import { input, initInput } from './core/input.js';
 import { modes } from './core/modes.js';
-import { load, save, recordLook, getLook, hasLook } from './core/save.js';
+import { load, save, recordLook, getLook } from './core/save.js';
 import { applyLook } from './data/look.js';
 import { updateJoystick } from './ui/joystick.js';
 import { makeLabel } from './ui/bubble.js';
@@ -176,9 +176,9 @@ sc.layers.enable(SHADOW_LAYER);   // P2: the trees' shadow proxy is drawn by the
 
 const rig = createRig(9); scene.add(rig.mesh);   // (M1: one more figure, your friend)
 const hero = createHero();
-let heroModel = { draw: () => false, hide() {} };   // HM1: the owner's rigged model as the player's figure, fetched after the start (char/heroModel.js; the ellipsoid figure until it is in, or with ?hero=old)
-setTimeout(() => import('./char/heroModel.js').then(m => { heroModel = m.createHeroModel(scene); }).catch(e => console.warn(e)), 0);
-const drawMe = (pose, out, sh) => { if (!heroModel.draw(pose, out)) rig.draw(pose, out, 1, sh); };
+let heroModel = { draw: () => false, hide() {} };   // HM1/HM2: the owner's rigged model is the player's ONLY figure (char/heroModel.js, a lazy chunk fetched now; the loading card waits for it, see firstFrame). rig.js draws NPCs, the friend and the plaza.
+const heroLoad = import('./char/heroModel.js').then(m => { heroModel = m.createHeroModel(scene, HERO, ik2); return heroModel.loaded; }).catch(() => false);
+const drawMe = (pose, out) => heroModel.draw(pose, out);   // (nothing is drawn while the model is not in; never the ellipsoid figure)
 const cam = createCam(), camera = cam.camera;
 
 const rappel = createRappel({ scene, hero, cam, modes });
@@ -191,7 +191,6 @@ function markUp(b) {   // N2: one function for the woods boulders, the lead wall
 }
 allWalls.forEach(markUp);
 const spots = [];   // what you can climb in the zone you stand in (shared with shoes)
-const shoes = createShoes(hero, spots);
 const climb = createClimb({ boulders: allWalls, groundHeight, hero, cam, belayer: out => npcs.ropeEnd(out), onEnd: i => dws?.onEnd(i) ?? false, onTop: () => dws?.onTop() }); scene.add(climb.group);   // N5: the rope of a lead climb ends in Nok's hands
 const inspect = createInspect({ climb, cam });
 // M1: two players (net/friend.js, a lazy chunk, loaded from the journal's "Play with a friend"). With a friend in the room the belay pills and the signs belay them
@@ -298,7 +297,7 @@ function nearRocks(x, q) {   // N2: the holds of a boulder show within C.open.wa
 function refresh() {   // what is shown changed: the backdrop's cut-outs, the climbing spots in reach
   backdrop.cutMany([...live].map(Z => ({ id: Z.z.id, trees: Z.treeBox })), SEA);
   for (const b of spots) b.pill?.show(false);
-  spots.splice(0, spots.length, ...[...live].flatMap(Z => Z.walls)); shoes.reset(); near = null; routeSet.hideSign(); ropeLb.show(false);
+  spots.splice(0, spots.length, ...[...live].flatMap(Z => Z.walls)); near = null; routeSet.hideSign(); ropeLb.show(false);
 }
 function stream() {
   const x = hero.s.x, q = hero.s.z; let best = null, bd = 1e9, changed = false;
@@ -338,7 +337,7 @@ function ropeSign() {
   if (on) { bubV.set(px, ropeY + 2.9, pz); ropeLb.set(ropeText()); ropeLb.show(true); ropeLb.place(bubV, camera); } else ropeLb.show(false);
 }
 function startRappel(g) {
-  rappel.start({ wall: azWall, top: azWall.topY, bottom: azWall.ledgeY + 0.95, onEnd: r => { rappelLog = r; shoes.reset(); } });
+  rappel.start({ wall: azWall, top: azWall.topY, bottom: azWall.ledgeY + 0.95, onEnd: r => { rappelLog = r; } });
 }
 let rappelLog = null;
 function gates(dt) {   // N1: the rappel link is the only gate left (the trail links are signposts, the boat is not built yet)
@@ -392,12 +391,12 @@ const nextFrame = () => new Promise(r => { let done = false; const go = () => { 
 const loadAzure = (pause = nextFrame) => (azLoad ||= import('./world/azure.js').then(async m => {
   azure = await m.createAzure({ D, scene, group: AZ.group, camera, cam, hero, climb, isLive: () => live.has(AZ), pause, look: id => { if (!inspect.enter(id)) return false; recordLook(id); return true; } });
   AZ.colliders.push(...azure.colliders); colliders.push(...azure.colliders); C.karstWalls.push(...azure.routes);
-  const real = azure.dws, draw = real.draw; Object.defineProperties(dws, Object.getOwnPropertyDescriptors(real)); dws.draw = (r, shoe) => { draw(r, shoe); boards?.draw(r); };
+  const real = azure.dws, draw = real.draw; Object.defineProperties(dws, Object.getOwnPropertyDescriptors(real)); dws.draw = (r, me) => { draw(r, me); boards?.draw(r); };
   return azure;
 }));
 // A lazy chunk imports from this one, so none is ever awaited at the top level (a built page would hang, each side waiting for the other). What the save needs before the
 // first frame (the zone you wake in) goes into firstFrame, and the start at the end of this file waits for it behind the loading card.
-const firstFrame = [];
+const firstFrame = [heroLoad];   // HM2: the player's model is in before the first frame
 if (C.debug || load().island?.zone === 'azure') firstFrame.push(loadAzure(() => Promise.resolve()));
 else (window.requestIdleCallback ? cb => requestIdleCallback(cb, { timeout: 3000 }) : cb => setTimeout(cb, 1500))(() => loadAzure());
 input.on('key', c => { if (c === 'KeyJ') openBook(); });
@@ -428,7 +427,7 @@ function logic(dt, t) {
   stream(); if (modes.mode === 'walk') flushExtras(); gates(dt); ropeSign(); updatePlaceCard(); if (live.has(CZ)) routeSet.update(hero.s, modes.mode === 'walk' && !modes.uiOpen, t); if (live.has(AZ)) azure?.update(t);   // G-I3b2
   const nokHere = live.has(CZ); if (nokHere) { npcs.update(dt, t); if (!belay.on && !net?.mate) callNok(modes.mode !== 'walk' ? modes.lastProblem : null); }   // N5
   net?.post();   // M1: your body as it is after this frame, to the other player
-  rig.begin(); shoes.update(); heroModel.hide(); if (belay.on || dws.npcOn) rig.draw(hero.pose, belay.outfit, belay.scale, belay.shoes); else if (modes.mode !== 'inspect') drawMe(hero.pose, climb.outfit, shoes.S); if (nokHere) npcs.draw(rig, shoes.S); dws.draw(rig, shoes.S); net?.draw(rig); rig.end();
+  rig.begin(); heroModel.hide(); if (belay.on || dws.npcOn) rig.draw(hero.pose, belay.outfit, belay.scale, belay.shoes); else if (modes.mode !== 'inspect') drawMe(hero.pose, climb.outfit); if (nokHere) npcs.draw(rig, drawMe); dws.draw(rig, drawMe); net?.draw(rig); rig.end();
   sky.position.set(camera.position.x, 0, camera.position.z); sea.update(camera.position, t);
   const c = new THREE.Vector3(Math.round(hero.s.x), hero.s.y, Math.round(hero.s.z)); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 55); sun.target.updateMatrixWorld();
   const lookAt = modes.mode === 'walk' ? null : modes.mode === 'inspect' ? inspect.S.id : modes.lastProblem;
@@ -464,9 +463,9 @@ if (C.debug) {
   dbg.style.display = 'block';
   // P2: only the three.js classes the check scripts use. Handing out the whole `THREE` namespace kept all of three.js in the start bundle (+41 KB gzip). Add a class here if a check needs it.
   const DBG_THREE = { Vector2: THREE.Vector2, Vector3: THREE.Vector3, Raycaster: THREE.Raycaster, Box3: THREE.Box3, Matrix4: THREE.Matrix4, Quaternion: THREE.Quaternion, Color: THREE.Color, Mesh: THREE.Mesh, MeshBasicMaterial: THREE.MeshBasicMaterial, SphereGeometry: THREE.SphereGeometry };   // C7: the projection check draws a ball
-  window.__game = { walkways: { runs: walkRuns, top: walkTop, bed: bedAt, mesh: walkways.mesh }, camp: myCamp, active: spots, crag: routeSet, leads: allWalls.filter(b => b.lead), journal, post, spots, crags, routeSet, rappel, azWall, unlocked, get rappelLog() { return rappelLog; }, shoes: shoes.S, climb: climb.debug, npcs, belay: belay.debug, get net() { return net?.debug; }, get netApi() { return net; }, loadFriend, dws, get az() { return azure?.az; }, get azSet() { return azure?.set; }, loadAzure, inspect, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, colliders, lens, THREE: DBG_THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
+  window.__game = { walkways: { runs: walkRuns, top: walkTop, bed: bedAt, mesh: walkways.mesh }, camp: myCamp, active: spots, crag: routeSet, leads: allWalls.filter(b => b.lead), journal, post, spots, crags, routeSet, rappel, azWall, unlocked, get rappelLog() { return rappelLog; }, climb: climb.debug, npcs, belay: belay.debug, get net() { return net?.debug; }, get netApi() { return net; }, loadFriend, dws, get az() { return azure?.az; }, get azSet() { return azure?.set; }, loadAzure, inspect, rig, state: hero.s, stats, renderer, scene, camera, cam, hero, colliders, lens, THREE: DBG_THREE, input, modes, groundHeight, screenToRay, worldToScreen, distort, undistort,
     audioInfo, detail: detailStats, sun, amb, sunDir, trip, island: null, zones, backdrop, loadMs, heroView, islandFiles: BIN, dataMs, get firstLoadMs() { return firstLoadMs; }, goto: id => goTo(id), get here() { return here.z.id; }, live, flushExtras, pending, XDEF, ROCKS, ground, rawGround, slopeAt, stream, teleport: (x, z, yaw) => hero.teleport(x, z, yaw), setMode: m => modes.setMode(m), nearMarker: () => near?.id ?? null, draw: () => draw(0),
-    openCreator, outfit: OUTFITS.hero, rigMesh: rig.mesh, get gear() { return n9?.gear; }, get n9() { return n9; }, step: (k = 1, dt = 1 / 60) => { for (let i = 0; i < k; i++) { T0 += dt; logic(dt, T0); } } };
+    openCreator, outfit: OUTFITS.hero, get gear() { return n9?.gear; }, get n9() { return n9; }, step: (k = 1, dt = 1 / 60) => { for (let i = 0; i < k; i++) { T0 += dt; logic(dt, T0); } } };
 }
 // ---- N7 (night run): wind, life and the look. render/toon.js (ramp, rim, height fog, rock and ground noise), world/wind.js, world/life.js: grass and trees sway and part round the hero, leaves blow along the
 // trails, birds lift off, butterflies, fireflies, the shore's foam, drifting clouds. (O3, owner 2026-12-11: the guiding gust, hold G, is gone; the wind only sways the grass and trees.)
@@ -512,7 +511,7 @@ function snapPhoto() {   // what the camera sees now, 480 px wide (a PNG for the
   try { return shot.toDataURL('image/png'); } catch { return null; }
 }
 const loadPitch = () => (pitchLoad ||= import('./world/islandPitch.js').then(async m => {
-  const made = m.createPitch({ D, scene, camera, cam, hero, climb, belay, rappel, modes, input, rig, ringMat, arrowMat, veil, groundHeight, snap: snapPhoto, addBoulders: addPitchBoulders, shoes: shoes.S });
+  const made = m.createPitch({ D, scene, camera, cam, hero, climb, belay, rappel, modes, input, rig, ringMat, arrowMat, veil, groundHeight, snap: snapPhoto, addBoulders: addPitchBoulders, drawMe });
   await made.ready; pitch = made;   // B3: only a finished wall is in the game
   // the backdrop's Monolith feet (the big circles of N1) stand where the slabs are now: the slabs and their ledges are walked by pitch.walk, so those circles go
   const W = D.pitchWall, z0 = D.pitchRoutes.at(-1).back - 1, z1 = D.pitchRoutes[0].front, gone = colliders.filter(c => c.h >= 99 && c.x > W.x0 - 4 && c.x < W.x1 + 4 && c.z > z0 && c.z < z1);
@@ -597,7 +596,7 @@ setSpeechGate({ here: () => here?.z.id, inZone: (x, z) => !here || rectGap(here.
 let photo = null, photoLoad = null;
 const photoEnv = { scene, camera, cam, hero, post, canvas, modes, input, life, sea, sky, here: () => here?.z.id ?? '', boat: () => dws.on, mode: () => (dws.on ? 'boat' : belay.on ? 'belay' : modes.mode),
   draw: () => draw(0),
-  drawFigures: pose => { rig.begin(); shoes.update(); heroModel.hide(); drawMe(pose, climb.outfit, shoes.S); if (live.has(CZ)) npcs.draw(rig, shoes.S); dws.draw(rig, shoes.S); rig.end(); },   // a selfie pose (walking only)
+  drawFigures: pose => { rig.begin(); heroModel.hide(); drawMe(pose, climb.outfit); if (live.has(CZ)) npcs.draw(rig, drawMe); dws.draw(rig, drawMe); rig.end(); },   // a selfie pose (walking only)
   can: () => !journal.open && !journal.sent && !panels.open && trip.phase === 'idle' && !heroCam && !myCamp.placer?.on && !held.cut() };
 const loadPhoto = () => (photoLoad ||= import('./photo/index.js').then(m => (photo = m.createPhoto(photoEnv))));
 const openPhoto = mode => (photoEnv.can() ? loadPhoto().then(p => p.open(mode)) : Promise.resolve(false));
@@ -642,7 +641,7 @@ function start() {
   (window.requestIdleCallback ? requestIdleCallback : f => setTimeout(f, 300))(lateLedges, { timeout: 2000 });   // B5
   if (game) window.__game = game;
   // CC1: nobody has made a figure yet: the creator opens as the game starts (with ?debug only when the page also has &creator, so the check suites start as they always did)
-  if (!hasLook() && (!C.debug || new URLSearchParams(location.search).has('creator'))) void openCreator({ first: true });
+  if (C.creator) void openCreator({ first: true, auto: true });   // HM2: only while C.creator is on (off now); creator.js decides whether this start needs it
   if (import.meta.env.DEV && C.debug) import(/* @vite-ignore */ '/src/world/islandDebug.js').then(m => m.initIslandDebug(window.__game));
 }
 if (!firstFrame.length) start();

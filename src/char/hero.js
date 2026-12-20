@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { C } from '../config.js';
 import { newPose, JOINTS } from './rig.js';
 import { walkPose } from './walk.js';
+import { HERO } from './body.js';
 import { groundHeight } from '../world/terrain.js';
 import { resolve, forgetStep } from '../world/colliders.js';
 import { damp } from '../core/ease.js';
@@ -30,7 +31,7 @@ export function createHero() {
       }
       s.y += (groundHeight(s.x, s.z) - s.y) * damp(18, dt);
       s.t += dt; s.phase += moved / (s.speed > 3.4 ? 2.4 : 1.7) * Math.PI * 2;
-      walkPose(s, pose);
+      walkPose(s, pose, HERO);   // HM2: the player's body is the model's
       if (ease && ease.from.hips.distanceToSquared(pose.hips) < 9 && (ease.t += dt) < ease.T) { const x = ease.t / ease.T, e = x * x * x * (x * (x * 6 - 15) + 10); for (const j of JOINTS) pose[j].lerpVectors(ease.from[j], pose[j], e); } else ease = null;
     },
     // F4: go from the pose shown now into the walking one over T s, not at once (call before the body is put somewhere near)

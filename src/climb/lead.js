@@ -7,6 +7,7 @@ import { toon } from '../render/toon.js';
 import { createRope } from './rope.js';
 import { createRagdoll } from './ragdoll.js';
 import { footTarget, hipRoot, JK, SD } from './ik.js';
+import { B as BD } from '../char/body.js';   // HM2: the body in the air has the limbs of whoever hangs there
 import { ik2 } from '../char/rig.js';
 import { input } from '../core/input.js';
 import { worldToScreen, screenToRay } from '../render/lens.js';
@@ -240,15 +241,15 @@ export function createLeadMode(c) {
   function airPose() {
     const w = L.wall, a = L.air, p = a.p, f = face.copy(w.front).negate(), r = w.right;
     pose.hips.copy(p); pose.tail.copy(p).addScaledVector(f, -0.2);
-    pose.chest.copy(p).addScaledVector(UP, 0.4).addScaledVector(f, -0.13); pose.neck.copy(pose.chest).addScaledVector(UP, 0.17).addScaledVector(f, -0.03); pose.head.copy(pose.neck).addScaledVector(UP, 0.16).addScaledVector(f, 0.04);
-    pose.lSh.copy(pose.chest).addScaledVector(r, 0.2).addScaledVector(UP, -0.07); pose.rSh.copy(pose.chest).addScaledVector(r, -0.2).addScaledVector(UP, -0.07);
+    pose.chest.copy(p).addScaledVector(UP, BD.hc - 0.02).addScaledVector(f, -0.13); pose.neck.copy(pose.chest).addScaledVector(UP, BD.cn).addScaledVector(f, -0.03); pose.head.copy(pose.neck).addScaledVector(UP, BD.nh).addScaledVector(f, 0.04);
+    pose.lSh.copy(pose.chest).addScaledVector(r, BD.shW).addScaledVector(UP, BD.shUp); pose.rSh.copy(pose.chest).addScaledVector(r, -BD.shW).addScaledVector(UP, BD.shUp);
     tieIn(tie); tmp.subVectors(top().pos, tie).normalize();
     for (const k of SIDES) {
       const j = JK[k], sd = SD[k], sh = pose[j + 'Sh'], hnd = pose[j + 'Hand'].copy(tie).addScaledVector(tmp, k === 'L' ? 0.46 : 0.27).addScaledVector(r, sd * 0.035);
-      ch.copy(hnd).sub(sh); if (ch.length() > 0.76) hnd.copy(sh).add(ch.setLength(0.76));
-      pole.copy(r).multiplyScalar(sd).addScaledVector(UP, -0.5); ik2(sh, hnd, C.climb.arm, C.climb.arm, pole, pose[j + 'El']);
-      const sway = Math.sin(a.t * 2.1 + (k === 'L' ? 0 : 1.9)) * 0.04, foot = pose[j + 'Foot'].copy(p).addScaledVector(f, 0.5 + sway).addScaledVector(r, sd * 0.2).addScaledVector(UP, -0.36);
-      hipRoot(pose, w, k, ch); pole.copy(f).addScaledVector(UP, 1).addScaledVector(r, sd * 0.4); ik2(ch, foot, C.climb.leg, C.climb.leg, pole, pose[j + 'Knee']);
+      ch.copy(hnd).sub(sh); if (ch.length() > 0.76 * BD.ka) hnd.copy(sh).add(ch.setLength(0.76 * BD.ka));
+      pole.copy(r).multiplyScalar(sd).addScaledVector(UP, -0.5); ik2(sh, hnd, BD.armU, BD.armF, pole, pose[j + 'El']);
+      const sway = Math.sin(a.t * 2.1 + (k === 'L' ? 0 : 1.9)) * 0.04, foot = pose[j + 'Foot'].copy(p).addScaledVector(f, 0.5 + sway).addScaledVector(r, sd * 0.2).addScaledVector(UP, -0.36 * BD.kl);
+      hipRoot(pose, w, k, ch); pole.copy(f).addScaledVector(UP, 1).addScaledVector(r, sd * 0.4); foot.y += BD.gap; ik2(ch, foot, BD.legU, BD.legL, pole, pose[j + 'Knee']); foot.y -= BD.gap;
     }
   }
   // the harness brings you upright: the loose body of the catch settles into the sitting hang while it still swings

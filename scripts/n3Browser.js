@@ -73,9 +73,15 @@ const CASES = {
     for (let i = 0; i < 90; i++) { step(1); const d = h.pos.distanceTo(rest); max = Math.max(max, d); atBag = Math.min(atBag, h.pos.distanceTo(C.pose.tail)); if (done === null && h.chalking < 0 && h.chalked > 0) done = i + 1; tintMax = Math.max(tintMax, h.tint); }
     const out = { chalkT: CFG.climb.pump.chalkT, frames: done, seconds: done && r2(done / 60), maxDipM: r2(max), nearestToBagM: r2(atBag), tint: r2(h.tint), chalkedLeft: r2(h.chalked), moves: C.chalkMoves, badge: shown('#chalkbadge'), badgeText: document.querySelector('#chalkbadge')?.textContent.trim() };
     // three grips later the hand is plain again
-    const k = 'L'; const near = C.holds.filter(q => q !== jug).sort((a, b) => a.y - b.y).filter(q => C.shoulder('L').distanceTo(S.wall.gripPos(q, 0, bag.clone())) < C.reach - 0.05 && C.shoulder('R').distanceTo(S.wall.gripPos(q, 0, bag.clone())) < C.reach - 0.05);
-    out.reachable = near.length; out.movesLog = [];
-    for (const q of near.slice(0, 3)) { const hand = out.movesLog.length % 2 ? 'L' : 'R'; const [x, y] = hs(q.i, 0); const ok = await drv.dragTo(hand, x, y, { mouse: false, pxPerFrame: 10, settle: 8 }); out.movesLog.push({ hand, hold: q.i, ok, chalkMoves: C.chalkMoves, tint: r2(C.hands.R.tint), chalked: r2(C.hands.R.chalked) }); }
+    // HM2: the model's arms are shorter (0.72 of the old reach), so no longer three holds lie in reach of both shoulders at once: each grip takes the lowest hold the moving hand's own shoulder reaches
+    out.movesLog = []; let reachable = 0;
+    for (let n = 0; n < 3; n++) {
+      const hand = out.movesLog.length % 2 ? 'L' : 'R', used = new Set([jug.i, ...out.movesLog.map(m => m.hold)]);
+      const near = C.holds.filter(q => !used.has(q.i) && C.shoulder(hand).distanceTo(S.wall.gripPos(q, 0, bag.clone())) < C.reach - 0.05).sort((a, b) => a.y - b.y); if (n === 0) reachable = near.length;
+      const q = near[0]; if (!q) break;
+      const [x, y] = hs(q.i, 0); const ok = await drv.dragTo(hand, x, y, { mouse: false, pxPerFrame: 10, settle: 8 }); out.movesLog.push({ hand, hold: q.i, ok, chalkMoves: C.chalkMoves, tint: r2(C.hands.R.tint), chalked: r2(C.hands.R.chalked) });
+    }
+    out.reachable = reachable;
     step(40); out.after = { chalkMoves: C.chalkMoves, tintR: r2(C.hands.R.tint), tintL: r2(C.hands.L.tint), chalkedR: r2(C.hands.R.chalked), badge: shown('#chalkbadge') };
     return out;
   },

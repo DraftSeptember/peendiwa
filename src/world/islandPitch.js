@@ -34,7 +34,7 @@ const RAD = Math.PI / 180, UP = new THREE.Vector3(0, 1, 0), f = new THREE.Vector
 export const PITCH = { fadeAt: 1.4, fade: 0.35, view: 8, viewR: 26, viewUp: 9, lead: 0.75, second: 0.95, baseWait: 25, topWait: 20, near: 70, lip: 1.6, pillR: 3.2, holdFar: 26 };
 
 export function createPitch(o) {
-  const { D, scene, camera, cam, hero, climb, belay, rappel, modes, input, rig, ringMat, arrowMat, veil, groundHeight, snap, addBoulders, shoes } = o;
+  const { D, scene, camera, cam, hero, climb, belay, rappel, modes, input, rig, ringMat, arrowMat, veil, groundHeight, snap, addBoulders, drawMe } = o;
   const PW = D.pitchWall, SEA = C.world.seaLevel, X = PW.x, P = D.pitches.map((p, i) => ({ ...p, ...D.pitchRoutes[i], k: i + 1, top: p.base + p.length }));
   const group = new THREE.Group(); group.name = 'monolith'; scene.add(group);
 
@@ -297,7 +297,7 @@ export function createPitch(o) {
     // the climbing walls: markers near you, the active route's holds
     set.update(hero.s, modes.mode === 'walk' && !modes.uiOpen && on, t);
     const lookAt = modes.mode === 'walk' ? null : byId[modes.lastProblem] ? modes.lastProblem : null; cliff.update(lookAt);
-    if (on) { G.draw(rig, shoes); rig.end(); }
+    if (on) { G.draw(rig, drawMe); rig.end(); }
   }
   // the rope of your lead ends in Nok's hands (islandMain.js asks this first), and of a bring-up in yours
   function ropeEnd(out) {
@@ -368,7 +368,7 @@ function createGroup() {
   }
   const walkTo = (n, x, y, z, yaw) => { n.to = [x, y, z]; n.endYaw = yaw; };
   const put = (n, x, y, z, yaw, mode = 'stand') => { Object.assign(n, { x, y, z, mode, to: null, speed: 0 }); if (yaw !== undefined) n.yaw = yaw; };
-  function draw(rig, shoes) { Object.assign(me.outfit, OUTFITS.hero); for (const n of all) if (n.mode !== 'hidden') rig.draw(n.pose, n.outfit, n.s, n === me ? shoes : null); }
+  function draw(rig, mine) { Object.assign(me.outfit, OUTFITS.hero); for (const n of all) if (n.mode !== 'hidden') { if (n === me && mine) mine(n.pose); else rig.draw(n.pose, n.outfit, n.s, null); } }   // HM2: `me` is the player (belaying a bring-up): the rigged model
   // a rope end at a figure: its upper hand, then down to the device at the hip (as Nok's ropeEnd)
   function ropeEnd(n, out) { const p = n.pose; out[0].copy(p.lHand); out[1].copy(p.hips).addScaledVector(UP, 0.05).addScaledVector(t.set(Math.sin(n.yaw), 0, Math.cos(n.yaw)), 0.14); return 2; }
   return { nok, pim, me, all, update, draw, put, walkTo, ropeEnd };
