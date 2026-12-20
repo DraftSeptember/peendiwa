@@ -154,10 +154,10 @@ export function cragFace(o) {
   }
   const skin = (ny, cy, gx, gz, b, i, r, under) => {   // the colour of a face of the stack: grey cream, darker under a ledge and a roof, water stains in vertical stripes
     const B = bands[b], h = hash(i * 1.7 + r * 3.1, 0.37), bl = i < nF ? blocks[blkOf[i]] : null;
-    cc.copy(LI).lerp(SH, 0.55 + 0.2 * B.tone);
+    cc.copy(LI).lerp(SH, 0.08 + 0.5 * B.tone * B.tone);   // VG2: the body is cream-beige (the toon shader snaps it to the nearest of five rock colours: past the half way it turns grey), a band in four or so is the grey one
     if (ny < -0.3) cc.copy(UND).lerp(SH, 0.15 * h);
-    else if (ny > 0.55) cc.lerp(h > 0.6 ? ML : MD, h > 0.6 ? 0.5 : 0.3);   // grass or moss on some ledges
-    else if (hash(i * 5.3, o.seed.length * 0.7) > 0.8 && r > 2) cc.lerp(ST, 0.35);   // a water streak: the same stripe up the whole face
+    else if (ny > 0.35) cc.lerp(h > 0.45 ? ML : MD, clamp((ny - 0.35) / 0.3, 0, 1) * 0.75);   // VG2: faces turned to the sky go green by their angle: grass or moss on the ledges
+    else if (hash(i * 5.3, o.seed.length * 0.7) > 0.74 && r > 2) cc.lerp(SH, 0.8);   // VG2: grey water streaks, the same stripe up the whole face (the brown stain snapped to flat orange stripes)
     if (under) cc.multiplyScalar(0.85);
     if (bl) cc.multiplyScalar(1 - 0.5 * bl.ao[b]);
     if (tufa.has(i) && r > 2) cc.lerp(WH, 0.4);
