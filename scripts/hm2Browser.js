@@ -40,6 +40,12 @@ if (CASE.name === 'creator') {   // the creator is off: no panel, the camera is 
   R.gearOpen = !!document.querySelector('.n9s, [data-slot]'); R.lookBtn = !!document.querySelector('[data-k="chlook"]'); R.panel = !!document.getElementById('cccss'); R.show = !!g.cam.st.show;
   R.rows = [...document.querySelectorAll('.n9b .n9s')].map(e => e.dataset.slot); R.swatches = document.querySelectorAll('.n9b .n9sw').length; await sleep(300);   // (the panel stays open for the shot)
 }
+if (CASE.name === 'shop') {   // HM2c: the camp shop sells no colour-only clothes while C.creator is off
+  g.goto('camp'); step(60); for (let i = 0; i < 100 && !g.n9.shop; i++) { await sleep(100); step(2); }
+  for (let i = 0; i < 40; i++) window.dispatchEvent(new CustomEvent('climb:complete', { detail: { id: 'hm2-rich-' + i, first: true } }));
+  g.n9.shop.open(); await sleep(400); step(3);
+  R.rows = [...document.querySelectorAll('.n9b .n9s')].map(e => e.dataset.slot); R.buy = [...document.querySelectorAll('.n9b [data-k^="buy-"]')].map(e => e.dataset.k.slice(4)); R.coins = g.n9.gear?.coins;
+}
 if (CASE.name === 'walk') {
   await stand('camp', -10, 172, 1); stick(1, 1); R.walk = probeN('walk', 4, 40); free(); step(5); g.draw();
 }

@@ -87,6 +87,7 @@ function runCase(name, size, shot) {
 }
 const CASES = [
   ['creator', 'gear-panel', R => { ok(R.gearOpen && !R.lookBtn && !R.panel && !R.show, `the gear panel opens (${R.gearOpen}) without "Change look" (${R.lookBtn}); creator panel ${R.panel}, turntable ${R.show}`); ok(R.swatches === 0 && R.rows.join() === 'chalk,shoes,rope,belay,pad', `HM2b: the gear panel has no colour swatches (${R.swatches}) and no shirt / trousers / hat rows (rows: ${R.rows})`); }],
+  ['shop', 'shop', R => ok(R.rows.join() === 'chalk,shoes,rope,belay,pad' && R.buy.join() === 'dune,haul,edge,soft,cord,brk,foam', `HM2c: the shop sells only what has an effect (rows ${R.rows}; items ${R.buy}), no shirt / trousers / hat`)],
   ['walk', 'walk', R => ok(R.walk.every((p, i) => sane(p, 'walk ' + i)), `walking: ${R.walk.length} probes, the model at the player, 0 ellipsoid player figures`)],
   ['v1', 'climb-v1', R => ok(R.started && R.climb.every((p, i) => sane(p, 'v1 ' + i)), `${R.wall} bouldering (${R.moves} moves, ${R.phase}): the model on the holds, 0 ellipsoid`)],
   ['lead', 'climb-c3', R => ok(R.started && R.climb.every((p, i) => sane(p, 'lead ' + i)), `${R.wall} lead (${R.moves} moves, ${R.phase}): the model on the holds, 0 ellipsoid`)],

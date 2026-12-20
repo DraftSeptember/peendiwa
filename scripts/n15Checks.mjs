@@ -73,6 +73,7 @@ for (const size of SIZES) {
     ok(!P.before && P.on && P.dist < 4 && /^Here for your plan/.test(P.said ?? '') && P.done && P.cheer === 'Nice send!' && P.boardSays === 'state-done' && !P.later.on && P.missed === 'missed' && !P.missedOn && P.unpinned,
       `${size} the plan brings Fah: not there before its time, at ${P.id} at 14:00 (${P.dist} m from its marker) saying "${P.said}", cheers the send ("${P.cheer}"), gone when the time is over; a missed plan brings no one`);
     const exp = { rally: [0, 0, 1], dws: [0, 1, 5], wall: [0, 2], trek: [0, 1] };
+    for (const [id, o] of Object.entries(R.events)) if (process.env.N15_DEBUG) console.log('   ', id, JSON.stringify(o)); 
     for (const [id, o] of Object.entries(R.events)) ok(sameList(o.steps, exp[id]) && o.end === o.goal && o.owns && o.done && o.worn === o.reward && o.once && /^Event reward:/.test(o.note) && o.banner.ev === id && o.banner.k2 === `${o.goal}/${o.goal}` && o.banner.got && o.page.ev === id && o.page.stamp && o.page.next.length === 3 && o.page.rewards.includes(o.reward + ':yes'),
       `${size} event ${id} (forced): progress ${o.steps.join(' -> ')} -> ${o.end} of ${o.goal}, reward ${o.reward} unlocked once and worn, "${o.note}", the board's banner and the journal's Event page show ${o.page.k2}`);
     const D = R.byDate; ok(new Set(D.slice(0, 4)).size === 4 && D[4] === D[0] && D[5] === D[4] && /^\w+-w\d+$/.test(R.now), `${size} the real date picks one a week, in turn: ${D.join(', ')} (this week ${R.now})`);
