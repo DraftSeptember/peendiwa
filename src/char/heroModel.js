@@ -7,8 +7,10 @@
 // module at once and holds the loading card until `loaded` is true (the file retried twice); if it never comes the player is simply not drawn and a short message says so.
 import * as THREE from 'three';
 import { toon } from '../render/toon.js';
+import { ik2 } from './rig.js';
+import { SCALE, HERO } from './body.js';
 
-const HM = { scale: 1.6, wrist: 0.07, path: 'hero/mainchar' };   // wrist: m back from the game's hand joint (the middle of the hand) to the model's wrist
+const HM = { wrist: 0.0609 * SCALE, path: 'hero/mainchar' };   // wrist: m back from the game's hand joint (the middle of the hand) to the model's wrist (half the hand bone)
 // leaf bones have no next joint: their tail in the model (glTF space: +x model left, +y up, +z front)
 const TAIL = { head: [0, 1.15, 0], hand_L: [0.31, 0.47, 0.035], hand_R: [-0.31, 0.47, 0.035] };
 const NEXT = { hips: 'spine', spine: 'chest', chest: 'neck', neck: 'head', shoulder_L: 'upperArm_L', upperArm_L: 'foreArm_L', foreArm_L: 'hand_L', shoulder_R: 'upperArm_R', upperArm_R: 'foreArm_R', foreArm_R: 'hand_R',
@@ -116,7 +118,7 @@ export function createHeroModel(scene) {
   // one bone: rest head -> world point p, rest direction -> dir (length len: stretched along the bone, thickness s), +x towards xh
   function put(k, p, dir, len, xh, s) {
     const e = B[k]; frame(R1, dir, xh, fwd);
-    S.makeScale(s, len > 0 ? len / e.len : s, s);
+    S.makeScale(s, s, s);   // (HM2: never stretched; `len` is not used any more)
     T.makeTranslation(-e.head.x, -e.head.y, -e.head.z);
     R0.copy(e.R).transpose();
     e.W.makeTranslation(p.x, p.y, p.z).multiply(R1).multiply(S).multiply(R0).multiply(T);
@@ -133,47 +135,60 @@ export function createHeroModel(scene) {
     if (out.lengthSq() > 1e-10) out.normalize(); return out.multiplyScalar(w).addScaledVector(fallback, 1 - w);
   }
 
+  // HM2 (owner: "the model uses the old figure's rig"): each bone keeps the model's own length (x SCALE, never stretched); a bone is only TURNED to point the way the game's pose says. The player's
+  // pose is made with the model's limb lengths (char/body.js HERO: walk.js, climb/ik.js, lead.js, rappel.js), so the hands and feet land on the holds and the ground. For a pose made with the old
+  // lengths (a figure standing in for you at the belay, in the boat, sitting) the arms and legs are solved again here with the model's bones, aimed at the same hand and foot points
+  // (a limb that cannot reach stops straight); a standing figure (not climbing: no `o`) is lowered as much as its legs fall short, so its feet stand on what it stands on.
+  const DR = new THREE.Vector3(), el = new THREE.Vector3(), hp = new THREE.Vector3(), ak = new THREE.Vector3(), po = new THREE.Vector3(), mid = new THREE.Vector3(), hn = new THREE.Vector3();
   api.draw = (p, o) => {
     if (!api.ready) return false;
-    const s = HM.scale, gap = B.foot_L.head.y * s - 0.07, climbing = !!o;   // gap: the model's ankle is higher over its sole than the game's foot point (0.07 m) is over the ground
+    const s = SCALE, climbing = !!o, gap = HERO.gap, legMax = (HERO.legU + HERO.legL) * 0.985;
     side.subVectors(p.lSh, p.rSh).normalize();   // game "l" lies on the model's right (-x): the model's +x is -side
     fwd.set(side.z, 0, -side.x).normalize(); mx.copy(side).negate();
     up.subVectors(p.neck, p.hips).normalize();
-    // torso: hips + spine share hips -> chest, chest is chest -> neck
-    const hc = d.subVectors(p.chest, p.hips), lhc = hc.length(), kh = B.hips.len / (B.hips.len + B.spine.len);
-    put('hips', p.hips, hc, lhc * kh, mx, s);
-    a.copy(p.hips).addScaledVector(hc, kh); put('spine', a, hc, lhc * (1 - kh), mx, s);
-    c.subVectors(p.neck, p.chest); put('chest', p.chest, c, c.length(), mx, s);
-    // neck and head: model lengths, towards the game's head; the face turned to o.look (climbing: towards the moving hand) when there is one
-    c.subVectors(p.head, p.neck).normalize();
-    put('neck', p.neck, c, B.neck.len * s, mx, s);
-    a.copy(p.neck).addScaledVector(c, B.neck.len * s);
-    if (o?.look) { t3.copy(o.look); t3.addScaledVector(c, -t3.dot(c)); if (t3.lengthSq() > 1e-6) t0.crossVectors(c, t3.normalize()); else t0.copy(mx); } else t0.copy(mx);
-    put('head', a, c, B.head.len * s, t0, s);
+    // the drop of a standing figure
+    let drop = 0;
+    if (!climbing) for (const g of ['l', 'r']) {
+      hp.copy(p.hips).addScaledVector(side, g === 'l' ? HERO.hipW : -HERO.hipW).addScaledVector(up, -HERO.hipDown); ak.copy(p[g + 'Foot']); ak.y += gap;
+      drop = Math.max(drop, ak.distanceTo(hp) - legMax);
+    }
+    DR.set(0, -drop, 0);
+    // torso: hips + spine share hips -> chest; chest, neck and head each point to the next joint; heads are anchored on the game's joints, lengths are the model's
+    const hc = d.subVectors(p.chest, p.hips).normalize(); hp.copy(p.hips).add(DR);
+    put('hips', hp, hc, 0, mx, s);
+    a.copy(hp).addScaledVector(hc, B.hips.len * s); put('spine', a, hc, 0, mx, s);
+    a.copy(p.chest).add(DR); c.subVectors(p.neck, p.chest).normalize(); put('chest', a, c, 0, mx, s);
+    a.copy(p.neck).add(DR); c.subVectors(p.head, p.neck).normalize(); put('neck', a, c, 0, mx, s);
+    a.addScaledVector(c, B.neck.len * s);
+    if (o?.look) { t3.copy(o.look); t3.addScaledVector(c, -t3.dot(c)); if (t3.lengthSq() > 1e-6) t0.crossVectors(c, t3.normalize()); else t0.copy(mx); } else t0.copy(mx);   // the face turned to o.look (climbing: towards the moving hand)
+    put('head', a, c, 0, t0, s);
     // body frame for the rigid parts (feet): model +x = -side, +y up, +z the way the body faces
     t1.copy(mx); t1.y = 0; if (t1.lengthSq() < 1e-6) t1.set(1, 0, 0); t1.normalize(); t2.crossVectors(t1, UP); Rb.makeBasis(t1, UP, t2);
-    // the clavicle runs from where it starts on the (moved) chest to the game's shoulder; then the arm, game "l" -> model "_R"
-    for (const [g, m] of [['l', 'R'], ['r', 'L']]) {
-      const sh = p[g + 'Sh'], el = p[g + 'El'], hand = p[g + 'Hand'];
-      a.copy(B['shoulder_' + m].head).applyMatrix4(B.chest.W); c.subVectors(sh, a); put('shoulder_' + m, a, c, c.length(), mx, s);
+    for (const [g, m] of [['l', 'R'], ['r', 'L']]) {   // game "l" -> model "_R"
+      // arm: the clavicle from the (moved) chest to the game's shoulder, then the model's upper arm and forearm by two-bone IK to the hand, bent the way the pose's elbow is
+      const sh = po.copy(p[g + 'Sh']).add(DR), hand = hn.copy(p[g + 'Hand']).add(DR);
+      a.copy(B['shoulder_' + m].head).applyMatrix4(B.chest.W); c.subVectors(sh, a); put('shoulder_' + m, a, c, 0, mx, s);
+      mid.addVectors(sh, hand).multiplyScalar(0.5); t1.subVectors(p[g + 'El'], mid); if (t1.lengthSq() < 1e-6) t1.copy(fwd).negate();
+      ik2(sh, hand, HERO.armU, HERO.armF, t1, el);
       const u = t1.subVectors(el, sh), fh = t2.subVectors(hand, el), lf = fh.length();
       const wr = t3.copy(el).addScaledVector(fh, Math.max(0.2, 1 - HM.wrist / Math.max(lf, 1e-6)));
       bendAxis(n, u, fh, BEND.arm.clone().applyMatrix4(Rb));
-      put('upperArm_' + m, sh, u, u.length(), n, s);
-      const fw = c.subVectors(wr, el); put('foreArm_' + m, el, fw, fw.length(), n, s);
+      put('upperArm_' + m, sh, u, 0, n, s);
+      const fw = c.subVectors(wr, el); put('foreArm_' + m, el, fw, 0, n, s);
       const hd = o?.fingers?.[g] ? a.copy(o.fingers[g]) : a.copy(fw);   // G13 feel pose: the hand flat along the fingers' way
-      put('hand_' + m, wr, hd, B['hand_' + m].len * s, n, s);
-      // leg: the hip as rig.js has it (0.1 m out from the hips), knee, and an ankle a little over the game's foot point (the model's foot is taller than 0.07 m)
-      const hip = a.copy(p.hips).addScaledVector(side, g === 'l' ? 0.1 : -0.1), kn = p[g + 'Knee'];
-      const ank = d.copy(p[g + 'Foot']).addScaledVector(UP, climbing ? gap : 0);   // climbing: the ankle over the foothold (the knee bends a little more); walking: the whole figure is lifted by gap instead
-      const th = t1.subVectors(kn, hip), sn = t2.subVectors(ank, kn);
+      put('hand_' + m, wr, hd, 0, n, s);
+      // leg: the hip joint of the model (HERO.hipW out from the hips, hipDown under them), knee by two-bone IK to the ankle (the game's foot point + the model's ankle height)
+      const hip = a.copy(p.hips).add(DR).addScaledVector(side, g === 'l' ? HERO.hipW : -HERO.hipW).addScaledVector(up, -HERO.hipDown);
+      const ank = ak.copy(p[g + 'Foot']); ank.y += gap;
+      mid.addVectors(hip, ank).multiplyScalar(0.5); t3.subVectors(p[g + 'Knee'], mid); if (t3.lengthSq() < 1e-6) t3.copy(fwd);
+      ik2(hip, ank, HERO.legU, HERO.legL, t3, el);
+      const th = t1.subVectors(el, hip), sn = t2.subVectors(ank, el);
       bendAxis(n, th, sn, BEND.leg.clone().applyMatrix4(Rb));
-      put('thigh_' + m, hip, th, th.length(), n, s);
-      put('shin_' + m, kn, sn, sn.length(), n, s);
+      put('thigh_' + m, hip, th, 0, n, s);
+      put('shin_' + m, el, sn, 0, n, s);
       rigid('foot_' + m, ank, s);
       B['toe_' + m].W.copy(B['foot_' + m].W);
     }
-    if (!climbing) { T.makeTranslation(0, gap, 0); for (const k in B) B[k].W.premultiply(T); }
     skin();
     api.mesh.visible = true;
     return true;

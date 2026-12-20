@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { C } from '../config.js';
 import { ik2 } from '../char/rig.js';
+import { B as BD, setBody, HERO } from '../char/body.js';   // HM2: you rappel with the model's own limbs
 import { input } from '../core/input.js';
 import { t, onLang } from '../data/lang.js';
 import { inkEl } from '../ui/ink.js';
@@ -62,23 +63,23 @@ export function createRappel({ scene, hero, cam, modes, ui = () => document.getE
     R.out = o; surf.set(w.x + f.x * d, y, w.z + f.z * d);
     const hips = pose.hips.copy(surf).addScaledVector(f, o);
     pose.tail.copy(hips).addScaledVector(f, 0.18).addScaledVector(UP, -0.05);
-    pose.chest.copy(hips).addScaledVector(UP, 0.36).addScaledVector(f, 0.2);
-    pose.neck.copy(pose.chest).addScaledVector(UP, 0.16).addScaledVector(f, 0.07);
-    pose.head.copy(pose.neck).addScaledVector(UP, 0.15).addScaledVector(f, 0.04);
+    pose.chest.copy(hips).addScaledVector(UP, BD.hc * 0.857).addScaledVector(f, 0.2);
+    pose.neck.copy(pose.chest).addScaledVector(UP, BD.cn).addScaledVector(f, 0.07);
+    pose.head.copy(pose.neck).addScaledVector(UP, BD.nh).addScaledVector(f, 0.04);
     tie.copy(hips).addScaledVector(UP, 0.12).addScaledVector(f, -0.12); dir.subVectors(R.anchor, tie).normalize();
     for (const [k, sd] of [['l', 1], ['r', -1]]) {
-      const sh = pose[k + 'Sh'].copy(pose.chest).addScaledVector(r, sd * 0.2).addScaledVector(UP, -0.07);
+      const sh = pose[k + 'Sh'].copy(pose.chest).addScaledVector(r, sd * BD.shW).addScaledVector(UP, BD.shUp);
       // arms: the guide hand up the rope, the brake hand low at the harness
       hand.copy(tie).addScaledVector(dir, sd > 0 ? 0.42 : -0.24).addScaledVector(r, sd * 0.07);
       pole.copy(r).multiplyScalar(sd * 0.8).addScaledVector(UP, -0.4).addScaledVector(f, 0.3);
-      pose[k + 'Hand'].copy(hand); ik2(sh, hand, C.climb.arm, C.climb.arm, pole, pose[k + 'El']);
+      pose[k + 'Hand'].copy(hand); ik2(sh, hand, BD.armU, BD.armF, pole, pose[k + 'El']);
       // legs: the feet on the rock, level with the hips; in the hop they leave it and come in under the body
       const yf = y - 0.1, df = w.depth(yf) + 0.1, lift = sstep((Math.sin(Math.PI * R.ph) - 0.35) / 0.4) * R.k;
       const foot = pose[k + 'Foot'].set(w.x + f.x * df + r.x * sd * 0.2, yf, w.z + f.z * df + r.z * sd * 0.2);
       foot.addScaledVector(f, lift * 0.28).addScaledVector(UP, lift * 0.1);
-      root.copy(hips).addScaledVector(r, sd * 0.1);
-      const reach = root.distanceTo(foot), max = C.climb.leg * 2 * 0.995; if (reach > max) foot.copy(root).addScaledVector(tmp.subVectors(foot, root).normalize(), max);
-      pole.copy(UP).multiplyScalar(0.9).addScaledVector(r, sd * 0.25).addScaledVector(f, 0.15); ik2(root, foot, C.climb.leg, C.climb.leg, pole, pose[k + 'Knee']);
+      root.copy(hips).addScaledVector(r, sd * BD.hipW); root.y -= BD.hipDown;
+      const reach = root.distanceTo(foot), max = (BD.legU + BD.legL) * 0.995; if (reach > max) foot.copy(root).addScaledVector(tmp.subVectors(foot, root).normalize(), max);
+      pole.copy(UP).multiplyScalar(0.9).addScaledVector(r, sd * 0.25).addScaledVector(f, 0.15); foot.y += BD.gap; ik2(root, foot, BD.legU, BD.legL, pole, pose[k + 'Knee']); foot.y -= BD.gap;
     }
     // keep the hero where the sun, the labels and the walk will look for it
     hero.s.x = hips.x; hero.s.z = hips.z; hero.s.y = y - 0.9; hero.s.yaw = Math.atan2(-f.x, -f.z);
@@ -117,6 +118,7 @@ export function createRappel({ scene, hero, cam, modes, ui = () => document.getE
   input.on('key', c => { if (!R?.photo || modes.mode !== 'rappel') return; if (c === 'KeyP') { if (R.pm) snap(); else photoOn(); } else if (c === 'Escape') photoOff(); });
   function update(dt) {
     if (!R) return;
+    setBody(HERO);
     if (toastT > 0 && (toastT -= dt) <= 0) label();
     if (R.pm) {   // hanging still on the rope, the camera free (climb/belayCam.js: the centre is you)
       R.log.photoT += dt; R.v = 0; R.k += (0 - R.k) * damp(6, dt); place(dt);

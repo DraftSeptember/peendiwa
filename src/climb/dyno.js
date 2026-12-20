@@ -8,6 +8,7 @@ import { input } from '../core/input.js';
 import { modes } from '../core/modes.js';
 import { screenToRay, worldToScreen } from '../render/lens.js';
 import { JK, bodyJoints } from './ik.js';
+import { B as BD } from '../char/body.js';
 import { newPose } from '../char/rig.js';
 import { damp } from '../core/ease.js';
 
@@ -112,7 +113,7 @@ export function createDyno(c) {
       reachV.setLength(over); S.fu += reachV.dot(S.wall.right); S.fy += S.wall.along(reachV, S.fy);
     }
     S.hu = S.fu; bodyJoints(S.wall, S.fu, S.fy - sinkNow, body);
-    const o = other(D.k), sh = body[JK[o] + 'Sh'], d = S.hands[o].pos.distanceTo(sh); if (d > K.armMax) S.hands[o].pos.sub(sh).multiplyScalar(K.armMax / d).add(sh);
+    const o = other(D.k), sh = body[JK[o] + 'Sh'], d = S.hands[o].pos.distanceTo(sh); if (d > K.armMax * BD.ka) S.hands[o].pos.sub(sh).multiplyScalar(K.armMax * BD.ka / d).add(sh);
   }
   // after the pose: catch (a tap inside the window and a hold under the leading hand), else fall once the window has passed
   function settle() {
