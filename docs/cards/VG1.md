@@ -113,5 +113,5 @@ ArtRef.mp4 ใช้ได้เฉพาะเทคนิค ห้ามล�
 
 **ข้อควรรู้**
 - Crags wide: ฟ้าด้านบนซีดขึ้นเพราะมีแสงอาทิตย์ในช่อง (ดูภาพ) ไม่ใช่ฟ้าเทา
-- `?v1=0` (ภาพก่อน V1) ไม่ถูกแตะ; ค่า `V1 old` ท้าย config.js คงเดิมยกเว้น sunI ที่ปรับตามกัน
+- `?v1=0` (ภาพก่อน V1) ไม่ถูกแตะ; ค่า `V1 old` ท้าย config.js คงเดิมทุกค่า
 - ไฟล์ VG2 (treeKit, islandTrees, nature, cragRock, vines, campProps, props) ไม่ได้แตะ; ถ้า VG2 ส่งสี ROCK มา ใส่ที่ `toon.js` (WARM / RK)

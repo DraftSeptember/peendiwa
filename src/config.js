@@ -217,6 +217,6 @@ export const C = {
 // V1 old: what main drew before V1 (?v1=0): the colours and numbers V1 changed
 if (!V1) {
   Object.assign(C.pal, { skyTop: '#3f86cf', skyHor: '#cfe2ea' });
-  C.light = { sun: '#ffe0b6', sunI: 1.95, dir: [-30, 34, 18], sky: '#bad2f2', bounce: '#c0bab2', hemiI: 2.45, haze: '#c6dce8', hazeDensity: 0.0016 };
+  C.light = { sun: '#ffe0b6', sunI: 2.1, dir: [-30, 34, 18], sky: '#bad2f2', bounce: '#c0bab2', hemiI: 2.45, haze: '#c6dce8', hazeDensity: 0.0016 };
   C.grade = { sat: 1.2, tint: [1.04, 1.0, 0.95], lift: 0.05 };
 }
