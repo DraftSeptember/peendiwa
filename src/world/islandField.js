@@ -61,7 +61,7 @@ export function makeField(D, id) {
     foot.push([e.pos[0], e.pos[1], sp[0], sp[1], 0.55]);
   }
   spots.push([sp[0], sp[1], 2.1]);
-  const clearing = [...(id === 'camp' && z.rest?.pos ? [{ x: z.rest.pos[0], z: z.rest.pos[1], r: 11 }] : []), ...(id === 'camp' ? [{ x: sp[0], z: sp[1], r: PLAZA }] : [])];   // VG1: Basecamp's wide sandy plaza round the spawn (the goal's camp), on top of the clearing at the rest spot
+  const clearing = []; if (id === 'camp') { if (z.rest?.pos) clearing.push({ x: z.rest.pos[0], z: z.rest.pos[1], r: 11 }); clearing.push({ x: sp[0], z: sp[1], r: PLAZA }); }   // VG1: Basecamp's wide sandy plaza round the spawn (the goal's camp), on top of the clearing at the rest spot
   const posts = [];   // link posts, as in islandMain.js: two at gate.pos +- 1.4 across the inward direction
   for (const g of gates) { const l = Math.hypot(c[0] - g[0], c[1] - g[1]) || 1, ix = (c[0] - g[0]) / l, iz = (c[1] - g[1]) / l; for (const s of [-1.4, 1.4]) posts.push([g[0] - iz * s, g[1] + ix * s]); }
   // the slow noise (patches, drifts, clover) lives on a coarse lattice (0.6 m) and is interpolated: the texture paint and the scatter both sample it thousands of times
