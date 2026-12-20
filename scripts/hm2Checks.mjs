@@ -115,4 +115,4 @@ if (process.env.HM2_LOAD) {
   ok(med(t[1]) - med(t[0]) <= 200, `first load: median ${Math.round(med(t[1]))} ms vs main ${Math.round(med(t[0]))} ms (limit +200 ms)`);
 }
 server?.kill();
-console.log(fail ? `\nFAILED ${fail}` : '\nALL PASS'); process.exit(fail ? 1 : 0);
+console.log(fail ? `\nFAILED ${fail}` : '\nALL OK'); process.exit(fail ? 1 : 0);

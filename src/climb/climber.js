@@ -492,10 +492,10 @@ export function createClimb({ boulders, groundHeight, hero, cam, say, belayer = 
     updateHands(dt); updateFeet(dt, pose.hips); clampHands();
     info.dt = dt; limbs(S.wall, pose, handPoses(), footPoses(), info); hookLegs(); lead.sit(info); S.nok?.shape(info, S.wall);
     Object.assign(OUT, OUTFITS.hero);   // N9: the clothes you wear; CC1: and the figure you made (skin, hair, body, styles)
-    for (const k of SIDES) { const h = S.hands[k], j = JK[k]; OUT.fingers[j] = h.state === 'drag' && h.felt >= 0 ? info.t : null; OUT.chalkCol[j] = h.tint > 0.03 ? tintC[j].set(OUTFITS.hero.skin).lerp(WHITE, 0.3 + 0.7 * h.tint) : null; }   // feel pose: fingers spread; N3: a chalked hand is white
+    for (const k of SIDES) { const h = S.hands[k], j = JK[k]; OUT.fingers[j] = h.state === 'drag' && h.felt >= 0 ? info.t : null; }   // feel pose: fingers spread (HM2: the model has one skin: a chalked hand is no longer drawn white, the chalk is in the hand's tint and the badge)
   }
   // face direction while climbing: up and into the wall, turned towards the hand being dragged (smoothed)
-  const OUT = { ...OUTFITS.hero, climb: true, look: V(0, 0, 1), fingers: { l: null, r: null }, chalkCol: { l: null, r: null } }, lookD = V(), WHITE = new THREE.Color('#fffdf2'), tintC = { l: new THREE.Color(), r: new THREE.Color() };
+  const OUT = { ...OUTFITS.hero, climb: true, look: V(0, 0, 1), fingers: { l: null, r: null } }, lookD = V();
   function updateLook(dt) {
     lookD.copy(info.n).multiplyScalar(-0.55).addScaledVector(info.t, 0.45);
     const dh = SIDES.map(k => S.hands[k]).find(h => h.state === 'drag');
