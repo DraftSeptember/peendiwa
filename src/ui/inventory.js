@@ -77,6 +77,8 @@ export function panel() {
   addEventListener('gear:change', () => { if (F.open) F.render(); });
   return F;
 }
+// HM2b/HM2c: an item that is only a colour (no effect) dressed the old figure: hidden in the gear panel and the shop while C.creator is off (what you own stays yours)
+export const dressOnly = it => !C.creator && !!it.fx.col && Object.keys(it.fx).length === 1;
 export const btn = (host, text, fill, seed, fn, k, dis = false) => {
   const b = document.createElement('button'); b.className = 'inked sm'; b.dataset.k = k; b.textContent = text; if (dis) b.disabled = true; b.dataset.fill = fill; b.dataset.seed = seed; host.append(b); if (fn) b.addEventListener('click', fn); return b;
 };

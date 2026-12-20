@@ -3,7 +3,7 @@
 import { modes } from '../core/modes.js';
 import { t, onLang } from '../data/lang.js';
 import { gear, ITEMS, SLOTS } from '../data/gear.js';
-import { panel, btn, head, itemName, slotName, effectLine, openGear, gearApi } from './inventory.js';
+import { panel, btn, head, itemName, slotName, effectLine, openGear, gearApi, dressOnly } from './inventory.js';
 import '../data/stringsLazy.js';   // P3: the words only the lazy chunks show (data/stringsLazy.js)
 
 const T = gearApi.T, HUT = 5.9, REACH = 3.3;   // the gazebo of the Blender island stands at rest.shop, 7.4 m wide (F2: you walk in under its roof to the counter): the pill shows within HUT + REACH of its centre
@@ -22,7 +22,7 @@ export function createShop({ pos, isLive, hero, camera, input, makeBubble, groun
       const hint = document.createElement('div'); hint.className = 'n9h'; hint.textContent = T('shopHint'); body.append(hint);
       let any = false;
       for (const s of SLOTS) {
-        const list = ITEMS.filter(i => i.slot === s && !i.ev && !gear.owns(i.id));
+        const list = ITEMS.filter(i => i.slot === s && !i.ev && !gear.owns(i.id) && !dressOnly(i));   // HM2c: colour-only clothes are not on sale while C.creator is off; a slot with nothing left shows no row
         if (!list.length) continue; any = true;
         const row = document.createElement('div'); row.className = 'n9s'; row.dataset.slot = s; row.innerHTML = '<b></b><div class="n9o"></div>'; row.children[0].textContent = slotName(s);
         for (const it of list) {
