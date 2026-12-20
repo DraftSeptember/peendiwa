@@ -19,7 +19,7 @@ export const C = {
   // blue air haze by distance (exp2: near things keep full colour, far cliffs and the backdrop go lighter and bluer)
   // V1: the key is a warmer gold, the sky fill a deeper blue; shade = the key's shadow side AND a cast shadow: its own cool lift (col x k of the colour, so it is never black and never grey), cast = the shadow map's coloured shade;
   // ao = contact darkening in the post pass from the depth buffer (r m round a point, k strength 0..1, tint of the dark)
-  light: { sun: '#ffe5bf', sunI: 1.95, dir: [-30, 34, 18], sky: '#a6c2f0', bounce: '#cdb89a', hemiI: 2.0, haze: '#b0d0ee', hazeDensity: 0.0015, shade: { col: '#6a80b4', k: 0.5, from: -0.05, to: 0.32, rock: 0.4, leafLit: 0.5, leafShade: 0.75, leafRim: 0.32 }, ao: { r: 0.85, k: 0.75, tint: '#6a6f98' } },
+  light: { sun: '#ffe5bf', sunI: 1.9, dir: [-30, 34, 18], sky: '#a6c2f0', bounce: '#cdb89a', hemiI: 2.15, haze: '#b0d0ee', hazeDensity: 0.0015, shade: { col: '#6a80b4', k: 0.58, from: -0.05, to: 0.32, rock: 0.4, leafLit: 0.5, leafShade: 0.75, leafRim: 0.32 }, ao: { r: 0.85, k: 0.75, tint: '#6a6f98' } },
   grade: { sat: 1.08, tint: [1.035, 1.0, 0.955], lift: 0.03, contrast: 0.2, split: 0.5, near: 0.06 },   // post.js: saturation, warm tint, cool lift of the darkest tones (V1: contrast = a soft S curve, split = blue shadows / warm lights)
   // N7 (night run 2026-12-09, owner: "lifeless: texture, shader, lighting, ambient, nature that moves and answers"). Look: ramp = colour of the toon bands (shade cool, key warm); rim = warm edge light on the
   // sun side of the hero / rock / the rest (render/toon.js); fog = the A1 haze x (lo + hi x e^(-height / h)): denser low over the sea; rock = strata (per metre, warped), mottle / band strengths, lichen spots
