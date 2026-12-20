@@ -7,10 +7,9 @@
 // module at once and holds the loading card until `loaded` is true (the file retried twice); if it never comes the player is simply not drawn and a short message says so.
 import * as THREE from 'three';
 import { toon } from '../render/toon.js';
-import { ik2 } from './rig.js';
-import { SCALE, HERO } from './body.js';
+// (ik2 and HERO (char/body.js) are handed in by islandMain: a lazy chunk must not import from the start chunk, which waits for this one)
 
-const HM = { wrist: 0.0609 * SCALE, path: 'hero/mainchar' };   // wrist: m back from the game's hand joint (the middle of the hand) to the model's wrist (half the hand bone)
+const SCALE = 1.6, HM = { wrist: 0.0609 * SCALE, path: 'hero/mainchar' };   // wrist: m back from the game's hand joint (the middle of the hand) to the model's wrist (half the hand bone)
 // leaf bones have no next joint: their tail in the model (glTF space: +x model left, +y up, +z front)
 const TAIL = { head: [0, 1.15, 0], hand_L: [0.31, 0.47, 0.035], hand_R: [-0.31, 0.47, 0.035] };
 const NEXT = { hips: 'spine', spine: 'chest', chest: 'neck', neck: 'head', shoulder_L: 'upperArm_L', upperArm_L: 'foreArm_L', foreArm_L: 'hand_L', shoulder_R: 'upperArm_R', upperArm_R: 'foreArm_R', foreArm_R: 'hand_R',
@@ -50,7 +49,7 @@ function sorry() {
   document.body.append(d); setTimeout(() => d.remove(), 9000);
 }
 
-export function createHeroModel(scene) {
+export function createHeroModel(scene, HERO, ik2) {
   const api = { ready: false, mesh: null, loaded: null, draw: () => false, hide() {} };
   let G = null;   // the file: rest positions / normals, joints, weights
   const build = async () => {

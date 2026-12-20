@@ -37,19 +37,21 @@ async function page(u, size, fn, { shot = null, early = false } = {}) {
     let tabs; for (let i = 0; i < 100; i++) { try { tabs = await (await fetch(`http://127.0.0.1:${dbg}/json`)).json(); if (tabs.find(t => t.type === 'page')) break; } catch { /* wait */ } await sleep(200); }
     ws = new WebSocket(tabs.find(t => t.type === 'page').webSocketDebuggerUrl); await new Promise(r => (ws.onopen = r));
     let n = 0; const pend = new Map();
-    ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } else if (m.method === 'Runtime.exceptionThrown') errs.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text); };
+    ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } else if (m.method === 'Runtime.consoleAPICalled' && /warn|error/.test(m.params.type)) errs.push('console ' + m.params.type + ': ' + m.params.args.map(x => x.value ?? x.description ?? '').join(' ').slice(0, 300));
+    else if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error' && !/favicon/.test(m.params.entry.url || '')) errs.push('log: ' + m.params.entry.text + ' ' + (m.params.entry.url || ''));
+    else if (m.method === 'Runtime.exceptionThrown') errs.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text); };
     const send = (method, params = {}) => new Promise(r => { const id = ++n; pend.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
     const ev = async e => { let r; for (let i = 0; i < 40 && !r; i++) { r = (await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result; if (!r) await sleep(300); } if (r?.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails.exception?.description || r.exceptionDetails.text)); return r?.result?.value; };
-    await send('Page.enable'); await send('Runtime.enable'); await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+    await send('Page.enable'); await send('Runtime.enable'); await send('Log.enable'); await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
     await send('Page.addScriptToEvaluateOnNewDocument', { source: `{ try { localStorage.clear(); } catch {} window.__t0 = performance.now(); new MutationObserver((m, o) => { if (!document.getElementById('load') && document.getElementById('c')) { window.__loaded = performance.now(); o.disconnect(); } }).observe(document, { childList: true, subtree: true }); }` });
     await send('Storage.clearDataForOrigin', { origin: u.match(/^\w+:\/\/[^/]+/)[0], storageTypes: 'local_storage,indexeddb,cookies,websql,service_workers' });
     await send('Page.navigate', { url: u });
-    await ev(`new Promise((r,j)=>{let n=0;const f=()=>window.__loaded&&!document.getElementById('load')?r(1):++n>1200?j(new Error('no game')):setTimeout(f,25);f()})`);
+    await ev(`new Promise((r,j)=>{let n=0;const f=()=>(!window.__loaded&&window.__game&&!document.getElementById('load')&&(window.__loaded=performance.now()),window.__loaded&&!document.getElementById('load'))?r(1):++n>1200?j(new Error('no game')):setTimeout(f,25);f()})`);
     if (!early) await sleep(2500);
     const res = JSON.parse(await ev(`(async()=>{const g=window.__game;${fn}\n})().then(v=>JSON.stringify(v))`));
     if (shot) { await sleep(150); fs.writeFileSync(shot, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')); }
     return { res, errs };
-  } catch (e) { return { res: null, errs: [String(e?.message || e)] }; } finally { try { ws?.close(); } catch { /* gone */ } edge.close(); }
+  } catch (e) { return { res: null, errs: [String(e?.message || e), ...errs] }; } finally { try { ws?.close(); } catch { /* gone */ } edge.close(); }
 }
 
 const MODEL = `const m = g?.scene.getObjectByName('hero-model'); const rm = g?.rig.mesh;`;
@@ -108,7 +110,7 @@ if (process.env.HM2_LOAD) {
   const ports = [5263, 5264], dists = [process.env.HM2_BASE, process.env.HM2_NEW], t = [[], []], servers = [];
   for (let k = 0; k < 2; k++) { await guardPort(ports[k]); servers.push(spawn(process.execPath, [vite, 'preview', '--outDir', path.resolve(dists[k]), '--port', String(ports[k]), '--strictPort'], { cwd: root, stdio: 'ignore' })); }
   for (let i = 0; i < 100; i++) { try { await fetch(`http://localhost:${ports[0]}/`); await fetch(`http://localhost:${ports[1]}/`); break; } catch { await sleep(100); } }
-  for (let i = 0; i < 5; i++) for (let k = 0; k < 2; k++) { const r = await page(`http://localhost:${ports[k]}/?debug`, '1920x1080', `return window.__loaded`, { early: true }); t[k].push(r.res); }
+  for (let i = 0; i < 5; i++) for (let k = 0; k < 2; k++) { const r = await page(`http://localhost:${ports[k]}/?debug`, '1920x1080', `return window.__loaded`, { early: true }); t[k].push(r.res); if (!r.res) console.log("   load probe failed:", r.errs.slice(0, 2)); }
   for (const s of servers) s.kill();
   const med = a => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
   console.log('load (ms, navigation -> loading card gone): base ' + t[0].map(Math.round) + ' · new ' + t[1].map(Math.round));

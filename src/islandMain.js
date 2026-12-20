@@ -16,7 +16,8 @@ import { setGround, groundHeight } from './world/terrain.js';
 import { colliders, setColliders, setBounds, setWalkable } from './world/colliders.js';
 import { smoothstep, lerp } from './world/noise.js';   // N1
 import { makeSky, makeSea } from './world/sky.js';
-import { createRig, OUTFITS } from './char/rig.js';
+import { createRig, OUTFITS, ik2 } from './char/rig.js';
+import { HERO } from './char/body.js';
 import { createHero } from './char/hero.js';
 import { startLoop } from './core/loop.js';
 import { createGlide } from './render/glide.js';
@@ -176,7 +177,7 @@ sc.layers.enable(SHADOW_LAYER);   // P2: the trees' shadow proxy is drawn by the
 const rig = createRig(9); scene.add(rig.mesh);   // (M1: one more figure, your friend)
 const hero = createHero();
 let heroModel = { draw: () => false, hide() {} };   // HM1/HM2: the owner's rigged model is the player's ONLY figure (char/heroModel.js, a lazy chunk fetched now; the loading card waits for it, see firstFrame). rig.js draws NPCs, the friend and the plaza.
-const heroLoad = import('./char/heroModel.js').then(m => { heroModel = m.createHeroModel(scene); return heroModel.loaded; }).catch(() => false);
+const heroLoad = import('./char/heroModel.js').then(m => { heroModel = m.createHeroModel(scene, HERO, ik2); return heroModel.loaded; }).catch(() => false);
 const drawMe = (pose, out) => heroModel.draw(pose, out);   // (nothing is drawn while the model is not in; never the ellipsoid figure)
 const cam = createCam(), camera = cam.camera;
 
