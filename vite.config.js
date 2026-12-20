@@ -26,6 +26,8 @@ const shareData = {
   generateBundle(_, bundle) {
     const dir = new URL('./public/island/', import.meta.url);
     for (const f of readdirSync(dir)) { const bin = f.endsWith('.bin'), data = readFileSync(new URL(f, dir)); this.emitFile({ type: 'asset', fileName: 'island/' + (bin ? f.slice(0, -4) + '.txt' : f), source: bin ? data.toString('base64') : data }); }
+    const hm = new URL('./public/hero/', import.meta.url);   // HM1: the hero model, base64 .txt as well (src/char/heroModel.js reads it back)
+    for (const f of readdirSync(hm)) this.emitFile({ type: 'asset', fileName: 'hero/' + f.replace(/\.glb$/, '.txt'), source: readFileSync(new URL(f, hm)).toString('base64') });
     for (const f of Object.keys(bundle)) if (!SERVED.test(f)) this.error(`share build: ${f} is not a file type the host serves`);
   },
 };

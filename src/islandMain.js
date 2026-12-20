@@ -176,6 +176,9 @@ sc.layers.enable(SHADOW_LAYER);   // P2: the trees' shadow proxy is drawn by the
 
 const rig = createRig(9); scene.add(rig.mesh);   // (M1: one more figure, your friend)
 const hero = createHero();
+let heroModel = { draw: () => false, hide() {} };   // HM1: the owner's rigged model as the player's figure, fetched after the start (char/heroModel.js; the ellipsoid figure until it is in, or with ?hero=old)
+setTimeout(() => import('./char/heroModel.js').then(m => { heroModel = m.createHeroModel(scene); }).catch(e => console.warn(e)), 0);
+const drawMe = (pose, out, sh) => { if (!heroModel.draw(pose, out)) rig.draw(pose, out, 1, sh); };
 const cam = createCam(), camera = cam.camera;
 
 const rappel = createRappel({ scene, hero, cam, modes });
@@ -425,7 +428,7 @@ function logic(dt, t) {
   stream(); if (modes.mode === 'walk') flushExtras(); gates(dt); ropeSign(); updatePlaceCard(); if (live.has(CZ)) routeSet.update(hero.s, modes.mode === 'walk' && !modes.uiOpen, t); if (live.has(AZ)) azure?.update(t);   // G-I3b2
   const nokHere = live.has(CZ); if (nokHere) { npcs.update(dt, t); if (!belay.on && !net?.mate) callNok(modes.mode !== 'walk' ? modes.lastProblem : null); }   // N5
   net?.post();   // M1: your body as it is after this frame, to the other player
-  rig.begin(); shoes.update(); if (belay.on || dws.npcOn) rig.draw(hero.pose, belay.outfit, belay.scale, belay.shoes); else if (modes.mode !== 'inspect') rig.draw(hero.pose, climb.outfit, 1, shoes.S); if (nokHere) npcs.draw(rig, shoes.S); dws.draw(rig, shoes.S); net?.draw(rig); rig.end();
+  rig.begin(); shoes.update(); heroModel.hide(); if (belay.on || dws.npcOn) rig.draw(hero.pose, belay.outfit, belay.scale, belay.shoes); else if (modes.mode !== 'inspect') drawMe(hero.pose, climb.outfit, shoes.S); if (nokHere) npcs.draw(rig, shoes.S); dws.draw(rig, shoes.S); net?.draw(rig); rig.end();
   sky.position.set(camera.position.x, 0, camera.position.z); sea.update(camera.position, t);
   const c = new THREE.Vector3(Math.round(hero.s.x), hero.s.y, Math.round(hero.s.z)); sun.target.position.copy(c); sun.position.copy(c).addScaledVector(sunDir, 55); sun.target.updateMatrixWorld();
   const lookAt = modes.mode === 'walk' ? null : modes.mode === 'inspect' ? inspect.S.id : modes.lastProblem;
@@ -594,7 +597,7 @@ setSpeechGate({ here: () => here?.z.id, inZone: (x, z) => !here || rectGap(here.
 let photo = null, photoLoad = null;
 const photoEnv = { scene, camera, cam, hero, post, canvas, modes, input, life, sea, sky, here: () => here?.z.id ?? '', boat: () => dws.on, mode: () => (dws.on ? 'boat' : belay.on ? 'belay' : modes.mode),
   draw: () => draw(0),
-  drawFigures: pose => { rig.begin(); shoes.update(); rig.draw(pose, climb.outfit, 1, shoes.S); if (live.has(CZ)) npcs.draw(rig, shoes.S); dws.draw(rig, shoes.S); rig.end(); },   // a selfie pose (walking only)
+  drawFigures: pose => { rig.begin(); shoes.update(); heroModel.hide(); drawMe(pose, climb.outfit, shoes.S); if (live.has(CZ)) npcs.draw(rig, shoes.S); dws.draw(rig, shoes.S); rig.end(); },   // a selfie pose (walking only)
   can: () => !journal.open && !journal.sent && !panels.open && trip.phase === 'idle' && !heroCam && !myCamp.placer?.on && !held.cut() };
 const loadPhoto = () => (photoLoad ||= import('./photo/index.js').then(m => (photo = m.createPhoto(photoEnv))));
 const openPhoto = mode => (photoEnv.can() ? loadPhoto().then(p => p.open(mode)) : Promise.resolve(false));
